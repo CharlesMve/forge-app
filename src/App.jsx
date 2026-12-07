@@ -1,0 +1,4073 @@
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { initializeApp } from 'firebase/app';
+import {
+  getAuth,
+  signInAnonymously,
+  signInWithCustomToken,
+  onAuthStateChanged,
+} from 'firebase/auth';
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot,
+  collection,
+} from 'firebase/firestore';
+import {
+  Dumbbell,
+  Flame,
+  Calendar as CalendarIcon,
+  Users,
+  Plus,
+  Play,
+  Pause,
+  Check,
+  ChevronRight,
+  ChevronDown,
+  ChevronUp,
+  ChevronLeft,
+  Settings,
+  Trophy,
+  Timer,
+  Copy,
+  X,
+  RotateCcw,
+  Sparkles,
+  TrendingUp,
+  Trash2,
+  ArrowLeftRight,
+  Volume2,
+  VolumeX,
+  Crown,
+  Bell,
+  Search,
+  Download,
+  Upload,
+  Smartphone,
+  SkipForward,
+  StickyNote,
+  Activity,
+  Scale,
+  MoreHorizontal,
+  Heart,
+  ShieldAlert,
+  RefreshCw,
+  Undo2,
+  Link2,
+  Unlink,
+  Clock,
+  Footprints,
+  HelpCircle,
+  LogOut,
+} from 'lucide-react';
+import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from 'recharts';
+
+// ============================================================================
+// FIREBASE INITIALIZATION (SAFE, OUTSIDE COMPONENT)
+// ============================================================================
+let app = null;
+let auth = null;
+let db = null;
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'forge-default-app';
+
+try {
+  if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+    const firebaseConfig = JSON.parse(__firebase_config);
+    app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    db = getFirestore(app);
+  }
+} catch (err) {
+  console.error('Firebase init fallback (offline mode):', err);
+}
+
+// ============================================================================
+// SAFE WEB AUDIO API CHIMES (iOS SAFARI FRIENDLY)
+// ============================================================================
+let sharedAudioCtx = null;
+
+const playTone = (freq = 784, duration = 0.14, type = 'sine', volume = 0.14) => {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+    if (sharedAudioCtx.state === 'suspended') {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+    const osc = sharedAudioCtx.createOscillator();
+    const gain = sharedAudioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, sharedAudioCtx.currentTime);
+    gain.gain.setValueAtTime(volume, sharedAudioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, sharedAudioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(sharedAudioCtx.destination);
+    osc.start();
+    osc.stop(sharedAudioCtx.currentTime + duration);
+  } catch {
+    // Gracefully ignore audio restrictions
+  }
+};
+
+const playChime = () => {
+  playTone(587.33, 0.12, 'triangle', 0.15);
+  setTimeout(() => playTone(880, 0.24, 'triangle', 0.16), 130);
+};
+
+// ============================================================================
+// SAFE MATH & SANITIZATION UTILITIES
+// ============================================================================
+const clampNumber = (val, min = 0, max = 9999) => {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return min;
+  return Math.min(max, Math.max(min, n));
+};
+
+const safe1RM = (weight, reps) => {
+  const w = clampNumber(weight, 0, 2500);
+  const r = clampNumber(reps, 0, 100);
+  if (w <= 0 || r <= 0) return 0;
+  if (r === 1) return Math.round(w);
+  return Math.round(w * (1 + r / 30));
+};
+
+const formatDuration = (totalSec) => {
+  const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  if (hrs > 0) return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+};
+
+const getDateKey = (dateInput = new Date()) => {
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return getDateKey(new Date());
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const getStartOfWeek = () => {
+  const now = new Date();
+  const day = now.getDay();
+  const diff = now.getDate() - day + (day === 0 ? -6 : 1);
+  const start = new Date(now.getFullYear(), now.getMonth(), diff);
+  start.setHours(0, 0, 0, 0);
+  return start;
+};
+
+const getStartOfMonth = () => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), 1);
+};
+
+const generateSquadCode = () => {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+};
+
+// ============================================================================
+// CURATED DARK-MODE ACCENT THEMES
+// ============================================================================
+const ACCENT_THEMES = [
+  { id: 'cobalt', name: 'Cobalt', accent: '#3B82F6', soft: '#60A5FA', muted: 'rgba(59, 130, 246, 0.14)', border: 'rgba(59, 130, 246, 0.38)', fg: '#FFFFFF' },
+  { id: 'emerald', name: 'Emerald', accent: '#10B981', soft: '#34D399', muted: 'rgba(16, 185, 129, 0.14)', border: 'rgba(16, 185, 129, 0.38)', fg: '#09090B' },
+  { id: 'violet', name: 'Violet', accent: '#8B5CF6', soft: '#A78BFA', muted: 'rgba(139, 92, 246, 0.14)', border: 'rgba(139, 92, 246, 0.38)', fg: '#FFFFFF' },
+  { id: 'crimson', name: 'Crimson', accent: '#F43F5E', soft: '#FB7185', muted: 'rgba(244, 63, 94, 0.14)', border: 'rgba(244, 63, 94, 0.38)', fg: '#FFFFFF' },
+  { id: 'cyan', name: 'Cyan', accent: '#06B6D4', soft: '#22D3EE', muted: 'rgba(6, 182, 212, 0.14)', border: 'rgba(6, 182, 212, 0.38)', fg: '#09090B' },
+  { id: 'gold', name: 'Gold', accent: '#EAB308', soft: '#FACC15', muted: 'rgba(234, 179, 8, 0.14)', border: 'rgba(234, 179, 8, 0.38)', fg: '#09090B' },
+  { id: 'silver', name: 'Stealth Silver', accent: '#E4E4E7', soft: '#F4F4F5', muted: 'rgba(228, 228, 231, 0.14)', border: 'rgba(228, 228, 231, 0.38)', fg: '#09090B' },
+];
+
+const getAccentTheme = (id) => ACCENT_THEMES.find((t) => t.id === id) || ACCENT_THEMES[0];
+
+// ============================================================================
+// SMART REST-DAY-AWARE STREAK ENGINE
+// ============================================================================
+const addDays = (date, delta) => {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate() + delta);
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+
+const computeRestAwareStreak = (workouts, weeklyTarget = 5) => {
+  const goal = clampNumber(weeklyTarget, 1, 7);
+  const allowedRest = Math.max(0, 7 - goal);
+
+  if (!Array.isArray(workouts) || workouts.length === 0) {
+    return {
+      streak: 0,
+      allowedRest,
+      missedDaysBeforeToday: 0,
+      restDaysRemaining: allowedRest,
+      streakAliveThisWeek: true,
+    };
+  }
+
+  const loggedSet = new Set();
+  let firstWorkoutDate = null;
+
+  workouts.forEach((w) => {
+    if (!w?.date) return;
+    const d = new Date(w.date);
+    if (Number.isNaN(d.getTime())) return;
+    const norm = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    loggedSet.add(getDateKey(norm));
+    if (!firstWorkoutDate || norm < firstWorkoutDate) {
+      firstWorkoutDate = norm;
+    }
+  });
+
+  if (!firstWorkoutDate) {
+    return {
+      streak: 0,
+      allowedRest,
+      missedDaysBeforeToday: 0,
+      restDaysRemaining: allowedRest,
+      streakAliveThisWeek: true,
+    };
+  }
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterday = addDays(today, -1);
+  const currentWeekMonday = getStartOfWeek();
+
+  // 1. Evaluate current week: max(mondayOfCurrentWeek, firstWorkoutDate) through yesterday
+  const curStart = firstWorkoutDate > currentWeekMonday ? firstWorkoutDate : currentWeekMonday;
+  let missedDaysBeforeToday = 0;
+  let lastMissedInCurrentWeek = null;
+
+  if (curStart <= yesterday) {
+    for (let d = new Date(curStart); d <= yesterday; d = addDays(d, 1)) {
+      if (!loggedSet.has(getDateKey(d))) {
+        missedDaysBeforeToday++;
+        lastMissedInCurrentWeek = new Date(d);
+      }
+    }
+  }
+
+  const restDaysRemaining = Math.max(0, allowedRest - missedDaysBeforeToday);
+  let streak = 0;
+
+  // Count workouts in current week (including today if logged)
+  if (missedDaysBeforeToday > allowedRest) {
+    // Streak broke this week: count only workouts strictly AFTER lastMissedInCurrentWeek
+    for (let d = addDays(lastMissedInCurrentWeek, 1); d <= today; d = addDays(d, 1)) {
+      if (loggedSet.has(getDateKey(d))) streak++;
+    }
+    return {
+      streak,
+      allowedRest,
+      missedDaysBeforeToday,
+      restDaysRemaining: 0,
+      streakAliveThisWeek: false,
+    };
+  }
+
+  // Current week is alive: count all unique workout days in current week (up through today)
+  for (let d = new Date(curStart); d <= today; d = addDays(d, 1)) {
+    if (loggedSet.has(getDateKey(d))) streak++;
+  }
+
+  // 2. Walk backward through completed prior weeks (Monday–Sunday)
+  let weekMonday = addDays(currentWeekMonday, -7);
+  for (let w = 0; w < 104; w++) {
+    const weekSunday = addDays(weekMonday, 6);
+    if (weekSunday < firstWorkoutDate) break;
+
+    const evalStart = firstWorkoutDate > weekMonday ? firstWorkoutDate : weekMonday;
+    let missed = 0;
+    let lastMissed = null;
+    let loggedInWeek = 0;
+
+    for (let d = new Date(evalStart); d <= weekSunday; d = addDays(d, 1)) {
+      if (loggedSet.has(getDateKey(d))) {
+        loggedInWeek++;
+      } else {
+        missed++;
+        lastMissed = new Date(d);
+      }
+    }
+
+    if (missed <= allowedRest) {
+      streak += loggedInWeek;
+      weekMonday = addDays(weekMonday, -7);
+    } else {
+      // Streak broke during this prior week: add workouts strictly AFTER lastMissed, then stop
+      if (lastMissed) {
+        for (let d = addDays(lastMissed, 1); d <= weekSunday; d = addDays(d, 1)) {
+          if (loggedSet.has(getDateKey(d))) streak++;
+        }
+      }
+      break;
+    }
+  }
+
+  return {
+    streak,
+    allowedRest,
+    missedDaysBeforeToday,
+    restDaysRemaining,
+    streakAliveThisWeek: true,
+  };
+};
+
+const calculatePlates = (targetWeight, barWeight, unit = 'lbs') => {
+  const plateSizes =
+    unit === 'lbs'
+      ? [
+          { weight: 45, color: 'bg-blue-500', height: 'h-20' },
+          { weight: 35, color: 'bg-amber-400', height: 'h-16' },
+          { weight: 25, color: 'bg-emerald-500', height: 'h-14' },
+          { weight: 10, color: 'bg-zinc-200', height: 'h-12' },
+          { weight: 5, color: 'bg-rose-500', height: 'h-10' },
+          { weight: 2.5, color: 'bg-zinc-400', height: 'h-8' },
+          { weight: 1.25, color: 'bg-orange-400', height: 'h-7' },
+        ]
+      : [
+          { weight: 25, color: 'bg-rose-500', height: 'h-20' },
+          { weight: 20, color: 'bg-blue-500', height: 'h-18' },
+          { weight: 15, color: 'bg-amber-400', height: 'h-16' },
+          { weight: 10, color: 'bg-emerald-500', height: 'h-14' },
+          { weight: 5, color: 'bg-zinc-200', height: 'h-12' },
+          { weight: 2.5, color: 'bg-zinc-400', height: 'h-10' },
+          { weight: 1.25, color: 'bg-orange-400', height: 'h-8' },
+        ];
+
+  let perSide = (clampNumber(targetWeight, 0, 2000) - clampNumber(barWeight, 0, 100)) / 2;
+  if (perSide <= 0) return { plates: [], remainder: 0 };
+
+  const plates = [];
+  for (const p of plateSizes) {
+    while (perSide >= p.weight - 0.001 && plates.length < 16) {
+      plates.push(p);
+      perSide = Math.round((perSide - p.weight) * 100) / 100;
+    }
+  }
+  return { plates, remainder: Math.max(0, perSide) };
+};
+
+// ============================================================================
+// EXERCISE LIBRARY & DEFAULT 5-DAY UPPER/LOWER STRENGTH SPLIT
+// ============================================================================
+const EXERCISE_LIBRARY = [
+  // Chest
+  { id: 'bb-bench', name: 'Barbell Bench Press', muscle: 'Chest', equipment: 'Barbell' },
+  { id: 'incline-bb-bench', name: 'Incline Barbell Bench Press', muscle: 'Chest', equipment: 'Barbell' },
+  { id: 'cg-bb-bench', name: 'Close-Grip Barbell Bench Press', muscle: 'Chest', equipment: 'Barbell' },
+  { id: 'db-bench', name: 'Flat Dumbbell Bench Press', muscle: 'Chest', equipment: 'Dumbbell' },
+  { id: 'incline-db-bench', name: 'Incline Dumbbell Press', muscle: 'Chest', equipment: 'Dumbbell' },
+  { id: 'weighted-dips', name: 'Weighted Dips', muscle: 'Chest', equipment: 'Weighted BW' },
+  { id: 'cable-fly', name: 'Cable Chest Fly', muscle: 'Chest', equipment: 'Cable' },
+  // Back
+  { id: 'pendlay-row', name: 'Pendlay Row', muscle: 'Back', equipment: 'Barbell' },
+  { id: 'bb-row', name: 'Barbell Bent-Over Row', muscle: 'Back', equipment: 'Barbell' },
+  { id: 'weighted-chinups', name: 'Weighted Chin-Ups', muscle: 'Back', equipment: 'Weighted BW' },
+  { id: 'weighted-pullups', name: 'Weighted Pull-Ups', muscle: 'Back', equipment: 'Weighted BW' },
+  { id: 'cs-db-row', name: 'Chest-Supported Dumbbell Row', muscle: 'Back', equipment: 'Dumbbell' },
+  { id: 'sa-db-row', name: 'Single-Arm Dumbbell Row', muscle: 'Back', equipment: 'Dumbbell' },
+  { id: 'lat-pulldown', name: 'Lat Pulldown', muscle: 'Back', equipment: 'Cable' },
+  // Shoulders
+  { id: 'strict-ohp', name: 'Strict Barbell Overhead Press', muscle: 'Shoulders', equipment: 'Barbell' },
+  { id: 'seated-db-ohp', name: 'Seated Dumbbell Shoulder Press', muscle: 'Shoulders', equipment: 'Dumbbell' },
+  { id: 'cable-face-pulls', name: 'Cable Face Pulls', muscle: 'Shoulders', equipment: 'Cable' },
+  { id: 'cable-lat-raise', name: 'Cable Lateral Raises', muscle: 'Shoulders', equipment: 'Cable' },
+  { id: 'db-lat-raise', name: 'Dumbbell Lateral Raises', muscle: 'Shoulders', equipment: 'Dumbbell' },
+  // Quads
+  { id: 'bb-back-squat', name: 'Barbell Back Squat', muscle: 'Quads', equipment: 'Barbell' },
+  { id: 'bb-front-squat', name: 'Barbell Front Squat', muscle: 'Quads', equipment: 'Barbell' },
+  { id: 'db-bss', name: 'Dumbbell Bulgarian Split Squat', muscle: 'Quads', equipment: 'Dumbbell' },
+  { id: 'leg-press', name: 'Leg Press', muscle: 'Quads', equipment: 'Machine' },
+  { id: 'leg-ext', name: 'Leg Extension', muscle: 'Quads', equipment: 'Machine' },
+  // Hamstrings & Glutes
+  { id: 'conv-deadlift', name: 'Conventional / Trap Bar Deadlift', muscle: 'Hamstrings/Glutes', equipment: 'Barbell' },
+  { id: 'bb-rdl', name: 'Barbell RDL', muscle: 'Hamstrings/Glutes', equipment: 'Barbell' },
+  { id: 'bb-hip-thrust', name: 'Barbell Hip Thrust', muscle: 'Hamstrings/Glutes', equipment: 'Barbell' },
+  { id: 'nordic-curl', name: 'Nordic Hamstring Curls / GHR', muscle: 'Hamstrings/Glutes', equipment: 'Bodyweight' },
+  { id: 'seated-leg-curl', name: 'Seated / Lying Leg Curls', muscle: 'Hamstrings/Glutes', equipment: 'Machine' },
+  // Biceps & Triceps & Calves
+  { id: 'bb-curl', name: 'Barbell / EZ-Bar Curls', muscle: 'Biceps', equipment: 'Barbell' },
+  { id: 'hammer-curl', name: 'Hammer Curls', muscle: 'Biceps', equipment: 'Dumbbell' },
+  { id: 'cable-oh-tri', name: 'Cable Overhead Tricep Ext.', muscle: 'Triceps', equipment: 'Cable' },
+  { id: 'cable-pushdown', name: 'Cable Tricep Pushdown', muscle: 'Triceps', equipment: 'Cable' },
+  { id: 'standing-calf', name: 'Standing Calf Raises', muscle: 'Calves', equipment: 'Machine' },
+  { id: 'seated-calf', name: 'Seated Calf Raises', muscle: 'Calves', equipment: 'Machine' },
+];
+
+const MUSCLE_TARGETS = {
+  Chest: { min: 10, max: 16 },
+  Back: { min: 12, max: 18 },
+  Shoulders: { min: 8, max: 14 },
+  Quads: { min: 8, max: 14 },
+  'Hamstrings/Glutes': { min: 8, max: 14 },
+  Biceps: { min: 6, max: 12 },
+  Triceps: { min: 6, max: 12 },
+  Calves: { min: 6, max: 12 },
+};
+
+const DEFAULT_ABS_MOVES = [
+  'Dead Bug (Slow Control)',
+  'Hollow Body Hold',
+  'Plank Shoulder Taps',
+  'Reverse Crunches',
+  'Side Plank (Left)',
+  'Side Plank (Right)',
+  'Bicycle Crunches',
+];
+
+const DEFAULT_ROUTINES = [
+  {
+    id: 'upper-a',
+    name: 'Upper A',
+    subtitle: 'Horizontal Strength',
+    category: 'Upper',
+    warmup: [
+      {
+        id: 'wu-ua-1',
+        name: '7-Min Abs Circuit',
+        type: 'Circuit Timer',
+        detail: '7 moves · 45s work / 15s rest',
+        workSec: 45,
+        restSec: 15,
+        moves: [...DEFAULT_ABS_MOVES],
+      },
+      { id: 'wu-ua-2', name: 'Band Pull-Aparts', type: 'Mobility / Reps', detail: '2 × 15 reps' },
+      { id: 'wu-ua-3', name: 'Arm Circles & Scapular Push-Ups', type: 'Mobility / Reps', detail: '2 min controlled' },
+    ],
+    exercises: [
+      { id: 'bb-bench', targetSets: 4, targetReps: '4-6', restSec: 180, supersetGroup: null, note: '' },
+      { id: 'pendlay-row', targetSets: 4, targetReps: '5-8', restSec: 150, supersetGroup: null, note: '' },
+      { id: 'seated-db-ohp', targetSets: 3, targetReps: '8-10', restSec: 120, supersetGroup: null, note: '' },
+      { id: 'weighted-chinups', targetSets: 3, targetReps: '6-8', restSec: 120, supersetGroup: 'ss-1', note: '' },
+      { id: 'cable-face-pulls', targetSets: 3, targetReps: '15', restSec: 120, supersetGroup: 'ss-1', note: '' },
+    ],
+    cooldown: [
+      { id: 'cd-ua-1', name: 'Doorway Pec Stretch', durationSec: 45, perSide: true, note: 'Gentle chest opener' },
+      { id: 'cd-ua-2', name: 'Dead Hang Lat Decompression', durationSec: 45, perSide: false, note: 'Relax shoulders' },
+      { id: 'cd-ua-3', name: 'Thoracic Thread-the-Needle', durationSec: 45, perSide: true, note: 'Exhale into twist' },
+    ],
+  },
+  {
+    id: 'lower-a',
+    name: 'Lower A',
+    subtitle: 'Quad Focus',
+    category: 'Lower',
+    warmup: [
+      { id: 'wu-la-1', name: '1-Mile Easy Run', type: 'Run / Cardio', detail: 'Conversational warm-up pace' },
+      { id: 'wu-la-2', name: 'Bodyweight Deep Squats', type: 'Mobility / Reps', detail: '10 slow reps' },
+      { id: 'wu-la-3', name: 'Front & Lateral Leg Swings', type: 'Mobility / Reps', detail: '10 / side' },
+    ],
+    exercises: [
+      { id: 'bb-back-squat', targetSets: 4, targetReps: '5', restSec: 180, supersetGroup: null, note: '' },
+      { id: 'bb-rdl', targetSets: 3, targetReps: '8', restSec: 150, supersetGroup: null, note: '205 lb starting anchor' },
+      { id: 'db-bss', targetSets: 3, targetReps: '8', restSec: 90, supersetGroup: null, note: '8 / leg' },
+      { id: 'standing-calf', targetSets: 4, targetReps: '12', restSec: 90, supersetGroup: 'ss-1', note: '250 lb anchor' },
+      { id: 'seated-leg-curl', targetSets: 3, targetReps: '10-12', restSec: 90, supersetGroup: 'ss-1', note: '' },
+    ],
+    cooldown: [
+      { id: 'cd-la-1', name: 'Couch Quad Stretch', durationSec: 60, perSide: true, note: 'Squeeze glute gently' },
+      { id: 'cd-la-2', name: 'Seated Hamstring Fold', durationSec: 60, perSide: false, note: 'Keep spine tall' },
+      { id: 'cd-la-3', name: 'Wall Calf Stretch', durationSec: 45, perSide: true, note: 'Heel flat to floor' },
+    ],
+  },
+  {
+    id: 'upper-b',
+    name: 'Upper B',
+    subtitle: 'Vertical Strength',
+    category: 'Upper',
+    warmup: [
+      {
+        id: 'wu-ub-1',
+        name: '7-Min Abs Circuit',
+        type: 'Circuit Timer',
+        detail: '7 moves · 45s work / 15s rest',
+        workSec: 45,
+        restSec: 15,
+        moves: [...DEFAULT_ABS_MOVES],
+      },
+      { id: 'wu-ub-2', name: 'Band Dislocates & Pull-Aparts', type: 'Mobility / Reps', detail: '2 × 15 reps' },
+      { id: 'wu-ub-3', name: 'Wall Slides', type: 'Mobility / Reps', detail: '2 × 10 reps' },
+    ],
+    exercises: [
+      { id: 'strict-ohp', targetSets: 4, targetReps: '4-6', restSec: 180, supersetGroup: null, note: '85–95 lb starting anchor' },
+      { id: 'weighted-pullups', targetSets: 4, targetReps: '5-6', restSec: 150, supersetGroup: null, note: '' },
+      { id: 'weighted-dips', targetSets: 3, targetReps: '6-8', restSec: 120, supersetGroup: null, note: '' },
+      { id: 'cs-db-row', targetSets: 3, targetReps: '8-10', restSec: 90, supersetGroup: 'ss-1', note: '' },
+      { id: 'cable-lat-raise', targetSets: 3, targetReps: '12-15', restSec: 90, supersetGroup: 'ss-1', note: '12–15 / side' },
+    ],
+    cooldown: [
+      { id: 'cd-ub-1', name: 'Overhead Tricep & Lat Stretch', durationSec: 45, perSide: true, note: '' },
+      { id: 'cd-ub-2', name: 'Cross-Body Shoulder Stretch', durationSec: 45, perSide: true, note: '' },
+      { id: 'cd-ub-3', name: "Child's Pose Lat Reach", durationSec: 60, perSide: false, note: 'Walk hands slightly left/right' },
+    ],
+  },
+  {
+    id: 'lower-b',
+    name: 'Lower B',
+    subtitle: 'Posterior Focus',
+    category: 'Lower',
+    warmup: [
+      { id: 'wu-lb-1', name: '1-Mile Easy Run', type: 'Run / Cardio', detail: 'Conversational warm-up pace' },
+      { id: 'wu-lb-2', name: 'Glute Bridges', type: 'Mobility / Reps', detail: '15 reps' },
+      { id: 'wu-lb-3', name: "World's Greatest Stretch", type: 'Mobility / Reps', detail: '5 / side' },
+    ],
+    exercises: [
+      { id: 'conv-deadlift', targetSets: 3, targetReps: '5', restSec: 210, supersetGroup: null, note: '' },
+      { id: 'bb-front-squat', targetSets: 3, targetReps: '6-8', restSec: 150, supersetGroup: null, note: '' },
+      { id: 'bb-hip-thrust', targetSets: 3, targetReps: '8-10', restSec: 120, supersetGroup: null, note: '320 lb anchor' },
+      { id: 'nordic-curl', targetSets: 3, targetReps: '6-8', restSec: 120, supersetGroup: 'ss-1', note: '' },
+      { id: 'standing-calf', targetSets: 3, targetReps: '12-15', restSec: 120, supersetGroup: 'ss-1', note: '' },
+    ],
+    cooldown: [
+      { id: 'cd-lb-1', name: 'Pigeon / Figure-4 Glute Stretch', durationSec: 60, perSide: true, note: '' },
+      { id: 'cd-lb-2', name: 'Supine Hamstring Stretch', durationSec: 60, perSide: true, note: '' },
+      { id: 'cd-lb-3', name: 'Lying Spinal Twist', durationSec: 45, perSide: true, note: 'Keep shoulders flat' },
+    ],
+  },
+  {
+    id: 'upper-c',
+    name: 'Upper C',
+    subtitle: 'Lockout & Mass',
+    category: 'Upper',
+    warmup: [
+      {
+        id: 'wu-uc-1',
+        name: '7-Min Abs Circuit',
+        type: 'Circuit Timer',
+        detail: '7 moves · 45s work / 15s rest',
+        workSec: 45,
+        restSec: 15,
+        moves: [...DEFAULT_ABS_MOVES],
+      },
+      { id: 'wu-uc-2', name: 'Band Pull-Aparts', type: 'Mobility / Reps', detail: '2 × 15 reps' },
+      { id: 'wu-uc-3', name: 'Light DB External Rotations', type: 'Mobility / Reps', detail: '2 × 12 / side' },
+    ],
+    exercises: [
+      { id: 'incline-bb-bench', targetSets: 4, targetReps: '6-8', restSec: 150, supersetGroup: null, note: '' },
+      { id: 'sa-db-row', targetSets: 4, targetReps: '8-10', restSec: 90, supersetGroup: null, note: '8–10 / side' },
+      { id: 'cg-bb-bench', targetSets: 3, targetReps: '6-8', restSec: 120, supersetGroup: null, note: '' },
+      { id: 'bb-curl', targetSets: 3, targetReps: '8-10', restSec: 90, supersetGroup: 'ss-1', note: '' },
+      { id: 'cable-oh-tri', targetSets: 3, targetReps: '10-12', restSec: 90, supersetGroup: 'ss-1', note: '' },
+    ],
+    cooldown: [
+      { id: 'cd-uc-1', name: 'Wall Bicep & Chest Opener', durationSec: 45, perSide: true, note: '' },
+      { id: 'cd-uc-2', name: 'Overhead Tricep Stretch', durationSec: 45, perSide: true, note: '' },
+      { id: 'cd-uc-3', name: 'Upper Trap & Neck Release', durationSec: 30, perSide: true, note: '' },
+    ],
+  },
+];
+
+const AVATAR_COLORS = [
+  'bg-blue-500 text-white',
+  'bg-emerald-500 text-zinc-950',
+  'bg-violet-500 text-white',
+  'bg-rose-500 text-white',
+  'bg-cyan-400 text-zinc-950',
+  'bg-amber-400 text-zinc-950',
+];
+
+const sanitizeRoutine = (r) => ({
+  id: r?.id || `day-${Date.now()}`,
+  name: String(r?.name || 'Workout Day').slice(0, 40),
+  subtitle: String(r?.subtitle || '').slice(0, 60),
+  category: ['Upper', 'Lower', 'Custom'].includes(r?.category) ? r.category : 'Custom',
+  warmup: Array.isArray(r?.warmup) ? r.warmup : [],
+  exercises: Array.isArray(r?.exercises) ? r.exercises : [],
+  cooldown: Array.isArray(r?.cooldown) ? r.cooldown : [],
+});
+
+// ============================================================================
+// ROOT ERROR BOUNDARY (BULLETPROOF CRASH RECOVERY)
+// ============================================================================
+class ForgeErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMsg: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, errorMsg: error?.message || 'Unexpected rendering error' };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('FORGE ErrorBoundary caught:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-[100dvh] bg-[#09090B] text-zinc-100 flex items-center justify-center p-6">
+          <div className="max-w-sm w-full bg-[#131316] border border-white/10 rounded-3xl p-6 space-y-4 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-blue-500/15 text-blue-400 flex items-center justify-center mx-auto">
+              <ShieldAlert className="w-6 h-6" />
+            </div>
+            <h2 className="text-lg font-bold">FORGE hit a snag</h2>
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              Your workout data is safely synced. Reload the interface to continue seamlessly.
+            </p>
+            <p className="text-[11px] font-mono text-zinc-500 bg-black/40 p-2 rounded-xl truncate">
+              {this.state.errorMsg}
+            </p>
+            <button
+              onClick={() => window.location.reload()}
+              className="w-full py-3 rounded-2xl bg-blue-500 text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition"
+            >
+              <RefreshCw className="w-4 h-4" /> Reload FORGE
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+// ============================================================================
+// MAIN FORGE APPLICATION
+// ============================================================================
+function ForgeAppInner() {
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+
+  const [profile, setProfile] = useState({
+    displayName: 'Athlete',
+    avatarColor: AVATAR_COLORS[0],
+    accentColor: 'cobalt',
+    unit: 'lbs',
+    barWeight: 45,
+    weeklyTarget: 5,
+    soundEnabled: true,
+    squadCode: '',
+    routines: DEFAULT_ROUTINES,
+    pinnedNotes: {},
+    customExercises: [],
+    onboarded: true,
+  });
+
+  const [workouts, setWorkouts] = useState([]);
+  const [bodyweightLogs, setBodyweightLogs] = useState([]);
+  const [squadMembers, setSquadMembers] = useState([]);
+  const [squadFeed, setSquadFeed] = useState([]);
+  const [demoRivalEnabled, setDemoRivalEnabled] = useState(true);
+
+  // Navigation & UI
+  const [activeTab, setActiveTab] = useState('today');
+  const [toast, setToast] = useState(null); // { msg, undoFn }
+  const [showSettings, setShowSettings] = useState(false);
+  const [showAddToHome, setShowAddToHome] = useState(false);
+  const [showStreakInfo, setShowStreakInfo] = useState(false);
+  const [editingRoutineId, setEditingRoutineId] = useState(null);
+  const [showRoutineTransfer, setShowRoutineTransfer] = useState(false);
+
+  // Active Workout State (Wall-clock timestamps for iOS lock-screen resilience)
+  const [activeWorkout, setActiveWorkout] = useState(null);
+  const [workoutMinimized, setWorkoutMinimized] = useState(false);
+  const [nowTick, setNowTick] = useState(Date.now());
+  const [restEndTime, setRestEndTime] = useState(null);
+  const [restTotalSec, setRestTotalSec] = useState(120);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Modals
+  const [plateCalcWeight, setPlateCalcWeight] = useState(null);
+  const [finishModalOpen, setFinishModalOpen] = useState(false);
+
+  const showToast = useCallback((msg, undoFn = null) => {
+    const id = Date.now();
+    setToast({ msg, undoFn, id });
+    setTimeout(() => {
+      setToast((prev) => (prev && prev.id === id ? null : prev));
+    }, undoFn ? 4500 : 2800);
+  }, []);
+
+  const allExercises = useMemo(
+    () => [...EXERCISE_LIBRARY, ...(Array.isArray(profile.customExercises) ? profile.customExercises : [])],
+    [profile.customExercises]
+  );
+
+  const getExerciseMeta = useCallback(
+    (id) => allExercises.find((e) => e.id === id) || { id, name: id, muscle: 'Other', equipment: 'Barbell' },
+    [allExercises]
+  );
+
+  // ============================================================================
+  // 1. FIREBASE AUTH INIT (RULE 3)
+  // ============================================================================
+  useEffect(() => {
+    if (!auth) {
+      setAuthReady(true);
+      return;
+    }
+    const initAuth = async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.error('Auth error:', err);
+      }
+    };
+    initAuth();
+    const unsub = onAuthStateChanged(auth, (u) => {
+      setUser(u);
+      setAuthReady(true);
+    });
+    return () => unsub();
+  }, []);
+
+  // ============================================================================
+  // 2. FIRESTORE PRIVATE SYNC (PROFILE, WORKOUTS, BODYWEIGHT, ACTIVE SESSION)
+  // ============================================================================
+  useEffect(() => {
+    if (!user || !db) return;
+
+    const profileRef = doc(db, 'artifacts', appId, 'users', user.uid, 'profile', 'main');
+    const unsubProfile = onSnapshot(
+      profileRef,
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          setProfile((prev) => ({
+            ...prev,
+            ...data,
+            routines:
+              Array.isArray(data.routines) && data.routines.length > 0
+                ? data.routines.map(sanitizeRoutine)
+                : DEFAULT_ROUTINES,
+          }));
+        } else {
+          setDoc(profileRef, {
+            displayName: 'Athlete',
+            avatarColor: AVATAR_COLORS[0],
+            accentColor: 'cobalt',
+            unit: 'lbs',
+            barWeight: 45,
+            weeklyTarget: 5,
+            soundEnabled: true,
+            squadCode: '',
+            routines: DEFAULT_ROUTINES,
+            pinnedNotes: {},
+            customExercises: [],
+            onboarded: true,
+          }).catch((e) => console.error('Profile seed error:', e));
+        }
+      },
+      (err) => console.error('Profile snapshot error:', err)
+    );
+
+    const workoutsRef = collection(db, 'artifacts', appId, 'users', user.uid, 'workouts');
+    const unsubWorkouts = onSnapshot(
+      workoutsRef,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+        setWorkouts(list);
+      },
+      (err) => console.error('Workouts snapshot error:', err)
+    );
+
+    const bwRef = collection(db, 'artifacts', appId, 'users', user.uid, 'bodyweight');
+    const unsubBw = onSnapshot(
+      bwRef,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => new Date(a.date || 0) - new Date(b.date || 0));
+        setBodyweightLogs(list);
+      },
+      (err) => console.error('Bodyweight snapshot error:', err)
+    );
+
+    // Crash-proof active session recovery
+    const sessionRef = doc(db, 'artifacts', appId, 'users', user.uid, 'active_session', 'current');
+    const unsubSession = onSnapshot(
+      sessionRef,
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          if (data?.active && data?.payload) {
+            setActiveWorkout((prev) => prev || data.payload);
+          }
+        }
+      },
+      (err) => console.error('Session recovery error:', err)
+    );
+
+    return () => {
+      unsubProfile();
+      unsubWorkouts();
+      unsubBw();
+      unsubSession();
+    };
+  }, [user]);
+
+  // Persist active workout changes for crash-proof recovery
+  useEffect(() => {
+    if (!user || !db) return;
+    const sessionRef = doc(db, 'artifacts', appId, 'users', user.uid, 'active_session', 'current');
+    if (activeWorkout) {
+      setDoc(sessionRef, { active: true, payload: activeWorkout, updatedAt: Date.now() }).catch(() => {});
+    } else {
+      setDoc(sessionRef, { active: false, payload: null, updatedAt: Date.now() }).catch(() => {});
+    }
+  }, [activeWorkout, user]);
+
+  // ============================================================================
+  // 3. FIRESTORE SQUAD SYNC
+  // ============================================================================
+  useEffect(() => {
+    if (!user || !db || !profile.squadCode) {
+      setSquadMembers([]);
+      setSquadFeed([]);
+      return;
+    }
+
+    const membersRef = collection(db, 'artifacts', appId, 'public', 'data', 'squad_members');
+    const unsubMembers = onSnapshot(
+      membersRef,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((m) => m.squadCode === profile.squadCode);
+        setSquadMembers(list);
+      },
+      (err) => console.error('Squad members error:', err)
+    );
+
+    const feedRef = collection(db, 'artifacts', appId, 'public', 'data', 'squad_feed');
+    const unsubFeed = onSnapshot(
+      feedRef,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((f) => f.squadCode === profile.squadCode)
+          .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+          .slice(0, 25);
+        setSquadFeed(list);
+      },
+      (err) => console.error('Squad feed error:', err)
+    );
+
+    return () => {
+      unsubMembers();
+      unsubFeed();
+    };
+  }, [user, profile.squadCode]);
+
+  const updateProfile = useCallback(
+    async (patch) => {
+      setProfile((prev) => ({ ...prev, ...patch }));
+      if (!user || !db) return;
+      try {
+        const profileRef = doc(db, 'artifacts', appId, 'users', user.uid, 'profile', 'main');
+        await setDoc(profileRef, patch, { merge: true });
+      } catch (err) {
+        console.error('Update profile error:', err);
+      }
+    },
+    [user]
+  );
+
+  // ============================================================================
+  // WALL-CLOCK HEARTBEAT (NEVER DRIFTS ON LOCKED IPHONE)
+  // ============================================================================
+  useEffect(() => {
+    if (!activeWorkout && !restEndTime) return;
+    const iv = setInterval(() => {
+      const now = Date.now();
+      setNowTick(now);
+      if (restEndTime && now >= restEndTime) {
+        setRestEndTime(null);
+        if (profile.soundEnabled) playChime();
+      }
+    }, 500);
+    return () => clearInterval(iv);
+  }, [activeWorkout, restEndTime, profile.soundEnabled]);
+
+  const workoutElapsedSec = activeWorkout ? Math.max(0, Math.floor((nowTick - activeWorkout.startedAt) / 1000)) : 0;
+  const restRemainingSec = restEndTime ? Math.max(0, Math.ceil((restEndTime - nowTick) / 1000)) : 0;
+
+  // ============================================================================
+  // DERIVED ANALYTICS & STATS
+  // ============================================================================
+  const stats = useMemo(() => {
+    const startWeek = getStartOfWeek();
+    const startMonth = getStartOfMonth();
+
+    const weekWorkouts = workouts.filter((w) => new Date(w.date) >= startWeek);
+    const monthWorkouts = workouts.filter((w) => new Date(w.date) >= startMonth);
+
+    const uniqueWeekDaysSet = new Set(weekWorkouts.map((w) => getDateKey(w.date)));
+    const uniqueMonthDays = new Set(monthWorkouts.map((w) => getDateKey(w.date))).size;
+    const streakInfo = computeRestAwareStreak(workouts, profile.weeklyTarget);
+
+    // 7-day Mon-Sun strip
+    const weekStrip = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(startWeek);
+      d.setDate(startWeek.getDate() + i);
+      const key = getDateKey(d);
+      return {
+        label: ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
+        key,
+        done: uniqueWeekDaysSet.has(key),
+        isToday: key === getDateKey(new Date()),
+      };
+    });
+
+    const lastExerciseMap = {};
+    const prMap = {};
+    let prsWeek = 0;
+
+    [...workouts].reverse().forEach((w) => {
+      if (new Date(w.date) >= startWeek && w.prsCount) prsWeek += w.prsCount;
+      (w.exercises || []).forEach((ex) => {
+        const workingSets = (ex.sets || []).filter((s) => s.completed && s.type !== 'W');
+        if (workingSets.length > 0) {
+          lastExerciseMap[ex.id] = { date: w.date, sets: workingSets };
+        }
+        workingSets.forEach((s) => {
+          const wVal = clampNumber(s.weight, 0, 2500);
+          const rVal = clampNumber(s.reps, 0, 100);
+          const e1rm = safe1RM(wVal, rVal);
+          const cur = prMap[ex.id] || { best1RM: 0, bestWeight: 0, bestVolume: 0, date: w.date };
+          if (e1rm > cur.best1RM) {
+            cur.best1RM = e1rm;
+            cur.date = w.date;
+          }
+          if (wVal > cur.bestWeight) cur.bestWeight = wVal;
+          if (wVal * rVal > cur.bestVolume) cur.bestVolume = Math.round(wVal * rVal);
+          prMap[ex.id] = cur;
+        });
+      });
+    });
+
+    // Weekly muscle volume (working sets only)
+    const muscleVolume = {};
+    Object.keys(MUSCLE_TARGETS).forEach((m) => (muscleVolume[m] = 0));
+    weekWorkouts.forEach((w) => {
+      (w.exercises || []).forEach((ex) => {
+        const meta = getExerciseMeta(ex.id);
+        const count = (ex.sets || []).filter((s) => s.completed && s.type !== 'W').length;
+        if (muscleVolume[meta.muscle] !== undefined) muscleVolume[meta.muscle] += count;
+      });
+    });
+
+    // Up Next routine
+    let nextRoutine = profile.routines[0] || DEFAULT_ROUTINES[0];
+    if (workouts.length > 0 && profile.routines.length > 0) {
+      const idx = profile.routines.findIndex((r) => r.id === workouts[0].routineId);
+      if (idx !== -1) nextRoutine = profile.routines[(idx + 1) % profile.routines.length];
+    }
+
+    return {
+      weekWorkouts,
+      monthWorkouts,
+      uniqueWeekDays: uniqueWeekDaysSet.size,
+      uniqueMonthDays,
+      streak: streakInfo.streak,
+      allowedRest: streakInfo.allowedRest,
+      restDaysRemaining: streakInfo.restDaysRemaining,
+      streakAliveThisWeek: streakInfo.streakAliveThisWeek,
+      weekStrip,
+      lastExerciseMap,
+      prMap,
+      muscleVolume,
+      nextRoutine,
+      prsWeek,
+    };
+  }, [workouts, profile.routines, profile.weeklyTarget, getExerciseMeta]);
+
+  // Sync user stats to Squad
+  useEffect(() => {
+    if (!user || !db || !profile.squadCode) return;
+    const memberRef = doc(
+      db,
+      'artifacts',
+      appId,
+      'public',
+      'data',
+      'squad_members',
+      `${profile.squadCode}_${user.uid}`
+    );
+    setDoc(
+      memberRef,
+      {
+        squadCode: profile.squadCode,
+        uid: user.uid,
+        name: profile.displayName || 'Athlete',
+        avatarColor: profile.avatarColor || AVATAR_COLORS[0],
+        weeklyTarget: profile.weeklyTarget || 5,
+        workoutsCountWeek: stats.uniqueWeekDays,
+        workoutsCountMonth: stats.uniqueMonthDays,
+        workoutsCountAll: workouts.length,
+        streak: stats.streak,
+        prsWeek: stats.prsWeek,
+        lastActive: new Date().toISOString(),
+      },
+      { merge: true }
+    ).catch(() => {});
+  }, [
+    user,
+    profile.squadCode,
+    profile.displayName,
+    profile.avatarColor,
+    profile.weeklyTarget,
+    stats.uniqueWeekDays,
+    stats.uniqueMonthDays,
+    stats.streak,
+    stats.prsWeek,
+    workouts.length,
+  ]);
+
+  // ============================================================================
+  // START & FINISH WORKOUT
+  // ============================================================================
+  const startWorkout = (routine = null) => {
+    const isCustom = !routine;
+    const base = isCustom
+      ? { id: 'custom', name: 'Freestyle Session', subtitle: 'Custom Workout', category: 'Custom', warmup: [], exercises: [], cooldown: [] }
+      : sanitizeRoutine(routine);
+
+    const exercises = base.exercises.map((ex) => {
+      const prev = stats.lastExerciseMap[ex.id];
+      const targetSets = ex.targetSets || 3;
+      const defaultW = prev?.sets?.[0]?.weight ?? '';
+      const parsedReps = parseInt(String(ex.targetReps).split('-')[0], 10) || 8;
+
+      const sets = Array.from({ length: targetSets }, (_, idx) => ({
+        id: `${ex.id}-${Date.now()}-${idx}`,
+        type: 'N',
+        weight: prev?.sets?.[idx]?.weight ?? defaultW,
+        reps: prev?.sets?.[idx]?.reps ?? parsedReps,
+        rir: '',
+        completed: false,
+      }));
+      return { ...ex, sets };
+    });
+
+    setActiveWorkout({
+      routineId: base.id,
+      name: base.name,
+      subtitle: base.subtitle,
+      category: base.category,
+      startedAt: Date.now(),
+      phase: base.warmup.length > 0 ? 'warmup' : 'lifts',
+      warmup: base.warmup.map((w) => ({ ...w, completed: false })),
+      exercises,
+      cooldown: base.cooldown.map((c) => ({ ...c, completed: false })),
+      runTime: '',
+      sessionNote: '',
+    });
+    setWorkoutMinimized(false);
+    setNowTick(Date.now());
+  };
+
+  const finishWorkout = async (sessionNote = '', saveToTemplate = false, shareToSquad = true) => {
+    if (!activeWorkout || isSubmitting) return;
+    setIsSubmitting(true);
+
+    try {
+      const durationSec = Math.max(60, Math.floor((Date.now() - activeWorkout.startedAt) / 1000));
+      let totalVolume = 0;
+      let completedSets = 0;
+      const newPRs = [];
+
+      activeWorkout.exercises.forEach((ex) => {
+        const prevPR = stats.prMap[ex.id] || { best1RM: 0, bestWeight: 0 };
+        let exBest1RM = 0;
+        let exBestWeight = 0;
+
+        ex.sets.forEach((s) => {
+          if (s.completed && s.type !== 'W') {
+            const w = clampNumber(s.weight, 0, 2500);
+            const r = clampNumber(s.reps, 0, 100);
+            totalVolume += w * r;
+            completedSets++;
+            const e1rm = safe1RM(w, r);
+            if (e1rm > exBest1RM) exBest1RM = e1rm;
+            if (w > exBestWeight) exBestWeight = w;
+          }
+        });
+
+        if (exBest1RM > 0 && (exBest1RM > prevPR.best1RM || exBestWeight > prevPR.bestWeight)) {
+          newPRs.push({
+            exerciseId: ex.id,
+            name: getExerciseMeta(ex.id).name,
+            best1RM: exBest1RM,
+            bestWeight: exBestWeight,
+          });
+        }
+      });
+
+      const workoutDoc = {
+        routineId: activeWorkout.routineId,
+        name: activeWorkout.name,
+        category: activeWorkout.category,
+        date: new Date().toISOString(),
+        durationSec,
+        totalVolume: Math.round(totalVolume),
+        completedSets,
+        prsCount: newPRs.length,
+        prs: newPRs,
+        warmupDone: activeWorkout.warmup.some((w) => w.completed),
+        cooldownDone: activeWorkout.cooldown.some((c) => c.completed),
+        runTime: activeWorkout.runTime || '',
+        sessionNote: String(sessionNote || '').slice(0, 300),
+        exercises: activeWorkout.exercises.map((ex) => ({
+          id: ex.id,
+          supersetGroup: ex.supersetGroup || null,
+          sets: ex.sets.filter((s) => s.completed),
+        })),
+      };
+
+      if (user && db) {
+        await addDoc(collection(db, 'artifacts', appId, 'users', user.uid, 'workouts'), workoutDoc);
+        if (shareToSquad && profile.squadCode) {
+          await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'squad_feed'), {
+            squadCode: profile.squadCode,
+            uid: user.uid,
+            userName: profile.displayName || 'Athlete',
+            avatarColor: profile.avatarColor || AVATAR_COLORS[0],
+            type: 'workout',
+            title: `Finished ${activeWorkout.name}`,
+            summary: `${Math.round(durationSec / 60)}m · ${completedSets} sets · ${Math.round(totalVolume).toLocaleString()} ${profile.unit}`,
+            prsCount: newPRs.length,
+            createdAt: new Date().toISOString(),
+            reactions: { fire: [], fist: [], trophy: [] },
+          });
+        }
+      } else {
+        setWorkouts((prev) => [{ id: `local-${Date.now()}`, ...workoutDoc }, ...prev]);
+      }
+
+      if (saveToTemplate && activeWorkout.routineId !== 'custom') {
+        const updatedRoutines = profile.routines.map((r) =>
+          r.id === activeWorkout.routineId
+            ? {
+                ...r,
+                warmup: activeWorkout.warmup.map(({ completed, ...rest }) => rest),
+                exercises: activeWorkout.exercises.map(({ sets, ...rest }) => ({
+                  ...rest,
+                  targetSets: Math.max(1, sets.filter((s) => s.type !== 'W').length),
+                })),
+                cooldown: activeWorkout.cooldown.map(({ completed, ...rest }) => rest),
+              }
+            : r
+        );
+        await updateProfile({ routines: updatedRoutines });
+      }
+
+      setActiveWorkout(null);
+      setRestEndTime(null);
+      setFinishModalOpen(false);
+      showToast(
+        newPRs.length > 0
+          ? `Workout saved · ${newPRs.length} new PR${newPRs.length > 1 ? 's' : ''}!`
+          : 'Workout saved!'
+      );
+    } catch (err) {
+      console.error('Finish workout error:', err);
+      showToast('Could not save workout — try again');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const activeTheme = useMemo(() => getAccentTheme(profile.accentColor), [profile.accentColor]);
+  const isCloudSynced = Boolean(user && db);
+
+  if (!authReady) {
+    return (
+      <div className="min-h-[100dvh] bg-[#09090B] text-zinc-100 flex flex-col items-center justify-center gap-3">
+        <div
+          className="w-11 h-11 rounded-2xl flex items-center justify-center"
+          style={{ backgroundColor: activeTheme.accent, color: activeTheme.fg }}
+        >
+          <Dumbbell className="w-6 h-6" />
+        </div>
+        <p className="text-xs font-bold tracking-[0.25em] uppercase text-zinc-500">FORGE</p>
+      </div>
+    );
+  }
+
+  const editingRoutine = profile.routines.find((r) => r.id === editingRoutineId) || null;
+
+  return (
+    <div
+      className="min-h-[100dvh] bg-[#09090B] text-zinc-100 font-sans antialiased"
+      style={{
+        '--accent': activeTheme.accent,
+        '--accent-soft': activeTheme.soft,
+        '--accent-muted': activeTheme.muted,
+        '--accent-border': activeTheme.border,
+        '--accent-fg': activeTheme.fg,
+      }}
+    >
+      {/* Global Smooth Transition Keyframes & Accent Utilities */}
+      <style>{`
+        @keyframes forgeFadeUp {
+          from { opacity: 0; transform: translateY(8px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes forgeSlideUp {
+          from { opacity: 0; transform: translateY(24px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes forgePop {
+          0% { transform: scale(0.88); }
+          50% { transform: scale(1.08); }
+          100% { transform: scale(1); }
+        }
+        .forge-fade { animation: forgeFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .forge-sheet { animation: forgeSlideUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .forge-pop { animation: forgePop 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .accent-bg { background-color: var(--accent); color: var(--accent-fg); }
+        .accent-text { color: var(--accent-soft); }
+        .accent-muted-bg { background-color: var(--accent-muted); color: var(--accent-soft); }
+        .accent-border { border-color: var(--accent-border); }
+        .accent-stroke { stroke: var(--accent); }
+        .accent-left { border-left: 2px solid var(--accent); }
+        .accent-focus:focus { box-shadow: 0 0 0 1.5px var(--accent); }
+        @media (prefers-reduced-motion: reduce) {
+          .forge-fade, .forge-sheet, .forge-pop { animation: none !important; }
+        }
+      `}</style>
+
+      <div className="max-w-md mx-auto min-h-[100dvh] relative flex flex-col pb-24">
+        {/* Toast / Undo Snackbar */}
+        {toast && (
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#1C1C21] border border-white/10 text-zinc-100 text-xs font-semibold shadow-2xl flex items-center gap-3 forge-fade">
+            <span>{toast.msg}</span>
+            {toast.undoFn && (
+              <button
+                onClick={() => {
+                  toast.undoFn();
+                  setToast(null);
+                }}
+                className="accent-text font-bold flex items-center gap-1"
+              >
+                <Undo2 className="w-3.5 h-3.5" /> Undo
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* MAIN TAB CONTENT */}
+        <main key={activeTab} className="flex-1 px-4 pt-5 pb-6 forge-fade">
+          {activeTab === 'today' && (
+            <TodayTab
+              profile={profile}
+              stats={stats}
+              workouts={workouts}
+              squadMembers={squadMembers}
+              demoRivalEnabled={demoRivalEnabled}
+              activeWorkout={activeWorkout}
+              isCloudSynced={isCloudSynced}
+              onStartOrResume={() => (activeWorkout ? setWorkoutMinimized(false) : startWorkout(stats.nextRoutine))}
+              onPreviewRoutine={(id) => {
+                setEditingRoutineId(id);
+                setActiveTab('workouts');
+              }}
+              onOpenStreakInfo={() => setShowStreakInfo(true)}
+              onOpenSettings={() => setShowSettings(true)}
+              onGoSquad={() => setActiveTab('squad')}
+            />
+          )}
+
+          {activeTab === 'workouts' && (
+            editingRoutine ? (
+              <DayDetailEditor
+                routine={editingRoutine}
+                allExercises={allExercises}
+                getExerciseMeta={getExerciseMeta}
+                onBack={() => setEditingRoutineId(null)}
+                onStart={() => startWorkout(editingRoutine)}
+                onSave={(updated) => {
+                  const next = profile.routines.map((r) => (r.id === updated.id ? sanitizeRoutine(updated) : r));
+                  updateProfile({ routines: next });
+                }}
+                onDuplicate={(r) => {
+                  const copy = { ...sanitizeRoutine(r), id: `day-${Date.now()}`, name: `${r.name} Copy` };
+                  updateProfile({ routines: [...profile.routines, copy] });
+                  setEditingRoutineId(copy.id);
+                  showToast('Routine duplicated');
+                }}
+                onDelete={(id) => {
+                  updateProfile({ routines: profile.routines.filter((r) => r.id !== id) });
+                  setEditingRoutineId(null);
+                  showToast('Routine deleted');
+                }}
+                onAddCustomExercise={(ex) => {
+                  updateProfile({ customExercises: [...(profile.customExercises || []), ex] });
+                  showToast(`Added ${ex.name}`);
+                }}
+                showToast={showToast}
+              />
+            ) : (
+              <WorkoutsTab
+                routines={profile.routines}
+                onSelectRoutine={(id) => setEditingRoutineId(id)}
+                onStartRoutine={startWorkout}
+                onCreateRoutine={() => {
+                  const fresh = {
+                    id: `day-${Date.now()}`,
+                    name: 'New Day',
+                    subtitle: 'Custom Split',
+                    category: 'Custom',
+                    warmup: [],
+                    exercises: [],
+                    cooldown: [],
+                  };
+                  updateProfile({ routines: [...profile.routines, fresh] });
+                  setEditingRoutineId(fresh.id);
+                }}
+                onRestoreDefaults={() => {
+                  updateProfile({ routines: DEFAULT_ROUTINES });
+                  showToast('Restored 5-Day Upper/Lower Split');
+                }}
+                onOpenTransfer={() => setShowRoutineTransfer(true)}
+              />
+            )
+          )}
+
+          {activeTab === 'progress' && (
+            <ProgressTab
+              profile={profile}
+              activeTheme={activeTheme}
+              stats={stats}
+              workouts={workouts}
+              bodyweightLogs={bodyweightLogs}
+              allExercises={allExercises}
+              getExerciseMeta={getExerciseMeta}
+              onLogBodyweight={async (w) => {
+                const val = clampNumber(w, 20, 800);
+                if (!val) return;
+                if (user && db) {
+                  await addDoc(collection(db, 'artifacts', appId, 'users', user.uid, 'bodyweight'), {
+                    weight: val,
+                    date: new Date().toISOString(),
+                  });
+                } else {
+                  setBodyweightLogs((prev) => [...prev, { id: `bw-${Date.now()}`, weight: val, date: new Date().toISOString() }]);
+                }
+                showToast(`Logged ${val} ${profile.unit}`);
+              }}
+              onDeleteWorkout={async (id) => {
+                if (user && db) {
+                  await deleteDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'workouts', id));
+                } else {
+                  setWorkouts((prev) => prev.filter((w) => w.id !== id));
+                }
+                showToast('Session deleted');
+              }}
+            />
+          )}
+
+          {activeTab === 'squad' && (
+            <SquadTab
+              user={user}
+              profile={profile}
+              stats={stats}
+              isCloudSynced={isCloudSynced}
+              squadMembers={squadMembers}
+              squadFeed={squadFeed}
+              demoRivalEnabled={demoRivalEnabled}
+              setDemoRivalEnabled={setDemoRivalEnabled}
+              updateProfile={updateProfile}
+              showToast={showToast}
+            />
+          )}
+        </main>
+
+        {/* FLOATING MINIMIZED WORKOUT DOCK */}
+        {activeWorkout && workoutMinimized && (
+          <div className="fixed bottom-20 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[26rem] z-40 forge-sheet">
+            <button
+              onClick={() => setWorkoutMinimized(false)}
+              className="w-full rounded-2xl bg-[#131316] border accent-border px-4 py-3 shadow-2xl flex items-center justify-between active:scale-[0.98] transition"
+            >
+              <div className="flex items-center gap-3">
+                <span className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: activeTheme.accent }} />
+                <div className="text-left">
+                  <p className="text-sm font-bold text-zinc-100 leading-tight">{activeWorkout.name}</p>
+                  <p className="text-xs font-mono text-zinc-400">
+                    {formatDuration(workoutElapsedSec)}
+                    {restRemainingSec > 0 ? ` · Rest ${formatDuration(restRemainingSec)}` : ' · Tap to resume'}
+                  </p>
+                </div>
+              </div>
+              <ChevronUp className="w-5 h-5 accent-text" />
+            </button>
+          </div>
+        )}
+
+        {/* CALM BOTTOM TAB BAR */}
+        <nav
+          className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 bg-[#09090B]/90 backdrop-blur-xl border-t border-white/[0.07]"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom, 8px)' }}
+        >
+          <div className="grid grid-cols-4 px-2 py-2">
+            {[
+              { id: 'today', label: 'Today', icon: Flame },
+              { id: 'workouts', label: 'Workouts', icon: Dumbbell },
+              { id: 'progress', label: 'Progress', icon: TrendingUp },
+              { id: 'squad', label: 'Squad', icon: Users },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    if (tab.id !== 'workouts') setEditingRoutineId(null);
+                  }}
+                  className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition active:scale-[0.95] ${
+                    active ? 'accent-text' : 'text-zinc-500 hover:text-zinc-300'
+                  }`}
+                >
+                  <Icon className={`w-5 h-5 ${active ? 'stroke-[2.4]' : 'stroke-[1.7]'}`} />
+                  <span className="text-[11px] font-semibold mt-1">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        {/* FULL-SCREEN ACTIVE WORKOUT SHEET */}
+        {activeWorkout && !workoutMinimized && (
+          <ActiveWorkoutSheet
+            activeWorkout={activeWorkout}
+            setActiveWorkout={setActiveWorkout}
+            elapsedSec={workoutElapsedSec}
+            restRemainingSec={restRemainingSec}
+            restTotalSec={restTotalSec}
+            onStartRest={(sec) => {
+              setRestTotalSec(sec);
+              setRestEndTime(Date.now() + sec * 1000);
+            }}
+            onAdjustRest={(delta) => {
+              setRestEndTime((prev) => (prev ? Math.max(Date.now() + 5000, prev + delta * 1000) : null));
+            }}
+            onSkipRest={() => setRestEndTime(null)}
+            profile={profile}
+            stats={stats}
+            allExercises={allExercises}
+            getExerciseMeta={getExerciseMeta}
+            onMinimize={() => setWorkoutMinimized(true)}
+            onDiscard={() => {
+              setActiveWorkout(null);
+              setRestEndTime(null);
+              showToast('Workout discarded');
+            }}
+            onRequestFinish={() => setFinishModalOpen(true)}
+            onOpenPlateCalc={(w) => setPlateCalcWeight(w || 135)}
+            onSavePinnedNote={(exId, text) =>
+              updateProfile({ pinnedNotes: { ...(profile.pinnedNotes || {}), [exId]: text } })
+            }
+            showToast={showToast}
+          />
+        )}
+
+        {/* FINISH WORKOUT MODAL */}
+        {finishModalOpen && activeWorkout && (
+          <FinishWorkoutModal
+            activeWorkout={activeWorkout}
+            elapsedSec={workoutElapsedSec}
+            profile={profile}
+            stats={stats}
+            isSubmitting={isSubmitting}
+            getExerciseMeta={getExerciseMeta}
+            onClose={() => setFinishModalOpen(false)}
+            onConfirm={finishWorkout}
+          />
+        )}
+
+        {/* VISUAL BARBELL PLATE CALCULATOR */}
+        {plateCalcWeight !== null && (
+          <PlateCalculatorModal
+            initialWeight={plateCalcWeight}
+            barWeight={profile.barWeight}
+            unit={profile.unit}
+            onClose={() => setPlateCalcWeight(null)}
+          />
+        )}
+
+        {/* ROUTINE SHARE / IMPORT MODAL */}
+        {showRoutineTransfer && (
+          <RoutineTransferModal
+            routines={profile.routines}
+            onImport={(imported) => {
+              updateProfile({ routines: imported.map(sanitizeRoutine) });
+              setShowRoutineTransfer(false);
+              showToast('Imported workout split!');
+            }}
+            onClose={() => setShowRoutineTransfer(false)}
+            showToast={showToast}
+          />
+        )}
+
+        {/* SETTINGS MODAL */}
+        {showSettings && (
+          <SettingsModal
+            profile={profile}
+            workouts={workouts}
+            updateProfile={updateProfile}
+            onImportBackup={async (data) => {
+              if (data?.profile) {
+                const { routines, ...restProfile } = data.profile;
+                await updateProfile({
+                  ...restProfile,
+                  routines:
+                    Array.isArray(routines) && routines.length > 0
+                      ? routines.map(sanitizeRoutine)
+                      : profile.routines,
+                });
+              }
+              if (Array.isArray(data?.workouts) && data.workouts.length > 0) {
+                if (user && db) {
+                  for (const w of data.workouts) {
+                    const { id, ...payload } = w;
+                    await addDoc(collection(db, 'artifacts', appId, 'users', user.uid, 'workouts'), payload).catch(
+                      () => {}
+                    );
+                  }
+                } else {
+                  setWorkouts(data.workouts);
+                }
+              }
+              setShowSettings(false);
+              showToast('Backup imported!');
+            }}
+            onOpenAddToHome={() => {
+              setShowSettings(false);
+              setShowAddToHome(true);
+            }}
+            onClose={() => setShowSettings(false)}
+            showToast={showToast}
+          />
+        )}
+
+        {/* STREAK RULES INFO MODAL */}
+        {showStreakInfo && (
+          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+            <div className="w-full max-w-sm rounded-3xl bg-[#131316] border border-white/10 p-6 space-y-4 forge-sheet">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-base flex items-center gap-2">
+                  <Flame className="w-4 h-4 accent-text" /> How Your Streak Works
+                </h3>
+                <button onClick={() => setShowStreakInfo(false)} className="p-1 text-zinc-400">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="space-y-2.5 text-xs text-zinc-400 leading-relaxed">
+                <p>
+                  Your streak counts <strong className="text-zinc-200">actual logged workouts</strong> across consecutive qualifying weeks (Mon–Sun).
+                </p>
+                <p>
+                  With a goal of <strong className="text-zinc-200">{profile.weeklyTarget} days/week</strong>, you automatically get{' '}
+                  <strong className="text-zinc-200">{stats.allowedRest} unlogged rest {stats.allowedRest === 1 ? 'day' : 'days'}</strong> per week on{' '}
+                  <strong className="text-zinc-200">any days</strong>—no need to log rest days.
+                </p>
+                <p>
+                  Example: 5 workouts in Week 1 + 5 workouts in Week 2 (with 2 rest days each week) = a <strong className="text-zinc-200">10-workout streak</strong>. Missing more than {stats.allowedRest} days in a week resets the streak.
+                </p>
+              </div>
+              <button
+                onClick={() => setShowStreakInfo(false)}
+                className="w-full py-3 rounded-2xl accent-bg font-bold text-sm"
+              >
+                Got It
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ADD TO IPHONE HOME SCREEN GUIDE */}
+        {showAddToHome && (
+          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+            <div className="w-full max-w-sm rounded-3xl bg-[#131316] border border-white/10 p-6 space-y-4 forge-sheet">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-base flex items-center gap-2">
+                  <Smartphone className="w-4 h-4 accent-text" /> Add FORGE to iPhone
+                </h3>
+                <button onClick={() => setShowAddToHome(false)} className="p-1.5 text-zinc-400">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <ol className="space-y-3 text-xs text-zinc-400 leading-relaxed">
+                <li>1. Open this link in <strong className="text-zinc-200">Safari</strong> on your iPhone.</li>
+                <li>2. Tap the <strong className="text-zinc-200">Share</strong> icon at the bottom of Safari.</li>
+                <li>3. Tap <strong className="text-zinc-200">Add to Home Screen</strong> to launch FORGE full-screen.</li>
+              </ol>
+              <button
+                onClick={() => setShowAddToHome(false)}
+                className="w-full py-3 rounded-2xl accent-bg font-bold text-sm"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// TAB 1: TODAY (CALM DAILY DASHBOARD)
+// ============================================================================
+function TodayTab({
+  profile,
+  stats,
+  workouts,
+  squadMembers,
+  demoRivalEnabled,
+  activeWorkout,
+  isCloudSynced,
+  onStartOrResume,
+  onPreviewRoutine,
+  onOpenStreakInfo,
+  onOpenSettings,
+  onGoSquad,
+}) {
+  const [selectedHeatDay, setSelectedHeatDay] = useState(null);
+
+  const pct = Math.min(100, Math.round((stats.uniqueWeekDays / Math.max(1, profile.weeklyTarget)) * 100));
+  const r = 28;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (pct / 100) * circ;
+
+  const heatmap = useMemo(() => {
+    const map = {};
+    workouts.forEach((w) => {
+      const k = getDateKey(w.date);
+      if (!map[k]) map[k] = [];
+      map[k].push(w.name);
+    });
+    const days = [];
+    const today = new Date();
+    for (let i = 83; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const k = getDateKey(d);
+      days.push({ key: k, names: map[k] || [] });
+    }
+    return days;
+  }, [workouts]);
+
+  const rivalWeek =
+    squadMembers.length > 1
+      ? Math.max(...squadMembers.filter((m) => m.name !== profile.displayName).map((m) => m.workoutsCountWeek || 0))
+      : demoRivalEnabled
+      ? 3
+      : null;
+
+  const next = stats.nextRoutine;
+  const supersetCount = next ? new Set(next.exercises.map((e) => e.supersetGroup).filter(Boolean)).size : 0;
+
+  return (
+    <div className="space-y-5">
+      {/* Compact Header */}
+      <header className="flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <span className="text-lg font-black tracking-[0.14em] text-zinc-100">FORGE</span>
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#131316] border border-white/[0.07] text-zinc-400 flex items-center gap-1.5">
+            <span className={`w-1.5 h-1.5 rounded-full ${isCloudSynced ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-500'}`} />
+            {isCloudSynced ? 'Live Sync' : 'Local'}
+          </span>
+        </div>
+        <button
+          onClick={onOpenSettings}
+          className="p-2 rounded-full bg-[#131316] border border-white/[0.07] text-zinc-400 hover:text-zinc-200 transition active:scale-95"
+          aria-label="Settings"
+        >
+          <Settings className="w-4 h-4" />
+        </button>
+      </header>
+
+      {/* Streamlined Weekly Ring + Rest-Aware Streak Card */}
+      <section className="rounded-3xl bg-[#131316] border border-white/[0.07] p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <div className="relative w-16 h-16 flex items-center justify-center">
+              <svg className="w-16 h-16 -rotate-90" viewBox="0 0 68 68">
+                <circle cx="34" cy="34" r={r} strokeWidth="5" fill="none" className="stroke-zinc-800" />
+                <circle
+                  cx="34"
+                  cy="34"
+                  r={r}
+                  strokeWidth="5"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeDasharray={circ}
+                  strokeDashoffset={offset}
+                  className="accent-stroke transition-all duration-700"
+                />
+              </svg>
+              <span className="absolute text-sm font-bold">
+                {stats.uniqueWeekDays}/{profile.weeklyTarget}
+              </span>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-zinc-100">Weekly Goal</p>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                {stats.restDaysRemaining > 0
+                  ? `${stats.restDaysRemaining} of ${stats.allowedRest} rest ${stats.restDaysRemaining === 1 ? 'day' : 'days'} left this week`
+                  : stats.streakAliveThisWeek
+                  ? '0 rest days left — log today to keep streak'
+                  : 'Streak reset this week — start fresh today'}
+              </p>
+            </div>
+          </div>
+          <div className="text-right">
+            <button
+              onClick={onOpenStreakInfo}
+              className="text-xs text-zinc-500 font-medium inline-flex items-center gap-1 hover:text-zinc-300"
+            >
+              Streak <HelpCircle className="w-3 h-3" />
+            </button>
+            <p className="text-base font-bold text-zinc-100 flex items-center justify-end gap-1 mt-0.5">
+              <Flame className="w-4 h-4 accent-text" /> {stats.streak}
+            </p>
+          </div>
+        </div>
+
+        {/* Minimal Mon–Sun Dot Strip */}
+        <div className="grid grid-cols-7 gap-1 pt-2 border-t border-white/[0.05]">
+          {stats.weekStrip.map((d) => (
+            <div key={d.key} className="flex flex-col items-center gap-1.5">
+              <span className={`text-[10px] font-semibold ${d.isToday ? 'accent-text' : 'text-zinc-500'}`}>
+                {d.label}
+              </span>
+              <span
+                className={`w-2.5 h-2.5 rounded-full transition ${
+                  d.done
+                    ? 'bg-emerald-500'
+                    : d.isToday
+                    ? 'border accent-border bg-transparent'
+                    : 'bg-zinc-800'
+                }`}
+              />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Primary Hero Card ("Up Next") */}
+      {next && (
+        <section className="rounded-3xl bg-[#131316] border border-white/[0.07] p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-widest accent-text">
+              {activeWorkout ? 'In Progress' : 'Up Next'}
+            </span>
+            <button
+              onClick={() => onPreviewRoutine(next.id)}
+              className="text-xs font-medium text-zinc-400 hover:text-zinc-200 flex items-center gap-0.5"
+            >
+              Preview & Edit <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-50">
+              {activeWorkout ? activeWorkout.name : `${next.name} — ${next.subtitle}`}
+            </h1>
+            <p className="text-xs text-zinc-400 mt-1">
+              {next.warmup.length > 0 ? 'Warm-Up · ' : ''}
+              {next.exercises.length} Lifts{supersetCount > 0 ? ` (${supersetCount} Superset)` : ''}
+              {next.cooldown.length > 0 ? ' · Cool-Down' : ''}
+            </p>
+          </div>
+
+          <button
+            onClick={onStartOrResume}
+            className="w-full py-3.5 rounded-2xl accent-bg font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.97] transition"
+          >
+            <Play className="w-4 h-4 fill-current" />
+            {activeWorkout ? 'Resume Workout' : 'Start Workout'}
+          </button>
+        </section>
+      )}
+
+      {/* Compact 12-Week Consistency Heatmap */}
+      <section className="rounded-3xl bg-[#131316] border border-white/[0.07] p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">12-Week Consistency</h2>
+          <span className="text-xs text-zinc-500">{workouts.length} total</span>
+        </div>
+        <div className="grid grid-cols-12 gap-1.5">
+          {heatmap.map((d) => (
+            <button
+              key={d.key}
+              onClick={() => setSelectedHeatDay(selectedHeatDay?.key === d.key ? null : d)}
+              className={`aspect-square rounded-[4px] transition ${
+                d.names.length > 0 ? 'accent-bg' : 'bg-[#1C1C21]'
+              } ${selectedHeatDay?.key === d.key ? 'ring-2 ring-white' : ''}`}
+              aria-label={d.key}
+            />
+          ))}
+        </div>
+        {selectedHeatDay && (
+          <p className="text-xs text-zinc-400 pt-1">
+            <span className="text-zinc-200 font-semibold">{selectedHeatDay.key}:</span>{' '}
+            {selectedHeatDay.names.length > 0 ? selectedHeatDay.names.join(', ') : 'Rest day'}
+          </p>
+        )}
+      </section>
+
+      {/* Minimal Squad Pulse Pill */}
+      <button
+        onClick={onGoSquad}
+        className="w-full rounded-2xl bg-[#131316] border border-white/[0.07] px-4 py-3.5 flex items-center justify-between active:scale-[0.98] transition"
+      >
+        <div className="flex items-center gap-2.5">
+          <Crown className="w-4 h-4 accent-text" />
+          <span className="text-xs font-semibold text-zinc-200">Squad Pulse</span>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-zinc-400">
+          <span>
+            {rivalWeek !== null
+              ? `You ${stats.uniqueWeekDays} · Friend ${rivalWeek} this week`
+              : 'Invite a friend to compete'}
+          </span>
+          <ChevronRight className="w-4 h-4 text-zinc-500" />
+        </div>
+      </button>
+    </div>
+  );
+}
+
+// ============================================================================
+// TAB 2: WORKOUTS (ROUTINE MANAGER + WARM-UP / COOL-DOWN VIEWER & EDITOR)
+// ============================================================================
+function WorkoutsTab({ routines, onSelectRoutine, onStartRoutine, onCreateRoutine, onRestoreDefaults, onOpenTransfer }) {
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-bold tracking-tight">Workouts</h1>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onOpenTransfer}
+            className="px-3 py-2 rounded-xl bg-[#1C1C21] text-zinc-300 text-xs font-semibold active:scale-95 transition"
+          >
+            Share / Import
+          </button>
+          <button
+            onClick={onCreateRoutine}
+            className="px-3 py-2 rounded-xl accent-bg text-xs font-bold flex items-center gap-1 active:scale-95 transition"
+          >
+            <Plus className="w-3.5 h-3.5 stroke-[2.5]" /> New Day
+          </button>
+        </div>
+      </div>
+
+      {routines.length === 0 ? (
+        <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-8 text-center space-y-3">
+          <p className="text-sm text-zinc-400">No workout days in your split yet.</p>
+          <button
+            onClick={onRestoreDefaults}
+            className="px-4 py-2.5 rounded-xl accent-bg text-xs font-bold"
+          >
+            Restore 5-Day Split
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {routines.map((r) => (
+            <div
+              key={r.id}
+              className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 flex items-center justify-between gap-3"
+            >
+              <button
+                onClick={() => onSelectRoutine(r.id)}
+                className="flex-1 text-left space-y-1 active:opacity-80 transition"
+              >
+                <div className="flex items-center gap-2">
+                  <h3 className="font-bold text-base text-zinc-100">{r.name}</h3>
+                  <span className="text-[11px] text-zinc-500">{r.subtitle}</span>
+                </div>
+                <p className="text-xs text-zinc-400">
+                  {r.warmup.length} warm-up · {r.exercises.length} lifts · {r.cooldown.length} cool-down
+                </p>
+              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => onStartRoutine(r)}
+                  className="p-2.5 rounded-xl accent-muted-bg transition active:scale-95"
+                  aria-label={`Start ${r.name}`}
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                </button>
+                <button
+                  onClick={() => onSelectRoutine(r.id)}
+                  className="p-2.5 rounded-xl bg-[#1C1C21] text-zinc-400"
+                  aria-label={`Edit ${r.name}`}
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DayDetailEditor({
+  routine,
+  allExercises,
+  getExerciseMeta,
+  onBack,
+  onStart,
+  onSave,
+  onDuplicate,
+  onDelete,
+  onAddCustomExercise,
+  showToast,
+}) {
+  const [segment, setSegment] = useState('warmup'); // warmup | workout | cooldown
+  const [draft, setDraft] = useState(routine);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    setDraft(routine);
+    setConfirmDelete(false);
+  }, [routine.id]);
+
+  const commit = (next) => {
+    setDraft(next);
+    onSave(next);
+  };
+
+  return (
+    <div className="space-y-5 forge-fade">
+      {/* Top Bar */}
+      <div className="flex items-center justify-between">
+        <button onClick={onBack} className="flex items-center gap-1 text-xs font-semibold text-zinc-400 hover:text-zinc-200">
+          <ChevronLeft className="w-4 h-4" /> Workouts
+        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => onDuplicate(draft)}
+            className="px-2.5 py-1.5 rounded-xl bg-[#1C1C21] text-zinc-300 text-xs font-semibold"
+          >
+            Duplicate
+          </button>
+          <button
+            onClick={onStart}
+            className="px-3.5 py-1.5 rounded-xl accent-bg text-xs font-bold flex items-center gap-1"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" /> Start
+          </button>
+        </div>
+      </div>
+
+      {/* Editable Name & Subtitle */}
+      <div className="space-y-2">
+        <input
+          value={draft.name}
+          onChange={(e) => commit({ ...draft, name: e.target.value })}
+          className="w-full bg-transparent text-2xl font-bold tracking-tight outline-none"
+          placeholder="Day Name"
+        />
+        <input
+          value={draft.subtitle}
+          onChange={(e) => commit({ ...draft, subtitle: e.target.value })}
+          className="w-full bg-transparent text-xs text-zinc-400 outline-none"
+          placeholder="Focus (e.g. Horizontal Strength)"
+        />
+      </div>
+
+      {/* 3-Segment Control: Warm-Up | Workout | Cool-Down */}
+      <div className="grid grid-cols-3 p-1 rounded-2xl bg-[#131316] border border-white/[0.07]">
+        {[
+          { id: 'warmup', label: `Warm-Up (${draft.warmup.length})` },
+          { id: 'workout', label: `Workout (${draft.exercises.length})` },
+          { id: 'cooldown', label: `Cool-Down (${draft.cooldown.length})` },
+        ].map((s) => (
+          <button
+            key={s.id}
+            onClick={() => setSegment(s.id)}
+            className={`py-2 rounded-xl text-xs font-semibold transition ${
+              segment === s.id ? 'bg-[#1C1C21] accent-text' : 'text-zinc-500'
+            }`}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      {/* WARM-UP EDITOR */}
+      {segment === 'warmup' && (
+        <div className="space-y-3 forge-fade">
+          {draft.warmup.map((item, idx) => (
+            <div key={item.id} className="rounded-2xl bg-[#131316] border border-white/[0.07] p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <input
+                  value={item.name}
+                  onChange={(e) => {
+                    const next = [...draft.warmup];
+                    next[idx] = { ...item, name: e.target.value };
+                    commit({ ...draft, warmup: next });
+                  }}
+                  className="bg-transparent font-semibold text-sm flex-1 outline-none"
+                />
+                <button
+                  onClick={() => commit({ ...draft, warmup: draft.warmup.filter((_, i) => i !== idx) })}
+                  className="p-1 text-zinc-500 hover:text-rose-400"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={item.type}
+                  onChange={(e) => {
+                    const next = [...draft.warmup];
+                    next[idx] = {
+                      ...item,
+                      type: e.target.value,
+                      moves: e.target.value === 'Circuit Timer' ? item.moves || [...DEFAULT_ABS_MOVES] : item.moves,
+                    };
+                    commit({ ...draft, warmup: next });
+                  }}
+                  className="bg-[#1C1C21] text-xs text-zinc-300 rounded-xl px-2.5 py-2 outline-none"
+                >
+                  <option value="Circuit Timer">Circuit Timer</option>
+                  <option value="Run / Cardio">Run / Cardio</option>
+                  <option value="Mobility / Reps">Mobility / Reps</option>
+                  <option value="Ramp-Up">Ramp-Up</option>
+                </select>
+                <input
+                  value={item.detail || ''}
+                  onChange={(e) => {
+                    const next = [...draft.warmup];
+                    next[idx] = { ...item, detail: e.target.value };
+                    commit({ ...draft, warmup: next });
+                  }}
+                  placeholder="Duration / reps / cue"
+                  className="bg-[#1C1C21] text-xs text-zinc-300 rounded-xl px-2.5 py-2 outline-none"
+                />
+              </div>
+              {item.type === 'Circuit Timer' && (
+                <div className="pt-1 space-y-1.5">
+                  <p className="text-[11px] text-zinc-500 font-semibold">Circuit Moves (comma-separated)</p>
+                  <input
+                    value={(item.moves || DEFAULT_ABS_MOVES).join(', ')}
+                    onChange={(e) => {
+                      const next = [...draft.warmup];
+                      next[idx] = {
+                        ...item,
+                        moves: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                      };
+                      commit({ ...draft, warmup: next });
+                    }}
+                    className="w-full bg-[#1C1C21] text-xs text-zinc-300 rounded-xl px-2.5 py-2 outline-none"
+                  />
+                </div>
+              )}
+            </div>
+          ))}
+          <button
+            onClick={() =>
+              commit({
+                ...draft,
+                warmup: [
+                  ...draft.warmup,
+                  { id: `wu-${Date.now()}`, name: 'New Warm-Up', type: 'Mobility / Reps', detail: '2 × 10 reps' },
+                ],
+              })
+            }
+            className="w-full py-3 rounded-2xl border border-dashed border-white/10 text-xs font-semibold text-zinc-400 hover:text-zinc-200 hover:border-white/25 transition"
+          >
+            + Add Warm-Up Item
+          </button>
+        </div>
+      )}
+
+      {/* WORKOUT LIFTS EDITOR */}
+      {segment === 'workout' && (
+        <div className="space-y-3 forge-fade">
+          {draft.exercises.map((ex, idx) => {
+            const meta = getExerciseMeta(ex.id);
+            const isSS = Boolean(ex.supersetGroup);
+            return (
+              <div
+                key={`${ex.id}-${idx}`}
+                className={`rounded-2xl bg-[#131316] border border-white/[0.07] p-4 space-y-3 ${
+                  isSS ? 'accent-left' : ''
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-sm">{meta.name}</p>
+                    <p className="text-[11px] text-zinc-500">{meta.muscle} · {meta.equipment}</p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => {
+                        const next = [...draft.exercises];
+                        next[idx] = { ...ex, supersetGroup: isSS ? null : 'ss-1' };
+                        commit({ ...draft, exercises: next });
+                      }}
+                      className={`p-1.5 rounded-lg ${isSS ? 'accent-muted-bg' : 'text-zinc-500'}`}
+                      title="Toggle Superset Link"
+                    >
+                      {isSS ? <Link2 className="w-4 h-4" /> : <Unlink className="w-4 h-4" />}
+                    </button>
+                    <button
+                      onClick={() => commit({ ...draft, exercises: draft.exercises.filter((_, i) => i !== idx) })}
+                      className="p-1.5 text-zinc-500 hover:text-rose-400"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <label className="space-y-1">
+                    <span className="text-[10px] text-zinc-500 uppercase">Sets</span>
+                    <input
+                      type="number"
+                      value={ex.targetSets}
+                      onChange={(e) => {
+                        const next = [...draft.exercises];
+                        next[idx] = { ...ex, targetSets: clampNumber(e.target.value, 1, 20) };
+                        commit({ ...draft, exercises: next });
+                      }}
+                      className="w-full bg-[#1C1C21] rounded-xl px-2.5 py-1.5 outline-none font-semibold"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[10px] text-zinc-500 uppercase">Reps</span>
+                    <input
+                      value={ex.targetReps}
+                      onChange={(e) => {
+                        const next = [...draft.exercises];
+                        next[idx] = { ...ex, targetReps: e.target.value };
+                        commit({ ...draft, exercises: next });
+                      }}
+                      className="w-full bg-[#1C1C21] rounded-xl px-2.5 py-1.5 outline-none font-semibold"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[10px] text-zinc-500 uppercase">Rest (s)</span>
+                    <input
+                      type="number"
+                      value={ex.restSec}
+                      onChange={(e) => {
+                        const next = [...draft.exercises];
+                        next[idx] = { ...ex, restSec: clampNumber(e.target.value, 15, 600) };
+                        commit({ ...draft, exercises: next });
+                      }}
+                      className="w-full bg-[#1C1C21] rounded-xl px-2.5 py-1.5 outline-none font-semibold"
+                    />
+                  </label>
+                </div>
+              </div>
+            );
+          })}
+          <button
+            onClick={() => setPickerOpen(true)}
+            className="w-full py-3 rounded-2xl border border-dashed border-white/10 text-xs font-semibold text-zinc-400 hover:text-zinc-200 hover:border-white/25 transition"
+          >
+            + Add Exercise
+          </button>
+        </div>
+      )}
+
+      {/* COOL-DOWN EDITOR */}
+      {segment === 'cooldown' && (
+        <div className="space-y-3 forge-fade">
+          {draft.cooldown.map((cd, idx) => (
+            <div key={cd.id} className="rounded-2xl bg-[#131316] border border-white/[0.07] p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <input
+                  value={cd.name}
+                  onChange={(e) => {
+                    const next = [...draft.cooldown];
+                    next[idx] = { ...cd, name: e.target.value };
+                    commit({ ...draft, cooldown: next });
+                  }}
+                  className="bg-transparent font-semibold text-sm flex-1 outline-none"
+                />
+                <button
+                  onClick={() => commit({ ...draft, cooldown: draft.cooldown.filter((_, i) => i !== idx) })}
+                  className="p-1 text-zinc-500 hover:text-rose-400"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <input
+                  type="number"
+                  value={cd.durationSec}
+                  onChange={(e) => {
+                    const next = [...draft.cooldown];
+                    next[idx] = { ...cd, durationSec: clampNumber(e.target.value, 10, 300) };
+                    commit({ ...draft, cooldown: next });
+                  }}
+                  className="w-20 bg-[#1C1C21] rounded-xl px-2.5 py-1.5 outline-none font-semibold"
+                />
+                <span className="text-zinc-500">sec</span>
+                <button
+                  onClick={() => {
+                    const next = [...draft.cooldown];
+                    next[idx] = { ...cd, perSide: !cd.perSide };
+                    commit({ ...draft, cooldown: next });
+                  }}
+                  className={`ml-auto px-2.5 py-1.5 rounded-xl font-semibold ${
+                    cd.perSide ? 'accent-muted-bg' : 'bg-[#1C1C21] text-zinc-400'
+                  }`}
+                >
+                  {cd.perSide ? 'Per Side' : 'Single Hold'}
+                </button>
+              </div>
+            </div>
+          ))}
+          <button
+            onClick={() =>
+              commit({
+                ...draft,
+                cooldown: [
+                  ...draft.cooldown,
+                  { id: `cd-${Date.now()}`, name: 'New Stretch', durationSec: 45, perSide: true, note: '' },
+                ],
+              })
+            }
+            className="w-full py-3 rounded-2xl border border-dashed border-white/10 text-xs font-semibold text-zinc-400 hover:text-zinc-200 hover:border-white/25 transition"
+          >
+            + Add Cool-Down Stretch
+          </button>
+        </div>
+      )}
+
+      {/* Delete Day */}
+      <div className="pt-4 text-center">
+        {!confirmDelete ? (
+          <button onClick={() => setConfirmDelete(true)} className="text-xs text-zinc-500 hover:text-rose-400">
+            Delete Workout Day
+          </button>
+        ) : (
+          <div className="inline-flex items-center gap-2 bg-rose-500/10 border border-rose-500/20 px-4 py-2 rounded-2xl">
+            <span className="text-xs text-rose-400 font-semibold">Delete {draft.name}?</span>
+            <button onClick={() => onDelete(draft.id)} className="px-3 py-1 rounded-xl bg-rose-500 text-white text-xs font-bold">
+              Delete
+            </button>
+            <button onClick={() => setConfirmDelete(false)} className="px-3 py-1 rounded-xl bg-[#1C1C21] text-zinc-300 text-xs">
+              Cancel
+            </button>
+          </div>
+        )}
+      </div>
+
+      {pickerOpen && (
+        <ExercisePickerModal
+          title="Add Exercise"
+          exercises={allExercises}
+          onClose={() => setPickerOpen(false)}
+          onAddCustom={onAddCustomExercise}
+          onSelect={(ex) => {
+            commit({
+              ...draft,
+              exercises: [
+                ...draft.exercises,
+                { id: ex.id, targetSets: 3, targetReps: '8-10', restSec: 120, supersetGroup: null, note: '' },
+              ],
+            });
+            setPickerOpen(false);
+            showToast(`Added ${ex.name}`);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// ACTIVE WORKOUT SHEET (3-STAGE PHASE SWITCHER + CALM UI)
+// ============================================================================
+function ActiveWorkoutSheet({
+  activeWorkout,
+  setActiveWorkout,
+  elapsedSec,
+  restRemainingSec,
+  restTotalSec,
+  onStartRest,
+  onAdjustRest,
+  onSkipRest,
+  profile,
+  stats,
+  allExercises,
+  getExerciseMeta,
+  onMinimize,
+  onDiscard,
+  onRequestFinish,
+  onOpenPlateCalc,
+  onSavePinnedNote,
+  showToast,
+}) {
+  const [actionExIdx, setActionExIdx] = useState(null);
+  const [swapExIdx, setSwapExIdx] = useState(null);
+  const [addExOpen, setAddExOpen] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  // Wall-Clock 7-Min Abs Circuit Timer
+  const [absState, setAbsState] = useState({ running: false, moveIdx: 0, phase: 'work', endTime: null });
+  // Wall-Clock 1-Mile Run Stopwatch
+  const [runState, setRunState] = useState({ running: false, startTime: null, accumulatedSec: 0 });
+  // Wall-Clock Cool-Down Stretch Timer
+  const [stretchTimer, setStretchTimer] = useState({ idx: null, endTime: null, halfAlerted: false, perSide: false, totalSec: 45 });
+  const [tick, setTick] = useState(Date.now());
+
+  useEffect(() => {
+    if (!absState.running && !runState.running && stretchTimer.idx === null) return;
+    const iv = setInterval(() => {
+      const now = Date.now();
+      setTick(now);
+
+      // Abs circuit wall-clock transition
+      if (absState.running && absState.endTime && now >= absState.endTime) {
+        if (profile.soundEnabled) playChime();
+        const circuitItem = activeWorkout.warmup.find((w) => w.type === 'Circuit Timer');
+        const moves = circuitItem?.moves?.length ? circuitItem.moves : DEFAULT_ABS_MOVES;
+        const workSec = circuitItem?.workSec || 45;
+        const restSec = circuitItem?.restSec || 15;
+
+        if (absState.phase === 'work') {
+          setAbsState((s) => ({ ...s, phase: 'rest', endTime: now + restSec * 1000 }));
+        } else if (absState.moveIdx + 1 < moves.length) {
+          setAbsState((s) => ({ ...s, moveIdx: s.moveIdx + 1, phase: 'work', endTime: now + workSec * 1000 }));
+        } else {
+          setAbsState({ running: false, moveIdx: 0, phase: 'work', endTime: null });
+          showToast('7-Min Abs Complete!');
+        }
+      }
+
+      // Cool-down stretch wall-clock transition
+      if (stretchTimer.idx !== null && stretchTimer.endTime) {
+        const rem = Math.ceil((stretchTimer.endTime - now) / 1000);
+        if (stretchTimer.perSide && !stretchTimer.halfAlerted && rem <= Math.floor(stretchTimer.totalSec / 2)) {
+          if (profile.soundEnabled) playTone(660, 0.14);
+          setStretchTimer((s) => ({ ...s, halfAlerted: true }));
+          showToast('Switch sides!');
+        }
+        if (now >= stretchTimer.endTime) {
+          if (profile.soundEnabled) playChime();
+          const doneIdx = stretchTimer.idx;
+          setActiveWorkout((prev) => ({
+            ...prev,
+            cooldown: prev.cooldown.map((c, i) => (i === doneIdx ? { ...c, completed: true } : c)),
+          }));
+          setStretchTimer({ idx: null, endTime: null, halfAlerted: false, perSide: false, totalSec: 45 });
+        }
+      }
+    }, 300);
+    return () => clearInterval(iv);
+  }, [absState, runState.running, stretchTimer, activeWorkout.warmup, profile.soundEnabled, setActiveWorkout, showToast]);
+
+  const updateSet = (exIdx, setIdx, patch) => {
+    const next = [...activeWorkout.exercises];
+    const sets = [...next[exIdx].sets];
+    const wasDone = sets[setIdx].completed;
+    sets[setIdx] = { ...sets[setIdx], ...patch };
+    next[exIdx] = { ...next[exIdx], sets };
+    setActiveWorkout({ ...activeWorkout, exercises: next });
+
+    if (!wasDone && patch.completed && sets[setIdx].type !== 'W') {
+      onStartRest(next[exIdx].restSec || 120);
+      if (profile.soundEnabled) playTone(740, 0.08, 'sine', 0.1);
+    }
+  };
+
+  const removeSetWithUndo = (exIdx, setIdx) => {
+    const snapshot = activeWorkout.exercises[exIdx].sets[setIdx];
+    const next = [...activeWorkout.exercises];
+    next[exIdx].sets = next[exIdx].sets.filter((_, i) => i !== setIdx);
+    setActiveWorkout({ ...activeWorkout, exercises: next });
+    showToast('Set removed', () => {
+      setActiveWorkout((prev) => {
+        if (!prev) return prev;
+        const restored = [...prev.exercises];
+        restored[exIdx].sets.splice(setIdx, 0, snapshot);
+        return { ...prev, exercises: restored };
+      });
+    });
+  };
+
+  const insertAutoRamp = (exIdx) => {
+    const next = [...activeWorkout.exercises];
+    const workingW = clampNumber(next[exIdx].sets.find((s) => s.type !== 'W')?.weight, 0, 2000) || 135;
+    const bar = profile.barWeight || 45;
+    const r5 = (n) => Math.max(bar, Math.round(n / 5) * 5);
+    const ramps = [
+      { id: `w1-${Date.now()}`, type: 'W', weight: bar, reps: 10, rir: '', completed: false },
+      { id: `w2-${Date.now()}`, type: 'W', weight: r5(workingW * 0.5), reps: 5, rir: '', completed: false },
+      { id: `w3-${Date.now()}`, type: 'W', weight: r5(workingW * 0.75), reps: 3, rir: '', completed: false },
+      { id: `w4-${Date.now()}`, type: 'W', weight: r5(workingW * 0.9), reps: 1, rir: '', completed: false },
+    ];
+    next[exIdx].sets = [...ramps, ...next[exIdx].sets.filter((s) => s.type !== 'W')];
+    setActiveWorkout({ ...activeWorkout, exercises: next });
+    showToast('Inserted 4 ramp-up sets');
+  };
+
+  const runElapsedSec =
+    runState.accumulatedSec + (runState.running && runState.startTime ? Math.floor((tick - runState.startTime) / 1000) : 0);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-[#09090B] text-zinc-100 flex flex-col max-w-md mx-auto forge-sheet">
+      {/* Clean Sticky Header */}
+      <header className="px-4 pt-4 pb-3 border-b border-white/[0.07] space-y-3 bg-[#09090B]/95 backdrop-blur-xl">
+        <div className="flex items-center justify-between">
+          <button
+            onClick={onMinimize}
+            className="p-2 rounded-xl bg-[#131316] text-zinc-400 active:scale-95 transition"
+            aria-label="Minimize"
+          >
+            <ChevronDown className="w-5 h-5" />
+          </button>
+          <div className="text-center">
+            <p className="text-sm font-bold leading-tight">{activeWorkout.name}</p>
+            <p className="text-xs font-mono text-zinc-400">{formatDuration(elapsedSec)}</p>
+          </div>
+          <button
+            onClick={onRequestFinish}
+            className="px-3.5 py-2 rounded-xl accent-bg font-bold text-xs active:scale-95 transition"
+          >
+            Finish
+          </button>
+        </div>
+
+        {/* 3-Stage Phase Switcher */}
+        <div className="grid grid-cols-3 p-1 rounded-2xl bg-[#131316] border border-white/[0.06]">
+          {[
+            { id: 'warmup', label: 'Warm-Up' },
+            { id: 'lifts', label: 'Lifts' },
+            { id: 'cooldown', label: 'Cool-Down' },
+          ].map((p) => (
+            <button
+              key={p.id}
+              onClick={() => setActiveWorkout({ ...activeWorkout, phase: p.id })}
+              className={`py-1.5 rounded-xl text-xs font-semibold transition ${
+                activeWorkout.phase === p.id ? 'bg-[#1C1C21] accent-text' : 'text-zinc-500'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      {/* Scrollable Body */}
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-28">
+        {/* PHASE 1: WARM-UP */}
+        {activeWorkout.phase === 'warmup' && (
+          <div className="space-y-3 forge-fade">
+            {activeWorkout.warmup.length === 0 ? (
+              <p className="text-xs text-zinc-500 text-center py-8">No warm-up items for this day.</p>
+            ) : (
+              activeWorkout.warmup.map((w, idx) => (
+                <div key={w.id} className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="font-semibold text-sm">{w.name}</p>
+                      <p className="text-xs text-zinc-400">{w.detail}</p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        const next = [...activeWorkout.warmup];
+                        next[idx] = { ...w, completed: !w.completed };
+                        setActiveWorkout({ ...activeWorkout, warmup: next });
+                      }}
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center transition ${
+                        w.completed ? 'bg-emerald-500 text-zinc-950 forge-pop' : 'bg-[#1C1C21] text-zinc-500'
+                      }`}
+                    >
+                      <Check className="w-4 h-4 stroke-[3]" />
+                    </button>
+                  </div>
+
+                  {/* Built-in 7-Min Abs Wall-Clock Timer */}
+                  {w.type === 'Circuit Timer' && (
+                    <div className="rounded-2xl bg-[#09090B] p-3.5 space-y-2.5 border border-white/[0.05]">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-wider accent-text">
+                            Move {absState.moveIdx + 1}/{(w.moves || DEFAULT_ABS_MOVES).length} · {absState.phase}
+                          </p>
+                          <p className="text-sm font-semibold mt-0.5">
+                            {(w.moves || DEFAULT_ABS_MOVES)[absState.moveIdx]}
+                          </p>
+                        </div>
+                        <span className="text-2xl font-bold font-mono text-zinc-100">
+                          {absState.running && absState.endTime
+                            ? `${Math.max(0, Math.ceil((absState.endTime - tick) / 1000))}s`
+                            : `${w.workSec || 45}s`}
+                        </span>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => {
+                            if (absState.running) {
+                              setAbsState((s) => ({ ...s, running: false, endTime: null }));
+                            } else {
+                              setAbsState((s) => ({
+                                ...s,
+                                running: true,
+                                endTime: Date.now() + (w.workSec || 45) * 1000,
+                              }));
+                            }
+                          }}
+                          className="flex-1 py-2 rounded-xl accent-bg font-bold text-xs"
+                        >
+                          {absState.running ? 'Pause' : 'Start Circuit'}
+                        </button>
+                        <button
+                          onClick={() =>
+                            setAbsState({
+                              running: false,
+                              moveIdx: (absState.moveIdx + 1) % (w.moves || DEFAULT_ABS_MOVES).length,
+                              phase: 'work',
+                              endTime: null,
+                            })
+                          }
+                          className="px-3 py-2 rounded-xl bg-[#1C1C21] text-zinc-300"
+                        >
+                          <SkipForward className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Built-in 1-Mile Run Wall-Clock Stopwatch */}
+                  {w.type === 'Run / Cardio' && (
+                    <div className="rounded-2xl bg-[#09090B] p-3.5 space-y-2.5 border border-white/[0.05]">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-wider accent-text">1-Mile Stopwatch</p>
+                          <p className="text-2xl font-bold font-mono mt-0.5">{formatDuration(runElapsedSec)}</p>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => {
+                              if (runState.running) {
+                                setRunState({ running: false, startTime: null, accumulatedSec: runElapsedSec });
+                                setActiveWorkout({ ...activeWorkout, runTime: formatDuration(runElapsedSec) });
+                              } else {
+                                setRunState((s) => ({ ...s, running: true, startTime: Date.now() }));
+                              }
+                            }}
+                            className="px-3.5 py-2 rounded-xl accent-bg font-bold text-xs"
+                          >
+                            {runState.running ? 'Pause' : 'Start'}
+                          </button>
+                          <button
+                            onClick={() => setRunState({ running: false, startTime: null, accumulatedSec: 0 })}
+                            className="p-2 rounded-xl bg-[#1C1C21] text-zinc-400"
+                          >
+                            <RotateCcw className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                      <input
+                        value={activeWorkout.runTime}
+                        onChange={(e) => setActiveWorkout({ ...activeWorkout, runTime: e.target.value })}
+                        placeholder="Or enter time manually (e.g. 8:15)"
+                        className="w-full bg-[#1C1C21] rounded-xl px-3 py-2 text-xs font-mono outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+            <button
+              onClick={() => setActiveWorkout({ ...activeWorkout, phase: 'lifts' })}
+              className="w-full py-3 rounded-2xl bg-[#1C1C21] text-zinc-200 font-semibold text-xs"
+            >
+              Continue to Lifts →
+            </button>
+          </div>
+        )}
+
+        {/* PHASE 2: LIFTS */}
+        {activeWorkout.phase === 'lifts' && (
+          <div className="space-y-4 forge-fade">
+            {activeWorkout.exercises.map((ex, exIdx) => {
+              const meta = getExerciseMeta(ex.id);
+              const prev = stats.lastExerciseMap[ex.id];
+              const pinnedNote = profile.pinnedNotes?.[ex.id] || ex.note || '';
+              const isSS = Boolean(ex.supersetGroup);
+
+              return (
+                <div
+                  key={`${ex.id}-${exIdx}`}
+                  className={`rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-3 ${
+                    isSS ? 'accent-left' : ''
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      {isSS && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider accent-text">
+                          Superset
+                        </span>
+                      )}
+                      <h3 className="font-bold text-base leading-tight">{meta.name}</h3>
+                      <p className="text-[11px] text-zinc-500 mt-0.5">
+                        {ex.targetSets}×{ex.targetReps} · {ex.restSec}s rest
+                      </p>
+                    </div>
+                    {/* Single Calm Overflow Button */}
+                    <button
+                      onClick={() => setActionExIdx(exIdx)}
+                      className="p-2 rounded-xl bg-[#1C1C21] text-zinc-400 hover:text-zinc-100 active:scale-95 transition"
+                      aria-label="Exercise options"
+                    >
+                      <MoreHorizontal className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {pinnedNote && (
+                    <p className="text-xs text-zinc-400 bg-[#09090B] px-3 py-2 rounded-xl border border-white/[0.04]">
+                      {pinnedNote}
+                    </p>
+                  )}
+
+                  {/* Set Grid Header */}
+                  <div className="grid grid-cols-12 gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 px-1">
+                    <span className="col-span-1 text-center">Set</span>
+                    <span className="col-span-3 text-center">Prev</span>
+                    <span className="col-span-3 text-center">{profile.unit}</span>
+                    <span className="col-span-3 text-center">Reps</span>
+                    <span className="col-span-2 text-center">Done</span>
+                  </div>
+
+                  {/* Set Rows */}
+                  <div className="space-y-1.5">
+                    {ex.sets.map((s, sIdx) => {
+                      const prevSet = prev?.sets?.[sIdx];
+                      const workingNum = ex.sets.slice(0, sIdx + 1).filter((x) => x.type !== 'W').length;
+                      const cycleType = () => {
+                        const order = ['N', 'W', 'D', 'F'];
+                        updateSet(exIdx, sIdx, { type: order[(order.indexOf(s.type) + 1) % order.length] });
+                      };
+
+                      return (
+                        <div
+                          key={s.id}
+                          className={`grid grid-cols-12 gap-1.5 items-center p-1 rounded-2xl transition ${
+                            s.completed ? 'bg-emerald-500/10' : ''
+                          }`}
+                        >
+                          <button
+                            onClick={cycleType}
+                            className={`col-span-1 h-9 rounded-xl text-xs font-bold ${
+                              s.type === 'W'
+                                ? 'bg-amber-400/15 text-amber-400'
+                                : s.type === 'D'
+                                ? 'bg-sky-400/15 text-sky-400'
+                                : s.type === 'F'
+                                ? 'bg-rose-500/15 text-rose-400'
+                                : 'bg-[#1C1C21] text-zinc-300'
+                            }`}
+                          >
+                            {s.type === 'N' ? workingNum : s.type}
+                          </button>
+
+                          <button
+                            onClick={() =>
+                              prevSet && updateSet(exIdx, sIdx, { weight: prevSet.weight, reps: prevSet.reps })
+                            }
+                            className="col-span-3 text-center text-[11px] font-mono text-zinc-500 hover:text-zinc-300 truncate"
+                          >
+                            {prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—'}
+                          </button>
+
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            value={s.weight}
+                            onChange={(e) =>
+                              updateSet(exIdx, sIdx, {
+                                weight: e.target.value === '' ? '' : clampNumber(e.target.value, 0, 2500),
+                              })
+                            }
+                            placeholder="0"
+                            className="col-span-3 h-9 rounded-xl bg-[#1C1C21] text-center font-semibold text-sm outline-none accent-focus"
+                          />
+
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            value={s.reps}
+                            onChange={(e) =>
+                              updateSet(exIdx, sIdx, {
+                                reps: e.target.value === '' ? '' : clampNumber(e.target.value, 0, 100),
+                              })
+                            }
+                            placeholder="0"
+                            className="col-span-3 h-9 rounded-xl bg-[#1C1C21] text-center font-semibold text-sm outline-none accent-focus"
+                          />
+
+                          <button
+                            onClick={() => updateSet(exIdx, sIdx, { completed: !s.completed })}
+                            className={`col-span-2 h-9 rounded-xl flex items-center justify-center transition active:scale-90 ${
+                              s.completed
+                                ? 'bg-emerald-500 text-zinc-950 forge-pop'
+                                : 'bg-[#1C1C21] text-zinc-500'
+                            }`}
+                          >
+                            <Check className="w-4 h-4 stroke-[3]" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <button
+                      onClick={() => {
+                        const next = [...activeWorkout.exercises];
+                        const last = next[exIdx].sets[next[exIdx].sets.length - 1];
+                        next[exIdx].sets.push({
+                          id: `${ex.id}-${Date.now()}`,
+                          type: 'N',
+                          weight: last?.weight ?? '',
+                          reps: last?.reps ?? 8,
+                          rir: '',
+                          completed: false,
+                        });
+                        setActiveWorkout({ ...activeWorkout, exercises: next });
+                      }}
+                      className="text-xs font-semibold text-zinc-400 hover:text-zinc-200 px-2.5 py-1.5 rounded-xl bg-[#1C1C21]"
+                    >
+                      + Add Set
+                    </button>
+                    {ex.sets.length > 1 && (
+                      <button
+                        onClick={() => removeSetWithUndo(exIdx, ex.sets.length - 1)}
+                        className="text-xs text-zinc-500 hover:text-rose-400"
+                      >
+                        Remove Last
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            <button
+              onClick={() => setAddExOpen(true)}
+              className="w-full py-3.5 rounded-2xl border border-dashed border-white/10 text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition"
+            >
+              + Add Exercise
+            </button>
+          </div>
+        )}
+
+        {/* PHASE 3: COOL-DOWN */}
+        {activeWorkout.phase === 'cooldown' && (
+          <div className="space-y-3 forge-fade">
+            {activeWorkout.cooldown.length === 0 ? (
+              <p className="text-xs text-zinc-500 text-center py-8">No cool-down stretches for this day.</p>
+            ) : (
+              activeWorkout.cooldown.map((cd, idx) => {
+                const isRunning = stretchTimer.idx === idx;
+                const remSec =
+                  isRunning && stretchTimer.endTime ? Math.max(0, Math.ceil((stretchTimer.endTime - tick) / 1000)) : cd.durationSec;
+
+                return (
+                  <div key={cd.id} className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="font-semibold text-sm">{cd.name}</p>
+                      <p className="text-xs text-zinc-400">
+                        {cd.durationSec}s {cd.perSide ? 'per side' : 'hold'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          if (isRunning) {
+                            setStretchTimer({ idx: null, endTime: null, halfAlerted: false, perSide: false, totalSec: 45 });
+                          } else {
+                            const total = cd.perSide ? cd.durationSec * 2 : cd.durationSec;
+                            setStretchTimer({
+                              idx,
+                              endTime: Date.now() + total * 1000,
+                              halfAlerted: false,
+                              perSide: cd.perSide,
+                              totalSec: total,
+                            });
+                          }
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold ${
+                          isRunning ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'
+                        }`}
+                      >
+                        {isRunning ? `${remSec}s` : 'Timer'}
+                      </button>
+                      <button
+                        onClick={() => {
+                          const next = [...activeWorkout.cooldown];
+                          next[idx] = { ...cd, completed: !cd.completed };
+                          setActiveWorkout({ ...activeWorkout, cooldown: next });
+                        }}
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                          cd.completed ? 'bg-emerald-500 text-zinc-950' : 'bg-[#1C1C21] text-zinc-500'
+                        }`}
+                      >
+                        <Check className="w-4 h-4 stroke-[3]" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {/* Discard Workout */}
+        <div className="pt-4 text-center">
+          {!confirmDiscard ? (
+            <button onClick={() => setConfirmDiscard(true)} className="text-xs text-zinc-500 hover:text-rose-400">
+              Discard Workout
+            </button>
+          ) : (
+            <div className="inline-flex items-center gap-2 bg-rose-500/10 border border-rose-500/20 px-4 py-2 rounded-2xl">
+              <span className="text-xs text-rose-400 font-semibold">Discard session?</span>
+              <button onClick={onDiscard} className="px-3 py-1 rounded-xl bg-rose-500 text-white text-xs font-bold">
+                Discard
+              </button>
+              <button onClick={() => setConfirmDiscard(false)} className="px-3 py-1 rounded-xl bg-[#1C1C21] text-zinc-300 text-xs">
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* FLOATING COMPACT REST TIMER PILL */}
+      {restRemainingSec > 0 && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[26rem] z-50 forge-sheet">
+          <div className="rounded-2xl bg-[#131316] border accent-border px-4 py-3 shadow-2xl flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <Timer className="w-4 h-4 accent-text" />
+              <span className="text-sm font-bold font-mono text-zinc-100">
+                {formatDuration(restRemainingSec)}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => onAdjustRest(-15)}
+                className="px-2.5 py-1 rounded-lg bg-[#1C1C21] text-xs font-semibold text-zinc-300"
+              >
+                -15s
+              </button>
+              <button
+                onClick={() => onAdjustRest(15)}
+                className="px-2.5 py-1 rounded-lg bg-[#1C1C21] text-xs font-semibold text-zinc-300"
+              >
+                +15s
+              </button>
+              <button
+                onClick={onSkipRest}
+                className="px-2.5 py-1 rounded-lg accent-muted-bg text-xs font-bold"
+              >
+                Skip
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EXERCISE OVERFLOW ACTION SHEET */}
+      {actionExIdx !== null && activeWorkout.exercises[actionExIdx] && (
+        <ExerciseActionSheet
+          exercise={activeWorkout.exercises[actionExIdx]}
+          meta={getExerciseMeta(activeWorkout.exercises[actionExIdx].id)}
+          pinnedNote={profile.pinnedNotes?.[activeWorkout.exercises[actionExIdx].id] || ''}
+          onClose={() => setActionExIdx(null)}
+          onPlateCalc={() => {
+            const w = Number(activeWorkout.exercises[actionExIdx].sets.find((s) => s.weight)?.weight) || 135;
+            setActionExIdx(null);
+            onOpenPlateCalc(w);
+          }}
+          onAutoRamp={() => {
+            insertAutoRamp(actionExIdx);
+            setActionExIdx(null);
+          }}
+          onSwap={() => {
+            setSwapExIdx(actionExIdx);
+            setActionExIdx(null);
+          }}
+          onSaveNote={(txt) => onSavePinnedNote(activeWorkout.exercises[actionExIdx].id, txt)}
+          onRemove={() => {
+            const removed = activeWorkout.exercises[actionExIdx];
+            const idx = actionExIdx;
+            setActiveWorkout({
+              ...activeWorkout,
+              exercises: activeWorkout.exercises.filter((_, i) => i !== idx),
+            });
+            setActionExIdx(null);
+            showToast('Exercise removed', () => {
+              setActiveWorkout((prev) => {
+                if (!prev) return prev;
+                const copy = [...prev.exercises];
+                copy.splice(idx, 0, removed);
+                return { ...prev, exercises: copy };
+              });
+            });
+          }}
+        />
+      )}
+
+      {swapExIdx !== null && (
+        <ExercisePickerModal
+          title="Swap Exercise"
+          exercises={allExercises.filter(
+            (e) => e.muscle === getExerciseMeta(activeWorkout.exercises[swapExIdx]?.id).muscle
+          )}
+          onClose={() => setSwapExIdx(null)}
+          onSelect={(ex) => {
+            const next = [...activeWorkout.exercises];
+            next[swapExIdx] = { ...next[swapExIdx], id: ex.id };
+            setActiveWorkout({ ...activeWorkout, exercises: next });
+            setSwapExIdx(null);
+            showToast(`Swapped to ${ex.name}`);
+          }}
+        />
+      )}
+
+      {addExOpen && (
+        <ExercisePickerModal
+          title="Add Exercise"
+          exercises={allExercises}
+          onClose={() => setAddExOpen(false)}
+          onSelect={(ex) => {
+            setActiveWorkout({
+              ...activeWorkout,
+              exercises: [
+                ...activeWorkout.exercises,
+                {
+                  id: ex.id,
+                  targetSets: 3,
+                  targetReps: '8-10',
+                  restSec: 120,
+                  supersetGroup: null,
+                  sets: Array.from({ length: 3 }, (_, i) => ({
+                    id: `${ex.id}-${Date.now()}-${i}`,
+                    type: 'N',
+                    weight: '',
+                    reps: 8,
+                    rir: '',
+                    completed: false,
+                  })),
+                },
+              ],
+            });
+            setAddExOpen(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ExerciseActionSheet({
+  meta,
+  pinnedNote,
+  onClose,
+  onPlateCalc,
+  onAutoRamp,
+  onSwap,
+  onSaveNote,
+  onRemove,
+}) {
+  const [note, setNote] = useState(pinnedNote);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end justify-center p-4">
+      <div className="w-full max-w-sm rounded-3xl bg-[#131316] border border-white/10 p-5 space-y-3 forge-sheet">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-sm truncate pr-2">{meta.name}</h3>
+          <button onClick={onClose} className="p-1 text-zinc-400">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={onPlateCalc} className="p-3 rounded-2xl bg-[#1C1C21] text-left space-y-1 active:scale-95 transition">
+            <Dumbbell className="w-4 h-4 accent-text" />
+            <p className="text-xs font-semibold">Plate Calculator</p>
+          </button>
+          <button onClick={onAutoRamp} className="p-3 rounded-2xl bg-[#1C1C21] text-left space-y-1 active:scale-95 transition">
+            <Flame className="w-4 h-4 accent-text" />
+            <p className="text-xs font-semibold">Auto-Ramp Sets</p>
+          </button>
+          <button onClick={onSwap} className="p-3 rounded-2xl bg-[#1C1C21] text-left space-y-1 active:scale-95 transition">
+            <ArrowLeftRight className="w-4 h-4 text-zinc-300" />
+            <p className="text-xs font-semibold">Swap Exercise</p>
+          </button>
+          <button onClick={onRemove} className="p-3 rounded-2xl bg-rose-500/10 text-rose-400 text-left space-y-1 active:scale-95 transition">
+            <Trash2 className="w-4 h-4" />
+            <p className="text-xs font-semibold">Remove</p>
+          </button>
+        </div>
+
+        <div className="space-y-1.5 pt-1">
+          <label className="text-[11px] text-zinc-500 font-semibold">Pinned Form / Seat Note</label>
+          <div className="flex gap-2">
+            <input
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. Pin #4, 1.25 lb plates..."
+              className="flex-1 bg-[#1C1C21] rounded-xl px-3 py-2 text-xs outline-none"
+            />
+            <button
+              onClick={() => {
+                onSaveNote(note);
+                onClose();
+              }}
+              className="px-3.5 py-2 rounded-xl accent-bg text-xs font-bold"
+            >
+              Save
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// TAB 3: PROGRESS (OVERVIEW | LIFTS | HISTORY)
+// ============================================================================
+function ProgressTab({
+  profile,
+  activeTheme,
+  stats,
+  workouts,
+  bodyweightLogs,
+  allExercises,
+  getExerciseMeta,
+  onLogBodyweight,
+  onDeleteWorkout,
+}) {
+  const [segment, setSegment] = useState('overview'); // overview | lifts | history
+  const [selectedExId, setSelectedExId] = useState('bb-bench');
+  const [bwInput, setBwInput] = useState('');
+  const [selectedDate, setSelectedDate] = useState(null);
+  const [expandedId, setExpandedId] = useState(null);
+
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstWeekday = new Date(year, month, 1).getDay();
+
+  const workoutsByDay = useMemo(() => {
+    const map = {};
+    workouts.forEach((w) => {
+      const k = getDateKey(w.date);
+      if (!map[k]) map[k] = [];
+      map[k].push(w);
+    });
+    return map;
+  }, [workouts]);
+
+  const liftData = useMemo(() => {
+    const pts = [];
+    [...workouts].reverse().forEach((w) => {
+      const ex = (w.exercises || []).find((e) => e.id === selectedExId);
+      if (ex?.sets?.length) {
+        const best = Math.max(...ex.sets.map((s) => safe1RM(s.weight, s.reps)));
+        if (best > 0) {
+          pts.push({
+            date: new Date(w.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            e1rm: best,
+          });
+        }
+      }
+    });
+    return pts;
+  }, [workouts, selectedExId]);
+
+  const pr = stats.prMap[selectedExId];
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-xl font-bold tracking-tight">Progress</h1>
+
+      <div className="grid grid-cols-3 p-1 rounded-2xl bg-[#131316] border border-white/[0.07]">
+        {[
+          { id: 'overview', label: 'Overview' },
+          { id: 'lifts', label: 'Lifts' },
+          { id: 'history', label: 'History' },
+        ].map((s) => (
+          <button
+            key={s.id}
+            onClick={() => setSegment(s.id)}
+            className={`py-2 rounded-xl text-xs font-semibold transition ${
+              segment === s.id ? 'bg-[#1C1C21] accent-text' : 'text-zinc-500'
+            }`}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      {segment === 'overview' && (
+        <div className="space-y-4 forge-fade">
+          {/* Monthly Calendar */}
+          <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold">
+                {now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+              </span>
+              <span className="text-xs accent-text font-semibold">{stats.uniqueMonthDays} days</span>
+            </div>
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-zinc-500 font-semibold">
+              {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => <span key={i}>{d}</span>)}
+            </div>
+            <div className="grid grid-cols-7 gap-1.5">
+              {Array.from({ length: firstWeekday }).map((_, i) => <div key={`e-${i}`} />)}
+              {Array.from({ length: daysInMonth }, (_, i) => {
+                const day = i + 1;
+                const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const hasW = Boolean(workoutsByDay[key]?.length);
+                return (
+                  <button
+                    key={key}
+                    onClick={() => setSelectedDate(selectedDate === key ? null : key)}
+                    className={`aspect-square rounded-xl text-xs font-semibold flex flex-col items-center justify-center transition ${
+                      selectedDate === key
+                        ? 'accent-bg'
+                        : hasW
+                        ? 'bg-[#1C1C21] text-zinc-100'
+                        : 'text-zinc-500'
+                    }`}
+                  >
+                    <span>{day}</span>
+                    {hasW && (
+                      <span
+                        className="w-1 h-1 rounded-full mt-0.5"
+                        style={{ backgroundColor: selectedDate === key ? activeTheme.fg : activeTheme.accent }}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            {selectedDate && (
+              <div className="p-3 rounded-2xl bg-[#09090B] text-xs space-y-1">
+                <p className="font-semibold accent-text">{selectedDate}</p>
+                {(workoutsByDay[selectedDate] || []).length === 0 ? (
+                  <p className="text-zinc-500">Rest day</p>
+                ) : (
+                  (workoutsByDay[selectedDate] || []).map((w) => (
+                    <p key={w.id} className="text-zinc-300">
+                      {w.name} · {w.completedSets} sets · {w.totalVolume?.toLocaleString()} {profile.unit}
+                    </p>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Weekly Muscle Volume */}
+          <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-3">
+            <h3 className="text-sm font-bold">Weekly Working Sets</h3>
+            <div className="space-y-2.5">
+              {Object.entries(MUSCLE_TARGETS).map(([muscle, range]) => {
+                const count = stats.muscleVolume[muscle] || 0;
+                const pct = Math.min(100, Math.round((count / range.max) * 100));
+                return (
+                  <div key={muscle} className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-zinc-300">{muscle}</span>
+                      <span className={count >= range.min ? 'text-emerald-400 font-semibold' : 'text-zinc-500'}>
+                        {count} / {range.min}–{range.max}
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[#1C1C21] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          count >= range.min ? 'bg-emerald-500' : 'accent-bg'
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Bodyweight Log */}
+          <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold flex items-center gap-2">
+                <Scale className="w-4 h-4 accent-text" /> Bodyweight
+              </span>
+              {bodyweightLogs.length > 0 && (
+                <span className="text-sm font-bold text-zinc-100">
+                  {bodyweightLogs[bodyweightLogs.length - 1].weight} {profile.unit}
+                </span>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="number"
+                inputMode="decimal"
+                value={bwInput}
+                onChange={(e) => setBwInput(e.target.value)}
+                placeholder={`Log (${profile.unit})`}
+                className="flex-1 bg-[#1C1C21] rounded-xl px-3 py-2 text-sm outline-none"
+              />
+              <button
+                onClick={() => {
+                  if (!bwInput) return;
+                  onLogBodyweight(bwInput);
+                  setBwInput('');
+                }}
+                className="px-4 py-2 rounded-xl accent-bg font-bold text-xs"
+              >
+                Log
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {segment === 'lifts' && (
+        <div className="space-y-4 forge-fade">
+          <select
+            value={selectedExId}
+            onChange={(e) => setSelectedExId(e.target.value)}
+            className="w-full bg-[#131316] border border-white/[0.07] rounded-2xl px-4 py-3 text-sm font-semibold outline-none"
+          >
+            {allExercises.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </select>
+
+          <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                Estimated 1RM ({profile.unit})
+              </span>
+              <span className="text-xs text-zinc-500">{liftData.length} sessions</span>
+            </div>
+            {liftData.length >= 2 ? (
+              <div className="h-48 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={liftData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                    <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                    <XAxis dataKey="date" tick={{ fill: '#71717A', fontSize: 10 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: '#71717A', fontSize: 10 }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#131316',
+                        border: '1px solid rgba(255,255,255,0.1)',
+                        borderRadius: '12px',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="e1rm"
+                      stroke={activeTheme.accent}
+                      strokeWidth={2.5}
+                      dot={{ r: 3.5, fill: activeTheme.accent }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <p className="text-xs text-zinc-500 text-center py-8">
+                Log at least 2 sessions of {getExerciseMeta(selectedExId).name} to plot your trend.
+              </p>
+            )}
+          </div>
+
+          {pr && (
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-2xl bg-[#131316] border border-white/[0.07] p-3 text-center">
+                <p className="text-[10px] text-zinc-500 uppercase">Best 1RM</p>
+                <p className="text-base font-bold accent-text mt-1">{pr.best1RM}</p>
+              </div>
+              <div className="rounded-2xl bg-[#131316] border border-white/[0.07] p-3 text-center">
+                <p className="text-[10px] text-zinc-500 uppercase">Heaviest</p>
+                <p className="text-base font-bold mt-1">{pr.bestWeight}</p>
+              </div>
+              <div className="rounded-2xl bg-[#131316] border border-white/[0.07] p-3 text-center">
+                <p className="text-[10px] text-zinc-500 uppercase">Best Set Vol</p>
+                <p className="text-base font-bold mt-1">{pr.bestVolume}</p>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {segment === 'history' && (
+        <div className="space-y-2.5 forge-fade">
+          {workouts.length === 0 ? (
+            <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-8 text-center text-xs text-zinc-500">
+              No logged workouts yet.
+            </div>
+          ) : (
+            workouts.map((w) => {
+              const open = expandedId === w.id;
+              return (
+                <div key={w.id} className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-2">
+                  <button
+                    onClick={() => setExpandedId(open ? null : w.id)}
+                    className="w-full flex items-center justify-between text-left"
+                  >
+                    <div>
+                      <p className="font-bold text-sm">{w.name}</p>
+                      <p className="text-xs text-zinc-400">
+                        {new Date(w.date).toLocaleDateString()} · {Math.round((w.durationSec || 0) / 60)}m ·{' '}
+                        {w.totalVolume?.toLocaleString()} {profile.unit}
+                      </p>
+                    </div>
+                    {open ? <ChevronUp className="w-4 h-4 text-zinc-500" /> : <ChevronDown className="w-4 h-4 text-zinc-500" />}
+                  </button>
+                  {open && (
+                    <div className="pt-2 border-t border-white/[0.06] space-y-2 text-xs">
+                      {(w.exercises || []).map((ex, i) => (
+                        <div key={i} className="flex justify-between text-zinc-300">
+                          <span>{getExerciseMeta(ex.id).name}</span>
+                          <span className="text-zinc-500 font-mono">{ex.sets?.length || 0} sets</span>
+                        </div>
+                      ))}
+                      {w.sessionNote && <p className="text-zinc-400 italic">“{w.sessionNote}”</p>}
+                      <button
+                        onClick={() => onDeleteWorkout(w.id)}
+                        className="text-rose-400 font-semibold pt-1"
+                      >
+                        Delete Session
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// TAB 4: SQUAD (PERMANENT CLOUD-SYNCED FRIEND COMPETITION)
+// ============================================================================
+function SquadTab({
+  user,
+  profile,
+  stats,
+  isCloudSynced,
+  squadMembers,
+  squadFeed,
+  demoRivalEnabled,
+  setDemoRivalEnabled,
+  updateProfile,
+  showToast,
+}) {
+  const [joinCode, setJoinCode] = useState('');
+  const [period, setPeriod] = useState('week');
+  const [confirmLeave, setConfirmLeave] = useState(false);
+
+  const leaderboard = useMemo(() => {
+    const list =
+      squadMembers.length > 0
+        ? [...squadMembers]
+        : [
+            {
+              uid: user?.uid || 'me',
+              name: profile.displayName,
+              avatarColor: profile.avatarColor,
+              workoutsCountWeek: stats.uniqueWeekDays,
+              workoutsCountMonth: stats.uniqueMonthDays,
+              streak: stats.streak,
+              prsWeek: stats.prsWeek,
+            },
+          ];
+
+    if (list.length === 1 && demoRivalEnabled) {
+      list.push({
+        uid: 'demo-rival',
+        name: 'Marcus (Demo)',
+        avatarColor: 'bg-sky-400 text-zinc-950',
+        workoutsCountWeek: 3,
+        workoutsCountMonth: 11,
+        streak: 10,
+        prsWeek: 2,
+      });
+    }
+
+    const key = period === 'week' ? 'workoutsCountWeek' : 'workoutsCountMonth';
+    return list.sort((a, b) => (b[key] || 0) - (a[key] || 0));
+  }, [squadMembers, demoRivalEnabled, user, profile, stats, period]);
+
+  const sendNudge = async () => {
+    if (!user || !db || !profile.squadCode) {
+      showToast('Create or join a Squad first');
+      return;
+    }
+    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'squad_feed'), {
+      squadCode: profile.squadCode,
+      uid: user.uid,
+      userName: profile.displayName,
+      type: 'nudge',
+      title: 'Gym Nudge',
+      summary: `${profile.displayName} says: Time to hit the gym!`,
+      createdAt: new Date().toISOString(),
+      reactions: { fire: [], fist: [], trophy: [] },
+    });
+    showToast('Nudge sent!');
+  };
+
+  const toggleReaction = async (item, emojiKey) => {
+    if (!user || !db) return;
+    const cur = item.reactions?.[emojiKey] || [];
+    const hasReacted = cur.includes(user.uid);
+    const updated = hasReacted ? cur.filter((id) => id !== user.uid) : [...cur, user.uid];
+    const feedDoc = doc(db, 'artifacts', appId, 'public', 'data', 'squad_feed', item.id);
+    await updateDoc(feedDoc, { [`reactions.${emojiKey}`]: updated }).catch(() => {});
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-bold tracking-tight">Squad</h1>
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#131316] border border-white/[0.07] text-zinc-400 flex items-center gap-1">
+            <span className={`w-1.5 h-1.5 rounded-full ${isCloudSynced ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-500'}`} />
+            {isCloudSynced ? 'Live Sync' : 'Local'}
+          </span>
+        </div>
+        {profile.squadCode && (
+          <button
+            onClick={() => {
+              navigator.clipboard?.writeText(profile.squadCode);
+              showToast(`Copied invite code ${profile.squadCode}`);
+            }}
+            className="px-3 py-1.5 rounded-full bg-[#1C1C21] accent-text text-xs font-bold flex items-center gap-1.5"
+          >
+            {profile.squadCode} <Copy className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+
+      {!profile.squadCode && (
+        <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-bold">Permanent Squad</p>
+              <p className="text-[11px] text-zinc-500">Link once — stays synced forever.</p>
+            </div>
+            <button
+              onClick={() => setDemoRivalEnabled(!demoRivalEnabled)}
+              className="text-xs text-zinc-400 hover:text-zinc-200"
+            >
+              {demoRivalEnabled ? 'Hide Demo' : 'Show Demo'}
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => {
+                const c = generateSquadCode();
+                updateProfile({ squadCode: c });
+                showToast(`Permanent Squad ${c} created`);
+              }}
+              className="py-2.5 rounded-2xl accent-bg font-bold text-xs"
+            >
+              Create Your Squad
+            </button>
+            <div className="flex gap-1">
+              <input
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value)}
+                placeholder="Invite Code"
+                className="w-full bg-[#1C1C21] rounded-2xl px-3 text-xs font-mono uppercase outline-none"
+              />
+              <button
+                onClick={() => {
+                  const clean = joinCode.trim().toUpperCase();
+                  if (clean.length < 4) return;
+                  updateProfile({ squadCode: clean });
+                  setJoinCode('');
+                  showToast(`Joined Squad ${clean}`);
+                }}
+                className="px-3 rounded-2xl bg-[#1C1C21] accent-text font-bold text-xs"
+              >
+                Join
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Head-to-Head Arena */}
+      <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-4">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-bold flex items-center gap-1.5">
+            <Crown className="w-4 h-4 accent-text" /> Attendance Race
+          </span>
+          <div className="flex bg-[#09090B] p-0.5 rounded-xl text-[11px] font-semibold">
+            {['week', 'month'].map((p) => (
+              <button
+                key={p}
+                onClick={() => setPeriod(p)}
+                className={`px-2.5 py-1 rounded-lg capitalize ${
+                  period === p ? 'bg-[#1C1C21] accent-text' : 'text-zinc-500'
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          {leaderboard.map((m, idx) => {
+            const val = period === 'week' ? m.workoutsCountWeek || 0 : m.workoutsCountMonth || 0;
+            const max = Math.max(1, ...leaderboard.map((x) => (period === 'week' ? x.workoutsCountWeek || 0 : x.workoutsCountMonth || 0)));
+            return (
+              <div key={m.uid} className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className={`w-8 h-8 rounded-full font-bold text-xs flex items-center justify-center ${m.avatarColor || AVATAR_COLORS[0]}`}>
+                      {(m.name || 'A').slice(0, 2).toUpperCase()}
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold">{m.name}</p>
+                      <p className="text-[11px] text-zinc-500">{m.streak || 0} streak · {m.prsWeek || 0} PRs</p>
+                    </div>
+                  </div>
+                  <span className="text-base font-bold accent-text">{val}</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-[#1C1C21] overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${idx === 0 ? 'accent-bg' : 'bg-zinc-500'}`}
+                    style={{ width: `${Math.max(8, Math.round((val / max) * 100))}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Squad Feed & Nudge */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Activity Feed</h3>
+          <button onClick={sendNudge} className="text-xs font-semibold accent-text flex items-center gap-1">
+            <Bell className="w-3.5 h-3.5" /> Send Nudge
+          </button>
+        </div>
+        {squadFeed.length === 0 ? (
+          <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-6 text-center text-xs text-zinc-500">
+            Completed workouts and nudges appear here in real time.
+          </div>
+        ) : (
+          squadFeed.map((item) => (
+            <div key={item.id} className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-2">
+              <div className="flex justify-between text-xs">
+                <span className="font-semibold text-zinc-200">{item.userName}</span>
+                <span className="text-zinc-500">{new Date(item.createdAt).toLocaleDateString()}</span>
+              </div>
+              <p className="text-sm font-bold accent-text">{item.title}</p>
+              <p className="text-xs text-zinc-400">{item.summary}</p>
+              <div className="flex items-center gap-1.5 pt-1">
+                {[
+                  { key: 'fire', emoji: '🔥' },
+                  { key: 'fist', emoji: '💪' },
+                  { key: 'trophy', emoji: '🏆' },
+                ].map(({ key, emoji }) => {
+                  const list = item.reactions?.[key] || [];
+                  const active = user && list.includes(user.uid);
+                  return (
+                    <button
+                      key={key}
+                      onClick={() => toggleReaction(item, key)}
+                      className={`px-2.5 py-1 rounded-full text-xs flex items-center gap-1 transition active:scale-95 ${
+                        active ? 'accent-muted-bg font-bold' : 'bg-[#1C1C21] text-zinc-400'
+                      }`}
+                    >
+                      <span>{emoji}</span>
+                      {list.length > 0 && <span>{list.length}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Permanent Squad Leave Option */}
+      {profile.squadCode && (
+        <div className="pt-2 text-center">
+          {!confirmLeave ? (
+            <button
+              onClick={() => setConfirmLeave(true)}
+              className="text-xs text-zinc-500 hover:text-rose-400 inline-flex items-center gap-1"
+            >
+              <LogOut className="w-3.5 h-3.5" /> Leave Squad
+            </button>
+          ) : (
+            <div className="inline-flex items-center gap-2 bg-rose-500/10 border border-rose-500/20 px-4 py-2 rounded-2xl">
+              <span className="text-xs text-rose-400 font-semibold">Leave {profile.squadCode}?</span>
+              <button
+                onClick={() => {
+                  updateProfile({ squadCode: '' });
+                  setConfirmLeave(false);
+                  showToast('Left Squad');
+                }}
+                className="px-3 py-1 rounded-xl bg-rose-500 text-white text-xs font-bold"
+              >
+                Leave
+              </button>
+              <button
+                onClick={() => setConfirmLeave(false)}
+                className="px-3 py-1 rounded-xl bg-[#1C1C21] text-zinc-300 text-xs"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// SUPPORTING MODALS (FINISH, PLATE CALC, PICKER, TRANSFER, SETTINGS)
+// ============================================================================
+function FinishWorkoutModal({ activeWorkout, elapsedSec, profile, stats, isSubmitting, getExerciseMeta, onClose, onConfirm }) {
+  const [note, setNote] = useState('');
+  const [saveTemplate, setSaveTemplate] = useState(false);
+
+  const summary = useMemo(() => {
+    let sets = 0;
+    let vol = 0;
+    activeWorkout.exercises.forEach((ex) => {
+      ex.sets.forEach((s) => {
+        if (s.completed && s.type !== 'W') {
+          sets++;
+          vol += clampNumber(s.weight, 0, 2500) * clampNumber(s.reps, 0, 100);
+        }
+      });
+    });
+    return { sets, vol: Math.round(vol) };
+  }, [activeWorkout.exercises]);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+      <div className="w-full max-w-sm rounded-3xl bg-[#131316] border border-white/10 p-6 space-y-4 forge-sheet">
+        <div className="text-center space-y-1">
+          <h3 className="text-lg font-bold">Finish {activeWorkout.name}?</h3>
+          <p className="text-xs text-zinc-400">
+            {Math.max(1, Math.round(elapsedSec / 60))}m · {summary.sets} working sets · {summary.vol.toLocaleString()} {profile.unit}
+          </p>
+        </div>
+
+        {summary.sets === 0 && (
+          <p className="text-xs text-amber-400 bg-amber-400/10 p-3 rounded-2xl text-center">
+            No completed working sets yet. Are you sure you want to log this session?
+          </p>
+        )}
+
+        <input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Optional session note..."
+          className="w-full bg-[#1C1C21] rounded-2xl px-3.5 py-2.5 text-xs outline-none"
+        />
+
+        {activeWorkout.routineId !== 'custom' && (
+          <label className="flex items-center gap-2 text-xs text-zinc-300">
+            <input
+              type="checkbox"
+              checked={saveTemplate}
+              onChange={(e) => setSaveTemplate(e.target.checked)}
+              style={{ accentColor: 'var(--accent)' }}
+            />
+            Update routine template with today&apos;s changes
+          </label>
+        )}
+
+        <div className="flex gap-2">
+          <button onClick={onClose} className="flex-1 py-3 rounded-2xl bg-[#1C1C21] text-zinc-300 text-xs font-semibold">
+            Back
+          </button>
+          <button
+            disabled={isSubmitting}
+            onClick={() => onConfirm(note, saveTemplate, true)}
+            className="flex-1 py-3 rounded-2xl accent-bg text-xs font-bold disabled:opacity-50"
+          >
+            {isSubmitting ? 'Saving...' : 'Save Workout'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PlateCalculatorModal({ initialWeight, barWeight, unit, onClose }) {
+  const [target, setTarget] = useState(initialWeight);
+  const [bar, setBar] = useState(barWeight);
+  const { plates, remainder } = useMemo(() => calculatePlates(target, bar, unit), [target, bar, unit]);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+      <div className="w-full max-w-sm rounded-3xl bg-[#131316] border border-white/10 p-5 space-y-4 forge-sheet">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-base">Plate Calculator</h3>
+          <button onClick={onClose} className="p-1 text-zinc-400">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <input
+            type="number"
+            value={target}
+            onChange={(e) => setTarget(clampNumber(e.target.value, 0, 2000))}
+            className="bg-[#1C1C21] rounded-2xl px-3 py-2.5 font-bold text-base outline-none"
+          />
+          <select
+            value={bar}
+            onChange={(e) => setBar(Number(e.target.value))}
+            className="bg-[#1C1C21] rounded-2xl px-3 py-2.5 font-semibold text-sm outline-none"
+          >
+            {unit === 'lbs' ? (
+              <>
+                <option value={45}>45 lb Bar</option>
+                <option value={35}>35 lb Bar</option>
+                <option value={25}>25 lb EZ Bar</option>
+                <option value={0}>0 lb</option>
+              </>
+            ) : (
+              <>
+                <option value={20}>20 kg Bar</option>
+                <option value={15}>15 kg Bar</option>
+                <option value={0}>0 kg</option>
+              </>
+            )}
+          </select>
+        </div>
+        <div className="p-4 rounded-2xl bg-[#09090B] flex items-center justify-center min-h-[104px]">
+          <div className="flex items-center">
+            <div className="w-8 h-2.5 bg-zinc-500 rounded-l" />
+            <div className="w-2.5 h-6 bg-zinc-400 rounded-sm mr-1" />
+            {plates.length === 0 ? (
+              <span className="text-xs text-zinc-500 px-3">Empty Bar</span>
+            ) : (
+              <div className="flex items-center gap-1">
+                {plates.map((p, i) => (
+                  <div key={i} className={`${p.color} ${p.height} w-4 rounded-sm flex items-center justify-center`}>
+                    <span className="text-[8px] font-black text-zinc-950 -rotate-90">{p.weight}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="w-6 h-2.5 bg-zinc-500 rounded-r ml-1" />
+          </div>
+        </div>
+        <p className="text-center text-xs font-semibold accent-text">
+          Per side: {plates.length > 0 ? plates.map((p) => p.weight).join(' + ') + ` ${unit}` : 'Bar only'}
+          {remainder > 0 ? ` (${remainder} ${unit} rem)` : ''}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ExercisePickerModal({ title, exercises, onClose, onSelect, onAddCustom }) {
+  const [q, setQ] = useState('');
+  const filtered = exercises.filter(
+    (e) => e.name.toLowerCase().includes(q.toLowerCase()) || e.muscle.toLowerCase().includes(q.toLowerCase())
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+      <div className="w-full max-w-sm max-h-[80vh] flex flex-col rounded-3xl bg-[#131316] border border-white/10 p-5 space-y-3 forge-sheet">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-sm">{title}</h3>
+          <button onClick={onClose} className="p-1 text-zinc-400">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search exercises..."
+          className="bg-[#1C1C21] rounded-xl px-3 py-2 text-xs outline-none"
+        />
+        <div className="flex-1 overflow-y-auto space-y-1.5">
+          {filtered.map((ex) => (
+            <button
+              key={ex.id}
+              onClick={() => onSelect(ex)}
+              className="w-full text-left p-3 rounded-2xl bg-[#09090B] hover:bg-[#1C1C21] transition"
+            >
+              <p className="font-semibold text-sm">{ex.name}</p>
+              <p className="text-[11px] text-zinc-500">{ex.muscle} · {ex.equipment}</p>
+            </button>
+          ))}
+          {q.trim().length > 2 && onAddCustom && (
+            <button
+              onClick={() => {
+                const custom = { id: `custom-${Date.now()}`, name: q.trim(), muscle: 'Other', equipment: 'Custom' };
+                onAddCustom(custom);
+                onSelect(custom);
+              }}
+              className="w-full py-2.5 rounded-2xl accent-muted-bg text-xs font-bold"
+            >
+              + Create &quot;{q.trim()}&quot;
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RoutineTransferModal({ routines, onImport, onClose, showToast }) {
+  const [code, setCode] = useState('');
+  const encoded = useMemo(() => {
+    try {
+      return btoa(unescape(encodeURIComponent(JSON.stringify(routines))));
+    } catch {
+      return '';
+    }
+  }, [routines]);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+      <div className="w-full max-w-sm rounded-3xl bg-[#131316] border border-white/10 p-5 space-y-4 forge-sheet">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-sm">Share or Import Split</h3>
+          <button onClick={onClose} className="p-1 text-zinc-400">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <button
+          onClick={() => {
+            navigator.clipboard?.writeText(encoded);
+            showToast('Routine code copied!');
+          }}
+          className="w-full py-2.5 rounded-2xl bg-[#1C1C21] text-zinc-200 text-xs font-semibold flex items-center justify-center gap-2"
+        >
+          <Copy className="w-3.5 h-3.5 accent-text" /> Copy My Split Code
+        </button>
+        <div className="space-y-2">
+          <textarea
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Paste a friend's split code here..."
+            rows={3}
+            className="w-full bg-[#1C1C21] rounded-2xl p-3 text-xs font-mono outline-none"
+          />
+          <button
+            onClick={() => {
+              try {
+                const parsed = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
+                if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('Invalid');
+                onImport(parsed);
+              } catch {
+                showToast('Invalid routine code');
+              }
+            }}
+            className="w-full py-2.5 rounded-2xl accent-bg text-xs font-bold"
+          >
+            Import Split
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SettingsModal({ profile, workouts, updateProfile, onImportBackup, onOpenAddToHome, onClose, showToast }) {
+  const fileRef = useRef(null);
+
+  const exportJSON = () => {
+    const blob = new Blob([JSON.stringify({ profile, workouts }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `forge-backup-${getDateKey()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Backup exported');
+  };
+
+  const handleImportFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        onImportBackup(parsed);
+      } catch {
+        showToast('Invalid backup JSON file');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+      <div className="w-full max-w-sm max-h-[85vh] overflow-y-auto rounded-3xl bg-[#131316] border border-white/10 p-5 space-y-4 forge-sheet">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-base">Settings</h3>
+          <button onClick={onClose} className="p-1 text-zinc-400">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="space-y-3.5 text-xs">
+          <div>
+            <label className="text-zinc-500 font-semibold">Display Name</label>
+            <input
+              value={profile.displayName}
+              onChange={(e) => updateProfile({ displayName: e.target.value.slice(0, 24) })}
+              className="w-full mt-1 bg-[#1C1C21] rounded-xl px-3 py-2 text-sm font-semibold outline-none"
+            />
+          </div>
+
+          {/* 7-Color Accent Theme Picker */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-zinc-300 font-semibold">Accent Color</span>
+              <span className="text-zinc-500">{getAccentTheme(profile.accentColor).name}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2 bg-[#09090B] p-2.5 rounded-2xl border border-white/[0.05]">
+              {ACCENT_THEMES.map((theme) => {
+                const active = (profile.accentColor || 'cobalt') === theme.id;
+                return (
+                  <button
+                    key={theme.id}
+                    onClick={() => {
+                      updateProfile({ accentColor: theme.id });
+                      showToast(`Theme set to ${theme.name}`);
+                    }}
+                    className={`w-7 h-7 rounded-full transition active:scale-90 ${
+                      active ? 'ring-2 ring-white ring-offset-2 ring-offset-[#09090B] scale-110' : 'opacity-80 hover:opacity-100'
+                    }`}
+                    style={{ backgroundColor: theme.accent }}
+                    title={theme.name}
+                    aria-label={theme.name}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="text-zinc-300 font-semibold">Weekly Goal</span>
+            <select
+              value={profile.weeklyTarget || 5}
+              onChange={(e) => updateProfile({ weeklyTarget: Number(e.target.value) })}
+              className="bg-[#1C1C21] rounded-xl px-3 py-1.5 font-semibold outline-none"
+            >
+              {[3, 4, 5, 6, 7].map((n) => (
+                <option key={n} value={n}>
+                  {n} days/wk ({7 - n} rest)
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="text-zinc-300 font-semibold">Weight Unit</span>
+            <div className="flex gap-1">
+              {['lbs', 'kg'].map((u) => (
+                <button
+                  key={u}
+                  onClick={() => updateProfile({ unit: u, barWeight: u === 'lbs' ? 45 : 20 })}
+                  className={`px-3 py-1 rounded-xl font-bold ${
+                    profile.unit === u ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-400'
+                  }`}
+                >
+                  {u.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="text-zinc-300 font-semibold">Timer Chimes</span>
+            <button
+              onClick={() => updateProfile({ soundEnabled: !profile.soundEnabled })}
+              className="px-3 py-1.5 rounded-xl bg-[#1C1C21] font-semibold flex items-center gap-1.5"
+            >
+              {profile.soundEnabled ? <Volume2 className="w-3.5 h-3.5 accent-text" /> : <VolumeX className="w-3.5 h-3.5 text-zinc-500" />}
+              {profile.soundEnabled ? 'On' : 'Muted'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 pt-2">
+            <button onClick={exportJSON} className="py-2.5 rounded-2xl bg-[#1C1C21] font-semibold flex items-center justify-center gap-1.5">
+              <Download className="w-3.5 h-3.5 accent-text" /> Export JSON
+            </button>
+            <button
+              onClick={() => fileRef.current?.click()}
+              className="py-2.5 rounded-2xl bg-[#1C1C21] font-semibold flex items-center justify-center gap-1.5"
+            >
+              <Upload className="w-3.5 h-3.5 text-zinc-300" /> Import JSON
+            </button>
+            <input ref={fileRef} type="file" accept=".json" onChange={handleImportFile} className="hidden" />
+          </div>
+
+          <button
+            onClick={onOpenAddToHome}
+            className="w-full py-2.5 rounded-2xl accent-muted-bg font-bold flex items-center justify-center gap-1.5"
+          >
+            <Smartphone className="w-4 h-4" /> Add FORGE to iPhone Home Screen
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// DEFAULT EXPORT WRAPPED IN ERROR BOUNDARY
+// ============================================================================
+export default function App() {
+  return (
+    <ForgeErrorBoundary>
+      <ForgeAppInner />
+    </ForgeErrorBoundary>
+  );
+}
