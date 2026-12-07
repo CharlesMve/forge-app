@@ -636,7 +636,7 @@ class ForgeErrorBoundary extends React.Component {
 }
 
 // ============================================================================
-// MAIN FORGE APPLICATION
+// MAIN FORGE APPLICATION (TUNED FOR IPHONE PRO MAX PWA)
 // ============================================================================
 function ForgeAppInner() {
   const [user, setUser] = useState(null);
@@ -665,7 +665,7 @@ function ForgeAppInner() {
 
   // Navigation & UI
   const [activeTab, setActiveTab] = useState('today');
-  const [toast, setToast] = useState(null); // { msg, undoFn }
+  const [toast, setToast] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showAddToHome, setShowAddToHome] = useState(false);
   const [showStreakInfo, setShowStreakInfo] = useState(false);
@@ -703,7 +703,7 @@ function ForgeAppInner() {
   );
 
   // ============================================================================
-  // 1. FIREBASE AUTH INIT (RULE 3)
+  // 1. FIREBASE AUTH INIT
   // ============================================================================
   useEffect(() => {
     if (!auth) {
@@ -730,7 +730,7 @@ function ForgeAppInner() {
   }, []);
 
   // ============================================================================
-  // 2. FIRESTORE PRIVATE SYNC (PROFILE, WORKOUTS, BODYWEIGHT, ACTIVE SESSION)
+  // 2. FIRESTORE PRIVATE SYNC
   // ============================================================================
   useEffect(() => {
     if (!user || !db) return;
@@ -793,7 +793,6 @@ function ForgeAppInner() {
       (err) => console.error('Bodyweight snapshot error:', err)
     );
 
-    // Crash-proof active session recovery
     const sessionRef = doc(db, 'artifacts', appId, 'users', user.uid, 'active_session', 'current');
     const unsubSession = onSnapshot(
       sessionRef,
@@ -816,7 +815,6 @@ function ForgeAppInner() {
     };
   }, [user]);
 
-  // Persist active workout changes for crash-proof recovery
   useEffect(() => {
     if (!user || !db) return;
     const sessionRef = doc(db, 'artifacts', appId, 'users', user.uid, 'active_session', 'current');
@@ -884,7 +882,7 @@ function ForgeAppInner() {
   );
 
   // ============================================================================
-  // WALL-CLOCK HEARTBEAT (NEVER DRIFTS ON LOCKED IPHONE)
+  // WALL-CLOCK HEARTBEAT
   // ============================================================================
   useEffect(() => {
     if (!activeWorkout && !restEndTime) return;
@@ -916,7 +914,8 @@ function ForgeAppInner() {
     const uniqueMonthDays = new Set(monthWorkouts.map((w) => getDateKey(w.date))).size;
     const streakInfo = computeRestAwareStreak(workouts, profile.weeklyTarget);
 
-    // 7-day Mon-Sun strip
+    const weekVolume = weekWorkouts.reduce((sum, w) => sum + (Number(w.totalVolume) || 0), 0);
+
     const weekStrip = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(startWeek);
       d.setDate(startWeek.getDate() + i);
@@ -931,10 +930,14 @@ function ForgeAppInner() {
 
     const lastExerciseMap = {};
     const prMap = {};
+    const recentPRs = [];
     let prsWeek = 0;
 
     [...workouts].reverse().forEach((w) => {
       if (new Date(w.date) >= startWeek && w.prsCount) prsWeek += w.prsCount;
+      if (Array.isArray(w.prs)) {
+        w.prs.forEach((p) => recentPRs.push({ ...p, date: w.date }));
+      }
       (w.exercises || []).forEach((ex) => {
         const workingSets = (ex.sets || []).filter((s) => s.completed && s.type !== 'W');
         if (workingSets.length > 0) {
@@ -956,7 +959,6 @@ function ForgeAppInner() {
       });
     });
 
-    // Weekly muscle volume (working sets only)
     const muscleVolume = {};
     Object.keys(MUSCLE_TARGETS).forEach((m) => (muscleVolume[m] = 0));
     weekWorkouts.forEach((w) => {
@@ -967,16 +969,23 @@ function ForgeAppInner() {
       });
     });
 
-    // Up Next routine
     let nextRoutine = profile.routines[0] || DEFAULT_ROUTINES[0];
     if (workouts.length > 0 && profile.routines.length > 0) {
       const idx = profile.routines.findIndex((r) => r.id === workouts[0].routineId);
       if (idx !== -1) nextRoutine = profile.routines[(idx + 1) % profile.routines.length];
     }
 
+    const lastByRoutine = {};
+    workouts.forEach((w) => {
+      if (w.routineId && !lastByRoutine[w.routineId]) {
+        lastByRoutine[w.routineId] = w.date;
+      }
+    });
+
     return {
       weekWorkouts,
       monthWorkouts,
+      weekVolume,
       uniqueWeekDays: uniqueWeekDaysSet.size,
       uniqueMonthDays,
       streak: streakInfo.streak,
@@ -986,13 +995,14 @@ function ForgeAppInner() {
       weekStrip,
       lastExerciseMap,
       prMap,
+      recentPRs: recentPRs.reverse().slice(0, 4),
       muscleVolume,
       nextRoutine,
+      lastByRoutine,
       prsWeek,
     };
   }, [workouts, profile.routines, profile.weeklyTarget, getExerciseMeta]);
 
-  // Sync user stats to Squad
   useEffect(() => {
     if (!user || !db || !profile.squadCode) return;
     const memberRef = doc(
@@ -1195,12 +1205,12 @@ function ForgeAppInner() {
     return (
       <div className="min-h-[100dvh] bg-[#09090B] text-zinc-100 flex flex-col items-center justify-center gap-3">
         <div
-          className="w-11 h-11 rounded-2xl flex items-center justify-center"
+          className="w-12 h-12 rounded-2xl flex items-center justify-center"
           style={{ backgroundColor: activeTheme.accent, color: activeTheme.fg }}
         >
-          <Dumbbell className="w-6 h-6" />
+          <Dumbbell className="w-7 h-7" />
         </div>
-        <p className="text-xs font-bold tracking-[0.25em] uppercase text-zinc-500">FORGE</p>
+        <p className="text-sm font-bold tracking-[0.25em] uppercase text-zinc-500">FORGE</p>
       </div>
     );
   }
@@ -1216,10 +1226,16 @@ function ForgeAppInner() {
         '--accent-muted': activeTheme.muted,
         '--accent-border': activeTheme.border,
         '--accent-fg': activeTheme.fg,
+        WebkitTapHighlightColor: 'transparent',
+        overscrollBehaviorY: 'none',
       }}
     >
-      {/* Global Smooth Transition Keyframes & Accent Utilities */}
       <style>{`
+        html, body {
+          background-color: #09090B;
+          overscroll-behavior-y: none;
+          -webkit-tap-highlight-color: transparent;
+        }
         @keyframes forgeFadeUp {
           from { opacity: 0; transform: translateY(8px); }
           to { opacity: 1; transform: translateY(0); }
@@ -1243,17 +1259,20 @@ function ForgeAppInner() {
         .accent-muted-bg { background-color: var(--accent-muted); color: var(--accent-soft); }
         .accent-border { border-color: var(--accent-border); }
         .accent-stroke { stroke: var(--accent); }
-        .accent-left { border-left: 2px solid var(--accent); }
+        .accent-left { border-left: 3px solid var(--accent); }
         .accent-focus:focus { box-shadow: 0 0 0 1.5px var(--accent); }
         @media (prefers-reduced-motion: reduce) {
           .forge-fade, .forge-sheet, .forge-pop { animation: none !important; }
         }
       `}</style>
 
-      <div className="max-w-md mx-auto min-h-[100dvh] relative flex flex-col pb-24">
-        {/* Toast / Undo Snackbar */}
+      <div className="w-full max-w-[480px] mx-auto min-h-[100dvh] relative flex flex-col pb-28">
+        {/* Toast / Undo Snackbar (Safe-Area Aware) */}
         {toast && (
-          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#1C1C21] border border-white/10 text-zinc-100 text-xs font-semibold shadow-2xl flex items-center gap-3 forge-fade">
+          <div
+            style={{ top: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
+            className="fixed left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-full bg-[#1C1C21] border border-white/15 text-zinc-100 text-sm font-semibold shadow-2xl flex items-center gap-3 forge-fade whitespace-nowrap"
+          >
             <span>{toast.msg}</span>
             {toast.undoFn && (
               <button
@@ -1263,23 +1282,25 @@ function ForgeAppInner() {
                 }}
                 className="accent-text font-bold flex items-center gap-1"
               >
-                <Undo2 className="w-3.5 h-3.5" /> Undo
+                <Undo2 className="w-4 h-4" /> Undo
               </button>
             )}
           </div>
         )}
 
         {/* MAIN TAB CONTENT */}
-        <main key={activeTab} className="flex-1 px-4 pt-5 pb-6 forge-fade">
+        <main key={activeTab} className="flex-1 flex flex-col forge-fade">
           {activeTab === 'today' && (
             <TodayTab
               profile={profile}
+              activeTheme={activeTheme}
               stats={stats}
               workouts={workouts}
               squadMembers={squadMembers}
               demoRivalEnabled={demoRivalEnabled}
               activeWorkout={activeWorkout}
               isCloudSynced={isCloudSynced}
+              getExerciseMeta={getExerciseMeta}
               onStartOrResume={() => (activeWorkout ? setWorkoutMinimized(false) : startWorkout(stats.nextRoutine))}
               onPreviewRoutine={(id) => {
                 setEditingRoutineId(id);
@@ -1323,6 +1344,7 @@ function ForgeAppInner() {
             ) : (
               <WorkoutsTab
                 routines={profile.routines}
+                lastByRoutine={stats.lastByRoutine}
                 onSelectRoutine={(id) => setEditingRoutineId(id)}
                 onStartRoutine={startWorkout}
                 onCreateRoutine={() => {
@@ -1343,6 +1365,8 @@ function ForgeAppInner() {
                   showToast('Restored 5-Day Upper/Lower Split');
                 }}
                 onOpenTransfer={() => setShowRoutineTransfer(true)}
+                onOpenPlateCalc={() => setPlateCalcWeight(135)}
+                onStartFreestyle={() => startWorkout(null)}
               />
             )
           )}
@@ -1398,16 +1422,19 @@ function ForgeAppInner() {
 
         {/* FLOATING MINIMIZED WORKOUT DOCK */}
         {activeWorkout && workoutMinimized && (
-          <div className="fixed bottom-20 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[26rem] z-40 forge-sheet">
+          <div
+            style={{ bottom: 'calc(max(calc(env(safe-area-inset-bottom, 0px) + 6px), 14px) + 68px)' }}
+            className="fixed left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[448px] z-40 forge-sheet"
+          >
             <button
               onClick={() => setWorkoutMinimized(false)}
-              className="w-full rounded-2xl bg-[#131316] border accent-border px-4 py-3 shadow-2xl flex items-center justify-between active:scale-[0.98] transition"
+              className="w-full min-h-[56px] rounded-[20px] bg-[#131316] border accent-border px-4 py-3 shadow-2xl flex items-center justify-between active:scale-[0.98] transition"
             >
               <div className="flex items-center gap-3">
-                <span className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: activeTheme.accent }} />
+                <span className="w-2.5 h-2.5 rounded-full animate-pulse" style={{ backgroundColor: activeTheme.accent }} />
                 <div className="text-left">
-                  <p className="text-sm font-bold text-zinc-100 leading-tight">{activeWorkout.name}</p>
-                  <p className="text-xs font-mono text-zinc-400">
+                  <p className="text-[15px] font-bold text-zinc-100 leading-tight">{activeWorkout.name}</p>
+                  <p className="text-[13px] font-mono text-zinc-400">
                     {formatDuration(workoutElapsedSec)}
                     {restRemainingSec > 0 ? ` · Rest ${formatDuration(restRemainingSec)}` : ' · Tap to resume'}
                   </p>
@@ -1418,12 +1445,12 @@ function ForgeAppInner() {
           </div>
         )}
 
-        {/* CALM BOTTOM TAB BAR */}
+        {/* NATIVE IOS BOTTOM TAB BAR */}
         <nav
-          className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 bg-[#09090B]/90 backdrop-blur-xl border-t border-white/[0.07]"
-          style={{ paddingBottom: 'env(safe-area-inset-bottom, 8px)' }}
+          className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-30 bg-[#09090B]/90 backdrop-blur-xl border-t border-white/[0.08] pt-2.5"
+          style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 6px), 14px)' }}
         >
-          <div className="grid grid-cols-4 px-2 py-2">
+          <div className="grid grid-cols-4 px-2">
             {[
               { id: 'today', label: 'Today', icon: Flame },
               { id: 'workouts', label: 'Workouts', icon: Dumbbell },
@@ -1439,12 +1466,12 @@ function ForgeAppInner() {
                     setActiveTab(tab.id);
                     if (tab.id !== 'workouts') setEditingRoutineId(null);
                   }}
-                  className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition active:scale-[0.95] ${
+                  className={`min-h-[48px] flex flex-col items-center justify-center rounded-xl transition active:scale-[0.94] ${
                     active ? 'accent-text' : 'text-zinc-500 hover:text-zinc-300'
                   }`}
                 >
-                  <Icon className={`w-5 h-5 ${active ? 'stroke-[2.4]' : 'stroke-[1.7]'}`} />
-                  <span className="text-[11px] font-semibold mt-1">{tab.label}</span>
+                  <Icon className={`w-6 h-6 ${active ? 'stroke-[2.3]' : 'stroke-[1.7]'}`} />
+                  <span className="text-xs font-semibold mt-1">{tab.label}</span>
                 </button>
               );
             })}
@@ -1492,9 +1519,7 @@ function ForgeAppInner() {
             activeWorkout={activeWorkout}
             elapsedSec={workoutElapsedSec}
             profile={profile}
-            stats={stats}
             isSubmitting={isSubmitting}
-            getExerciseMeta={getExerciseMeta}
             onClose={() => setFinishModalOpen(false)}
             onConfirm={finishWorkout}
           />
@@ -1568,31 +1593,37 @@ function ForgeAppInner() {
         {/* STREAK RULES INFO MODAL */}
         {showStreakInfo && (
           <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-            <div className="w-full max-w-sm rounded-3xl bg-[#131316] border border-white/10 p-6 space-y-4 forge-sheet">
+            <div
+              style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 16px), 24px)' }}
+              className="w-full max-w-[440px] rounded-[28px] bg-[#131316] border border-white/10 p-6 space-y-4 forge-sheet"
+            >
               <div className="flex items-center justify-between">
-                <h3 className="font-bold text-base flex items-center gap-2">
-                  <Flame className="w-4 h-4 accent-text" /> How Your Streak Works
+                <h3 className="font-bold text-lg flex items-center gap-2">
+                  <Flame className="w-5 h-5 accent-text" /> How Your Streak Works
                 </h3>
-                <button onClick={() => setShowStreakInfo(false)} className="p-1 text-zinc-400">
+                <button
+                  onClick={() => setShowStreakInfo(false)}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400"
+                >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <div className="space-y-2.5 text-xs text-zinc-400 leading-relaxed">
+              <div className="space-y-3 text-sm text-zinc-400 leading-relaxed">
                 <p>
-                  Your streak counts <strong className="text-zinc-200">actual logged workouts</strong> across consecutive qualifying weeks (Mon–Sun).
+                  Your streak counts <strong className="text-zinc-100">actual logged workouts</strong> across consecutive qualifying weeks (Mon–Sun).
                 </p>
                 <p>
-                  With a goal of <strong className="text-zinc-200">{profile.weeklyTarget} days/week</strong>, you automatically get{' '}
-                  <strong className="text-zinc-200">{stats.allowedRest} unlogged rest {stats.allowedRest === 1 ? 'day' : 'days'}</strong> per week on{' '}
-                  <strong className="text-zinc-200">any days</strong>—no need to log rest days.
+                  With a goal of <strong className="text-zinc-100">{profile.weeklyTarget} days/week</strong>, you automatically get{' '}
+                  <strong className="text-zinc-100">{stats.allowedRest} unlogged rest {stats.allowedRest === 1 ? 'day' : 'days'}</strong> per week on{' '}
+                  <strong className="text-zinc-100">any days</strong>—no need to log rest days.
                 </p>
                 <p>
-                  Example: 5 workouts in Week 1 + 5 workouts in Week 2 (with 2 rest days each week) = a <strong className="text-zinc-200">10-workout streak</strong>. Missing more than {stats.allowedRest} days in a week resets the streak.
+                  Example: 5 workouts in Week 1 + 5 workouts in Week 2 (with 2 rest days each week) = a <strong className="text-zinc-100">10-workout streak</strong>. Missing more than {stats.allowedRest} days in a week resets the streak.
                 </p>
               </div>
               <button
                 onClick={() => setShowStreakInfo(false)}
-                className="w-full py-3 rounded-2xl accent-bg font-bold text-sm"
+                className="w-full min-h-[50px] rounded-2xl accent-bg font-bold text-base"
               >
                 Got It
               </button>
@@ -1603,23 +1634,29 @@ function ForgeAppInner() {
         {/* ADD TO IPHONE HOME SCREEN GUIDE */}
         {showAddToHome && (
           <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-            <div className="w-full max-w-sm rounded-3xl bg-[#131316] border border-white/10 p-6 space-y-4 forge-sheet">
+            <div
+              style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 16px), 24px)' }}
+              className="w-full max-w-[440px] rounded-[28px] bg-[#131316] border border-white/10 p-6 space-y-4 forge-sheet"
+            >
               <div className="flex items-center justify-between">
-                <h3 className="font-bold text-base flex items-center gap-2">
-                  <Smartphone className="w-4 h-4 accent-text" /> Add FORGE to iPhone
+                <h3 className="font-bold text-lg flex items-center gap-2">
+                  <Smartphone className="w-5 h-5 accent-text" /> Add FORGE to iPhone
                 </h3>
-                <button onClick={() => setShowAddToHome(false)} className="p-1.5 text-zinc-400">
+                <button
+                  onClick={() => setShowAddToHome(false)}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400"
+                >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <ol className="space-y-3 text-xs text-zinc-400 leading-relaxed">
-                <li>1. Open this link in <strong className="text-zinc-200">Safari</strong> on your iPhone.</li>
-                <li>2. Tap the <strong className="text-zinc-200">Share</strong> icon at the bottom of Safari.</li>
-                <li>3. Tap <strong className="text-zinc-200">Add to Home Screen</strong> to launch FORGE full-screen.</li>
+              <ol className="space-y-3 text-sm text-zinc-400 leading-relaxed">
+                <li>1. Open this link in <strong className="text-zinc-100">Safari</strong> on your iPhone.</li>
+                <li>2. Tap the <strong className="text-zinc-100">Share</strong> icon at the bottom of Safari.</li>
+                <li>3. Tap <strong className="text-zinc-100">Add to Home Screen</strong> to launch FORGE full-screen.</li>
               </ol>
               <button
                 onClick={() => setShowAddToHome(false)}
-                className="w-full py-3 rounded-2xl accent-bg font-bold text-sm"
+                className="w-full min-h-[50px] rounded-2xl accent-bg font-bold text-base"
               >
                 Done
               </button>
@@ -1632,16 +1669,18 @@ function ForgeAppInner() {
 }
 
 // ============================================================================
-// TAB 1: TODAY (CALM DAILY DASHBOARD)
+// TAB 1: TODAY (IPHONE PRO MAX NATIVE DASHBOARD)
 // ============================================================================
 function TodayTab({
   profile,
+  activeTheme,
   stats,
   workouts,
   squadMembers,
   demoRivalEnabled,
   activeWorkout,
   isCloudSynced,
+  getExerciseMeta,
   onStartOrResume,
   onPreviewRoutine,
   onOpenStreakInfo,
@@ -1650,8 +1689,14 @@ function TodayTab({
 }) {
   const [selectedHeatDay, setSelectedHeatDay] = useState(null);
 
+  const todayFormatted = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  });
+
   const pct = Math.min(100, Math.round((stats.uniqueWeekDays / Math.max(1, profile.weeklyTarget)) * 100));
-  const r = 28;
+  const r = 48;
   const circ = 2 * Math.PI * r;
   const offset = circ - (pct / 100) * circ;
 
@@ -1681,40 +1726,46 @@ function TodayTab({
       : null;
 
   const next = stats.nextRoutine;
-  const supersetCount = next ? new Set(next.exercises.map((e) => e.supersetGroup).filter(Boolean)).size : 0;
+  const lastWorkout = workouts[0] || null;
 
   return (
-    <div className="space-y-5">
-      {/* Compact Header */}
-      <header className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <span className="text-lg font-black tracking-[0.14em] text-zinc-100">FORGE</span>
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#131316] border border-white/[0.07] text-zinc-400 flex items-center gap-1.5">
-            <span className={`w-1.5 h-1.5 rounded-full ${isCloudSynced ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-500'}`} />
-            {isCloudSynced ? 'Live Sync' : 'Local'}
-          </span>
+    <div className="flex flex-col">
+      {/* Sticky Safe-Area iOS Header */}
+      <header
+        style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
+        className="sticky top-0 z-20 px-4 pb-3.5 bg-[#09090B]/85 backdrop-blur-xl border-b border-white/[0.06] flex items-end justify-between"
+      >
+        <div>
+          <p className="text-[13px] font-semibold text-zinc-400 uppercase tracking-wider">{todayFormatted}</p>
+          <div className="flex items-center gap-2.5 mt-0.5">
+            <h1 className="text-[30px] font-extrabold tracking-tight leading-none text-zinc-50">Today</h1>
+            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#131316] border border-white/[0.08] text-zinc-400 flex items-center gap-1.5">
+              <span className={`w-2 h-2 rounded-full ${isCloudSynced ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-500'}`} />
+              {isCloudSynced ? 'Live' : 'Local'}
+            </span>
+          </div>
         </div>
         <button
           onClick={onOpenSettings}
-          className="p-2 rounded-full bg-[#131316] border border-white/[0.07] text-zinc-400 hover:text-zinc-200 transition active:scale-95"
+          className="min-w-[44px] min-h-[44px] rounded-2xl bg-[#131316] border border-white/[0.08] text-zinc-300 flex items-center justify-center active:scale-95 transition"
           aria-label="Settings"
         >
-          <Settings className="w-4 h-4" />
+          <Settings className="w-5 h-5" />
         </button>
       </header>
 
-      {/* Streamlined Weekly Ring + Rest-Aware Streak Card */}
-      <section className="rounded-3xl bg-[#131316] border border-white/[0.07] p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="relative w-16 h-16 flex items-center justify-center">
-              <svg className="w-16 h-16 -rotate-90" viewBox="0 0 68 68">
-                <circle cx="34" cy="34" r={r} strokeWidth="5" fill="none" className="stroke-zinc-800" />
+      <div className="px-4 pt-4 space-y-4">
+        {/* Hero Weekly Goal & Rest-Day-Aware Streak Card */}
+        <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-5">
+          <div className="flex items-center justify-between gap-4">
+            <div className="relative w-[116px] h-[116px] flex-shrink-0 flex items-center justify-center">
+              <svg className="w-[116px] h-[116px] -rotate-90" viewBox="0 0 116 116">
+                <circle cx="58" cy="58" r={r} strokeWidth="8" fill="none" className="stroke-zinc-800" />
                 <circle
-                  cx="34"
-                  cy="34"
+                  cx="58"
+                  cy="58"
                   r={r}
-                  strokeWidth="5"
+                  strokeWidth="8"
                   fill="none"
                   strokeLinecap="round"
                   strokeDasharray={circ}
@@ -1722,212 +1773,337 @@ function TodayTab({
                   className="accent-stroke transition-all duration-700"
                 />
               </svg>
-              <span className="absolute text-sm font-bold">
-                {stats.uniqueWeekDays}/{profile.weeklyTarget}
-              </span>
+              <div className="absolute text-center">
+                <p className="text-[24px] font-extrabold leading-none tabular-nums">
+                  {stats.uniqueWeekDays}/{profile.weeklyTarget}
+                </p>
+                <p className="text-xs text-zinc-400 font-medium mt-1">This Week</p>
+              </div>
             </div>
-            <div>
-              <p className="text-sm font-bold text-zinc-100">Weekly Goal</p>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                {stats.restDaysRemaining > 0
-                  ? `${stats.restDaysRemaining} of ${stats.allowedRest} rest ${stats.restDaysRemaining === 1 ? 'day' : 'days'} left this week`
-                  : stats.streakAliveThisWeek
-                  ? '0 rest days left — log today to keep streak'
-                  : 'Streak reset this week — start fresh today'}
+
+            <div className="flex-1 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-zinc-400">Active Streak</span>
+                <button
+                  onClick={onOpenStreakInfo}
+                  className="min-w-[36px] min-h-[36px] -mr-2 flex items-center justify-center text-zinc-400 hover:text-zinc-200"
+                  aria-label="How streak works"
+                >
+                  <HelpCircle className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-[32px] font-extrabold leading-none tabular-nums flex items-center gap-1.5">
+                <Flame className="w-7 h-7 accent-text" /> {stats.streak}
               </p>
+              <button
+                onClick={onOpenStreakInfo}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold accent-muted-bg"
+              >
+                {stats.restDaysRemaining > 0
+                  ? `${stats.restDaysRemaining} of ${stats.allowedRest} rest ${stats.restDaysRemaining === 1 ? 'day' : 'days'} left`
+                  : stats.streakAliveThisWeek
+                  ? '0 rest days left this week'
+                  : 'Streak reset — start fresh'}
+              </button>
             </div>
           </div>
-          <div className="text-right">
-            <button
-              onClick={onOpenStreakInfo}
-              className="text-xs text-zinc-500 font-medium inline-flex items-center gap-1 hover:text-zinc-300"
-            >
-              Streak <HelpCircle className="w-3 h-3" />
-            </button>
-            <p className="text-base font-bold text-zinc-100 flex items-center justify-end gap-1 mt-0.5">
-              <Flame className="w-4 h-4 accent-text" /> {stats.streak}
-            </p>
-          </div>
-        </div>
 
-        {/* Minimal Mon–Sun Dot Strip */}
-        <div className="grid grid-cols-7 gap-1 pt-2 border-t border-white/[0.05]">
-          {stats.weekStrip.map((d) => (
-            <div key={d.key} className="flex flex-col items-center gap-1.5">
-              <span className={`text-[10px] font-semibold ${d.isToday ? 'accent-text' : 'text-zinc-500'}`}>
-                {d.label}
+          {/* Interactive Mon–Sun 7-Day Strip */}
+          <div className="grid grid-cols-7 gap-1.5 pt-4 border-t border-white/[0.06]">
+            {stats.weekStrip.map((d) => (
+              <div key={d.key} className="flex flex-col items-center gap-2">
+                <span className={`text-[13px] font-semibold ${d.isToday ? 'accent-text' : 'text-zinc-400'}`}>
+                  {d.label}
+                </span>
+                <div
+                  className={`w-8 h-8 rounded-full flex items-center justify-center transition ${
+                    d.done
+                      ? 'bg-emerald-500 text-zinc-950'
+                      : d.isToday
+                      ? 'border-2 accent-border bg-transparent'
+                      : 'bg-[#1C1C21]'
+                  }`}
+                >
+                  {d.done && <Check className="w-4 h-4 stroke-[3]" />}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Hero "Up Next" Workout Card */}
+        {next && (
+          <section
+            className="rounded-[24px] bg-[#131316] border border-white/[0.08] p-5 space-y-4"
+            style={{
+              backgroundImage: `linear-gradient(155deg, ${activeTheme.muted} 0%, rgba(19,19,22,0.96) 52%)`,
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-widest accent-text">
+                {activeWorkout ? 'In Progress' : 'Up Next'}
               </span>
-              <span
-                className={`w-2.5 h-2.5 rounded-full transition ${
-                  d.done
-                    ? 'bg-emerald-500'
-                    : d.isToday
-                    ? 'border accent-border bg-transparent'
-                    : 'bg-zinc-800'
-                }`}
-              />
+              <button
+                onClick={() => onPreviewRoutine(next.id)}
+                className="min-h-[36px] text-sm font-semibold text-zinc-300 hover:text-white flex items-center gap-1"
+              >
+                Edit <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
-          ))}
-        </div>
-      </section>
 
-      {/* Primary Hero Card ("Up Next") */}
-      {next && (
-        <section className="rounded-3xl bg-[#131316] border border-white/[0.07] p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-widest accent-text">
-              {activeWorkout ? 'In Progress' : 'Up Next'}
-            </span>
+            <div>
+              <h2 className="text-[22px] font-extrabold tracking-tight text-zinc-50 leading-snug">
+                {activeWorkout ? activeWorkout.name : `${next.name} — ${next.subtitle}`}
+              </h2>
+              <div className="flex flex-wrap gap-2 mt-2.5">
+                {next.warmup.length > 0 && (
+                  <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-black/35 text-zinc-300 border border-white/[0.07]">
+                    {next.warmup.length} Warm-Up
+                  </span>
+                )}
+                <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-black/35 text-zinc-300 border border-white/[0.07]">
+                  {next.exercises.length} Lifts
+                </span>
+                {next.cooldown.length > 0 && (
+                  <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-black/35 text-zinc-300 border border-white/[0.07]">
+                    {next.cooldown.length} Cool-Down
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Readable 15px Lift Preview */}
+            <div className="space-y-2 pt-1">
+              {next.exercises.map((ex, i) => {
+                const meta = getExerciseMeta(ex.id);
+                return (
+                  <div key={`${ex.id}-${i}`} className="flex items-center justify-between gap-2 text-[15px]">
+                    <span className="text-zinc-200 font-medium truncate">
+                      {ex.supersetGroup ? '↳ ' : ''}{meta.name}
+                    </span>
+                    <span className="text-[13px] font-mono text-zinc-400 flex-shrink-0">
+                      {ex.targetSets}×{ex.targetReps}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
             <button
-              onClick={() => onPreviewRoutine(next.id)}
-              className="text-xs font-medium text-zinc-400 hover:text-zinc-200 flex items-center gap-0.5"
+              onClick={onStartOrResume}
+              className="w-full min-h-[54px] rounded-2xl accent-bg font-bold text-base flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-lg"
             >
-              Preview & Edit <ChevronRight className="w-3.5 h-3.5" />
+              <Play className="w-5 h-5 fill-current" />
+              {activeWorkout ? 'Resume Workout' : 'Start Workout'}
             </button>
-          </div>
+          </section>
+        )}
 
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-50">
-              {activeWorkout ? activeWorkout.name : `${next.name} — ${next.subtitle}`}
-            </h1>
-            <p className="text-xs text-zinc-400 mt-1">
-              {next.warmup.length > 0 ? 'Warm-Up · ' : ''}
-              {next.exercises.length} Lifts{supersetCount > 0 ? ` (${supersetCount} Superset)` : ''}
-              {next.cooldown.length > 0 ? ' · Cool-Down' : ''}
-            </p>
+        {/* 2-Column Quick Glance Cards */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-1.5">
+            <p className="text-[13px] font-semibold text-zinc-400">Last Session</p>
+            {lastWorkout ? (
+              <>
+                <p className="text-base font-bold text-zinc-100 truncate">{lastWorkout.name}</p>
+                <p className="text-[13px] text-zinc-400">
+                  {lastWorkout.completedSets} sets · {Math.round((lastWorkout.durationSec || 0) / 60)}m
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-base font-bold text-zinc-100">Ready to lift</p>
+                <p className="text-[13px] text-zinc-500">Log your first day</p>
+              </>
+            )}
           </div>
 
           <button
-            onClick={onStartOrResume}
-            className="w-full py-3.5 rounded-2xl accent-bg font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.97] transition"
+            onClick={onGoSquad}
+            className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 text-left space-y-1.5 active:scale-[0.98] transition"
           >
-            <Play className="w-4 h-4 fill-current" />
-            {activeWorkout ? 'Resume Workout' : 'Start Workout'}
+            <p className="text-[13px] font-semibold text-zinc-400 flex items-center gap-1.5">
+              <Crown className="w-4 h-4 accent-text" /> Squad Race
+            </p>
+            <p className="text-base font-bold text-zinc-100">
+              {rivalWeek !== null ? `You ${stats.uniqueWeekDays} – ${rivalWeek}` : 'Invite Friend'}
+            </p>
+            <p className="text-[13px] accent-text font-medium">
+              {rivalWeek !== null ? 'View leaderboard →' : 'Link permanent Squad →'}
+            </p>
           </button>
+        </div>
+
+        {/* 12-Week Consistency Heatmap */}
+        <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-3.5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-bold text-zinc-100">12-Week Consistency</h3>
+            <span className="text-[13px] font-semibold text-zinc-400">{workouts.length} sessions</span>
+          </div>
+          <div className="grid grid-cols-12 gap-1.5">
+            {heatmap.map((d) => (
+              <button
+                key={d.key}
+                onClick={() => setSelectedHeatDay(selectedHeatDay?.key === d.key ? null : d)}
+                className={`aspect-square rounded-[6px] transition ${
+                  d.names.length > 0 ? 'accent-bg' : 'bg-[#1C1C21]'
+                } ${selectedHeatDay?.key === d.key ? 'ring-2 ring-white' : ''}`}
+                aria-label={d.key}
+              />
+            ))}
+          </div>
+          {selectedHeatDay && (
+            <p className="text-sm text-zinc-300 pt-1">
+              <span className="font-semibold text-zinc-100">{selectedHeatDay.key}:</span>{' '}
+              {selectedHeatDay.names.length > 0 ? selectedHeatDay.names.join(', ') : 'Rest day'}
+            </p>
+          )}
         </section>
-      )}
 
-      {/* Compact 12-Week Consistency Heatmap */}
-      <section className="rounded-3xl bg-[#131316] border border-white/[0.07] p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">12-Week Consistency</h2>
-          <span className="text-xs text-zinc-500">{workouts.length} total</span>
-        </div>
-        <div className="grid grid-cols-12 gap-1.5">
-          {heatmap.map((d) => (
-            <button
-              key={d.key}
-              onClick={() => setSelectedHeatDay(selectedHeatDay?.key === d.key ? null : d)}
-              className={`aspect-square rounded-[4px] transition ${
-                d.names.length > 0 ? 'accent-bg' : 'bg-[#1C1C21]'
-              } ${selectedHeatDay?.key === d.key ? 'ring-2 ring-white' : ''}`}
-              aria-label={d.key}
-            />
-          ))}
-        </div>
-        {selectedHeatDay && (
-          <p className="text-xs text-zinc-400 pt-1">
-            <span className="text-zinc-200 font-semibold">{selectedHeatDay.key}:</span>{' '}
-            {selectedHeatDay.names.length > 0 ? selectedHeatDay.names.join(', ') : 'Rest day'}
-          </p>
+        {/* Recent Personal Records */}
+        {stats.recentPRs.length > 0 && (
+          <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-3">
+            <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+              <Trophy className="w-4 h-4 accent-text" /> Recent Personal Records
+            </h3>
+            <div className="space-y-2.5">
+              {stats.recentPRs.map((pr, idx) => (
+                <div key={idx} className="flex items-center justify-between text-[15px]">
+                  <span className="text-zinc-200 font-medium truncate pr-2">{pr.name}</span>
+                  <span className="text-sm font-bold accent-text tabular-nums flex-shrink-0">
+                    {pr.best1RM} {profile.unit} 1RM
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
         )}
-      </section>
-
-      {/* Minimal Squad Pulse Pill */}
-      <button
-        onClick={onGoSquad}
-        className="w-full rounded-2xl bg-[#131316] border border-white/[0.07] px-4 py-3.5 flex items-center justify-between active:scale-[0.98] transition"
-      >
-        <div className="flex items-center gap-2.5">
-          <Crown className="w-4 h-4 accent-text" />
-          <span className="text-xs font-semibold text-zinc-200">Squad Pulse</span>
-        </div>
-        <div className="flex items-center gap-2 text-xs text-zinc-400">
-          <span>
-            {rivalWeek !== null
-              ? `You ${stats.uniqueWeekDays} · Friend ${rivalWeek} this week`
-              : 'Invite a friend to compete'}
-          </span>
-          <ChevronRight className="w-4 h-4 text-zinc-500" />
-        </div>
-      </button>
+      </div>
     </div>
   );
 }
 
 // ============================================================================
-// TAB 2: WORKOUTS (ROUTINE MANAGER + WARM-UP / COOL-DOWN VIEWER & EDITOR)
+// TAB 2: WORKOUTS (RICH ROUTINE CARDS + QUICK UTILITIES)
 // ============================================================================
-function WorkoutsTab({ routines, onSelectRoutine, onStartRoutine, onCreateRoutine, onRestoreDefaults, onOpenTransfer }) {
+function WorkoutsTab({
+  routines,
+  lastByRoutine,
+  onSelectRoutine,
+  onStartRoutine,
+  onCreateRoutine,
+  onRestoreDefaults,
+  onOpenTransfer,
+  onOpenPlateCalc,
+  onStartFreestyle,
+}) {
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold tracking-tight">Workouts</h1>
+    <div className="flex flex-col">
+      <header
+        style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
+        className="sticky top-0 z-20 px-4 pb-3.5 bg-[#09090B]/85 backdrop-blur-xl border-b border-white/[0.06] flex items-center justify-between gap-2"
+      >
+        <h1 className="text-[30px] font-extrabold tracking-tight text-zinc-50">Workouts</h1>
         <div className="flex items-center gap-2">
           <button
             onClick={onOpenTransfer}
-            className="px-3 py-2 rounded-xl bg-[#1C1C21] text-zinc-300 text-xs font-semibold active:scale-95 transition"
+            className="min-h-[44px] px-3.5 rounded-2xl bg-[#131316] border border-white/[0.08] text-zinc-200 text-sm font-semibold active:scale-95 transition"
           >
-            Share / Import
+            Share
           </button>
           <button
             onClick={onCreateRoutine}
-            className="px-3 py-2 rounded-xl accent-bg text-xs font-bold flex items-center gap-1 active:scale-95 transition"
+            className="min-h-[44px] px-3.5 rounded-2xl accent-bg text-sm font-bold flex items-center gap-1 active:scale-95 transition"
           >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5]" /> New Day
+            <Plus className="w-4 h-4 stroke-[2.5]" /> Day
+          </button>
+        </div>
+      </header>
+
+      <div className="px-4 pt-4 space-y-4">
+        {routines.length === 0 ? (
+          <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-8 text-center space-y-4">
+            <p className="text-base text-zinc-400">No workout days in your split yet.</p>
+            <button
+              onClick={onRestoreDefaults}
+              className="min-h-[48px] px-5 rounded-2xl accent-bg text-sm font-bold"
+            >
+              Restore 5-Day Split
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-3.5">
+            {routines.map((r) => {
+              const lastDate = lastByRoutine[r.id];
+              return (
+                <div
+                  key={r.id}
+                  className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-[19px] font-bold text-zinc-100 leading-tight">{r.name}</h3>
+                      <p className="text-sm text-zinc-400 mt-0.5">{r.subtitle || r.category}</p>
+                    </div>
+                    <span className="text-xs font-semibold text-zinc-400 bg-[#1C1C21] px-2.5 py-1 rounded-full">
+                      {lastDate
+                        ? `Last ${new Date(lastDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+                        : `${r.exercises.length} lifts`}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <span className="text-xs font-medium text-zinc-300 bg-[#09090B] px-3 py-1 rounded-full border border-white/[0.06]">
+                      {r.warmup.length} Warm-Up
+                    </span>
+                    <span className="text-xs font-medium text-zinc-300 bg-[#09090B] px-3 py-1 rounded-full border border-white/[0.06]">
+                      {r.exercises.length} Exercises
+                    </span>
+                    <span className="text-xs font-medium text-zinc-300 bg-[#09090B] px-3 py-1 rounded-full border border-white/[0.06]">
+                      {r.cooldown.length} Cool-Down
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                    <button
+                      onClick={() => onSelectRoutine(r.id)}
+                      className="min-h-[46px] rounded-2xl bg-[#1C1C21] text-zinc-200 text-sm font-semibold active:scale-[0.98] transition"
+                    >
+                      Edit &amp; Warm-Up
+                    </button>
+                    <button
+                      onClick={() => onStartRoutine(r)}
+                      className="min-h-[46px] rounded-2xl accent-bg text-sm font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition"
+                    >
+                      <Play className="w-4 h-4 fill-current" /> Start
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Quick Utility Cards */}
+        <div className="grid grid-cols-2 gap-3 pt-1">
+          <button
+            onClick={onOpenPlateCalc}
+            className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 text-left space-y-2 active:scale-[0.98] transition"
+          >
+            <Dumbbell className="w-5 h-5 accent-text" />
+            <p className="text-[15px] font-bold text-zinc-100">Plate Calculator</p>
+            <p className="text-[13px] text-zinc-400">Barbell load helper</p>
+          </button>
+          <button
+            onClick={onStartFreestyle}
+            className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 text-left space-y-2 active:scale-[0.98] transition"
+          >
+            <Plus className="w-5 h-5 accent-text" />
+            <p className="text-[15px] font-bold text-zinc-100">Freestyle</p>
+            <p className="text-[13px] text-zinc-400">Empty custom session</p>
           </button>
         </div>
       </div>
-
-      {routines.length === 0 ? (
-        <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-8 text-center space-y-3">
-          <p className="text-sm text-zinc-400">No workout days in your split yet.</p>
-          <button
-            onClick={onRestoreDefaults}
-            className="px-4 py-2.5 rounded-xl accent-bg text-xs font-bold"
-          >
-            Restore 5-Day Split
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {routines.map((r) => (
-            <div
-              key={r.id}
-              className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 flex items-center justify-between gap-3"
-            >
-              <button
-                onClick={() => onSelectRoutine(r.id)}
-                className="flex-1 text-left space-y-1 active:opacity-80 transition"
-              >
-                <div className="flex items-center gap-2">
-                  <h3 className="font-bold text-base text-zinc-100">{r.name}</h3>
-                  <span className="text-[11px] text-zinc-500">{r.subtitle}</span>
-                </div>
-                <p className="text-xs text-zinc-400">
-                  {r.warmup.length} warm-up · {r.exercises.length} lifts · {r.cooldown.length} cool-down
-                </p>
-              </button>
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => onStartRoutine(r)}
-                  className="p-2.5 rounded-xl accent-muted-bg transition active:scale-95"
-                  aria-label={`Start ${r.name}`}
-                >
-                  <Play className="w-4 h-4 fill-current" />
-                </button>
-                <button
-                  onClick={() => onSelectRoutine(r.id)}
-                  className="p-2.5 rounded-xl bg-[#1C1C21] text-zinc-400"
-                  aria-label={`Edit ${r.name}`}
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -1944,7 +2120,7 @@ function DayDetailEditor({
   onAddCustomExercise,
   showToast,
 }) {
-  const [segment, setSegment] = useState('warmup'); // warmup | workout | cooldown
+  const [segment, setSegment] = useState('warmup');
   const [draft, setDraft] = useState(routine);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -1960,324 +2136,330 @@ function DayDetailEditor({
   };
 
   return (
-    <div className="space-y-5 forge-fade">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between">
-        <button onClick={onBack} className="flex items-center gap-1 text-xs font-semibold text-zinc-400 hover:text-zinc-200">
-          <ChevronLeft className="w-4 h-4" /> Workouts
+    <div className="flex flex-col forge-fade">
+      <header
+        style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
+        className="sticky top-0 z-20 px-4 pb-3 bg-[#09090B]/85 backdrop-blur-xl border-b border-white/[0.06] flex items-center justify-between"
+      >
+        <button
+          onClick={onBack}
+          className="min-h-[44px] flex items-center gap-1 text-base font-semibold text-zinc-300 hover:text-white"
+        >
+          <ChevronLeft className="w-5 h-5" /> Workouts
         </button>
         <div className="flex items-center gap-2">
           <button
             onClick={() => onDuplicate(draft)}
-            className="px-2.5 py-1.5 rounded-xl bg-[#1C1C21] text-zinc-300 text-xs font-semibold"
+            className="min-h-[44px] px-3.5 rounded-2xl bg-[#1C1C21] text-zinc-200 text-sm font-semibold"
           >
             Duplicate
           </button>
           <button
             onClick={onStart}
-            className="px-3.5 py-1.5 rounded-xl accent-bg text-xs font-bold flex items-center gap-1"
+            className="min-h-[44px] px-4 rounded-2xl accent-bg text-sm font-bold flex items-center gap-1.5"
           >
-            <Play className="w-3.5 h-3.5 fill-current" /> Start
+            <Play className="w-4 h-4 fill-current" /> Start
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Editable Name & Subtitle */}
-      <div className="space-y-2">
-        <input
-          value={draft.name}
-          onChange={(e) => commit({ ...draft, name: e.target.value })}
-          className="w-full bg-transparent text-2xl font-bold tracking-tight outline-none"
-          placeholder="Day Name"
-        />
-        <input
-          value={draft.subtitle}
-          onChange={(e) => commit({ ...draft, subtitle: e.target.value })}
-          className="w-full bg-transparent text-xs text-zinc-400 outline-none"
-          placeholder="Focus (e.g. Horizontal Strength)"
-        />
-      </div>
+      <div className="px-4 pt-4 space-y-5">
+        <div className="space-y-1.5">
+          <input
+            value={draft.name}
+            onChange={(e) => commit({ ...draft, name: e.target.value })}
+            className="w-full bg-transparent text-[26px] font-extrabold tracking-tight outline-none"
+            placeholder="Day Name"
+          />
+          <input
+            value={draft.subtitle}
+            onChange={(e) => commit({ ...draft, subtitle: e.target.value })}
+            className="w-full bg-transparent text-base text-zinc-400 outline-none"
+            placeholder="Focus (e.g. Horizontal Strength)"
+          />
+        </div>
 
-      {/* 3-Segment Control: Warm-Up | Workout | Cool-Down */}
-      <div className="grid grid-cols-3 p-1 rounded-2xl bg-[#131316] border border-white/[0.07]">
-        {[
-          { id: 'warmup', label: `Warm-Up (${draft.warmup.length})` },
-          { id: 'workout', label: `Workout (${draft.exercises.length})` },
-          { id: 'cooldown', label: `Cool-Down (${draft.cooldown.length})` },
-        ].map((s) => (
-          <button
-            key={s.id}
-            onClick={() => setSegment(s.id)}
-            className={`py-2 rounded-xl text-xs font-semibold transition ${
-              segment === s.id ? 'bg-[#1C1C21] accent-text' : 'text-zinc-500'
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
+        <div className="grid grid-cols-3 p-1.5 rounded-2xl bg-[#131316] border border-white/[0.07]">
+          {[
+            { id: 'warmup', label: `Warm-Up (${draft.warmup.length})` },
+            { id: 'workout', label: `Lifts (${draft.exercises.length})` },
+            { id: 'cooldown', label: `Cool-Down (${draft.cooldown.length})` },
+          ].map((s) => (
+            <button
+              key={s.id}
+              onClick={() => setSegment(s.id)}
+              className={`min-h-[42px] rounded-xl text-[13px] font-semibold transition ${
+                segment === s.id ? 'bg-[#1C1C21] accent-text' : 'text-zinc-400'
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
 
-      {/* WARM-UP EDITOR */}
-      {segment === 'warmup' && (
-        <div className="space-y-3 forge-fade">
-          {draft.warmup.map((item, idx) => (
-            <div key={item.id} className="rounded-2xl bg-[#131316] border border-white/[0.07] p-4 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <input
-                  value={item.name}
-                  onChange={(e) => {
-                    const next = [...draft.warmup];
-                    next[idx] = { ...item, name: e.target.value };
-                    commit({ ...draft, warmup: next });
-                  }}
-                  className="bg-transparent font-semibold text-sm flex-1 outline-none"
-                />
-                <button
-                  onClick={() => commit({ ...draft, warmup: draft.warmup.filter((_, i) => i !== idx) })}
-                  className="p-1 text-zinc-500 hover:text-rose-400"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={item.type}
-                  onChange={(e) => {
-                    const next = [...draft.warmup];
-                    next[idx] = {
-                      ...item,
-                      type: e.target.value,
-                      moves: e.target.value === 'Circuit Timer' ? item.moves || [...DEFAULT_ABS_MOVES] : item.moves,
-                    };
-                    commit({ ...draft, warmup: next });
-                  }}
-                  className="bg-[#1C1C21] text-xs text-zinc-300 rounded-xl px-2.5 py-2 outline-none"
-                >
-                  <option value="Circuit Timer">Circuit Timer</option>
-                  <option value="Run / Cardio">Run / Cardio</option>
-                  <option value="Mobility / Reps">Mobility / Reps</option>
-                  <option value="Ramp-Up">Ramp-Up</option>
-                </select>
-                <input
-                  value={item.detail || ''}
-                  onChange={(e) => {
-                    const next = [...draft.warmup];
-                    next[idx] = { ...item, detail: e.target.value };
-                    commit({ ...draft, warmup: next });
-                  }}
-                  placeholder="Duration / reps / cue"
-                  className="bg-[#1C1C21] text-xs text-zinc-300 rounded-xl px-2.5 py-2 outline-none"
-                />
-              </div>
-              {item.type === 'Circuit Timer' && (
-                <div className="pt-1 space-y-1.5">
-                  <p className="text-[11px] text-zinc-500 font-semibold">Circuit Moves (comma-separated)</p>
+        {segment === 'warmup' && (
+          <div className="space-y-3 forge-fade">
+            {draft.warmup.map((item, idx) => (
+              <div key={item.id} className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
                   <input
-                    value={(item.moves || DEFAULT_ABS_MOVES).join(', ')}
+                    value={item.name}
+                    onChange={(e) => {
+                      const next = [...draft.warmup];
+                      next[idx] = { ...item, name: e.target.value };
+                      commit({ ...draft, warmup: next });
+                    }}
+                    className="bg-transparent font-bold text-base flex-1 outline-none"
+                  />
+                  <button
+                    onClick={() => commit({ ...draft, warmup: draft.warmup.filter((_, i) => i !== idx) })}
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-500 hover:text-rose-400"
+                  >
+                    <Trash2 className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <select
+                    value={item.type}
                     onChange={(e) => {
                       const next = [...draft.warmup];
                       next[idx] = {
                         ...item,
-                        moves: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                        type: e.target.value,
+                        moves: e.target.value === 'Circuit Timer' ? item.moves || [...DEFAULT_ABS_MOVES] : item.moves,
                       };
                       commit({ ...draft, warmup: next });
                     }}
-                    className="w-full bg-[#1C1C21] text-xs text-zinc-300 rounded-xl px-2.5 py-2 outline-none"
+                    className="bg-[#1C1C21] text-base text-zinc-200 rounded-xl px-3 py-2.5 outline-none"
+                  >
+                    <option value="Circuit Timer">Circuit Timer</option>
+                    <option value="Run / Cardio">Run / Cardio</option>
+                    <option value="Mobility / Reps">Mobility / Reps</option>
+                    <option value="Ramp-Up">Ramp-Up</option>
+                  </select>
+                  <input
+                    value={item.detail || ''}
+                    onChange={(e) => {
+                      const next = [...draft.warmup];
+                      next[idx] = { ...item, detail: e.target.value };
+                      commit({ ...draft, warmup: next });
+                    }}
+                    placeholder="Duration / reps"
+                    className="bg-[#1C1C21] text-base text-zinc-200 rounded-xl px-3 py-2.5 outline-none"
                   />
                 </div>
-              )}
-            </div>
-          ))}
-          <button
-            onClick={() =>
-              commit({
-                ...draft,
-                warmup: [
-                  ...draft.warmup,
-                  { id: `wu-${Date.now()}`, name: 'New Warm-Up', type: 'Mobility / Reps', detail: '2 × 10 reps' },
-                ],
-              })
-            }
-            className="w-full py-3 rounded-2xl border border-dashed border-white/10 text-xs font-semibold text-zinc-400 hover:text-zinc-200 hover:border-white/25 transition"
-          >
-            + Add Warm-Up Item
-          </button>
-        </div>
-      )}
-
-      {/* WORKOUT LIFTS EDITOR */}
-      {segment === 'workout' && (
-        <div className="space-y-3 forge-fade">
-          {draft.exercises.map((ex, idx) => {
-            const meta = getExerciseMeta(ex.id);
-            const isSS = Boolean(ex.supersetGroup);
-            return (
-              <div
-                key={`${ex.id}-${idx}`}
-                className={`rounded-2xl bg-[#131316] border border-white/[0.07] p-4 space-y-3 ${
-                  isSS ? 'accent-left' : ''
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="font-semibold text-sm">{meta.name}</p>
-                    <p className="text-[11px] text-zinc-500">{meta.muscle} · {meta.equipment}</p>
+                {item.type === 'Circuit Timer' && (
+                  <div className="pt-1 space-y-1.5">
+                    <p className="text-[13px] text-zinc-400 font-semibold">Circuit Moves (comma-separated)</p>
+                    <input
+                      value={(item.moves || DEFAULT_ABS_MOVES).join(', ')}
+                      onChange={(e) => {
+                        const next = [...draft.warmup];
+                        next[idx] = {
+                          ...item,
+                          moves: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                        };
+                        commit({ ...draft, warmup: next });
+                      }}
+                      className="w-full bg-[#1C1C21] text-base text-zinc-200 rounded-xl px-3 py-2.5 outline-none"
+                    />
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => {
-                        const next = [...draft.exercises];
-                        next[idx] = { ...ex, supersetGroup: isSS ? null : 'ss-1' };
-                        commit({ ...draft, exercises: next });
-                      }}
-                      className={`p-1.5 rounded-lg ${isSS ? 'accent-muted-bg' : 'text-zinc-500'}`}
-                      title="Toggle Superset Link"
-                    >
-                      {isSS ? <Link2 className="w-4 h-4" /> : <Unlink className="w-4 h-4" />}
-                    </button>
-                    <button
-                      onClick={() => commit({ ...draft, exercises: draft.exercises.filter((_, i) => i !== idx) })}
-                      className="p-1.5 text-zinc-500 hover:text-rose-400"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <label className="space-y-1">
-                    <span className="text-[10px] text-zinc-500 uppercase">Sets</span>
-                    <input
-                      type="number"
-                      value={ex.targetSets}
-                      onChange={(e) => {
-                        const next = [...draft.exercises];
-                        next[idx] = { ...ex, targetSets: clampNumber(e.target.value, 1, 20) };
-                        commit({ ...draft, exercises: next });
-                      }}
-                      className="w-full bg-[#1C1C21] rounded-xl px-2.5 py-1.5 outline-none font-semibold"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[10px] text-zinc-500 uppercase">Reps</span>
-                    <input
-                      value={ex.targetReps}
-                      onChange={(e) => {
-                        const next = [...draft.exercises];
-                        next[idx] = { ...ex, targetReps: e.target.value };
-                        commit({ ...draft, exercises: next });
-                      }}
-                      className="w-full bg-[#1C1C21] rounded-xl px-2.5 py-1.5 outline-none font-semibold"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[10px] text-zinc-500 uppercase">Rest (s)</span>
-                    <input
-                      type="number"
-                      value={ex.restSec}
-                      onChange={(e) => {
-                        const next = [...draft.exercises];
-                        next[idx] = { ...ex, restSec: clampNumber(e.target.value, 15, 600) };
-                        commit({ ...draft, exercises: next });
-                      }}
-                      className="w-full bg-[#1C1C21] rounded-xl px-2.5 py-1.5 outline-none font-semibold"
-                    />
-                  </label>
-                </div>
+                )}
               </div>
-            );
-          })}
-          <button
-            onClick={() => setPickerOpen(true)}
-            className="w-full py-3 rounded-2xl border border-dashed border-white/10 text-xs font-semibold text-zinc-400 hover:text-zinc-200 hover:border-white/25 transition"
-          >
-            + Add Exercise
-          </button>
-        </div>
-      )}
-
-      {/* COOL-DOWN EDITOR */}
-      {segment === 'cooldown' && (
-        <div className="space-y-3 forge-fade">
-          {draft.cooldown.map((cd, idx) => (
-            <div key={cd.id} className="rounded-2xl bg-[#131316] border border-white/[0.07] p-4 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <input
-                  value={cd.name}
-                  onChange={(e) => {
-                    const next = [...draft.cooldown];
-                    next[idx] = { ...cd, name: e.target.value };
-                    commit({ ...draft, cooldown: next });
-                  }}
-                  className="bg-transparent font-semibold text-sm flex-1 outline-none"
-                />
-                <button
-                  onClick={() => commit({ ...draft, cooldown: draft.cooldown.filter((_, i) => i !== idx) })}
-                  className="p-1 text-zinc-500 hover:text-rose-400"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="flex items-center gap-2 text-xs">
-                <input
-                  type="number"
-                  value={cd.durationSec}
-                  onChange={(e) => {
-                    const next = [...draft.cooldown];
-                    next[idx] = { ...cd, durationSec: clampNumber(e.target.value, 10, 300) };
-                    commit({ ...draft, cooldown: next });
-                  }}
-                  className="w-20 bg-[#1C1C21] rounded-xl px-2.5 py-1.5 outline-none font-semibold"
-                />
-                <span className="text-zinc-500">sec</span>
-                <button
-                  onClick={() => {
-                    const next = [...draft.cooldown];
-                    next[idx] = { ...cd, perSide: !cd.perSide };
-                    commit({ ...draft, cooldown: next });
-                  }}
-                  className={`ml-auto px-2.5 py-1.5 rounded-xl font-semibold ${
-                    cd.perSide ? 'accent-muted-bg' : 'bg-[#1C1C21] text-zinc-400'
-                  }`}
-                >
-                  {cd.perSide ? 'Per Side' : 'Single Hold'}
-                </button>
-              </div>
-            </div>
-          ))}
-          <button
-            onClick={() =>
-              commit({
-                ...draft,
-                cooldown: [
-                  ...draft.cooldown,
-                  { id: `cd-${Date.now()}`, name: 'New Stretch', durationSec: 45, perSide: true, note: '' },
-                ],
-              })
-            }
-            className="w-full py-3 rounded-2xl border border-dashed border-white/10 text-xs font-semibold text-zinc-400 hover:text-zinc-200 hover:border-white/25 transition"
-          >
-            + Add Cool-Down Stretch
-          </button>
-        </div>
-      )}
-
-      {/* Delete Day */}
-      <div className="pt-4 text-center">
-        {!confirmDelete ? (
-          <button onClick={() => setConfirmDelete(true)} className="text-xs text-zinc-500 hover:text-rose-400">
-            Delete Workout Day
-          </button>
-        ) : (
-          <div className="inline-flex items-center gap-2 bg-rose-500/10 border border-rose-500/20 px-4 py-2 rounded-2xl">
-            <span className="text-xs text-rose-400 font-semibold">Delete {draft.name}?</span>
-            <button onClick={() => onDelete(draft.id)} className="px-3 py-1 rounded-xl bg-rose-500 text-white text-xs font-bold">
-              Delete
-            </button>
-            <button onClick={() => setConfirmDelete(false)} className="px-3 py-1 rounded-xl bg-[#1C1C21] text-zinc-300 text-xs">
-              Cancel
+            ))}
+            <button
+              onClick={() =>
+                commit({
+                  ...draft,
+                  warmup: [
+                    ...draft.warmup,
+                    { id: `wu-${Date.now()}`, name: 'New Warm-Up', type: 'Mobility / Reps', detail: '2 × 10 reps' },
+                  ],
+                })
+              }
+              className="w-full min-h-[50px] rounded-2xl border border-dashed border-white/15 text-sm font-semibold text-zinc-300"
+            >
+              + Add Warm-Up Item
             </button>
           </div>
         )}
+
+        {segment === 'workout' && (
+          <div className="space-y-3 forge-fade">
+            {draft.exercises.map((ex, idx) => {
+              const meta = getExerciseMeta(ex.id);
+              const isSS = Boolean(ex.supersetGroup);
+              return (
+                <div
+                  key={`${ex.id}-${idx}`}
+                  className={`rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-3 ${
+                    isSS ? 'accent-left' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="font-bold text-base">{meta.name}</p>
+                      <p className="text-[13px] text-zinc-400">{meta.muscle} · {meta.equipment}</p>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => {
+                          const next = [...draft.exercises];
+                          next[idx] = { ...ex, supersetGroup: isSS ? null : 'ss-1' };
+                          commit({ ...draft, exercises: next });
+                        }}
+                        className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center ${
+                          isSS ? 'accent-muted-bg' : 'text-zinc-400'
+                        }`}
+                        title="Toggle Superset Link"
+                      >
+                        {isSS ? <Link2 className="w-5 h-5" /> : <Unlink className="w-5 h-5" />}
+                      </button>
+                      <button
+                        onClick={() => commit({ ...draft, exercises: draft.exercises.filter((_, i) => i !== idx) })}
+                        className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-500 hover:text-rose-400"
+                      >
+                        <Trash2 className="w-5 h-5" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <label className="space-y-1">
+                      <span className="text-xs text-zinc-400 font-semibold uppercase">Sets</span>
+                      <input
+                        type="number"
+                        value={ex.targetSets}
+                        onChange={(e) => {
+                          const next = [...draft.exercises];
+                          next[idx] = { ...ex, targetSets: clampNumber(e.target.value, 1, 20) };
+                          commit({ ...draft, exercises: next });
+                        }}
+                        className="w-full bg-[#1C1C21] rounded-xl px-3 py-2.5 text-base outline-none font-semibold"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-xs text-zinc-400 font-semibold uppercase">Reps</span>
+                      <input
+                        value={ex.targetReps}
+                        onChange={(e) => {
+                          const next = [...draft.exercises];
+                          next[idx] = { ...ex, targetReps: e.target.value };
+                          commit({ ...draft, exercises: next });
+                        }}
+                        className="w-full bg-[#1C1C21] rounded-xl px-3 py-2.5 text-base outline-none font-semibold"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-xs text-zinc-400 font-semibold uppercase">Rest (s)</span>
+                      <input
+                        type="number"
+                        value={ex.restSec}
+                        onChange={(e) => {
+                          const next = [...draft.exercises];
+                          next[idx] = { ...ex, restSec: clampNumber(e.target.value, 15, 600) };
+                          commit({ ...draft, exercises: next });
+                        }}
+                        className="w-full bg-[#1C1C21] rounded-xl px-3 py-2.5 text-base outline-none font-semibold"
+                      />
+                    </label>
+                  </div>
+                </div>
+              );
+            })}
+            <button
+              onClick={() => setPickerOpen(true)}
+              className="w-full min-h-[50px] rounded-2xl border border-dashed border-white/15 text-sm font-semibold text-zinc-300"
+            >
+              + Add Exercise
+            </button>
+          </div>
+        )}
+
+        {segment === 'cooldown' && (
+          <div className="space-y-3 forge-fade">
+            {draft.cooldown.map((cd, idx) => (
+              <div key={cd.id} className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <input
+                    value={cd.name}
+                    onChange={(e) => {
+                      const next = [...draft.cooldown];
+                      next[idx] = { ...cd, name: e.target.value };
+                      commit({ ...draft, cooldown: next });
+                    }}
+                    className="bg-transparent font-bold text-base flex-1 outline-none"
+                  />
+                  <button
+                    onClick={() => commit({ ...draft, cooldown: draft.cooldown.filter((_, i) => i !== idx) })}
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-500 hover:text-rose-400"
+                  >
+                    <Trash2 className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <input
+                    type="number"
+                    value={cd.durationSec}
+                    onChange={(e) => {
+                      const next = [...draft.cooldown];
+                      next[idx] = { ...cd, durationSec: clampNumber(e.target.value, 10, 300) };
+                      commit({ ...draft, cooldown: next });
+                    }}
+                    className="w-24 bg-[#1C1C21] rounded-xl px-3 py-2.5 text-base outline-none font-semibold"
+                  />
+                  <span className="text-sm text-zinc-400">sec</span>
+                  <button
+                    onClick={() => {
+                      const next = [...draft.cooldown];
+                      next[idx] = { ...cd, perSide: !cd.perSide };
+                      commit({ ...draft, cooldown: next });
+                    }}
+                    className={`ml-auto min-h-[44px] px-3.5 rounded-xl text-sm font-semibold ${
+                      cd.perSide ? 'accent-muted-bg' : 'bg-[#1C1C21] text-zinc-300'
+                    }`}
+                  >
+                    {cd.perSide ? 'Per Side' : 'Single Hold'}
+                  </button>
+                </div>
+              </div>
+            ))}
+            <button
+              onClick={() =>
+                commit({
+                  ...draft,
+                  cooldown: [
+                    ...draft.cooldown,
+                    { id: `cd-${Date.now()}`, name: 'New Stretch', durationSec: 45, perSide: true, note: '' },
+                  ],
+                })
+              }
+              className="w-full min-h-[50px] rounded-2xl border border-dashed border-white/15 text-sm font-semibold text-zinc-300"
+            >
+              + Add Cool-Down Stretch
+            </button>
+          </div>
+        )}
+
+        <div className="pt-4 pb-6 text-center">
+          {!confirmDelete ? (
+            <button
+              onClick={() => setConfirmDelete(true)}
+              className="min-h-[44px] px-4 text-sm font-semibold text-zinc-500 hover:text-rose-400"
+            >
+              Delete Workout Day
+            </button>
+          ) : (
+            <div className="inline-flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/20 px-4 py-2.5 rounded-2xl">
+              <span className="text-sm text-rose-400 font-semibold">Delete {draft.name}?</span>
+              <button onClick={() => onDelete(draft.id)} className="min-h-[38px] px-3.5 rounded-xl bg-rose-500 text-white text-sm font-bold">
+                Delete
+              </button>
+              <button onClick={() => setConfirmDelete(false)} className="min-h-[38px] px-3.5 rounded-xl bg-[#1C1C21] text-zinc-200 text-sm">
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {pickerOpen && (
@@ -2304,14 +2486,13 @@ function DayDetailEditor({
 }
 
 // ============================================================================
-// ACTIVE WORKOUT SHEET (3-STAGE PHASE SWITCHER + CALM UI)
+// ACTIVE WORKOUT SHEET (SAFE-AREA AWARE + 44PX TOUCH TARGETS)
 // ============================================================================
 function ActiveWorkoutSheet({
   activeWorkout,
   setActiveWorkout,
   elapsedSec,
   restRemainingSec,
-  restTotalSec,
   onStartRest,
   onAdjustRest,
   onSkipRest,
@@ -2331,11 +2512,8 @@ function ActiveWorkoutSheet({
   const [addExOpen, setAddExOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
-  // Wall-Clock 7-Min Abs Circuit Timer
   const [absState, setAbsState] = useState({ running: false, moveIdx: 0, phase: 'work', endTime: null });
-  // Wall-Clock 1-Mile Run Stopwatch
   const [runState, setRunState] = useState({ running: false, startTime: null, accumulatedSec: 0 });
-  // Wall-Clock Cool-Down Stretch Timer
   const [stretchTimer, setStretchTimer] = useState({ idx: null, endTime: null, halfAlerted: false, perSide: false, totalSec: 45 });
   const [tick, setTick] = useState(Date.now());
 
@@ -2345,7 +2523,6 @@ function ActiveWorkoutSheet({
       const now = Date.now();
       setTick(now);
 
-      // Abs circuit wall-clock transition
       if (absState.running && absState.endTime && now >= absState.endTime) {
         if (profile.soundEnabled) playChime();
         const circuitItem = activeWorkout.warmup.find((w) => w.type === 'Circuit Timer');
@@ -2363,7 +2540,6 @@ function ActiveWorkoutSheet({
         }
       }
 
-      // Cool-down stretch wall-clock transition
       if (stretchTimer.idx !== null && stretchTimer.endTime) {
         const rem = Math.ceil((stretchTimer.endTime - now) / 1000);
         if (stretchTimer.perSide && !stretchTimer.halfAlerted && rem <= Math.floor(stretchTimer.totalSec / 2)) {
@@ -2434,30 +2610,31 @@ function ActiveWorkoutSheet({
     runState.accumulatedSec + (runState.running && runState.startTime ? Math.floor((tick - runState.startTime) / 1000) : 0);
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#09090B] text-zinc-100 flex flex-col max-w-md mx-auto forge-sheet">
-      {/* Clean Sticky Header */}
-      <header className="px-4 pt-4 pb-3 border-b border-white/[0.07] space-y-3 bg-[#09090B]/95 backdrop-blur-xl">
+    <div className="fixed inset-0 z-50 bg-[#09090B] text-zinc-100 flex flex-col w-full max-w-[480px] mx-auto forge-sheet">
+      <header
+        style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
+        className="px-4 pb-3 border-b border-white/[0.08] space-y-3 bg-[#09090B]/95 backdrop-blur-xl"
+      >
         <div className="flex items-center justify-between">
           <button
             onClick={onMinimize}
-            className="p-2 rounded-xl bg-[#131316] text-zinc-400 active:scale-95 transition"
+            className="min-w-[44px] min-h-[44px] rounded-2xl bg-[#131316] text-zinc-300 flex items-center justify-center active:scale-95 transition"
             aria-label="Minimize"
           >
             <ChevronDown className="w-5 h-5" />
           </button>
           <div className="text-center">
-            <p className="text-sm font-bold leading-tight">{activeWorkout.name}</p>
-            <p className="text-xs font-mono text-zinc-400">{formatDuration(elapsedSec)}</p>
+            <p className="text-base font-bold leading-tight">{activeWorkout.name}</p>
+            <p className="text-sm font-mono text-zinc-400">{formatDuration(elapsedSec)}</p>
           </div>
           <button
             onClick={onRequestFinish}
-            className="px-3.5 py-2 rounded-xl accent-bg font-bold text-xs active:scale-95 transition"
+            className="min-h-[44px] px-4 rounded-2xl accent-bg font-bold text-sm active:scale-95 transition"
           >
             Finish
           </button>
         </div>
 
-        {/* 3-Stage Phase Switcher */}
         <div className="grid grid-cols-3 p-1 rounded-2xl bg-[#131316] border border-white/[0.06]">
           {[
             { id: 'warmup', label: 'Warm-Up' },
@@ -2467,8 +2644,8 @@ function ActiveWorkoutSheet({
             <button
               key={p.id}
               onClick={() => setActiveWorkout({ ...activeWorkout, phase: p.id })}
-              className={`py-1.5 rounded-xl text-xs font-semibold transition ${
-                activeWorkout.phase === p.id ? 'bg-[#1C1C21] accent-text' : 'text-zinc-500'
+              className={`min-h-[40px] rounded-xl text-sm font-semibold transition ${
+                activeWorkout.phase === p.id ? 'bg-[#1C1C21] accent-text' : 'text-zinc-400'
               }`}
             >
               {p.label}
@@ -2477,20 +2654,18 @@ function ActiveWorkoutSheet({
         </div>
       </header>
 
-      {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-28">
-        {/* PHASE 1: WARM-UP */}
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-32">
         {activeWorkout.phase === 'warmup' && (
-          <div className="space-y-3 forge-fade">
+          <div className="space-y-3.5 forge-fade">
             {activeWorkout.warmup.length === 0 ? (
-              <p className="text-xs text-zinc-500 text-center py-8">No warm-up items for this day.</p>
+              <p className="text-sm text-zinc-500 text-center py-10">No warm-up items for this day.</p>
             ) : (
               activeWorkout.warmup.map((w, idx) => (
-                <div key={w.id} className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-3">
+                <div key={w.id} className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <p className="font-semibold text-sm">{w.name}</p>
-                      <p className="text-xs text-zinc-400">{w.detail}</p>
+                      <p className="font-bold text-base">{w.name}</p>
+                      <p className="text-sm text-zinc-400">{w.detail}</p>
                     </div>
                     <button
                       onClick={() => {
@@ -2498,27 +2673,26 @@ function ActiveWorkoutSheet({
                         next[idx] = { ...w, completed: !w.completed };
                         setActiveWorkout({ ...activeWorkout, warmup: next });
                       }}
-                      className={`w-8 h-8 rounded-xl flex items-center justify-center transition ${
-                        w.completed ? 'bg-emerald-500 text-zinc-950 forge-pop' : 'bg-[#1C1C21] text-zinc-500'
+                      className={`min-w-[44px] min-h-[44px] rounded-2xl flex items-center justify-center transition ${
+                        w.completed ? 'bg-emerald-500 text-zinc-950 forge-pop' : 'bg-[#1C1C21] text-zinc-400'
                       }`}
                     >
-                      <Check className="w-4 h-4 stroke-[3]" />
+                      <Check className="w-5 h-5 stroke-[3]" />
                     </button>
                   </div>
 
-                  {/* Built-in 7-Min Abs Wall-Clock Timer */}
                   {w.type === 'Circuit Timer' && (
-                    <div className="rounded-2xl bg-[#09090B] p-3.5 space-y-2.5 border border-white/[0.05]">
+                    <div className="rounded-2xl bg-[#09090B] p-4 space-y-3 border border-white/[0.05]">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wider accent-text">
+                          <p className="text-xs font-bold uppercase tracking-wider accent-text">
                             Move {absState.moveIdx + 1}/{(w.moves || DEFAULT_ABS_MOVES).length} · {absState.phase}
                           </p>
-                          <p className="text-sm font-semibold mt-0.5">
+                          <p className="text-base font-bold mt-0.5">
                             {(w.moves || DEFAULT_ABS_MOVES)[absState.moveIdx]}
                           </p>
                         </div>
-                        <span className="text-2xl font-bold font-mono text-zinc-100">
+                        <span className="text-[28px] font-extrabold font-mono text-zinc-100 tabular-nums">
                           {absState.running && absState.endTime
                             ? `${Math.max(0, Math.ceil((absState.endTime - tick) / 1000))}s`
                             : `${w.workSec || 45}s`}
@@ -2537,7 +2711,7 @@ function ActiveWorkoutSheet({
                               }));
                             }
                           }}
-                          className="flex-1 py-2 rounded-xl accent-bg font-bold text-xs"
+                          className="flex-1 min-h-[46px] rounded-xl accent-bg font-bold text-sm"
                         >
                           {absState.running ? 'Pause' : 'Start Circuit'}
                         </button>
@@ -2550,21 +2724,20 @@ function ActiveWorkoutSheet({
                               endTime: null,
                             })
                           }
-                          className="px-3 py-2 rounded-xl bg-[#1C1C21] text-zinc-300"
+                          className="min-w-[46px] min-h-[46px] rounded-xl bg-[#1C1C21] text-zinc-300 flex items-center justify-center"
                         >
-                          <SkipForward className="w-4 h-4" />
+                          <SkipForward className="w-5 h-5" />
                         </button>
                       </div>
                     </div>
                   )}
 
-                  {/* Built-in 1-Mile Run Wall-Clock Stopwatch */}
                   {w.type === 'Run / Cardio' && (
-                    <div className="rounded-2xl bg-[#09090B] p-3.5 space-y-2.5 border border-white/[0.05]">
+                    <div className="rounded-2xl bg-[#09090B] p-4 space-y-3 border border-white/[0.05]">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wider accent-text">1-Mile Stopwatch</p>
-                          <p className="text-2xl font-bold font-mono mt-0.5">{formatDuration(runElapsedSec)}</p>
+                          <p className="text-xs font-bold uppercase tracking-wider accent-text">1-Mile Stopwatch</p>
+                          <p className="text-[28px] font-extrabold font-mono mt-0.5 tabular-nums">{formatDuration(runElapsedSec)}</p>
                         </div>
                         <div className="flex gap-2">
                           <button
@@ -2576,15 +2749,15 @@ function ActiveWorkoutSheet({
                                 setRunState((s) => ({ ...s, running: true, startTime: Date.now() }));
                               }
                             }}
-                            className="px-3.5 py-2 rounded-xl accent-bg font-bold text-xs"
+                            className="min-h-[44px] px-4 rounded-xl accent-bg font-bold text-sm"
                           >
                             {runState.running ? 'Pause' : 'Start'}
                           </button>
                           <button
                             onClick={() => setRunState({ running: false, startTime: null, accumulatedSec: 0 })}
-                            className="p-2 rounded-xl bg-[#1C1C21] text-zinc-400"
+                            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#1C1C21] text-zinc-300 flex items-center justify-center"
                           >
-                            <RotateCcw className="w-4 h-4" />
+                            <RotateCcw className="w-5 h-5" />
                           </button>
                         </div>
                       </div>
@@ -2592,7 +2765,7 @@ function ActiveWorkoutSheet({
                         value={activeWorkout.runTime}
                         onChange={(e) => setActiveWorkout({ ...activeWorkout, runTime: e.target.value })}
                         placeholder="Or enter time manually (e.g. 8:15)"
-                        className="w-full bg-[#1C1C21] rounded-xl px-3 py-2 text-xs font-mono outline-none"
+                        className="w-full bg-[#1C1C21] rounded-xl px-3.5 py-2.5 text-base font-mono outline-none"
                       />
                     </div>
                   )}
@@ -2601,14 +2774,13 @@ function ActiveWorkoutSheet({
             )}
             <button
               onClick={() => setActiveWorkout({ ...activeWorkout, phase: 'lifts' })}
-              className="w-full py-3 rounded-2xl bg-[#1C1C21] text-zinc-200 font-semibold text-xs"
+              className="w-full min-h-[50px] rounded-2xl bg-[#1C1C21] text-zinc-100 font-bold text-base"
             >
               Continue to Lifts →
             </button>
           </div>
         )}
 
-        {/* PHASE 2: LIFTS */}
         {activeWorkout.phase === 'lifts' && (
           <div className="space-y-4 forge-fade">
             {activeWorkout.exercises.map((ex, exIdx) => {
@@ -2620,49 +2792,46 @@ function ActiveWorkoutSheet({
               return (
                 <div
                   key={`${ex.id}-${exIdx}`}
-                  className={`rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-3 ${
+                  className={`rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-3.5 ${
                     isSS ? 'accent-left' : ''
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       {isSS && (
-                        <span className="text-[10px] font-bold uppercase tracking-wider accent-text">
+                        <span className="text-xs font-bold uppercase tracking-wider accent-text">
                           Superset
                         </span>
                       )}
-                      <h3 className="font-bold text-base leading-tight">{meta.name}</h3>
-                      <p className="text-[11px] text-zinc-500 mt-0.5">
+                      <h3 className="font-bold text-[17px] leading-snug">{meta.name}</h3>
+                      <p className="text-[13px] text-zinc-400 mt-0.5">
                         {ex.targetSets}×{ex.targetReps} · {ex.restSec}s rest
                       </p>
                     </div>
-                    {/* Single Calm Overflow Button */}
                     <button
                       onClick={() => setActionExIdx(exIdx)}
-                      className="p-2 rounded-xl bg-[#1C1C21] text-zinc-400 hover:text-zinc-100 active:scale-95 transition"
+                      className="min-w-[44px] min-h-[44px] rounded-2xl bg-[#1C1C21] text-zinc-300 flex items-center justify-center active:scale-95 transition"
                       aria-label="Exercise options"
                     >
-                      <MoreHorizontal className="w-4 h-4" />
+                      <MoreHorizontal className="w-5 h-5" />
                     </button>
                   </div>
 
                   {pinnedNote && (
-                    <p className="text-xs text-zinc-400 bg-[#09090B] px-3 py-2 rounded-xl border border-white/[0.04]">
+                    <p className="text-sm text-zinc-300 bg-[#09090B] px-3.5 py-2.5 rounded-xl border border-white/[0.05]">
                       {pinnedNote}
                     </p>
                   )}
 
-                  {/* Set Grid Header */}
-                  <div className="grid grid-cols-12 gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 px-1">
-                    <span className="col-span-1 text-center">Set</span>
-                    <span className="col-span-3 text-center">Prev</span>
+                  <div className="grid grid-cols-12 gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 px-1">
+                    <span className="col-span-2 text-center">Set</span>
+                    <span className="col-span-2 text-center">Prev</span>
                     <span className="col-span-3 text-center">{profile.unit}</span>
                     <span className="col-span-3 text-center">Reps</span>
                     <span className="col-span-2 text-center">Done</span>
                   </div>
 
-                  {/* Set Rows */}
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     {ex.sets.map((s, sIdx) => {
                       const prevSet = prev?.sets?.[sIdx];
                       const workingNum = ex.sets.slice(0, sIdx + 1).filter((x) => x.type !== 'W').length;
@@ -2675,19 +2844,19 @@ function ActiveWorkoutSheet({
                         <div
                           key={s.id}
                           className={`grid grid-cols-12 gap-1.5 items-center p-1 rounded-2xl transition ${
-                            s.completed ? 'bg-emerald-500/10' : ''
+                            s.completed ? 'bg-emerald-500/12' : ''
                           }`}
                         >
                           <button
                             onClick={cycleType}
-                            className={`col-span-1 h-9 rounded-xl text-xs font-bold ${
+                            className={`col-span-2 min-h-[44px] rounded-xl text-sm font-bold ${
                               s.type === 'W'
                                 ? 'bg-amber-400/15 text-amber-400'
                                 : s.type === 'D'
                                 ? 'bg-sky-400/15 text-sky-400'
                                 : s.type === 'F'
                                 ? 'bg-rose-500/15 text-rose-400'
-                                : 'bg-[#1C1C21] text-zinc-300'
+                                : 'bg-[#1C1C21] text-zinc-200'
                             }`}
                           >
                             {s.type === 'N' ? workingNum : s.type}
@@ -2697,7 +2866,7 @@ function ActiveWorkoutSheet({
                             onClick={() =>
                               prevSet && updateSet(exIdx, sIdx, { weight: prevSet.weight, reps: prevSet.reps })
                             }
-                            className="col-span-3 text-center text-[11px] font-mono text-zinc-500 hover:text-zinc-300 truncate"
+                            className="col-span-2 min-h-[44px] text-center text-xs font-mono text-zinc-400 hover:text-zinc-200 truncate"
                           >
                             {prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—'}
                           </button>
@@ -2712,7 +2881,7 @@ function ActiveWorkoutSheet({
                               })
                             }
                             placeholder="0"
-                            className="col-span-3 h-9 rounded-xl bg-[#1C1C21] text-center font-semibold text-sm outline-none accent-focus"
+                            className="col-span-3 min-h-[44px] rounded-xl bg-[#1C1C21] text-center font-bold text-base outline-none accent-focus"
                           />
 
                           <input
@@ -2725,18 +2894,18 @@ function ActiveWorkoutSheet({
                               })
                             }
                             placeholder="0"
-                            className="col-span-3 h-9 rounded-xl bg-[#1C1C21] text-center font-semibold text-sm outline-none accent-focus"
+                            className="col-span-3 min-h-[44px] rounded-xl bg-[#1C1C21] text-center font-bold text-base outline-none accent-focus"
                           />
 
                           <button
                             onClick={() => updateSet(exIdx, sIdx, { completed: !s.completed })}
-                            className={`col-span-2 h-9 rounded-xl flex items-center justify-center transition active:scale-90 ${
+                            className={`col-span-2 min-h-[44px] rounded-xl flex items-center justify-center transition active:scale-90 ${
                               s.completed
                                 ? 'bg-emerald-500 text-zinc-950 forge-pop'
-                                : 'bg-[#1C1C21] text-zinc-500'
+                                : 'bg-[#1C1C21] text-zinc-400'
                             }`}
                           >
-                            <Check className="w-4 h-4 stroke-[3]" />
+                            <Check className="w-5 h-5 stroke-[3]" />
                           </button>
                         </div>
                       );
@@ -2758,14 +2927,14 @@ function ActiveWorkoutSheet({
                         });
                         setActiveWorkout({ ...activeWorkout, exercises: next });
                       }}
-                      className="text-xs font-semibold text-zinc-400 hover:text-zinc-200 px-2.5 py-1.5 rounded-xl bg-[#1C1C21]"
+                      className="min-h-[44px] text-sm font-semibold text-zinc-200 px-3.5 rounded-xl bg-[#1C1C21]"
                     >
                       + Add Set
                     </button>
                     {ex.sets.length > 1 && (
                       <button
                         onClick={() => removeSetWithUndo(exIdx, ex.sets.length - 1)}
-                        className="text-xs text-zinc-500 hover:text-rose-400"
+                        className="min-h-[44px] px-3 text-sm text-zinc-400 hover:text-rose-400"
                       >
                         Remove Last
                       </button>
@@ -2777,18 +2946,17 @@ function ActiveWorkoutSheet({
 
             <button
               onClick={() => setAddExOpen(true)}
-              className="w-full py-3.5 rounded-2xl border border-dashed border-white/10 text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition"
+              className="w-full min-h-[50px] rounded-2xl border border-dashed border-white/15 text-sm font-semibold text-zinc-300"
             >
               + Add Exercise
             </button>
           </div>
         )}
 
-        {/* PHASE 3: COOL-DOWN */}
         {activeWorkout.phase === 'cooldown' && (
-          <div className="space-y-3 forge-fade">
+          <div className="space-y-3.5 forge-fade">
             {activeWorkout.cooldown.length === 0 ? (
-              <p className="text-xs text-zinc-500 text-center py-8">No cool-down stretches for this day.</p>
+              <p className="text-sm text-zinc-500 text-center py-10">No cool-down stretches for this day.</p>
             ) : (
               activeWorkout.cooldown.map((cd, idx) => {
                 const isRunning = stretchTimer.idx === idx;
@@ -2796,10 +2964,10 @@ function ActiveWorkoutSheet({
                   isRunning && stretchTimer.endTime ? Math.max(0, Math.ceil((stretchTimer.endTime - tick) / 1000)) : cd.durationSec;
 
                 return (
-                  <div key={cd.id} className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 flex items-center justify-between gap-3">
+                  <div key={cd.id} className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 flex items-center justify-between gap-3">
                     <div>
-                      <p className="font-semibold text-sm">{cd.name}</p>
-                      <p className="text-xs text-zinc-400">
+                      <p className="font-bold text-base">{cd.name}</p>
+                      <p className="text-sm text-zinc-400">
                         {cd.durationSec}s {cd.perSide ? 'per side' : 'hold'}
                       </p>
                     </div>
@@ -2819,8 +2987,8 @@ function ActiveWorkoutSheet({
                             });
                           }
                         }}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold ${
-                          isRunning ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'
+                        className={`min-h-[44px] px-3.5 rounded-xl text-sm font-mono font-bold ${
+                          isRunning ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-200'
                         }`}
                       >
                         {isRunning ? `${remSec}s` : 'Timer'}
@@ -2831,11 +2999,11 @@ function ActiveWorkoutSheet({
                           next[idx] = { ...cd, completed: !cd.completed };
                           setActiveWorkout({ ...activeWorkout, cooldown: next });
                         }}
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                          cd.completed ? 'bg-emerald-500 text-zinc-950' : 'bg-[#1C1C21] text-zinc-500'
+                        className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center ${
+                          cd.completed ? 'bg-emerald-500 text-zinc-950' : 'bg-[#1C1C21] text-zinc-400'
                         }`}
                       >
-                        <Check className="w-4 h-4 stroke-[3]" />
+                        <Check className="w-5 h-5 stroke-[3]" />
                       </button>
                     </div>
                   </div>
@@ -2845,19 +3013,18 @@ function ActiveWorkoutSheet({
           </div>
         )}
 
-        {/* Discard Workout */}
         <div className="pt-4 text-center">
           {!confirmDiscard ? (
-            <button onClick={() => setConfirmDiscard(true)} className="text-xs text-zinc-500 hover:text-rose-400">
+            <button onClick={() => setConfirmDiscard(true)} className="min-h-[44px] px-4 text-sm text-zinc-400 hover:text-rose-400">
               Discard Workout
             </button>
           ) : (
-            <div className="inline-flex items-center gap-2 bg-rose-500/10 border border-rose-500/20 px-4 py-2 rounded-2xl">
-              <span className="text-xs text-rose-400 font-semibold">Discard session?</span>
-              <button onClick={onDiscard} className="px-3 py-1 rounded-xl bg-rose-500 text-white text-xs font-bold">
+            <div className="inline-flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/20 px-4 py-2.5 rounded-2xl">
+              <span className="text-sm text-rose-400 font-semibold">Discard session?</span>
+              <button onClick={onDiscard} className="min-h-[38px] px-3.5 rounded-xl bg-rose-500 text-white text-sm font-bold">
                 Discard
               </button>
-              <button onClick={() => setConfirmDiscard(false)} className="px-3 py-1 rounded-xl bg-[#1C1C21] text-zinc-300 text-xs">
+              <button onClick={() => setConfirmDiscard(false)} className="min-h-[38px] px-3.5 rounded-xl bg-[#1C1C21] text-zinc-200 text-sm">
                 Cancel
               </button>
             </div>
@@ -2865,32 +3032,35 @@ function ActiveWorkoutSheet({
         </div>
       </div>
 
-      {/* FLOATING COMPACT REST TIMER PILL */}
+      {/* FLOATING REST TIMER PILL */}
       {restRemainingSec > 0 && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[26rem] z-50 forge-sheet">
+        <div
+          style={{ bottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 14px), 20px)' }}
+          className="fixed left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[448px] z-50 forge-sheet"
+        >
           <div className="rounded-2xl bg-[#131316] border accent-border px-4 py-3 shadow-2xl flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <Timer className="w-4 h-4 accent-text" />
-              <span className="text-sm font-bold font-mono text-zinc-100">
+              <Timer className="w-5 h-5 accent-text" />
+              <span className="text-lg font-extrabold font-mono text-zinc-100 tabular-nums">
                 {formatDuration(restRemainingSec)}
               </span>
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => onAdjustRest(-15)}
-                className="px-2.5 py-1 rounded-lg bg-[#1C1C21] text-xs font-semibold text-zinc-300"
+                className="min-h-[40px] px-3 rounded-xl bg-[#1C1C21] text-sm font-semibold text-zinc-200"
               >
                 -15s
               </button>
               <button
                 onClick={() => onAdjustRest(15)}
-                className="px-2.5 py-1 rounded-lg bg-[#1C1C21] text-xs font-semibold text-zinc-300"
+                className="min-h-[40px] px-3 rounded-xl bg-[#1C1C21] text-sm font-semibold text-zinc-200"
               >
                 +15s
               </button>
               <button
                 onClick={onSkipRest}
-                className="px-2.5 py-1 rounded-lg accent-muted-bg text-xs font-bold"
+                className="min-h-[40px] px-3.5 rounded-xl accent-muted-bg text-sm font-bold"
               >
                 Skip
               </button>
@@ -2899,10 +3069,8 @@ function ActiveWorkoutSheet({
         </div>
       )}
 
-      {/* EXERCISE OVERFLOW ACTION SHEET */}
       {actionExIdx !== null && activeWorkout.exercises[actionExIdx] && (
         <ExerciseActionSheet
-          exercise={activeWorkout.exercises[actionExIdx]}
           meta={getExerciseMeta(activeWorkout.exercises[actionExIdx].id)}
           pinnedNote={profile.pinnedNotes?.[activeWorkout.exercises[actionExIdx].id] || ''}
           onClose={() => setActionExIdx(null)}
@@ -3006,48 +3174,51 @@ function ExerciseActionSheet({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end justify-center p-4">
-      <div className="w-full max-w-sm rounded-3xl bg-[#131316] border border-white/10 p-5 space-y-3 forge-sheet">
+      <div
+        style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 14px), 20px)' }}
+        className="w-full max-w-[440px] rounded-[28px] bg-[#131316] border border-white/10 p-5 space-y-4 forge-sheet"
+      >
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-sm truncate pr-2">{meta.name}</h3>
-          <button onClick={onClose} className="p-1 text-zinc-400">
+          <h3 className="font-bold text-base truncate pr-2">{meta.name}</h3>
+          <button onClick={onClose} className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <button onClick={onPlateCalc} className="p-3 rounded-2xl bg-[#1C1C21] text-left space-y-1 active:scale-95 transition">
-            <Dumbbell className="w-4 h-4 accent-text" />
-            <p className="text-xs font-semibold">Plate Calculator</p>
+        <div className="grid grid-cols-2 gap-2.5">
+          <button onClick={onPlateCalc} className="p-3.5 rounded-2xl bg-[#1C1C21] text-left space-y-1.5 active:scale-95 transition">
+            <Dumbbell className="w-5 h-5 accent-text" />
+            <p className="text-sm font-semibold">Plate Calculator</p>
           </button>
-          <button onClick={onAutoRamp} className="p-3 rounded-2xl bg-[#1C1C21] text-left space-y-1 active:scale-95 transition">
-            <Flame className="w-4 h-4 accent-text" />
-            <p className="text-xs font-semibold">Auto-Ramp Sets</p>
+          <button onClick={onAutoRamp} className="p-3.5 rounded-2xl bg-[#1C1C21] text-left space-y-1.5 active:scale-95 transition">
+            <Flame className="w-5 h-5 accent-text" />
+            <p className="text-sm font-semibold">Auto-Ramp Sets</p>
           </button>
-          <button onClick={onSwap} className="p-3 rounded-2xl bg-[#1C1C21] text-left space-y-1 active:scale-95 transition">
-            <ArrowLeftRight className="w-4 h-4 text-zinc-300" />
-            <p className="text-xs font-semibold">Swap Exercise</p>
+          <button onClick={onSwap} className="p-3.5 rounded-2xl bg-[#1C1C21] text-left space-y-1.5 active:scale-95 transition">
+            <ArrowLeftRight className="w-5 h-5 text-zinc-300" />
+            <p className="text-sm font-semibold">Swap Exercise</p>
           </button>
-          <button onClick={onRemove} className="p-3 rounded-2xl bg-rose-500/10 text-rose-400 text-left space-y-1 active:scale-95 transition">
-            <Trash2 className="w-4 h-4" />
-            <p className="text-xs font-semibold">Remove</p>
+          <button onClick={onRemove} className="p-3.5 rounded-2xl bg-rose-500/10 text-rose-400 text-left space-y-1.5 active:scale-95 transition">
+            <Trash2 className="w-5 h-5" />
+            <p className="text-sm font-semibold">Remove</p>
           </button>
         </div>
 
-        <div className="space-y-1.5 pt-1">
-          <label className="text-[11px] text-zinc-500 font-semibold">Pinned Form / Seat Note</label>
+        <div className="space-y-2 pt-1">
+          <label className="text-[13px] text-zinc-400 font-semibold">Pinned Form / Seat Note</label>
           <div className="flex gap-2">
             <input
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Pin #4, 1.25 lb plates..."
-              className="flex-1 bg-[#1C1C21] rounded-xl px-3 py-2 text-xs outline-none"
+              className="flex-1 bg-[#1C1C21] rounded-xl px-3.5 py-2.5 text-base outline-none"
             />
             <button
               onClick={() => {
                 onSaveNote(note);
                 onClose();
               }}
-              className="px-3.5 py-2 rounded-xl accent-bg text-xs font-bold"
+              className="min-h-[44px] px-4 rounded-xl accent-bg text-sm font-bold"
             >
               Save
             </button>
@@ -3059,7 +3230,7 @@ function ExerciseActionSheet({
 }
 
 // ============================================================================
-// TAB 3: PROGRESS (OVERVIEW | LIFTS | HISTORY)
+// TAB 3: PROGRESS (LARGE IOS METRICS, 44PX CALENDAR, 256PX CHARTS)
 // ============================================================================
 function ProgressTab({
   profile,
@@ -3072,9 +3243,9 @@ function ProgressTab({
   onLogBodyweight,
   onDeleteWorkout,
 }) {
-  const [segment, setSegment] = useState('overview'); // overview | lifts | history
   const [selectedExId, setSelectedExId] = useState('bb-bench');
   const [bwInput, setBwInput] = useState('');
+  const [showBwPrompt, setShowBwPrompt] = useState(false);
   const [selectedDate, setSelectedDate] = useState(null);
   const [expandedId, setExpandedId] = useState(null);
 
@@ -3111,261 +3282,293 @@ function ProgressTab({
     return pts;
   }, [workouts, selectedExId]);
 
+  const bwChartData = useMemo(
+    () =>
+      bodyweightLogs.slice(-14).map((b) => ({
+        date: new Date(b.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        weight: b.weight,
+      })),
+    [bodyweightLogs]
+  );
+
   const pr = stats.prMap[selectedExId];
+  const latestBw = bodyweightLogs.length > 0 ? bodyweightLogs[bodyweightLogs.length - 1].weight : null;
 
   return (
-    <div className="space-y-5">
-      <h1 className="text-xl font-bold tracking-tight">Progress</h1>
+    <div className="flex flex-col">
+      <header
+        style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
+        className="sticky top-0 z-20 px-4 pb-3.5 bg-[#09090B]/85 backdrop-blur-xl border-b border-white/[0.06] flex items-center justify-between"
+      >
+        <h1 className="text-[30px] font-extrabold tracking-tight text-zinc-50">Progress</h1>
+        <button
+          onClick={() => setShowBwPrompt(!showBwPrompt)}
+          className="min-h-[44px] px-3.5 rounded-2xl bg-[#131316] border border-white/[0.08] text-sm font-semibold text-zinc-200 flex items-center gap-1.5 active:scale-95 transition"
+        >
+          <Scale className="w-4 h-4 accent-text" /> + Bodyweight
+        </button>
+      </header>
 
-      <div className="grid grid-cols-3 p-1 rounded-2xl bg-[#131316] border border-white/[0.07]">
-        {[
-          { id: 'overview', label: 'Overview' },
-          { id: 'lifts', label: 'Lifts' },
-          { id: 'history', label: 'History' },
-        ].map((s) => (
-          <button
-            key={s.id}
-            onClick={() => setSegment(s.id)}
-            className={`py-2 rounded-xl text-xs font-semibold transition ${
-              segment === s.id ? 'bg-[#1C1C21] accent-text' : 'text-zinc-500'
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
-
-      {segment === 'overview' && (
-        <div className="space-y-4 forge-fade">
-          {/* Monthly Calendar */}
-          <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-bold">
-                {now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-              </span>
-              <span className="text-xs accent-text font-semibold">{stats.uniqueMonthDays} days</span>
-            </div>
-            <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-zinc-500 font-semibold">
-              {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => <span key={i}>{d}</span>)}
-            </div>
-            <div className="grid grid-cols-7 gap-1.5">
-              {Array.from({ length: firstWeekday }).map((_, i) => <div key={`e-${i}`} />)}
-              {Array.from({ length: daysInMonth }, (_, i) => {
-                const day = i + 1;
-                const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                const hasW = Boolean(workoutsByDay[key]?.length);
-                return (
-                  <button
-                    key={key}
-                    onClick={() => setSelectedDate(selectedDate === key ? null : key)}
-                    className={`aspect-square rounded-xl text-xs font-semibold flex flex-col items-center justify-center transition ${
-                      selectedDate === key
-                        ? 'accent-bg'
-                        : hasW
-                        ? 'bg-[#1C1C21] text-zinc-100'
-                        : 'text-zinc-500'
-                    }`}
-                  >
-                    <span>{day}</span>
-                    {hasW && (
-                      <span
-                        className="w-1 h-1 rounded-full mt-0.5"
-                        style={{ backgroundColor: selectedDate === key ? activeTheme.fg : activeTheme.accent }}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            {selectedDate && (
-              <div className="p-3 rounded-2xl bg-[#09090B] text-xs space-y-1">
-                <p className="font-semibold accent-text">{selectedDate}</p>
-                {(workoutsByDay[selectedDate] || []).length === 0 ? (
-                  <p className="text-zinc-500">Rest day</p>
-                ) : (
-                  (workoutsByDay[selectedDate] || []).map((w) => (
-                    <p key={w.id} className="text-zinc-300">
-                      {w.name} · {w.completedSets} sets · {w.totalVolume?.toLocaleString()} {profile.unit}
-                    </p>
-                  ))
-                )}
-              </div>
-            )}
+      <div className="px-4 pt-4 space-y-4">
+        {showBwPrompt && (
+          <div className="rounded-[24px] bg-[#131316] border accent-border p-4 flex gap-2.5 forge-fade">
+            <input
+              type="number"
+              inputMode="decimal"
+              value={bwInput}
+              onChange={(e) => setBwInput(e.target.value)}
+              placeholder={`Enter weight (${profile.unit})`}
+              className="flex-1 bg-[#1C1C21] rounded-xl px-3.5 py-2.5 text-base outline-none"
+            />
+            <button
+              onClick={() => {
+                if (!bwInput) return;
+                onLogBodyweight(bwInput);
+                setBwInput('');
+                setShowBwPrompt(false);
+              }}
+              className="min-h-[44px] px-5 rounded-xl accent-bg font-bold text-sm"
+            >
+              Log
+            </button>
           </div>
+        )}
 
-          {/* Weekly Muscle Volume */}
-          <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-3">
-            <h3 className="text-sm font-bold">Weekly Working Sets</h3>
-            <div className="space-y-2.5">
-              {Object.entries(MUSCLE_TARGETS).map(([muscle, range]) => {
-                const count = stats.muscleVolume[muscle] || 0;
-                const pct = Math.min(100, Math.round((count / range.max) * 100));
-                return (
-                  <div key={muscle} className="space-y-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-zinc-300">{muscle}</span>
-                      <span className={count >= range.min ? 'text-emerald-400 font-semibold' : 'text-zinc-500'}>
-                        {count} / {range.min}–{range.max}
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-[#1C1C21] overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          count >= range.min ? 'bg-emerald-500' : 'accent-bg'
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+        {/* 2x2 Big Metric Cards */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-1">
+            <p className="text-[13px] font-semibold text-zinc-400">Total Workouts</p>
+            <p className="text-[28px] font-extrabold tabular-nums text-zinc-50">{workouts.length}</p>
           </div>
+          <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-1">
+            <p className="text-[13px] font-semibold text-zinc-400">Active Streak</p>
+            <p className="text-[28px] font-extrabold tabular-nums accent-text">{stats.streak}</p>
+          </div>
+          <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-1">
+            <p className="text-[13px] font-semibold text-zinc-400">Weekly Volume</p>
+            <p className="text-[24px] font-extrabold tabular-nums text-zinc-50">
+              {stats.weekVolume > 999
+                ? `${(stats.weekVolume / 1000).toFixed(1)}k`
+                : stats.weekVolume}{' '}
+              <span className="text-sm font-semibold text-zinc-400">{profile.unit}</span>
+            </p>
+          </div>
+          <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-1">
+            <p className="text-[13px] font-semibold text-zinc-400">Bodyweight</p>
+            <p className="text-[24px] font-extrabold tabular-nums text-zinc-50">
+              {latestBw ? latestBw : '—'}{' '}
+              <span className="text-sm font-semibold text-zinc-400">{latestBw ? profile.unit : ''}</span>
+            </p>
+          </div>
+        </div>
 
-          {/* Bodyweight Log */}
-          <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-3">
+        {/* Interactive Monthly Gym Calendar (44px Cells, 15px Dates) */}
+        <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-zinc-100">
+              {now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+            </h2>
+            <span className="text-sm accent-text font-bold">{stats.uniqueMonthDays} days</span>
+          </div>
+          <div className="grid grid-cols-7 gap-1 text-center text-[13px] text-zinc-400 font-semibold">
+            {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+              <span key={i}>{d}</span>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-1.5">
+            {Array.from({ length: firstWeekday }).map((_, i) => (
+              <div key={`e-${i}`} />
+            ))}
+            {Array.from({ length: daysInMonth }, (_, i) => {
+              const day = i + 1;
+              const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+              const hasW = Boolean(workoutsByDay[key]?.length);
+              return (
+                <button
+                  key={key}
+                  onClick={() => setSelectedDate(selectedDate === key ? null : key)}
+                  className={`min-h-[44px] rounded-xl text-[15px] font-semibold flex flex-col items-center justify-center transition ${
+                    selectedDate === key
+                      ? 'accent-bg'
+                      : hasW
+                      ? 'bg-[#1C1C21] text-zinc-50 border accent-border'
+                      : 'text-zinc-400'
+                  }`}
+                >
+                  <span>{day}</span>
+                  {hasW && (
+                    <span
+                      className="w-1.5 h-1.5 rounded-full mt-0.5"
+                      style={{ backgroundColor: selectedDate === key ? activeTheme.fg : activeTheme.accent }}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {selectedDate && (
+            <div className="p-3.5 rounded-2xl bg-[#09090B] text-sm space-y-1">
+              <p className="font-bold accent-text">{selectedDate}</p>
+              {(workoutsByDay[selectedDate] || []).length === 0 ? (
+                <p className="text-zinc-400">Rest day</p>
+              ) : (
+                (workoutsByDay[selectedDate] || []).map((w) => (
+                  <p key={w.id} className="text-zinc-200">
+                    {w.name} · {w.completedSets} sets · {w.totalVolume?.toLocaleString()} {profile.unit}
+                  </p>
+                ))
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* Tall Estimated 1RM Progression Chart (256px, 13px Ticks) */}
+        <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4">
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold flex items-center gap-2">
-                <Scale className="w-4 h-4 accent-text" /> Bodyweight
-              </span>
-              {bodyweightLogs.length > 0 && (
-                <span className="text-sm font-bold text-zinc-100">
-                  {bodyweightLogs[bodyweightLogs.length - 1].weight} {profile.unit}
+              <h2 className="text-lg font-bold text-zinc-100">Est. 1RM Trend</h2>
+              {pr && (
+                <span className="text-sm font-bold accent-text">
+                  Best: {pr.best1RM} {profile.unit}
                 </span>
               )}
             </div>
-            <div className="flex gap-2">
-              <input
-                type="number"
-                inputMode="decimal"
-                value={bwInput}
-                onChange={(e) => setBwInput(e.target.value)}
-                placeholder={`Log (${profile.unit})`}
-                className="flex-1 bg-[#1C1C21] rounded-xl px-3 py-2 text-sm outline-none"
-              />
-              <button
-                onClick={() => {
-                  if (!bwInput) return;
-                  onLogBodyweight(bwInput);
-                  setBwInput('');
-                }}
-                className="px-4 py-2 rounded-xl accent-bg font-bold text-xs"
-              >
-                Log
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {segment === 'lifts' && (
-        <div className="space-y-4 forge-fade">
-          <select
-            value={selectedExId}
-            onChange={(e) => setSelectedExId(e.target.value)}
-            className="w-full bg-[#131316] border border-white/[0.07] rounded-2xl px-4 py-3 text-sm font-semibold outline-none"
-          >
-            {allExercises.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </select>
-
-          <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                Estimated 1RM ({profile.unit})
-              </span>
-              <span className="text-xs text-zinc-500">{liftData.length} sessions</span>
-            </div>
-            {liftData.length >= 2 ? (
-              <div className="h-48 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={liftData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                    <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-                    <XAxis dataKey="date" tick={{ fill: '#71717A', fontSize: 10 }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fill: '#71717A', fontSize: 10 }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#131316',
-                        border: '1px solid rgba(255,255,255,0.1)',
-                        borderRadius: '12px',
-                        fontSize: '12px',
-                      }}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="e1rm"
-                      stroke={activeTheme.accent}
-                      strokeWidth={2.5}
-                      dot={{ r: 3.5, fill: activeTheme.accent }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            ) : (
-              <p className="text-xs text-zinc-500 text-center py-8">
-                Log at least 2 sessions of {getExerciseMeta(selectedExId).name} to plot your trend.
-              </p>
-            )}
+            <select
+              value={selectedExId}
+              onChange={(e) => setSelectedExId(e.target.value)}
+              className="w-full bg-[#1C1C21] border border-white/[0.08] rounded-2xl px-4 py-3 text-base font-semibold outline-none"
+            >
+              {allExercises.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </select>
           </div>
 
-          {pr && (
-            <div className="grid grid-cols-3 gap-2">
-              <div className="rounded-2xl bg-[#131316] border border-white/[0.07] p-3 text-center">
-                <p className="text-[10px] text-zinc-500 uppercase">Best 1RM</p>
-                <p className="text-base font-bold accent-text mt-1">{pr.best1RM}</p>
-              </div>
-              <div className="rounded-2xl bg-[#131316] border border-white/[0.07] p-3 text-center">
-                <p className="text-[10px] text-zinc-500 uppercase">Heaviest</p>
-                <p className="text-base font-bold mt-1">{pr.bestWeight}</p>
-              </div>
-              <div className="rounded-2xl bg-[#131316] border border-white/[0.07] p-3 text-center">
-                <p className="text-[10px] text-zinc-500 uppercase">Best Set Vol</p>
-                <p className="text-base font-bold mt-1">{pr.bestVolume}</p>
-              </div>
+          {liftData.length >= 2 ? (
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={liftData} margin={{ top: 10, right: 12, left: -10, bottom: 0 }}>
+                  <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                  <XAxis dataKey="date" tick={{ fill: '#A1A1AA', fontSize: 13 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: '#A1A1AA', fontSize: 13 }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#131316',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      borderRadius: '14px',
+                      fontSize: '14px',
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="e1rm"
+                    stroke={activeTheme.accent}
+                    strokeWidth={3}
+                    dot={{ r: 4, fill: activeTheme.accent }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
             </div>
+          ) : (
+            <p className="text-sm text-zinc-400 text-center py-10">
+              Log at least 2 sessions of {getExerciseMeta(selectedExId).name} to plot your 1RM trend.
+            </p>
           )}
-        </div>
-      )}
+        </section>
 
-      {segment === 'history' && (
-        <div className="space-y-2.5 forge-fade">
+        {/* Weekly Muscle Volume (14px Labels) */}
+        <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4">
+          <h2 className="text-lg font-bold text-zinc-100">Weekly Working Sets</h2>
+          <div className="space-y-3">
+            {Object.entries(MUSCLE_TARGETS).map(([muscle, range]) => {
+              const count = stats.muscleVolume[muscle] || 0;
+              const pct = Math.min(100, Math.round((count / range.max) * 100));
+              return (
+                <div key={muscle} className="space-y-1.5">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-zinc-200 font-medium">{muscle}</span>
+                    <span className={count >= range.min ? 'text-emerald-400 font-bold' : 'text-zinc-400 font-semibold'}>
+                      {count} / {range.min}–{range.max}
+                    </span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-[#1C1C21] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        count >= range.min ? 'bg-emerald-500' : 'accent-bg'
+                      }`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Bodyweight Trend */}
+        {bwChartData.length >= 2 && (
+          <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-3">
+            <h2 className="text-lg font-bold text-zinc-100">Bodyweight Trend ({profile.unit})</h2>
+            <div className="h-52 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={bwChartData} margin={{ top: 8, right: 12, left: -10, bottom: 0 }}>
+                  <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                  <XAxis dataKey="date" tick={{ fill: '#A1A1AA', fontSize: 13 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: '#A1A1AA', fontSize: 13 }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#131316',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      borderRadius: '14px',
+                      fontSize: '14px',
+                    }}
+                  />
+                  <Line type="monotone" dataKey="weight" stroke={activeTheme.accent} strokeWidth={3} dot={{ r: 4, fill: activeTheme.accent }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+        )}
+
+        {/* Recent Workout History */}
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold text-zinc-100 px-1">Recent History</h2>
           {workouts.length === 0 ? (
-            <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-8 text-center text-xs text-zinc-500">
+            <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-6 text-center text-sm text-zinc-400">
               No logged workouts yet.
             </div>
           ) : (
-            workouts.map((w) => {
+            workouts.slice(0, 10).map((w) => {
               const open = expandedId === w.id;
               return (
-                <div key={w.id} className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-2">
+                <div key={w.id} className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-2.5">
                   <button
                     onClick={() => setExpandedId(open ? null : w.id)}
-                    className="w-full flex items-center justify-between text-left"
+                    className="w-full min-h-[44px] flex items-center justify-between text-left"
                   >
                     <div>
-                      <p className="font-bold text-sm">{w.name}</p>
-                      <p className="text-xs text-zinc-400">
+                      <p className="font-bold text-base text-zinc-100">{w.name}</p>
+                      <p className="text-[13px] text-zinc-400 mt-0.5">
                         {new Date(w.date).toLocaleDateString()} · {Math.round((w.durationSec || 0) / 60)}m ·{' '}
                         {w.totalVolume?.toLocaleString()} {profile.unit}
                       </p>
                     </div>
-                    {open ? <ChevronUp className="w-4 h-4 text-zinc-500" /> : <ChevronDown className="w-4 h-4 text-zinc-500" />}
+                    {open ? <ChevronUp className="w-5 h-5 text-zinc-400" /> : <ChevronDown className="w-5 h-5 text-zinc-400" />}
                   </button>
                   {open && (
-                    <div className="pt-2 border-t border-white/[0.06] space-y-2 text-xs">
+                    <div className="pt-2.5 border-t border-white/[0.06] space-y-2 text-sm">
                       {(w.exercises || []).map((ex, i) => (
-                        <div key={i} className="flex justify-between text-zinc-300">
+                        <div key={i} className="flex justify-between text-zinc-200">
                           <span>{getExerciseMeta(ex.id).name}</span>
-                          <span className="text-zinc-500 font-mono">{ex.sets?.length || 0} sets</span>
+                          <span className="text-zinc-400 font-mono">{ex.sets?.length || 0} sets</span>
                         </div>
                       ))}
                       {w.sessionNote && <p className="text-zinc-400 italic">“{w.sessionNote}”</p>}
                       <button
                         onClick={() => onDeleteWorkout(w.id)}
-                        className="text-rose-400 font-semibold pt-1"
+                        className="min-h-[44px] text-rose-400 font-semibold pt-1"
                       >
                         Delete Session
                       </button>
@@ -3375,8 +3578,8 @@ function ProgressTab({
               );
             })
           )}
-        </div>
-      )}
+        </section>
+      </div>
     </div>
   );
 }
@@ -3432,7 +3635,7 @@ function SquadTab({
     return list.sort((a, b) => (b[key] || 0) - (a[key] || 0));
   }, [squadMembers, demoRivalEnabled, user, profile, stats, period]);
 
-  const sendNudge = async () => {
+  const sendNudge = async (customText = null) => {
     if (!user || !db || !profile.squadCode) {
       showToast('Create or join a Squad first');
       return;
@@ -3443,7 +3646,7 @@ function SquadTab({
       userName: profile.displayName,
       type: 'nudge',
       title: 'Gym Nudge',
-      summary: `${profile.displayName} says: Time to hit the gym!`,
+      summary: customText || `${profile.displayName} says: Time to hit the gym!`,
       createdAt: new Date().toISOString(),
       reactions: { fire: [], fist: [], trophy: [] },
     });
@@ -3460,59 +3663,49 @@ function SquadTab({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold tracking-tight">Squad</h1>
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#131316] border border-white/[0.07] text-zinc-400 flex items-center gap-1">
-            <span className={`w-1.5 h-1.5 rounded-full ${isCloudSynced ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-500'}`} />
-            {isCloudSynced ? 'Live Sync' : 'Local'}
-          </span>
-        </div>
-        {profile.squadCode && (
-          <button
-            onClick={() => {
-              navigator.clipboard?.writeText(profile.squadCode);
-              showToast(`Copied invite code ${profile.squadCode}`);
-            }}
-            className="px-3 py-1.5 rounded-full bg-[#1C1C21] accent-text text-xs font-bold flex items-center gap-1.5"
-          >
-            {profile.squadCode} <Copy className="w-3.5 h-3.5" />
-          </button>
-        )}
-      </div>
+    <div className="flex flex-col">
+      <header
+        style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
+        className="sticky top-0 z-20 px-4 pb-3.5 bg-[#09090B]/85 backdrop-blur-xl border-b border-white/[0.06] flex items-center justify-between"
+      >
+        <h1 className="text-[30px] font-extrabold tracking-tight text-zinc-50">Squad</h1>
+        <span className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#131316] border border-white/[0.08] text-zinc-300 flex items-center gap-1.5">
+          <span className={`w-2 h-2 rounded-full ${isCloudSynced ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-500'}`} />
+          {isCloudSynced ? 'Live Sync' : 'Local'}
+        </span>
+      </header>
 
-      {!profile.squadCode && (
-        <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-bold">Permanent Squad</p>
-              <p className="text-[11px] text-zinc-500">Link once — stays synced forever.</p>
+      <div className="px-4 pt-4 space-y-4">
+        {!profile.squadCode && (
+          <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-zinc-100">Permanent Squad</h2>
+                <p className="text-[13px] text-zinc-400">Link once — stays synced forever.</p>
+              </div>
+              <button
+                onClick={() => setDemoRivalEnabled(!demoRivalEnabled)}
+                className="min-h-[40px] px-3 rounded-xl bg-[#1C1C21] text-xs font-semibold text-zinc-300"
+              >
+                {demoRivalEnabled ? 'Hide Demo' : 'Show Demo'}
+              </button>
             </div>
-            <button
-              onClick={() => setDemoRivalEnabled(!demoRivalEnabled)}
-              className="text-xs text-zinc-400 hover:text-zinc-200"
-            >
-              {demoRivalEnabled ? 'Hide Demo' : 'Show Demo'}
-            </button>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => {
                 const c = generateSquadCode();
                 updateProfile({ squadCode: c });
                 showToast(`Permanent Squad ${c} created`);
               }}
-              className="py-2.5 rounded-2xl accent-bg font-bold text-xs"
+              className="w-full min-h-[50px] rounded-2xl accent-bg font-bold text-base"
             >
               Create Your Squad
             </button>
-            <div className="flex gap-1">
+            <div className="flex gap-2">
               <input
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value)}
-                placeholder="Invite Code"
-                className="w-full bg-[#1C1C21] rounded-2xl px-3 text-xs font-mono uppercase outline-none"
+                placeholder="Enter 6-letter code"
+                className="flex-1 bg-[#1C1C21] rounded-2xl px-4 py-3 text-base font-mono uppercase outline-none"
               />
               <button
                 onClick={() => {
@@ -3522,155 +3715,186 @@ function SquadTab({
                   setJoinCode('');
                   showToast(`Joined Squad ${clean}`);
                 }}
-                className="px-3 rounded-2xl bg-[#1C1C21] accent-text font-bold text-xs"
+                className="min-h-[48px] px-5 rounded-2xl bg-[#1C1C21] accent-text font-bold text-base"
               >
                 Join
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Head-to-Head Arena */}
-      <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-4">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-bold flex items-center gap-1.5">
-            <Crown className="w-4 h-4 accent-text" /> Attendance Race
-          </span>
-          <div className="flex bg-[#09090B] p-0.5 rounded-xl text-[11px] font-semibold">
-            {['week', 'month'].map((p) => (
-              <button
-                key={p}
-                onClick={() => setPeriod(p)}
-                className={`px-2.5 py-1 rounded-lg capitalize ${
-                  period === p ? 'bg-[#1C1C21] accent-text' : 'text-zinc-500'
-                }`}
-              >
-                {p}
-              </button>
-            ))}
+        {/* Head-to-Head Weekly Face-Off */}
+        <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold flex items-center gap-2">
+              <Crown className="w-5 h-5 accent-text" /> Attendance Race
+            </h2>
+            <div className="flex bg-[#09090B] p-1 rounded-xl text-xs font-semibold">
+              {['week', 'month'].map((p) => (
+                <button
+                  key={p}
+                  onClick={() => setPeriod(p)}
+                  className={`min-h-[34px] px-3 rounded-lg capitalize ${
+                    period === p ? 'bg-[#1C1C21] accent-text' : 'text-zinc-400'
+                  }`}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
-        <div className="space-y-3">
-          {leaderboard.map((m, idx) => {
-            const val = period === 'week' ? m.workoutsCountWeek || 0 : m.workoutsCountMonth || 0;
-            const max = Math.max(1, ...leaderboard.map((x) => (period === 'week' ? x.workoutsCountWeek || 0 : x.workoutsCountMonth || 0)));
-            return (
-              <div key={m.uid} className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className={`w-8 h-8 rounded-full font-bold text-xs flex items-center justify-center ${m.avatarColor || AVATAR_COLORS[0]}`}>
-                      {(m.name || 'A').slice(0, 2).toUpperCase()}
+          <div className="space-y-4">
+            {leaderboard.map((m, idx) => {
+              const val = period === 'week' ? m.workoutsCountWeek || 0 : m.workoutsCountMonth || 0;
+              const max = Math.max(
+                1,
+                ...leaderboard.map((x) => (period === 'week' ? x.workoutsCountWeek || 0 : x.workoutsCountMonth || 0))
+              );
+              return (
+                <div key={m.uid} className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className={`w-10 h-10 rounded-full font-bold text-sm flex items-center justify-center ${m.avatarColor || AVATAR_COLORS[0]}`}>
+                        {(m.name || 'A').slice(0, 2).toUpperCase()}
+                      </div>
+                      <div>
+                        <p className="text-base font-bold text-zinc-100">{m.name}</p>
+                        <p className="text-[13px] text-zinc-400">{m.streak || 0} streak · {m.prsWeek || 0} PRs</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-sm font-semibold">{m.name}</p>
-                      <p className="text-[11px] text-zinc-500">{m.streak || 0} streak · {m.prsWeek || 0} PRs</p>
-                    </div>
+                    <span className="text-[24px] font-extrabold accent-text tabular-nums">{val}</span>
                   </div>
-                  <span className="text-base font-bold accent-text">{val}</span>
+                  <div className="h-2.5 rounded-full bg-[#1C1C21] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${idx === 0 ? 'accent-bg' : 'bg-zinc-500'}`}
+                      style={{ width: `${Math.max(8, Math.round((val / max) * 100))}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-1.5 rounded-full bg-[#1C1C21] overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${idx === 0 ? 'accent-bg' : 'bg-zinc-500'}`}
-                    style={{ width: `${Math.max(8, Math.round((val / max) * 100))}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+              );
+            })}
+          </div>
+        </section>
 
-      {/* Squad Feed & Nudge */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Activity Feed</h3>
-          <button onClick={sendNudge} className="text-xs font-semibold accent-text flex items-center gap-1">
-            <Bell className="w-3.5 h-3.5" /> Send Nudge
+        {/* 1-Tap Hype / Trash-Talk Nudges */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            onClick={() => sendNudge(`${profile.displayName}: Get to the gym today! 💪`)}
+            className="min-h-[48px] rounded-2xl bg-[#131316] border border-white/[0.07] text-sm font-semibold text-zinc-200 flex items-center justify-center gap-1.5 active:scale-95 transition"
+          >
+            <Bell className="w-4 h-4 accent-text" /> Gym Nudge
+          </button>
+          <button
+            onClick={() => sendNudge(`${profile.displayName}: Don't let me take the lead this week 👀`)}
+            className="min-h-[48px] rounded-2xl bg-[#131316] border border-white/[0.07] text-sm font-semibold text-zinc-200 flex items-center justify-center gap-1.5 active:scale-95 transition"
+          >
+            <Flame className="w-4 h-4 accent-text" /> Friendly Flex
           </button>
         </div>
-        {squadFeed.length === 0 ? (
-          <div className="rounded-3xl bg-[#131316] border border-white/[0.07] p-6 text-center text-xs text-zinc-500">
-            Completed workouts and nudges appear here in real time.
-          </div>
-        ) : (
-          squadFeed.map((item) => (
-            <div key={item.id} className="rounded-3xl bg-[#131316] border border-white/[0.07] p-4 space-y-2">
-              <div className="flex justify-between text-xs">
-                <span className="font-semibold text-zinc-200">{item.userName}</span>
-                <span className="text-zinc-500">{new Date(item.createdAt).toLocaleDateString()}</span>
-              </div>
-              <p className="text-sm font-bold accent-text">{item.title}</p>
-              <p className="text-xs text-zinc-400">{item.summary}</p>
-              <div className="flex items-center gap-1.5 pt-1">
-                {[
-                  { key: 'fire', emoji: '🔥' },
-                  { key: 'fist', emoji: '💪' },
-                  { key: 'trophy', emoji: '🏆' },
-                ].map(({ key, emoji }) => {
-                  const list = item.reactions?.[key] || [];
-                  const active = user && list.includes(user.uid);
-                  return (
-                    <button
-                      key={key}
-                      onClick={() => toggleReaction(item, key)}
-                      className={`px-2.5 py-1 rounded-full text-xs flex items-center gap-1 transition active:scale-95 ${
-                        active ? 'accent-muted-bg font-bold' : 'bg-[#1C1C21] text-zinc-400'
-                      }`}
-                    >
-                      <span>{emoji}</span>
-                      {list.length > 0 && <span>{list.length}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))
-        )}
-      </div>
 
-      {/* Permanent Squad Leave Option */}
-      {profile.squadCode && (
-        <div className="pt-2 text-center">
-          {!confirmLeave ? (
-            <button
-              onClick={() => setConfirmLeave(true)}
-              className="text-xs text-zinc-500 hover:text-rose-400 inline-flex items-center gap-1"
-            >
-              <LogOut className="w-3.5 h-3.5" /> Leave Squad
-            </button>
+        {/* Live Activity Feed */}
+        <section className="space-y-3">
+          <h3 className="text-base font-bold text-zinc-200 px-1">Activity Feed</h3>
+          {squadFeed.length === 0 ? (
+            <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-6 text-center text-sm text-zinc-400">
+              Completed workouts and nudges appear here in real time.
+            </div>
           ) : (
-            <div className="inline-flex items-center gap-2 bg-rose-500/10 border border-rose-500/20 px-4 py-2 rounded-2xl">
-              <span className="text-xs text-rose-400 font-semibold">Leave {profile.squadCode}?</span>
+            squadFeed.map((item) => (
+              <div key={item.id} className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-2.5">
+                <div className="flex justify-between text-[13px]">
+                  <span className="font-bold text-zinc-200">{item.userName}</span>
+                  <span className="text-zinc-400">{new Date(item.createdAt).toLocaleDateString()}</span>
+                </div>
+                <p className="text-base font-bold accent-text">{item.title}</p>
+                <p className="text-sm text-zinc-300">{item.summary}</p>
+                <div className="flex items-center gap-2 pt-1">
+                  {[
+                    { key: 'fire', emoji: '🔥' },
+                    { key: 'fist', emoji: '💪' },
+                    { key: 'trophy', emoji: '🏆' },
+                  ].map(({ key, emoji }) => {
+                    const list = item.reactions?.[key] || [];
+                    const active = user && list.includes(user.uid);
+                    return (
+                      <button
+                        key={key}
+                        onClick={() => toggleReaction(item, key)}
+                        className={`min-h-[38px] px-3 rounded-full text-sm flex items-center gap-1.5 transition active:scale-95 ${
+                          active ? 'accent-muted-bg font-bold' : 'bg-[#1C1C21] text-zinc-300'
+                        }`}
+                      >
+                        <span>{emoji}</span>
+                        {list.length > 0 && <span>{list.length}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+        </section>
+
+        {/* Permanent Squad Code Card */}
+        {profile.squadCode && (
+          <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[13px] font-semibold text-zinc-400">Permanent Squad Code</p>
+                <p className="text-xl font-extrabold font-mono accent-text tracking-wider mt-0.5">{profile.squadCode}</p>
+              </div>
               <button
                 onClick={() => {
-                  updateProfile({ squadCode: '' });
-                  setConfirmLeave(false);
-                  showToast('Left Squad');
+                  navigator.clipboard?.writeText(profile.squadCode);
+                  showToast(`Copied invite code ${profile.squadCode}`);
                 }}
-                className="px-3 py-1 rounded-xl bg-rose-500 text-white text-xs font-bold"
+                className="min-h-[44px] px-4 rounded-2xl bg-[#1C1C21] text-zinc-100 text-sm font-bold flex items-center gap-1.5"
               >
-                Leave
-              </button>
-              <button
-                onClick={() => setConfirmLeave(false)}
-                className="px-3 py-1 rounded-xl bg-[#1C1C21] text-zinc-300 text-xs"
-              >
-                Cancel
+                <Copy className="w-4 h-4 accent-text" /> Copy
               </button>
             </div>
-          )}
-        </div>
-      )}
+            <div className="pt-2 border-t border-white/[0.06] text-center">
+              {!confirmLeave ? (
+                <button
+                  onClick={() => setConfirmLeave(true)}
+                  className="min-h-[44px] text-sm text-zinc-400 hover:text-rose-400 inline-flex items-center gap-1.5"
+                >
+                  <LogOut className="w-4 h-4" /> Leave Squad
+                </button>
+              ) : (
+                <div className="inline-flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/20 px-4 py-2 rounded-2xl">
+                  <span className="text-sm text-rose-400 font-semibold">Leave {profile.squadCode}?</span>
+                  <button
+                    onClick={() => {
+                      updateProfile({ squadCode: '' });
+                      setConfirmLeave(false);
+                      showToast('Left Squad');
+                    }}
+                    className="min-h-[38px] px-3.5 rounded-xl bg-rose-500 text-white text-sm font-bold"
+                  >
+                    Leave
+                  </button>
+                  <button
+                    onClick={() => setConfirmLeave(false)}
+                    className="min-h-[38px] px-3.5 rounded-xl bg-[#1C1C21] text-zinc-200 text-sm"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   );
 }
 
 // ============================================================================
-// SUPPORTING MODALS (FINISH, PLATE CALC, PICKER, TRANSFER, SETTINGS)
+// SUPPORTING MODALS (SAFE-AREA AWARE + 16PX INPUTS)
 // ============================================================================
-function FinishWorkoutModal({ activeWorkout, elapsedSec, profile, stats, isSubmitting, getExerciseMeta, onClose, onConfirm }) {
+function FinishWorkoutModal({ activeWorkout, elapsedSec, profile, isSubmitting, onClose, onConfirm }) {
   const [note, setNote] = useState('');
   const [saveTemplate, setSaveTemplate] = useState(false);
 
@@ -3690,16 +3914,19 @@ function FinishWorkoutModal({ activeWorkout, elapsedSec, profile, stats, isSubmi
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-3xl bg-[#131316] border border-white/10 p-6 space-y-4 forge-sheet">
+      <div
+        style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 16px), 24px)' }}
+        className="w-full max-w-[440px] rounded-[28px] bg-[#131316] border border-white/10 p-6 space-y-4 forge-sheet"
+      >
         <div className="text-center space-y-1">
-          <h3 className="text-lg font-bold">Finish {activeWorkout.name}?</h3>
-          <p className="text-xs text-zinc-400">
+          <h3 className="text-xl font-bold">Finish {activeWorkout.name}?</h3>
+          <p className="text-sm text-zinc-400">
             {Math.max(1, Math.round(elapsedSec / 60))}m · {summary.sets} working sets · {summary.vol.toLocaleString()} {profile.unit}
           </p>
         </div>
 
         {summary.sets === 0 && (
-          <p className="text-xs text-amber-400 bg-amber-400/10 p-3 rounded-2xl text-center">
+          <p className="text-sm text-amber-400 bg-amber-400/10 p-3.5 rounded-2xl text-center">
             No completed working sets yet. Are you sure you want to log this session?
           </p>
         )}
@@ -3708,29 +3935,30 @@ function FinishWorkoutModal({ activeWorkout, elapsedSec, profile, stats, isSubmi
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Optional session note..."
-          className="w-full bg-[#1C1C21] rounded-2xl px-3.5 py-2.5 text-xs outline-none"
+          className="w-full bg-[#1C1C21] rounded-2xl px-4 py-3 text-base outline-none"
         />
 
         {activeWorkout.routineId !== 'custom' && (
-          <label className="flex items-center gap-2 text-xs text-zinc-300">
+          <label className="flex items-center gap-2.5 text-sm text-zinc-200 min-h-[44px]">
             <input
               type="checkbox"
               checked={saveTemplate}
               onChange={(e) => setSaveTemplate(e.target.checked)}
+              className="w-5 h-5"
               style={{ accentColor: 'var(--accent)' }}
             />
             Update routine template with today&apos;s changes
           </label>
         )}
 
-        <div className="flex gap-2">
-          <button onClick={onClose} className="flex-1 py-3 rounded-2xl bg-[#1C1C21] text-zinc-300 text-xs font-semibold">
+        <div className="flex gap-2.5">
+          <button onClick={onClose} className="flex-1 min-h-[50px] rounded-2xl bg-[#1C1C21] text-zinc-200 text-base font-semibold">
             Back
           </button>
           <button
             disabled={isSubmitting}
             onClick={() => onConfirm(note, saveTemplate, true)}
-            className="flex-1 py-3 rounded-2xl accent-bg text-xs font-bold disabled:opacity-50"
+            className="flex-1 min-h-[50px] rounded-2xl accent-bg text-base font-bold disabled:opacity-50"
           >
             {isSubmitting ? 'Saving...' : 'Save Workout'}
           </button>
@@ -3747,10 +3975,13 @@ function PlateCalculatorModal({ initialWeight, barWeight, unit, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-3xl bg-[#131316] border border-white/10 p-5 space-y-4 forge-sheet">
+      <div
+        style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 16px), 24px)' }}
+        className="w-full max-w-[440px] rounded-[28px] bg-[#131316] border border-white/10 p-6 space-y-4 forge-sheet"
+      >
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-base">Plate Calculator</h3>
-          <button onClick={onClose} className="p-1 text-zinc-400">
+          <h3 className="font-bold text-lg">Plate Calculator</h3>
+          <button onClick={onClose} className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -3759,12 +3990,12 @@ function PlateCalculatorModal({ initialWeight, barWeight, unit, onClose }) {
             type="number"
             value={target}
             onChange={(e) => setTarget(clampNumber(e.target.value, 0, 2000))}
-            className="bg-[#1C1C21] rounded-2xl px-3 py-2.5 font-bold text-base outline-none"
+            className="bg-[#1C1C21] rounded-2xl px-4 py-3 font-bold text-base outline-none"
           />
           <select
             value={bar}
             onChange={(e) => setBar(Number(e.target.value))}
-            className="bg-[#1C1C21] rounded-2xl px-3 py-2.5 font-semibold text-sm outline-none"
+            className="bg-[#1C1C21] rounded-2xl px-3.5 py-3 font-semibold text-base outline-none"
           >
             {unit === 'lbs' ? (
               <>
@@ -3782,25 +4013,25 @@ function PlateCalculatorModal({ initialWeight, barWeight, unit, onClose }) {
             )}
           </select>
         </div>
-        <div className="p-4 rounded-2xl bg-[#09090B] flex items-center justify-center min-h-[104px]">
+        <div className="p-4 rounded-2xl bg-[#09090B] flex items-center justify-center min-h-[112px]">
           <div className="flex items-center">
-            <div className="w-8 h-2.5 bg-zinc-500 rounded-l" />
-            <div className="w-2.5 h-6 bg-zinc-400 rounded-sm mr-1" />
+            <div className="w-8 h-3 bg-zinc-500 rounded-l" />
+            <div className="w-2.5 h-7 bg-zinc-400 rounded-sm mr-1" />
             {plates.length === 0 ? (
-              <span className="text-xs text-zinc-500 px-3">Empty Bar</span>
+              <span className="text-sm text-zinc-400 px-3">Empty Bar</span>
             ) : (
               <div className="flex items-center gap-1">
                 {plates.map((p, i) => (
                   <div key={i} className={`${p.color} ${p.height} w-4 rounded-sm flex items-center justify-center`}>
-                    <span className="text-[8px] font-black text-zinc-950 -rotate-90">{p.weight}</span>
+                    <span className="text-xs font-black text-zinc-950 -rotate-90">{p.weight}</span>
                   </div>
                 ))}
               </div>
             )}
-            <div className="w-6 h-2.5 bg-zinc-500 rounded-r ml-1" />
+            <div className="w-6 h-3 bg-zinc-500 rounded-r ml-1" />
           </div>
         </div>
-        <p className="text-center text-xs font-semibold accent-text">
+        <p className="text-center text-sm font-semibold accent-text">
           Per side: {plates.length > 0 ? plates.map((p) => p.weight).join(' + ') + ` ${unit}` : 'Bar only'}
           {remainder > 0 ? ` (${remainder} ${unit} rem)` : ''}
         </p>
@@ -3817,10 +4048,13 @@ function ExercisePickerModal({ title, exercises, onClose, onSelect, onAddCustom 
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-      <div className="w-full max-w-sm max-h-[80vh] flex flex-col rounded-3xl bg-[#131316] border border-white/10 p-5 space-y-3 forge-sheet">
+      <div
+        style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 14px), 20px)' }}
+        className="w-full max-w-[440px] max-h-[82vh] flex flex-col rounded-[28px] bg-[#131316] border border-white/10 p-5 space-y-3 forge-sheet"
+      >
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-sm">{title}</h3>
-          <button onClick={onClose} className="p-1 text-zinc-400">
+          <h3 className="font-bold text-lg">{title}</h3>
+          <button onClick={onClose} className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -3828,17 +4062,17 @@ function ExercisePickerModal({ title, exercises, onClose, onSelect, onAddCustom 
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search exercises..."
-          className="bg-[#1C1C21] rounded-xl px-3 py-2 text-xs outline-none"
+          className="bg-[#1C1C21] rounded-2xl px-4 py-3 text-base outline-none"
         />
-        <div className="flex-1 overflow-y-auto space-y-1.5">
+        <div className="flex-1 overflow-y-auto space-y-2">
           {filtered.map((ex) => (
             <button
               key={ex.id}
               onClick={() => onSelect(ex)}
-              className="w-full text-left p-3 rounded-2xl bg-[#09090B] hover:bg-[#1C1C21] transition"
+              className="w-full min-h-[52px] text-left p-3.5 rounded-2xl bg-[#09090B] hover:bg-[#1C1C21] transition"
             >
-              <p className="font-semibold text-sm">{ex.name}</p>
-              <p className="text-[11px] text-zinc-500">{ex.muscle} · {ex.equipment}</p>
+              <p className="font-semibold text-base">{ex.name}</p>
+              <p className="text-[13px] text-zinc-400">{ex.muscle} · {ex.equipment}</p>
             </button>
           ))}
           {q.trim().length > 2 && onAddCustom && (
@@ -3848,7 +4082,7 @@ function ExercisePickerModal({ title, exercises, onClose, onSelect, onAddCustom 
                 onAddCustom(custom);
                 onSelect(custom);
               }}
-              className="w-full py-2.5 rounded-2xl accent-muted-bg text-xs font-bold"
+              className="w-full min-h-[48px] rounded-2xl accent-muted-bg text-sm font-bold"
             >
               + Create &quot;{q.trim()}&quot;
             </button>
@@ -3871,10 +4105,13 @@ function RoutineTransferModal({ routines, onImport, onClose, showToast }) {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-3xl bg-[#131316] border border-white/10 p-5 space-y-4 forge-sheet">
+      <div
+        style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 16px), 24px)' }}
+        className="w-full max-w-[440px] rounded-[28px] bg-[#131316] border border-white/10 p-6 space-y-4 forge-sheet"
+      >
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-sm">Share or Import Split</h3>
-          <button onClick={onClose} className="p-1 text-zinc-400">
+          <h3 className="font-bold text-lg">Share or Import Split</h3>
+          <button onClick={onClose} className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -3883,17 +4120,17 @@ function RoutineTransferModal({ routines, onImport, onClose, showToast }) {
             navigator.clipboard?.writeText(encoded);
             showToast('Routine code copied!');
           }}
-          className="w-full py-2.5 rounded-2xl bg-[#1C1C21] text-zinc-200 text-xs font-semibold flex items-center justify-center gap-2"
+          className="w-full min-h-[48px] rounded-2xl bg-[#1C1C21] text-zinc-100 text-sm font-semibold flex items-center justify-center gap-2"
         >
-          <Copy className="w-3.5 h-3.5 accent-text" /> Copy My Split Code
+          <Copy className="w-4 h-4 accent-text" /> Copy My Split Code
         </button>
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <textarea
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder="Paste a friend's split code here..."
             rows={3}
-            className="w-full bg-[#1C1C21] rounded-2xl p-3 text-xs font-mono outline-none"
+            className="w-full bg-[#1C1C21] rounded-2xl p-3.5 text-base font-mono outline-none"
           />
           <button
             onClick={() => {
@@ -3905,7 +4142,7 @@ function RoutineTransferModal({ routines, onImport, onClose, showToast }) {
                 showToast('Invalid routine code');
               }
             }}
-            className="w-full py-2.5 rounded-2xl accent-bg text-xs font-bold"
+            className="w-full min-h-[50px] rounded-2xl accent-bg text-base font-bold"
           >
             Import Split
           </button>
@@ -3947,31 +4184,34 @@ function SettingsModal({ profile, workouts, updateProfile, onImportBackup, onOpe
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-      <div className="w-full max-w-sm max-h-[85vh] overflow-y-auto rounded-3xl bg-[#131316] border border-white/10 p-5 space-y-4 forge-sheet">
+      <div
+        style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 16px), 24px)' }}
+        className="w-full max-w-[440px] max-h-[88vh] overflow-y-auto rounded-[28px] bg-[#131316] border border-white/10 p-6 space-y-5 forge-sheet"
+      >
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-base">Settings</h3>
-          <button onClick={onClose} className="p-1 text-zinc-400">
+          <h3 className="font-bold text-xl">Settings</h3>
+          <button onClick={onClose} className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="space-y-3.5 text-xs">
+        <div className="space-y-4 text-sm">
           <div>
-            <label className="text-zinc-500 font-semibold">Display Name</label>
+            <label className="text-zinc-400 font-semibold">Display Name</label>
             <input
               value={profile.displayName}
               onChange={(e) => updateProfile({ displayName: e.target.value.slice(0, 24) })}
-              className="w-full mt-1 bg-[#1C1C21] rounded-xl px-3 py-2 text-sm font-semibold outline-none"
+              className="w-full mt-1.5 bg-[#1C1C21] rounded-2xl px-4 py-3 text-base font-semibold outline-none"
             />
           </div>
 
           {/* 7-Color Accent Theme Picker */}
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-zinc-300 font-semibold">Accent Color</span>
-              <span className="text-zinc-500">{getAccentTheme(profile.accentColor).name}</span>
+              <span className="text-zinc-200 font-semibold">Accent Color</span>
+              <span className="text-zinc-400">{getAccentTheme(profile.accentColor).name}</span>
             </div>
-            <div className="flex items-center justify-between gap-2 bg-[#09090B] p-2.5 rounded-2xl border border-white/[0.05]">
+            <div className="flex items-center justify-between gap-2 bg-[#09090B] p-3 rounded-2xl border border-white/[0.06]">
               {ACCENT_THEMES.map((theme) => {
                 const active = (profile.accentColor || 'cobalt') === theme.id;
                 return (
@@ -3981,7 +4221,7 @@ function SettingsModal({ profile, workouts, updateProfile, onImportBackup, onOpe
                       updateProfile({ accentColor: theme.id });
                       showToast(`Theme set to ${theme.name}`);
                     }}
-                    className={`w-7 h-7 rounded-full transition active:scale-90 ${
+                    className={`w-8 h-8 rounded-full transition active:scale-90 ${
                       active ? 'ring-2 ring-white ring-offset-2 ring-offset-[#09090B] scale-110' : 'opacity-80 hover:opacity-100'
                     }`}
                     style={{ backgroundColor: theme.accent }}
@@ -3994,11 +4234,11 @@ function SettingsModal({ profile, workouts, updateProfile, onImportBackup, onOpe
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="text-zinc-300 font-semibold">Weekly Goal</span>
+            <span className="text-zinc-200 font-semibold">Weekly Goal</span>
             <select
               value={profile.weeklyTarget || 5}
               onChange={(e) => updateProfile({ weeklyTarget: Number(e.target.value) })}
-              className="bg-[#1C1C21] rounded-xl px-3 py-1.5 font-semibold outline-none"
+              className="bg-[#1C1C21] rounded-xl px-3.5 py-2.5 text-base font-semibold outline-none"
             >
               {[3, 4, 5, 6, 7].map((n) => (
                 <option key={n} value={n}>
@@ -4009,13 +4249,13 @@ function SettingsModal({ profile, workouts, updateProfile, onImportBackup, onOpe
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="text-zinc-300 font-semibold">Weight Unit</span>
-            <div className="flex gap-1">
+            <span className="text-zinc-200 font-semibold">Weight Unit</span>
+            <div className="flex gap-1.5">
               {['lbs', 'kg'].map((u) => (
                 <button
                   key={u}
                   onClick={() => updateProfile({ unit: u, barWeight: u === 'lbs' ? 45 : 20 })}
-                  className={`px-3 py-1 rounded-xl font-bold ${
+                  className={`min-h-[42px] px-4 rounded-xl font-bold text-sm ${
                     profile.unit === u ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-400'
                   }`}
                 >
@@ -4026,32 +4266,32 @@ function SettingsModal({ profile, workouts, updateProfile, onImportBackup, onOpe
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="text-zinc-300 font-semibold">Timer Chimes</span>
+            <span className="text-zinc-200 font-semibold">Timer Chimes</span>
             <button
               onClick={() => updateProfile({ soundEnabled: !profile.soundEnabled })}
-              className="px-3 py-1.5 rounded-xl bg-[#1C1C21] font-semibold flex items-center gap-1.5"
+              className="min-h-[42px] px-4 rounded-xl bg-[#1C1C21] font-semibold flex items-center gap-2"
             >
-              {profile.soundEnabled ? <Volume2 className="w-3.5 h-3.5 accent-text" /> : <VolumeX className="w-3.5 h-3.5 text-zinc-500" />}
+              {profile.soundEnabled ? <Volume2 className="w-4 h-4 accent-text" /> : <VolumeX className="w-4 h-4 text-zinc-500" />}
               {profile.soundEnabled ? 'On' : 'Muted'}
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 pt-2">
-            <button onClick={exportJSON} className="py-2.5 rounded-2xl bg-[#1C1C21] font-semibold flex items-center justify-center gap-1.5">
-              <Download className="w-3.5 h-3.5 accent-text" /> Export JSON
+          <div className="grid grid-cols-2 gap-2.5 pt-2">
+            <button onClick={exportJSON} className="min-h-[48px] rounded-2xl bg-[#1C1C21] font-semibold flex items-center justify-center gap-2">
+              <Download className="w-4 h-4 accent-text" /> Export JSON
             </button>
             <button
               onClick={() => fileRef.current?.click()}
-              className="py-2.5 rounded-2xl bg-[#1C1C21] font-semibold flex items-center justify-center gap-1.5"
+              className="min-h-[48px] rounded-2xl bg-[#1C1C21] font-semibold flex items-center justify-center gap-2"
             >
-              <Upload className="w-3.5 h-3.5 text-zinc-300" /> Import JSON
+              <Upload className="w-4 h-4 text-zinc-300" /> Import JSON
             </button>
             <input ref={fileRef} type="file" accept=".json" onChange={handleImportFile} className="hidden" />
           </div>
 
           <button
             onClick={onOpenAddToHome}
-            className="w-full py-2.5 rounded-2xl accent-muted-bg font-bold flex items-center justify-center gap-1.5"
+            className="w-full min-h-[50px] rounded-2xl accent-muted-bg font-bold flex items-center justify-center gap-2"
           >
             <Smartphone className="w-4 h-4" /> Add FORGE to iPhone Home Screen
           </button>
