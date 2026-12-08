@@ -1,3 +1,4 @@
+import { Sheet } from '../Sheet.jsx';
 import { useState, useMemo, useRef } from 'react';
 import {
   Copy,
@@ -46,14 +47,12 @@ export function RoutineTransferModal({ routines, allExercises, onImport, onClose
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-      <div
-        style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 16px), 24px)' }}
-        className="w-full max-w-[440px] max-h-[88vh] overflow-y-auto rounded-[28px] bg-[#131316] border border-white/10 p-6 space-y-4 forge-sheet"
-      >
+    <Sheet onClose={onClose} label="Import or export split" className="max-h-[90dvh] overflow-y-auto overscroll-contain p-5 pt-6 space-y-4">
+      {(close) => (
+      <>
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-lg">Import or Export Split</h3>
-          <button onClick={onClose} className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400">
+          <h3 className="font-extrabold text-lg">Import or Export Split</h3>
+          <button onClick={close} className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center text-zinc-400" aria-label="Close">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -203,7 +202,8 @@ export function RoutineTransferModal({ routines, allExercises, onImport, onClose
             )}
           </div>
         )}
-      </div>
-    </div>
+      </>
+      )}
+    </Sheet>
   );
 }

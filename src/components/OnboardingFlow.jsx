@@ -2,6 +2,8 @@ import { useState, useRef } from 'react';
 import {
   Dumbbell,
   Users,
+  Flame,
+  Trophy,
   ChevronLeft,
   Sparkles,
   Upload,
@@ -19,8 +21,9 @@ import { SAMPLE_WORKOUT_JSON, parseWorkoutJSONImport } from '../lib/routines.js'
 // FIRST-TIME ONBOARDING WIZARD
 // ============================================================================
 export const ONBOARDING_STEPS = ['welcome', 'profile', 'look', 'training', 'split', 'squad'];
-export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, onPreviewTheme, onComplete, showToast }) {
+export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, onPreviewTheme, onComplete, onExploreDemo, showToast }) {
   const [step, setStep] = useState(0);
+  const [dir, setDir] = useState('right');
   const [displayName, setDisplayName] = useState(profile.displayName || '');
   const [avatarColor, setAvatarColor] = useState(profile.avatarColor || AVATAR_COLORS[0]);
   const [unit, setUnit] = useState(profile.unit || 'lbs');
@@ -63,6 +66,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
   const goNext = async () => {
     triggerHaptic(8);
     if (!isLast) {
+      setDir('right');
       setStep((s) => s + 1);
       return;
     }
@@ -91,7 +95,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
     }`;
 
   return (
-    <div className="w-full max-w-[480px] mx-auto min-h-[100dvh] flex flex-col px-5">
+    <div className="w-full max-w-[480px] mx-auto min-h-[100dvh] relative z-[1] flex flex-col px-5">
       {/* Progress */}
       <div
         style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 16px), 22px)' }}
@@ -105,21 +109,61 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
         ))}
       </div>
 
-      <div key={stepId} className="flex-1 flex flex-col pt-8 pb-6 forge-fade">
+      <div key={stepId} className={`flex-1 flex flex-col pt-8 pb-6 ${dir === 'left' ? 'forge-step-in-left' : 'forge-step-in-right'}`}>
         {stepId === 'welcome' && (
           <div className="flex-1 flex flex-col items-center justify-center text-center space-y-5">
-            <div
-              className="w-20 h-20 rounded-[26px] flex items-center justify-center shadow-2xl forge-pop"
-              style={{ backgroundColor: activeTheme.accent, color: activeTheme.fg }}
-            >
-              <Dumbbell className="w-10 h-10" />
+            <div className="relative forge-float">
+              <span className="forge-glow-ring" />
+              <div
+                className="relative w-24 h-24 rounded-[30px] flex items-center justify-center forge-badge-in"
+                style={{
+                  background: `linear-gradient(145deg, ${activeTheme.soft}, ${activeTheme.accent})`,
+                  color: activeTheme.fg,
+                  boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.4), 0 18px 40px -12px rgba(0,0,0,0.5)',
+                }}
+              >
+                <Dumbbell className="w-12 h-12" />
+              </div>
             </div>
             <div className="space-y-2">
-              <h1 className="text-[34px] font-extrabold tracking-tight text-zinc-50">Welcome to FORGE</h1>
-              <p className="text-base text-zinc-400 leading-relaxed max-w-[320px] mx-auto">
+              <h1 className="text-[36px] font-extrabold tracking-tight text-zinc-50 forge-pop-in" style={{ animationDelay: '150ms' }}>
+                Welcome to FORGE
+              </h1>
+              <p
+                className="text-base text-zinc-400 leading-relaxed max-w-[320px] mx-auto forge-pop-in"
+                style={{ animationDelay: '230ms' }}
+              >
                 Log your lifts, keep a rest-day-aware streak, and race your squad. Setup takes under a minute.
               </p>
             </div>
+            <div className="flex flex-wrap justify-center gap-2 pt-1">
+              {[
+                { icon: Dumbbell, label: 'Log every set' },
+                { icon: Flame, label: 'Smart streaks' },
+                { icon: Trophy, label: 'PR celebrations' },
+                { icon: Users, label: 'Squad races' },
+              ].map(({ icon: Icon, label }, i) => (
+                <span
+                  key={label}
+                  className="glass inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[13px] font-semibold text-zinc-200 forge-pop-in"
+                  style={{ animationDelay: `${330 + i * 80}ms` }}
+                >
+                  <Icon className="w-4 h-4 accent-text" /> {label}
+                </span>
+              ))}
+            </div>
+            {onExploreDemo && (
+              <button
+                onClick={() => {
+                  triggerHaptic(8);
+                  onExploreDemo();
+                }}
+                className="text-sm font-semibold accent-text underline underline-offset-4 decoration-2 min-h-[44px] px-3 forge-pop-in"
+                style={{ animationDelay: '700ms' }}
+              >
+                Preview only: skip setup &amp; explore with demo data
+              </button>
+            )}
           </div>
         )}
 
@@ -367,7 +411,11 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
       >
         {step > 0 && (
           <button
-            onClick={() => setStep((s) => s - 1)}
+            onClick={() => {
+              triggerHaptic(6);
+              setDir('left');
+              setStep((s) => s - 1);
+            }}
             className="min-w-[56px] min-h-[54px] rounded-2xl bg-[#131316] border border-white/[0.08] text-zinc-300 flex items-center justify-center forge-tap"
             aria-label="Back"
           >

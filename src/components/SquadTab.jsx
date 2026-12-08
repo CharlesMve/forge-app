@@ -18,6 +18,9 @@ import { db, appId } from '../lib/firebase.js';
 import { triggerHaptic } from '../lib/feedback.js';
 import { generateSquadCode } from '../lib/utils.js';
 import { AVATAR_COLORS } from '../constants.js';
+import { useMounted } from '../hooks/useCountUp.js';
+import { DuelCard } from './DuelCard.jsx';
+import { LiveTrainingCard } from './LiveTraining.jsx';
 
 // ============================================================================
 // TAB 4: SQUAD (PERMANENT CLOUD-SYNCED FRIEND COMPETITION)
@@ -33,11 +36,19 @@ export function SquadTab({
   setDemoRivalEnabled,
   updateProfile,
   showToast,
+  duelMe,
+  duelOpponents = [],
+  prevWeekKey,
+  duelStakes,
+  onSaveStakes,
+  livePeople = [],
+  onCheer,
 }) {
   const [joinCode, setJoinCode] = useState('');
   const [period, setPeriod] = useState('week');
   const [confirmLeave, setConfirmLeave] = useState(false);
 
+  const mounted = useMounted(150);
   const leaderboard = useMemo(() => {
     const list =
       squadMembers.length > 0
@@ -104,7 +115,7 @@ export function SquadTab({
     <div className="flex flex-col">
       <header
         style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
-        className="sticky top-0 z-20 px-4 pb-3.5 bg-[#09090B]/85 backdrop-blur-xl border-b border-white/[0.06] flex items-center justify-between"
+        className="sticky top-0 z-20 px-4 pb-3.5 glass-bar border-b border-white/[0.06] flex items-center justify-between"
       >
         <h1 className="text-[30px] font-extrabold tracking-tight text-zinc-50">Squad</h1>
         <span className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#131316] border border-white/[0.08] text-zinc-300 flex items-center gap-1.5">
@@ -161,7 +172,21 @@ export function SquadTab({
           </div>
         )}
 
-        {/* Head-to-Head Weekly Face-Off */}
+        {/* Live: squadmates training right now */}
+        <LiveTrainingCard people={livePeople} onCheer={onCheer} />
+
+        {/* Weekly Duel */}
+        {duelMe && (
+          <DuelCard
+            me={duelMe}
+            opponents={duelOpponents}
+            prevWeekKey={prevWeekKey}
+            stakes={duelStakes}
+            onSaveStakes={onSaveStakes}
+          />
+        )}
+
+        {/* Attendance Race */}
         <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold flex items-center gap-2">
@@ -190,10 +215,16 @@ export function SquadTab({
                 ...leaderboard.map((x) => (period === 'week' ? x.workoutsCountWeek || 0 : x.workoutsCountMonth || 0))
               );
               return (
-                <div key={m.uid} className="space-y-2">
+                <div key={m.uid} className="space-y-2 forge-slide-in-left" style={{ animationDelay: `${120 + idx * 110}ms` }}>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-full font-bold text-sm flex items-center justify-center ${m.avatarColor || AVATAR_COLORS[0]}`}>
+                      <div className={`relative w-10 h-10 rounded-full font-bold text-sm flex items-center justify-center ${m.avatarColor || AVATAR_COLORS[0]}`}>
+                        {idx === 0 && val > 0 && (
+                          <Crown
+                            className="forge-crown absolute -top-3.5 left-1/2 w-5 h-5 text-amber-400 fill-amber-400 drop-shadow"
+                            aria-label="Leader"
+                          />
+                        )}
                         {(m.name || 'A').slice(0, 2).toUpperCase()}
                       </div>
                       <div>
@@ -205,8 +236,8 @@ export function SquadTab({
                   </div>
                   <div className="h-2.5 rounded-full bg-[#1C1C21] overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all duration-500 ${idx === 0 ? 'accent-bg' : 'bg-zinc-500'}`}
-                      style={{ width: `${Math.max(8, Math.round((val / max) * 100))}%` }}
+                      className={`h-full rounded-full forge-bar-grow ${idx === 0 ? 'accent-bg' : 'bg-zinc-500'}`}
+                      style={{ width: mounted ? `${Math.max(8, Math.round((val / max) * 100))}%` : '0%' }}
                     />
                   </div>
                 </div>
@@ -219,13 +250,13 @@ export function SquadTab({
         <div className="grid grid-cols-2 gap-2.5">
           <button
             onClick={() => sendNudge(`${profile.displayName}: Get to the gym today! 💪`)}
-            className="min-h-[48px] rounded-2xl bg-[#131316] border border-white/[0.07] text-sm font-semibold text-zinc-200 flex items-center justify-center gap-1.5 forge-tap"
+            className="min-h-[48px] rounded-2xl bg-[#131316] border border-white/[0.07] text-sm font-semibold text-zinc-200 flex items-center justify-center gap-1.5 forge-tap forge-wiggle"
           >
             <Bell className="w-4 h-4 accent-text" /> Gym Nudge
           </button>
           <button
             onClick={() => sendNudge(`${profile.displayName}: Don't let me take the lead this week 👀`)}
-            className="min-h-[48px] rounded-2xl bg-[#131316] border border-white/[0.07] text-sm font-semibold text-zinc-200 flex items-center justify-center gap-1.5 forge-tap"
+            className="min-h-[48px] rounded-2xl bg-[#131316] border border-white/[0.07] text-sm font-semibold text-zinc-200 flex items-center justify-center gap-1.5 forge-tap forge-wiggle"
           >
             <Flame className="w-4 h-4 accent-text" /> Friendly Flex
           </button>

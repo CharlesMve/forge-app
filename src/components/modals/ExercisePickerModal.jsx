@@ -1,58 +1,211 @@
-import { useState } from 'react';
-import { X, Search } from 'lucide-react';
+// ============================================================================
+// EXERCISE PICKER: smart search over ~230 lifts (nicknames, abbreviations,
+// plurals), muscle filters, your recent lifts first, and a create flow that
+// figures out the muscle + equipment for anything new.
+// ============================================================================
+import { useMemo, useRef, useState, useEffect } from 'react';
+import { X, Search, Plus, Sparkles, History, Check } from 'lucide-react';
+import { Sheet } from '../Sheet.jsx';
+import { triggerHaptic } from '../../lib/feedback.js';
+import { searchExercises, guessExercise, ALL_MUSCLES, ALL_EQUIPMENT, normalizeName, titleCase } from '../../lib/exerciseLibrary.js';
+import { normalizeMuscle, muscleSort } from '../../lib/muscles.js';
 
-export function ExercisePickerModal({ title, exercises, onClose, onSelect, onAddCustom }) {
+const highlight = (text, query) => {
+  const q = normalizeName(query).split(' ').filter((t) => t.length >= 2);
+  if (!q.length) return text;
+  const re = new RegExp(`(${q.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'ig');
+  return String(text)
+    .split(re)
+    .map((part, i) => (i % 2 === 1 ? <mark key={i} className="forge-mark">{part}</mark> : part));
+};
+
+export function ExercisePickerModal({ title, exercises, onClose, onSelect, onAddCustom, recentIds = [], subtitle }) {
   const [q, setQ] = useState('');
-  const filtered = exercises.filter(
-    (e) => e.name.toLowerCase().includes(q.toLowerCase()) || e.muscle.toLowerCase().includes(q.toLowerCase())
+  const [muscle, setMuscle] = useState('All');
+  const [creating, setCreating] = useState(null); // { name, muscle, equipment }
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    // Focus after the sheet has sprung in (iOS opens the keyboard on focus)
+    const t = setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 320);
+    return () => clearTimeout(t);
+  }, []);
+
+  const muscles = useMemo(
+    () => ['All', ...[...new Set(exercises.map((e) => normalizeMuscle(e.muscle)))].sort(muscleSort)],
+    [exercises]
+  );
+  const pool = useMemo(
+    () => (muscle === 'All' ? exercises : exercises.filter((e) => normalizeMuscle(e.muscle) === muscle)),
+    [exercises, muscle]
+  );
+  const recentRank = useMemo(() => Object.fromEntries(recentIds.map((id, i) => [id, Math.max(2, 8 - i * 0.2)])), [recentIds]);
+  const results = useMemo(() => searchExercises(pool, q, 80, (ex) => recentRank[ex.id] || 0), [pool, q, recentRank]);
+  const recent = useMemo(() => {
+    if (q.trim()) return [];
+    const byId = Object.fromEntries(pool.map((e) => [e.id, e]));
+    return recentIds.map((id) => byId[id]).filter(Boolean).slice(0, 6);
+  }, [recentIds, pool, q]);
+  const recentSet = new Set(recent.map((e) => e.id));
+  const exact = results[0] && results[0].score >= 100;
+  const guess = useMemo(() => guessExercise(q), [q]);
+
+  const pick = (ex) => {
+    triggerHaptic(10);
+    onSelect(ex);
+  };
+
+  const renderRow = ({ ex, via, i, isRecent, key }) => (
+    <button
+      key={key}
+      onClick={() => pick(ex)}
+      className="w-full min-h-[56px] text-left px-3.5 py-2.5 rounded-2xl bg-[#1C1C21]/70 forge-tap forge-list-in flex items-center gap-3"
+      style={{ animationDelay: `${Math.min(i, 12) * 22}ms` }}
+    >
+      <span className={`w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center text-[11px] font-black forge-muscle-chip`} data-muscle={normalizeMuscle(ex.muscle)}>
+        {normalizeMuscle(ex.muscle).slice(0, 2).toUpperCase()}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold text-[15px] text-zinc-100 truncate">{highlight(ex.name, q)}</span>
+        <span className="block text-[12.5px] text-zinc-400 truncate">
+          {via ? <>aka “{highlight(via, q)}” · </> : null}
+          {ex.muscle} · {ex.equipment}
+        </span>
+      </span>
+      {isRecent && <History className="w-4 h-4 text-zinc-500 flex-shrink-0" />}
+    </button>
   );
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-      <div
-        style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 14px), 20px)' }}
-        className="w-full max-w-[440px] max-h-[82vh] flex flex-col rounded-[28px] bg-[#131316] border border-white/10 p-5 space-y-3 forge-sheet"
-      >
-        <div className="flex items-center justify-between">
-          <h3 className="font-bold text-lg">{title}</h3>
-          <button onClick={onClose} className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-        <div className="relative">
-          <Search className="w-4 h-4 text-zinc-500 absolute left-4 top-1/2 -translate-y-1/2" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search exercises..."
-            className="w-full bg-[#1C1C21] rounded-2xl pl-10 pr-4 py-3 text-base outline-none"
-          />
-        </div>
-        <div className="flex-1 overflow-y-auto space-y-2">
-          {filtered.map((ex) => (
-            <button
-              key={ex.id}
-              onClick={() => onSelect(ex)}
-              className="w-full min-h-[52px] text-left p-3.5 rounded-2xl bg-[#09090B] hover:bg-[#1C1C21] transition forge-tap"
-            >
-              <p className="font-semibold text-base">{ex.name}</p>
-              <p className="text-[13px] text-zinc-400">{ex.muscle} · {ex.equipment}</p>
+    <Sheet onClose={onClose} label={title} className="max-h-[86dvh] flex flex-col pt-6 px-5 gap-3">
+      {(close) => (
+        <>
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="font-extrabold text-lg">{title}</h3>
+              {subtitle && <p className="text-[12.5px] text-zinc-400">{subtitle}</p>}
+            </div>
+            <button onClick={close} className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center text-zinc-400" aria-label="Close">
+              <X className="w-5 h-5" />
             </button>
-          ))}
-          {q.trim().length > 2 && onAddCustom && (
-            <button
-              onClick={() => {
-                const custom = { id: `custom-${Date.now()}`, name: q.trim(), muscle: 'Other', equipment: 'Custom' };
-                onAddCustom(custom);
-                onSelect(custom);
+          </div>
+          <div className="relative">
+            <Search className="w-4 h-4 text-zinc-500 absolute left-4 top-1/2 -translate-y-1/2" />
+            <input
+              ref={inputRef}
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setCreating(null);
               }}
-              className="w-full min-h-[48px] rounded-2xl accent-muted-bg text-sm font-bold forge-tap"
-            >
-              + Create &quot;{q.trim()}&quot;
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
+              placeholder="Try “db incline”, “skullcrushers”, “RDL”…"
+              className="w-full bg-[#1C1C21] rounded-2xl pl-10 pr-10 py-3 text-base outline-none"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+            {q && (
+              <button onClick={() => setQ('')} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-zinc-500" aria-label="Clear search">
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          <div className="flex gap-1.5 overflow-x-auto -mx-5 px-5 no-scrollbar flex-shrink-0" data-no-sheet-drag>
+            {muscles.map((m) => (
+              <button
+                key={m}
+                onClick={() => {
+                  triggerHaptic(5);
+                  setMuscle(m);
+                }}
+                className={`flex-shrink-0 min-h-[34px] px-3 rounded-full text-[12.5px] font-semibold forge-tap transition-colors ${muscle === m ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'}`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex-1 overflow-y-auto space-y-1.5 -mx-1 px-1 pb-1 overscroll-contain">
+            {recent.length > 0 && (
+              <>
+                <p className="text-[11.5px] font-bold uppercase tracking-wider text-zinc-500 px-1 pt-1">Your lifts</p>
+                {recent.map((ex, i) => renderRow({ key: `r-${ex.id}`, ex, i, isRecent: true }))}
+                <p className="text-[11.5px] font-bold uppercase tracking-wider text-zinc-500 px-1 pt-2">Everything</p>
+              </>
+            )}
+            {results
+              .filter((r) => !recentSet.has(r.ex.id))
+              .map((r, i) => renderRow({ key: r.ex.id, ex: r.ex, via: r.via, i }))}
+
+            {q.trim().length > 1 && results.length === 0 && (
+              <p className="text-[14px] text-zinc-400 text-center py-4">Nothing like that in the library yet.</p>
+            )}
+
+            {/* Create something new, with the muscle already figured out */}
+            {q.trim().length > 2 && onAddCustom && !exact && (
+              <div className="pt-1">
+                {!creating ? (
+                  <button
+                    onClick={() => {
+                      triggerHaptic(8);
+                      setCreating({ name: titleCase(q), muscle: guess.muscle, equipment: guess.equipment });
+                    }}
+                    className="w-full min-h-[52px] rounded-2xl border border-dashed border-white/15 text-[14px] font-bold flex items-center justify-center gap-2 forge-tap"
+                  >
+                    <Plus className="w-4 h-4 accent-text" /> Create “{titleCase(q)}”
+                    {guess.muscle !== 'Other' && <span className="text-[12px] font-semibold text-zinc-400">· {guess.muscle}</span>}
+                  </button>
+                ) : (
+                  <div className="rounded-2xl bg-[#1C1C21] p-3.5 space-y-3 forge-pop-in">
+                    <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 accent-text" /> New lift: {creating.name}
+                    </p>
+                    <div>
+                      <p className="text-[11.5px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">Muscle {guess.muscle !== 'Other' && '· guessed for you'}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {ALL_MUSCLES.map((m) => (
+                          <button
+                            key={m}
+                            onClick={() => setCreating((c) => ({ ...c, muscle: m }))}
+                            className={`px-2.5 py-1.5 rounded-xl text-[12.5px] font-semibold forge-tap ${creating.muscle === m ? 'accent-bg' : 'bg-[#131316] text-zinc-300'}`}
+                          >
+                            {m}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-[11.5px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">Equipment</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {ALL_EQUIPMENT.map((m) => (
+                          <button
+                            key={m}
+                            onClick={() => setCreating((c) => ({ ...c, equipment: m }))}
+                            className={`px-2.5 py-1.5 rounded-xl text-[12.5px] font-semibold forge-tap ${creating.equipment === m ? 'accent-bg' : 'bg-[#131316] text-zinc-300'}`}
+                          >
+                            {m}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        triggerHaptic([10, 30, 10]);
+                        const custom = { id: `custom-${Date.now()}`, ...creating };
+                        onAddCustom(custom);
+                        onSelect(custom);
+                      }}
+                      className="w-full min-h-[48px] rounded-2xl accent-bg text-sm font-bold flex items-center justify-center gap-1.5 forge-tap"
+                    >
+                      <Check className="w-4 h-4" /> Add {creating.name}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </Sheet>
   );
 }

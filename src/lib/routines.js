@@ -1,3 +1,4 @@
+import { matchExercise, guessExercise } from './exerciseLibrary.js';
 import { clampNumber } from './utils.js';
 
 export const sanitizeRoutine = (r) => ({
@@ -8,6 +9,8 @@ export const sanitizeRoutine = (r) => ({
   warmup: Array.isArray(r?.warmup) ? r.warmup : [],
   exercises: Array.isArray(r?.exercises) ? r.exercises : [],
   cooldown: Array.isArray(r?.cooldown) ? r.cooldown : [],
+  ...(r?.emoji ? { emoji: String(r.emoji).slice(0, 8) } : {}),
+  ...(r?.color && /^#[0-9a-f]{6}$/i.test(r.color) ? { color: r.color } : {}),
 });
 // ============================================================================
 // FLEXIBLE WORKOUT JSON IMPORTER (FILES, RAW JSON, FENCED MD, OR SHARE CODES)
@@ -112,14 +115,17 @@ export const parseWorkoutJSONImport = (rawInput, existingExercises = []) => {
     const lowerName = rawName.toLowerCase();
     const byName = knownExercises.find((e) => e.name.toLowerCase() === lowerName);
     if (byName) return byName.id;
+    // Library lifts by nickname / abbreviation ("DB Incline Press", "skullcrushers", "RDLs")
+    const recognised = matchExercise(rawName, knownExercises);
+    if (recognised) return recognised.id;
 
     const slug = lowerName.replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
     const customId = rawId && !rawId.includes(' ') ? rawId : `custom-${slug || `${seed}-${fallbackIdx}`}`;
     const customEx = {
       id: customId,
       name: rawName,
-      muscle: !isStr && exInput?.muscle ? String(exInput.muscle) : 'Other',
-      equipment: !isStr && exInput?.equipment ? String(exInput.equipment) : 'Custom',
+      muscle: !isStr && exInput?.muscle ? String(exInput.muscle) : guessExercise(rawName).muscle,
+      equipment: !isStr && exInput?.equipment ? String(exInput.equipment) : guessExercise(rawName).equipment,
     };
     knownExercises.push(customEx);
     newCustomExercises.push(customEx);

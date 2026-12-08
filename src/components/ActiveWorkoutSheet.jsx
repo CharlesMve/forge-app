@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Dumbbell,
   Flame,
@@ -13,10 +13,14 @@ import {
   MoreHorizontal,
   CheckCircle2,
 } from 'lucide-react';
-import { playTone, playChime, triggerHaptic } from '../lib/feedback.js';
+import { playTone, playChime, triggerHaptic, playSetPop, playExerciseComplete, playTick } from '../lib/feedback.js';
+import { Aurora, SparkBurst } from './fx.jsx';
 import { clampNumber, formatDuration } from '../lib/utils.js';
 import { DEFAULT_ABS_MOVES } from '../constants.js';
 import { ExercisePickerModal } from './modals/ExercisePickerModal.jsx';
+import { Sheet } from './Sheet.jsx';
+import { SwapSheet } from './SwapSheet.jsx';
+import { supersetLayout } from '../lib/supersets.js';
 
 // ============================================================================
 // ACTIVE WORKOUT SHEET (SAFE-AREA AWARE + 44PX TOUCH TARGETS)
@@ -26,6 +30,7 @@ export function ActiveWorkoutSheet({
   setActiveWorkout,
   elapsedSec,
   restRemainingSec,
+  restTotalSec,
   onStartRest,
   onAdjustRest,
   onSkipRest,
@@ -41,7 +46,30 @@ export function ActiveWorkoutSheet({
   showToast,
 }) {
   const [actionExIdx, setActionExIdx] = useState(null);
+  // Game-feel effects: per-set sparks/floating volume, exercise-complete glow
+  const [setFx, setSetFx] = useState({});
+  const [exGlow, setExGlow] = useState({ idx: null, stamp: 0 });
+  const lastTickRef = useRef(null);
+
+  // Countdown ticks for the last 3 seconds of rest
+  useEffect(() => {
+    if (!profile.soundEnabled || restRemainingSec < 1 || restRemainingSec > 3) return;
+    if (lastTickRef.current === restRemainingSec) return;
+    lastTickRef.current = restRemainingSec;
+    playTick(restRemainingSec === 1);
+  }, [restRemainingSec, profile.soundEnabled]);
+  useEffect(() => {
+    if (restRemainingSec > 3) lastTickRef.current = null;
+  }, [restRemainingSec]);
   const [swapExIdx, setSwapExIdx] = useState(null);
+  const [swapSearchIdx, setSwapSearchIdx] = useState(null);
+  const [swapFx, setSwapFx] = useState({ idx: null, stamp: 0 });
+  const [ssNudge, setSsNudge] = useState({ idx: null, stamp: 0 });
+  const cardRefs = useRef({});
+  const ssLayout = supersetLayout(activeWorkout.exercises);
+  const recentIds = Object.entries(stats.lastExerciseMap || {})
+    .sort((a, b) => new Date(b[1].date) - new Date(a[1].date))
+    .map(([id]) => id);
   const [addExOpen, setAddExOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
@@ -94,6 +122,44 @@ export function ActiveWorkoutSheet({
     return () => clearInterval(iv);
   }, [absState, runState.running, stretchTimer, activeWorkout.warmup, profile.soundEnabled, setActiveWorkout, showToast]);
 
+  // Swap an exercise for a stand-in. Finished sets stay with the original lift;
+  // the remaining sets move to the new one, pre-filled from its last session.
+  const doSwap = (exIdx, newEx) => {
+    const before = activeWorkout.exercises;
+    const cur = before[exIdx];
+    if (!cur) return;
+    const done = cur.sets.filter((st) => st.completed);
+    const remaining = cur.sets.filter((st) => !st.completed && st.type !== 'W');
+    const count = remaining.length || Math.max(1, cur.sets.filter((st) => st.type !== 'W').length);
+    const prev = stats.lastExerciseMap[newEx.id];
+    const parsedReps = parseInt(String(cur.targetReps || '8').split('-')[0], 10) || 8;
+    const stamp = Date.now();
+    const newSets = Array.from({ length: count }, (_, i) => ({
+      id: `${newEx.id}-${stamp}-${i}`,
+      type: 'N',
+      weight: prev?.sets?.[i]?.weight ?? prev?.sets?.[0]?.weight ?? '',
+      reps: prev?.sets?.[i]?.reps ?? parsedReps,
+      rir: '',
+      completed: false,
+    }));
+    const swapped = { ...cur, id: newEx.id, sets: newSets, note: '' };
+    const next = [...before];
+    let landedIdx = exIdx;
+    if (done.length === 0) next[exIdx] = swapped;
+    else {
+      next[exIdx] = { ...cur, sets: done };
+      next.splice(exIdx + 1, 0, swapped);
+      landedIdx = exIdx + 1;
+    }
+    setActiveWorkout({ ...activeWorkout, exercises: next });
+    setSwapFx({ idx: landedIdx, stamp });
+    setTimeout(() => setSwapFx((f) => (f.stamp === stamp ? { idx: null, stamp: 0 } : f)), 900);
+    if (profile.soundEnabled) playSetPop(4);
+    showToast(`Swapped to ${newEx.name}`, () => {
+      setActiveWorkout((p) => (p ? { ...p, exercises: before } : p));
+    });
+  };
+
   const updateSet = (exIdx, setIdx, patch) => {
     const next = [...activeWorkout.exercises];
     const sets = [...next[exIdx].sets];
@@ -102,14 +168,57 @@ export function ActiveWorkoutSheet({
     next[exIdx] = { ...next[exIdx], sets };
     setActiveWorkout({ ...activeWorkout, exercises: next });
 
-    if (!wasDone && patch.completed && sets[setIdx].type !== 'W') {
-      onStartRest(next[exIdx].restSec || 120);
-      triggerHaptic(12);
-      if (profile.soundEnabled) playTone(740, 0.08, 'sine', 0.1);
-    } else if (!wasDone && patch.completed) {
-      triggerHaptic(8);
+    if (!wasDone && patch.completed) {
+      const done = sets[setIdx];
+      const workingDone = sets.filter((x) => x.completed && x.type !== 'W').length;
+      const vol = (Number(done.weight) || 0) * (Number(done.reps) || 0);
+      const text = done.type === 'W' ? 'Warm-up ✓' : vol > 0 ? `+${vol.toLocaleString()} ${profile.unit}` : `+${done.reps || 0} reps`;
+      const stamp = Date.now();
+      setSetFx((prev) => ({ ...prev, [done.id]: { stamp, text } }));
+      setTimeout(() => {
+        setSetFx((prev) => {
+          if (!prev[done.id] || prev[done.id].stamp !== stamp) return prev;
+          const { [done.id]: _gone, ...rest } = prev;
+          return rest;
+        });
+      }, 1200);
+
+      const exerciseNowDone = sets.length > 0 && sets.every((x) => x.completed);
+      if (exerciseNowDone) {
+        setExGlow({ idx: exIdx, stamp });
+        setTimeout(() => setExGlow((g) => (g.stamp === stamp ? { idx: null, stamp: 0 } : g)), 1400);
+        triggerHaptic([12, 40, 18]);
+        if (profile.soundEnabled) setTimeout(playExerciseComplete, 120);
+      }
+
+      // Supersets: no rest between A1 and A2. Go straight to the partner, rest after the last one.
+      const ss = supersetLayout(next)[exIdx];
+      const partner = ss && !ss.last ? next[exIdx + 1] : null;
+      const partnerHasWork = partner && partner.sets.some((x) => !x.completed && x.type !== 'W');
+      if (done.type !== 'W' && partnerHasWork) {
+        setSsNudge({ idx: exIdx + 1, stamp });
+        setTimeout(() => setSsNudge((n) => (n.stamp === stamp ? { idx: null, stamp: 0 } : n)), 2600);
+        setTimeout(() => cardRefs.current[exIdx + 1]?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }), 260);
+        triggerHaptic([10, 40, 10]);
+        if (profile.soundEnabled) playSetPop(workingDone + 1);
+      } else if (done.type !== 'W') {
+        onStartRest(next[exIdx].restSec || 120);
+        if (!exerciseNowDone) triggerHaptic(12);
+        if (profile.soundEnabled && !exerciseNowDone) playSetPop(workingDone);
+      } else if (!exerciseNowDone) {
+        triggerHaptic(8);
+        if (profile.soundEnabled) playTone(660, 0.06, 'sine', 0.07);
+      }
     }
   };
+
+  // Workout-wide progress (working sets)
+  const totalWorking = activeWorkout.exercises.reduce((n, ex) => n + ex.sets.filter((x) => x.type !== 'W').length, 0);
+  const doneWorking = activeWorkout.exercises.reduce(
+    (n, ex) => n + ex.sets.filter((x) => x.type !== 'W' && x.completed).length,
+    0
+  );
+  const progressPct = totalWorking > 0 ? Math.round((doneWorking / totalWorking) * 100) : 0;
 
   const removeSetWithUndo = (exIdx, setIdx) => {
     const snapshot = activeWorkout.exercises[exIdx].sets[setIdx];
@@ -150,9 +259,10 @@ export function ActiveWorkoutSheet({
 
   return (
     <div className="fixed inset-0 z-50 bg-[#09090B] text-zinc-100 flex flex-col w-full max-w-[480px] mx-auto forge-sheet">
+      <Aurora />
       <header
         style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
-        className="px-4 pb-3 border-b border-white/[0.08] space-y-3 bg-[#09090B]/95 backdrop-blur-xl"
+        className="relative z-[1] px-4 pb-3 border-b border-white/[0.08] space-y-3 glass-bar"
       >
         <div className="flex items-center justify-between">
           <button
@@ -164,7 +274,15 @@ export function ActiveWorkoutSheet({
           </button>
           <div className="text-center">
             <p className="text-base font-bold leading-tight">{activeWorkout.name}</p>
-            <p className="text-sm font-mono text-zinc-400">{formatDuration(elapsedSec)}</p>
+            <p className="text-sm font-mono text-zinc-400">
+              {formatDuration(elapsedSec)}
+              {totalWorking > 0 && (
+                <span className="font-sans font-semibold">
+                  {' · '}
+                  <span key={doneWorking} className="forge-digit-tick accent-text">{doneWorking}</span>/{totalWorking} sets
+                </span>
+              )}
+            </p>
           </div>
           <button
             onClick={onRequestFinish}
@@ -191,9 +309,14 @@ export function ActiveWorkoutSheet({
             </button>
           ))}
         </div>
+        {totalWorking > 0 && (
+          <div className="forge-progress-track" aria-label={`${progressPct}% of working sets done`}>
+            <div className="forge-progress-fill" style={{ width: `${Math.max(progressPct, 2)}%` }} />
+          </div>
+        )}
       </header>
 
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-32">
+      <div className="relative z-[1] flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-32">
         {activeWorkout.phase === 'warmup' && (
           <div className="space-y-3.5 forge-fade">
             {activeWorkout.warmup.length === 0 ? (
@@ -211,6 +334,8 @@ export function ActiveWorkoutSheet({
                         const next = [...activeWorkout.warmup];
                         next[idx] = { ...w, completed: !w.completed };
                         setActiveWorkout({ ...activeWorkout, warmup: next });
+                        triggerHaptic(8);
+                        if (!w.completed && profile.soundEnabled) playSetPop(idx + 1);
                       }}
                       className={`min-w-[44px] min-h-[44px] rounded-2xl flex items-center justify-center transition ${
                         w.completed ? 'bg-emerald-500 text-zinc-950 forge-pop' : 'bg-[#1C1C21] text-zinc-400'
@@ -326,22 +451,38 @@ export function ActiveWorkoutSheet({
               const meta = getExerciseMeta(ex.id);
               const prev = stats.lastExerciseMap[ex.id];
               const pinnedNote = profile.pinnedNotes?.[ex.id] || ex.note || '';
-              const isSS = Boolean(ex.supersetGroup);
+              const ss = ssLayout[exIdx];
+              const nextSS = ssLayout[exIdx + 1];
               const allSetsDone = ex.sets.length > 0 && ex.sets.every((s) => s.completed);
 
               return (
                 <div
                   key={`${ex.id}-${exIdx}`}
-                  className={`rounded-[24px] bg-[#131316] border p-4 space-y-3.5 transition-all duration-300 ${
-                    allSetsDone ? 'border-emerald-500/40' : 'border-white/[0.07]'
-                  } ${isSS ? 'accent-left' : ''}`}
+                  ref={(el) => (cardRefs.current[exIdx] = el)}
+                  style={ss ? { '--ss': ss.color } : undefined}
+                  className={`relative rounded-[24px] bg-[#131316] border p-4 space-y-3.5 transition-all duration-300 ${
+                    allSetsDone ? 'border-emerald-500/40' : ss ? '' : 'border-white/[0.07]'
+                  } ${ss ? 'forge-ss-card' : ''} ${ss && !ss.last ? 'mb-3' : ''} ${exGlow.idx === exIdx ? 'forge-ex-complete' : ''} ${swapFx.idx === exIdx ? 'forge-swap-in' : ''} ${
+                    ssNudge.idx === exIdx ? 'forge-ss-next' : ''
+                  }`}
                 >
+                  {ss && !ss.last && (
+                    <span className="absolute left-1/2 -translate-x-1/2 -bottom-[15px] z-[3] px-2.5 py-[3px] rounded-full text-[10.5px] font-black tracking-[0.08em] text-white flex items-center gap-1 whitespace-nowrap shadow-lg" style={{ background: ss.color }}>
+                      ↓ {ss.label} → {nextSS?.label} · NO REST
+                    </span>
+                  )}
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        {isSS && (
-                          <span className="text-xs font-bold uppercase tracking-wider accent-text">
-                            Superset
+                        {ss && (
+                          <span className="inline-flex items-center gap-1.5 text-[11.5px] font-black uppercase tracking-wider forge-ss-text" style={{ color: ss.color }}>
+                            <span className="px-1.5 py-[1px] rounded-md text-white" style={{ background: ss.color }}>{ss.label}</span>
+                            Superset {ss.letter}
+                          </span>
+                        )}
+                        {ssNudge.idx === exIdx && (
+                          <span className="text-[11.5px] font-black uppercase tracking-wider text-white px-2 py-[2px] rounded-full forge-pop-in" style={{ background: ss?.color }}>
+                            Your turn
                           </span>
                         )}
                         {allSetsDone && (
@@ -352,7 +493,7 @@ export function ActiveWorkoutSheet({
                       </div>
                       <h3 className="font-bold text-[17px] leading-snug">{meta.name}</h3>
                       <p className="text-[13px] text-zinc-400 mt-0.5">
-                        {ex.targetSets}×{ex.targetReps} · {ex.restSec}s rest
+                        {ex.targetSets}×{ex.targetReps} · {ss && !ss.last ? `straight into ${nextSS?.label}` : `${ex.restSec}s rest${ss ? ` after ${ss.label}` : ''}`}
                       </p>
                     </div>
                     <button
@@ -391,10 +532,11 @@ export function ActiveWorkoutSheet({
                       return (
                         <div
                           key={s.id}
-                          className={`grid grid-cols-12 gap-1.5 items-center p-1 rounded-2xl transition ${
+                          className={`relative grid grid-cols-12 gap-1.5 items-center p-1 rounded-2xl transition ${
                             s.completed ? 'bg-emerald-500/12' : ''
                           }`}
                         >
+                          {setFx[s.id] && <span key={setFx[s.id].stamp} className="forge-set-sweep" aria-hidden="true" />}
                           <button
                             onClick={cycleType}
                             className={`col-span-2 min-h-[44px] rounded-xl text-sm font-bold ${
@@ -447,13 +589,25 @@ export function ActiveWorkoutSheet({
 
                           <button
                             onClick={() => updateSet(exIdx, sIdx, { completed: !s.completed })}
-                            className={`col-span-2 min-h-[44px] rounded-xl flex items-center justify-center transition active:scale-90 ${
+                            className={`relative col-span-2 min-h-[44px] rounded-xl flex items-center justify-center transition active:scale-90 ${
                               s.completed
-                                ? 'bg-emerald-500 text-zinc-950 forge-pop'
+                                ? 'bg-emerald-500 text-zinc-950 shadow-[0_6px_16px_-6px_rgba(16,185,129,0.8)]'
                                 : 'bg-[#1C1C21] text-zinc-400'
                             }`}
+                            aria-label={s.completed ? 'Mark set not done' : 'Mark set done'}
                           >
-                            <Check className="w-5 h-5 stroke-[3]" />
+                            <Check
+                              key={s.completed ? 'on' : 'off'}
+                              className={`w-5 h-5 stroke-[3] ${s.completed ? 'forge-check-pop' : ''}`}
+                            />
+                            {setFx[s.id] && (
+                              <>
+                                <SparkBurst key={`b-${setFx[s.id].stamp}`} color="#10B981" count={10} radius={30} />
+                                <span key={`t-${setFx[s.id].stamp}`} className="forge-float-up">
+                                  {setFx[s.id].text}
+                                </span>
+                              </>
+                            )}
                           </button>
                         </div>
                       );
@@ -552,9 +706,11 @@ export function ActiveWorkoutSheet({
                           const next = [...activeWorkout.cooldown];
                           next[idx] = { ...cd, completed: !cd.completed };
                           setActiveWorkout({ ...activeWorkout, cooldown: next });
+                          triggerHaptic(8);
+                          if (!cd.completed && profile.soundEnabled) playSetPop(idx + 1);
                         }}
                         className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center ${
-                          cd.completed ? 'bg-emerald-500 text-zinc-950' : 'bg-[#1C1C21] text-zinc-400'
+                          cd.completed ? 'bg-emerald-500 text-zinc-950 forge-pop' : 'bg-[#1C1C21] text-zinc-400'
                         }`}
                       >
                         <Check className="w-5 h-5 stroke-[3]" />
@@ -590,31 +746,67 @@ export function ActiveWorkoutSheet({
       {restRemainingSec > 0 && (
         <div
           style={{ bottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 14px), 20px)' }}
-          className="fixed inset-x-0 mx-auto w-[calc(100%-2rem)] max-w-[448px] z-50 forge-sheet"
+          className="fixed inset-x-0 mx-auto w-[calc(100%-2rem)] max-w-[448px] z-50"
         >
-          <div className="rounded-2xl bg-[#131316] border accent-border px-4 py-3 shadow-2xl flex items-center justify-between gap-2">
+          <div
+            className={`glass forge-rise rounded-[24px] pl-2.5 pr-2.5 py-2.5 flex items-center justify-between gap-2 ${
+              restRemainingSec <= 3 ? 'forge-rest-urgent' : ''
+            }`}
+          >
             <div className="flex items-center gap-2.5">
-              <Timer className="w-5 h-5 accent-text" />
-              <span className="text-lg font-extrabold font-mono text-zinc-100 tabular-nums">
-                {formatDuration(restRemainingSec)}
+              {/* Ring drains as rest runs out */}
+              <div className="relative w-11 h-11 flex items-center justify-center">
+                <svg className="forge-rest-ring absolute inset-0 -rotate-90" viewBox="0 0 44 44">
+                  <circle cx="22" cy="22" r="19" fill="none" strokeWidth="4" className="stroke-zinc-800" />
+                  <circle
+                    cx="22"
+                    cy="22"
+                    r="19"
+                    fill="none"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    className="accent-stroke"
+                    strokeDasharray={2 * Math.PI * 19}
+                    strokeDashoffset={2 * Math.PI * 19 * (1 - Math.min(1, restRemainingSec / Math.max(1, restTotalSec || 1)))}
+                  />
+                </svg>
+                <Timer className="w-[18px] h-[18px] accent-text" />
+              </div>
+              <span className="text-[22px] font-extrabold font-mono text-zinc-100 tabular-nums">
+                {restRemainingSec <= 3 ? (
+                  <span key={restRemainingSec} className="forge-digit-tick accent-text">
+                    {formatDuration(restRemainingSec)}
+                  </span>
+                ) : (
+                  formatDuration(restRemainingSec)
+                )}
               </span>
             </div>
             <div className="flex items-center gap-1.5">
               <button
-                onClick={() => onAdjustRest(-15)}
-                className="min-h-[40px] px-3 rounded-xl bg-[#1C1C21] text-sm font-semibold text-zinc-200"
+                onClick={() => {
+                  triggerHaptic(6);
+                  onAdjustRest(-15);
+                }}
+                className="min-h-[42px] px-3 rounded-2xl bg-[#1C1C21] text-sm font-semibold text-zinc-200 forge-tap"
               >
                 -15s
               </button>
               <button
-                onClick={() => onAdjustRest(15)}
-                className="min-h-[40px] px-3 rounded-xl bg-[#1C1C21] text-sm font-semibold text-zinc-200"
+                onClick={() => {
+                  triggerHaptic(6);
+                  onAdjustRest(15);
+                }}
+                className="min-h-[42px] px-3 rounded-2xl bg-[#1C1C21] text-sm font-semibold text-zinc-200 forge-tap"
               >
                 +15s
               </button>
               <button
-                onClick={onSkipRest}
-                className="min-h-[40px] px-3.5 rounded-xl accent-muted-bg text-sm font-bold"
+                onClick={() => {
+                  triggerHaptic(8);
+                  onSkipRest();
+                }}
+                className="min-h-[42px] px-3.5 rounded-2xl accent-bg text-sm font-bold forge-tap"
               >
                 Skip
               </button>
@@ -662,19 +854,34 @@ export function ActiveWorkoutSheet({
         />
       )}
 
-      {swapExIdx !== null && (
-        <ExercisePickerModal
-          title="Swap Exercise"
-          exercises={allExercises.filter(
-            (e) => e.muscle === getExerciseMeta(activeWorkout.exercises[swapExIdx]?.id).muscle
-          )}
+      {swapExIdx !== null && activeWorkout.exercises[swapExIdx] && (
+        <SwapSheet
+          current={getExerciseMeta(activeWorkout.exercises[swapExIdx].id)}
+          allExercises={allExercises}
+          lastExerciseMap={stats.lastExerciseMap}
           onClose={() => setSwapExIdx(null)}
-          onSelect={(ex) => {
-            const next = [...activeWorkout.exercises];
-            next[swapExIdx] = { ...next[swapExIdx], id: ex.id };
-            setActiveWorkout({ ...activeWorkout, exercises: next });
+          onPick={(ex) => {
+            const idx = swapExIdx;
             setSwapExIdx(null);
-            showToast(`Swapped to ${ex.name}`);
+            doSwap(idx, ex);
+          }}
+          onSearchAll={() => {
+            setSwapSearchIdx(swapExIdx);
+            setSwapExIdx(null);
+          }}
+        />
+      )}
+
+      {swapSearchIdx !== null && (
+        <ExercisePickerModal
+          title="Swap to any lift"
+          exercises={allExercises}
+          recentIds={recentIds}
+          onClose={() => setSwapSearchIdx(null)}
+          onSelect={(ex) => {
+            const idx = swapSearchIdx;
+            setSwapSearchIdx(null);
+            doSwap(idx, ex);
           }}
         />
       )}
@@ -683,6 +890,7 @@ export function ActiveWorkoutSheet({
         <ExercisePickerModal
           title="Add Exercise"
           exercises={allExercises}
+          recentIds={recentIds}
           onClose={() => setAddExOpen(false)}
           onSelect={(ex) => {
             setActiveWorkout({
@@ -726,14 +934,15 @@ export function ExerciseActionSheet({
   const [note, setNote] = useState(pinnedNote);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end justify-center p-4">
-      <div
-        style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 14px), 20px)' }}
-        className="w-full max-w-[440px] rounded-[28px] bg-[#131316] border border-white/10 p-5 space-y-4 forge-sheet"
-      >
+    <Sheet onClose={onClose} label={meta.name} center={false} className="p-5 pt-6 space-y-4">
+      {(close) => (
+      <>
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-base truncate pr-2">{meta.name}</h3>
-          <button onClick={onClose} className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400">
+          <div className="min-w-0 pr-2">
+            <h3 className="font-extrabold text-[17px] truncate">{meta.name}</h3>
+            <p className="text-[12.5px] text-zinc-400">{meta.muscle} · {meta.equipment}</p>
+          </div>
+          <button onClick={close} className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400" aria-label="Close">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -748,8 +957,9 @@ export function ExerciseActionSheet({
             <p className="text-sm font-semibold">Auto-Ramp Sets</p>
           </button>
           <button onClick={onSwap} className="p-3.5 rounded-2xl bg-[#1C1C21] text-left space-y-1.5 forge-tap">
-            <ArrowLeftRight className="w-5 h-5 text-zinc-300" />
+            <ArrowLeftRight className="w-5 h-5 accent-text" />
             <p className="text-sm font-semibold">Swap Exercise</p>
+            <p className="text-[11.5px] text-zinc-500 -mt-1">Machine taken? Find a stand-in</p>
           </button>
           <button onClick={onRemove} className="p-3.5 rounded-2xl bg-rose-500/10 text-rose-400 text-left space-y-1.5 forge-tap">
             <Trash2 className="w-5 h-5" />
@@ -769,15 +979,16 @@ export function ExerciseActionSheet({
             <button
               onClick={() => {
                 onSaveNote(note);
-                onClose();
+                close();
               }}
-              className="min-h-[44px] px-4 rounded-xl accent-bg text-sm font-bold"
+              className="min-h-[44px] px-4 rounded-xl accent-bg text-sm font-bold forge-tap"
             >
               Save
             </button>
           </div>
         </div>
-      </div>
-    </div>
+      </>
+      )}
+    </Sheet>
   );
 }

@@ -8,9 +8,11 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
-import { ChevronDown, ChevronUp, Scale } from 'lucide-react';
-import { getDateKey, safe1RM } from '../lib/utils.js';
-import { MUSCLE_TARGETS } from '../constants.js';
+import { Scale } from 'lucide-react';
+import { safe1RM } from '../lib/utils.js';
+import { useCountUp } from '../hooks/useCountUp.js';
+import { TrainingCalendar } from './TrainingCalendar.jsx';
+import { MuscleMap } from './MuscleMap.jsx';
 
 // ============================================================================
 // TAB 3: PROGRESS (LARGE IOS METRICS, 44PX CALENDAR, 256PX CHARTS)
@@ -26,28 +28,19 @@ export function ProgressTab({
   getExerciseMeta,
   onLogBodyweight,
   onDeleteWorkout,
+  recapList = [],
+  onOpenRecap,
+  updateProfile,
+  showToast,
+  nextRoutineName,
+  onStartNext,
 }) {
   const [selectedExId, setSelectedExId] = useState('bb-bench');
+  const totalCount = useCountUp(workouts.length, { duration: 900, delay: 100 });
+  const streakCount = useCountUp(stats.streak, { duration: 900, delay: 180 });
+  const volCount = useCountUp(stats.weekVolume, { duration: 1100, delay: 260 });
   const [bwInput, setBwInput] = useState('');
   const [showBwPrompt, setShowBwPrompt] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(null);
-  const [expandedId, setExpandedId] = useState(null);
-
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const firstWeekday = new Date(year, month, 1).getDay();
-
-  const workoutsByDay = useMemo(() => {
-    const map = {};
-    workouts.forEach((w) => {
-      const k = getDateKey(w.date);
-      if (!map[k]) map[k] = [];
-      map[k].push(w);
-    });
-    return map;
-  }, [workouts]);
 
   const liftData = useMemo(() => {
     const pts = [];
@@ -82,7 +75,7 @@ export function ProgressTab({
     <div className="flex flex-col">
       <header
         style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
-        className="sticky top-0 z-20 px-4 pb-3.5 bg-[#09090B]/85 backdrop-blur-xl border-b border-white/[0.06] flex items-center justify-between"
+        className="sticky top-0 z-20 px-4 pb-3.5 glass-bar border-b border-white/[0.06] flex items-center justify-between"
       >
         <h1 className="text-[30px] font-extrabold tracking-tight text-zinc-50">Progress</h1>
         <button
@@ -122,18 +115,16 @@ export function ProgressTab({
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-1">
             <p className="text-[13px] font-semibold text-zinc-400">Total Workouts</p>
-            <p className="text-[28px] font-extrabold tabular-nums text-zinc-50">{workouts.length}</p>
+            <p className="text-[28px] font-extrabold tabular-nums text-zinc-50">{Math.round(totalCount)}</p>
           </div>
           <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-1">
             <p className="text-[13px] font-semibold text-zinc-400">Active Streak</p>
-            <p className="text-[28px] font-extrabold tabular-nums accent-text">{stats.streak}</p>
+            <p className="text-[28px] font-extrabold tabular-nums accent-text">{Math.round(streakCount)}</p>
           </div>
           <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-1">
             <p className="text-[13px] font-semibold text-zinc-400">Weekly Volume</p>
             <p className="text-[24px] font-extrabold tabular-nums text-zinc-50">
-              {stats.weekVolume > 999
-                ? `${(stats.weekVolume / 1000).toFixed(1)}k`
-                : stats.weekVolume}{' '}
+              {volCount > 999 ? `${(volCount / 1000).toFixed(1)}k` : Math.round(volCount)}{' '}
               <span className="text-sm font-semibold text-zinc-400">{profile.unit}</span>
             </p>
           </div>
@@ -146,65 +137,26 @@ export function ProgressTab({
           </div>
         </div>
 
-        {/* Interactive Monthly Gym Calendar (44px Cells, 15px Dates) */}
-        <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-zinc-100">
-              {now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-            </h2>
-            <span className="text-sm accent-text font-bold">{stats.uniqueMonthDays} days</span>
-          </div>
-          <div className="grid grid-cols-7 gap-1 text-center text-[13px] text-zinc-400 font-semibold">
-            {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
-              <span key={i}>{d}</span>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 gap-1.5">
-            {Array.from({ length: firstWeekday }).map((_, i) => (
-              <div key={`e-${i}`} />
-            ))}
-            {Array.from({ length: daysInMonth }, (_, i) => {
-              const day = i + 1;
-              const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-              const hasW = Boolean(workoutsByDay[key]?.length);
-              return (
-                <button
-                  key={key}
-                  onClick={() => setSelectedDate(selectedDate === key ? null : key)}
-                  className={`min-h-[44px] rounded-xl text-[15px] font-semibold flex flex-col items-center justify-center transition ${
-                    selectedDate === key
-                      ? 'accent-bg'
-                      : hasW
-                      ? 'bg-[#1C1C21] text-zinc-50 border accent-border'
-                      : 'text-zinc-400'
-                  }`}
-                >
-                  <span>{day}</span>
-                  {hasW && (
-                    <span
-                      className="w-1.5 h-1.5 rounded-full mt-0.5"
-                      style={{ backgroundColor: selectedDate === key ? activeTheme.fg : activeTheme.accent }}
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          {selectedDate && (
-            <div className="p-3.5 rounded-2xl bg-[#09090B] text-sm space-y-1">
-              <p className="font-bold accent-text">{selectedDate}</p>
-              {(workoutsByDay[selectedDate] || []).length === 0 ? (
-                <p className="text-zinc-400">Rest day</p>
-              ) : (
-                (workoutsByDay[selectedDate] || []).map((w) => (
-                  <p key={w.id} className="text-zinc-200">
-                    {w.name} · {w.completedSets} sets · {w.totalVolume?.toLocaleString()} {profile.unit}
-                  </p>
-                ))
-              )}
-            </div>
-          )}
-        </section>
+        {/* Training Calendar: month ⇄ year, every session, recaps */}
+        <TrainingCalendar
+          workouts={workouts}
+          profile={profile}
+          getExerciseMeta={getExerciseMeta}
+          onDeleteWorkout={onDeleteWorkout}
+          recapList={recapList}
+          onOpenRecap={onOpenRecap}
+          nextRoutineName={nextRoutineName}
+          onStartNext={onStartNext}
+        />
+
+        {/* Muscle Map: flexible weekly goals */}
+        <MuscleMap
+          workouts={workouts}
+          profile={profile}
+          getExerciseMeta={getExerciseMeta}
+          updateProfile={updateProfile}
+          showToast={showToast}
+        />
 
         {/* Tall Estimated 1RM Progression Chart (256px, 13px Ticks) */}
         <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4">
@@ -263,35 +215,6 @@ export function ProgressTab({
           )}
         </section>
 
-        {/* Weekly Muscle Volume (14px Labels) */}
-        <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4">
-          <h2 className="text-lg font-bold text-zinc-100">Weekly Working Sets</h2>
-          <div className="space-y-3">
-            {Object.entries(MUSCLE_TARGETS).map(([muscle, range]) => {
-              const count = stats.muscleVolume[muscle] || 0;
-              const pct = Math.min(100, Math.round((count / range.max) * 100));
-              return (
-                <div key={muscle} className="space-y-1.5">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-zinc-200 font-medium">{muscle}</span>
-                    <span className={count >= range.min ? 'text-emerald-400 font-bold' : 'text-zinc-400 font-semibold'}>
-                      {count} / {range.min}–{range.max}
-                    </span>
-                  </div>
-                  <div className="h-2.5 rounded-full bg-[#1C1C21] overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        count >= range.min ? 'bg-emerald-500' : 'accent-bg'
-                      }`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
         {/* Bodyweight Trend */}
         {bwChartData.length >= 2 && (
           <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-3">
@@ -318,53 +241,6 @@ export function ProgressTab({
           </section>
         )}
 
-        {/* Recent Workout History */}
-        <section className="space-y-3">
-          <h2 className="text-lg font-bold text-zinc-100 px-1">Recent History</h2>
-          {workouts.length === 0 ? (
-            <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-6 text-center text-sm text-zinc-400">
-              No logged workouts yet.
-            </div>
-          ) : (
-            workouts.slice(0, 10).map((w) => {
-              const open = expandedId === w.id;
-              return (
-                <div key={w.id} className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-2.5">
-                  <button
-                    onClick={() => setExpandedId(open ? null : w.id)}
-                    className="w-full min-h-[44px] flex items-center justify-between text-left"
-                  >
-                    <div>
-                      <p className="font-bold text-base text-zinc-100">{w.name}</p>
-                      <p className="text-[13px] text-zinc-400 mt-0.5">
-                        {new Date(w.date).toLocaleDateString()} · {Math.round((w.durationSec || 0) / 60)}m ·{' '}
-                        {w.totalVolume?.toLocaleString()} {profile.unit}
-                      </p>
-                    </div>
-                    {open ? <ChevronUp className="w-5 h-5 text-zinc-400" /> : <ChevronDown className="w-5 h-5 text-zinc-400" />}
-                  </button>
-                  {open && (
-                    <div className="pt-2.5 border-t border-white/[0.06] space-y-2 text-sm">
-                      {(w.exercises || []).map((ex, i) => (
-                        <div key={i} className="flex justify-between text-zinc-200">
-                          <span>{getExerciseMeta(ex.id).name}</span>
-                          <span className="text-zinc-400 font-mono">{ex.sets?.length || 0} sets</span>
-                        </div>
-                      ))}
-                      {w.sessionNote && <p className="text-zinc-400 italic">“{w.sessionNote}”</p>}
-                      <button
-                        onClick={() => onDeleteWorkout(w.id)}
-                        className="min-h-[44px] text-rose-400 font-semibold pt-1"
-                      >
-                        Delete Session
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </section>
       </div>
     </div>
   );

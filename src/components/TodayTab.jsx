@@ -1,4 +1,3 @@
-import { useState, useMemo } from 'react';
 import {
   Flame,
   Plus,
@@ -13,20 +12,22 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
-import { getDateKey } from '../lib/utils.js';
+import { useCountUp, useMounted } from '../hooks/useCountUp.js';
+import { DuelCard } from './DuelCard.jsx';
+import { LiveTrainingCard } from './LiveTraining.jsx';
+import { monthName } from '../lib/recap.js';
+import { FEEL_EMOJI } from './modals/FinishWorkoutModal.jsx';
+import { supersetLayout } from '../lib/supersets.js';
 
 // ============================================================================
 // TAB 1: TODAY (IPHONE PRO MAX NATIVE DASHBOARD)
 // ============================================================================
 export function TodayTab({
-  currentUid,
   profile,
   activeTheme,
   isLight,
   stats,
   workouts,
-  squadMembers,
-  demoRivalEnabled,
   activeWorkout,
   isCloudSynced,
   getExerciseMeta,
@@ -37,9 +38,14 @@ export function TodayTab({
   onOpenStreakInfo,
   onOpenSettings,
   onGoSquad,
+  duelMe,
+  duelOpponents = [],
+  livePeople = [],
+  onCheer,
+  recapPromptMonth,
+  onOpenRecap,
+  onGoProgress,
 }) {
-  const [selectedHeatDay, setSelectedHeatDay] = useState(null);
-
   const now = new Date();
   const hour = now.getHours();
   const greetingWord = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -53,31 +59,10 @@ export function TodayTab({
   const r = 48;
   const circ = 2 * Math.PI * r;
   const offset = circ - (pct / 100) * circ;
-
-  const heatmap = useMemo(() => {
-    const map = {};
-    workouts.forEach((w) => {
-      const k = getDateKey(w.date);
-      if (!map[k]) map[k] = [];
-      map[k].push(w.name);
-    });
-    const days = [];
-    const today = new Date();
-    for (let i = 83; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(today.getDate() - i);
-      const k = getDateKey(d);
-      days.push({ key: k, names: map[k] || [] });
-    }
-    return days;
-  }, [workouts]);
-
-  const rivalWeek =
-    squadMembers.length > 1
-      ? Math.max(0, ...squadMembers.filter((m) => m.uid !== currentUid).map((m) => m.workoutsCountWeek || 0))
-      : demoRivalEnabled
-      ? 3
-      : null;
+  // Ring fills and numbers tick up each time you land on Today
+  const mounted = useMounted(80);
+  const weekCount = useCountUp(stats.uniqueWeekDays, { duration: 800, delay: 150 });
+  const streakCount = useCountUp(stats.streak, { duration: 1000, delay: 250 });
 
   const next = stats.nextRoutine;
   const lastWorkout = workouts[0] || null;
@@ -87,7 +72,7 @@ export function TodayTab({
       {/* Sticky Safe-Area iOS Header */}
       <header
         style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
-        className="sticky top-0 z-20 px-4 pb-3.5 bg-[#09090B]/85 backdrop-blur-xl border-b border-white/[0.06] flex items-end justify-between"
+        className="sticky top-0 z-20 px-4 pb-3.5 glass-bar border-b border-white/[0.06] flex items-end justify-between"
       >
         <div>
           <p className="text-[13px] font-semibold text-zinc-400">
@@ -111,6 +96,30 @@ export function TodayTab({
       </header>
 
       <div className="px-4 pt-4 space-y-4 forge-stagger">
+        {/* Monthly recap is ready */}
+        {recapPromptMonth && (
+          <button
+            onClick={() => onOpenRecap(recapPromptMonth)}
+            className="forge-recap-prompt w-full rounded-[24px] p-5 text-left flex items-center justify-between gap-3 forge-tap"
+          >
+            <span className="min-w-0">
+              <span className="block text-xs font-bold uppercase tracking-widest text-white/80 flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4" /> Monthly Recap
+              </span>
+              <span className="block text-[22px] font-extrabold tracking-tight mt-1 leading-tight">
+                Your {monthName(recapPromptMonth)} is ready
+              </span>
+              <span className="block text-[13px] text-white/80 mt-0.5">Sessions, volume, PRs and more. Tap to play.</span>
+            </span>
+            <span className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
+              <Play className="w-5 h-5 fill-current" />
+            </span>
+          </button>
+        )}
+
+        {/* A squadmate is training right now */}
+        <LiveTrainingCard people={livePeople} onCheer={onCheer} compact />
+
         {/* Hero Weekly Goal & Rest-Day-Aware Streak Card */}
         <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-5">
           <div className="flex items-center justify-between gap-4">
@@ -125,13 +134,14 @@ export function TodayTab({
                   fill="none"
                   strokeLinecap="round"
                   strokeDasharray={circ}
-                  strokeDashoffset={offset}
-                  className="accent-stroke transition-all duration-700"
+                  strokeDashoffset={mounted ? offset : circ}
+                  className={`accent-stroke ${pct > 0 ? 'forge-ring-glow' : ''}`}
+                  style={{ transition: 'stroke-dashoffset 1100ms cubic-bezier(0.22, 1, 0.36, 1) 120ms' }}
                 />
               </svg>
               <div className="absolute text-center">
                 <p className="text-[24px] font-extrabold leading-none tabular-nums">
-                  {stats.uniqueWeekDays}/{profile.weeklyTarget}
+                  {weekCount}/{profile.weeklyTarget}
                 </p>
                 <p className="text-xs text-zinc-400 font-medium mt-1">This Week</p>
               </div>
@@ -149,7 +159,7 @@ export function TodayTab({
                 </button>
               </div>
               <p className="text-[32px] font-extrabold leading-none tabular-nums flex items-center gap-1.5">
-                <Flame className="w-7 h-7 accent-text" /> {stats.streak}
+                <Flame className={`w-7 h-7 accent-text ${stats.streak > 0 ? 'forge-flame' : ''}`} /> {streakCount}
               </p>
               <button
                 onClick={onOpenStreakInfo}
@@ -164,9 +174,16 @@ export function TodayTab({
             </div>
           </div>
 
-          {/* Interactive Mon–Sun 7-Day Strip */}
-          <div className="grid grid-cols-7 gap-1.5 pt-4 border-t border-white/[0.06]">
-            {stats.weekStrip.map((d) => (
+          {/* Mon–Sun strip: tap for the full calendar in Progress */}
+          <button
+            onClick={() => {
+              triggerHaptic(8);
+              onGoProgress?.();
+            }}
+            className="w-full grid grid-cols-7 gap-1.5 pt-4 border-t border-white/[0.06] forge-tap"
+            aria-label="Open your training calendar"
+          >
+            {stats.weekStrip.map((d, i) => (
               <div key={d.key} className="flex flex-col items-center gap-2">
                 <span className={`text-[13px] font-semibold ${d.isToday ? 'accent-text' : 'text-zinc-400'}`}>
                   {d.label}
@@ -174,17 +191,21 @@ export function TodayTab({
                 <div
                   className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 ${
                     d.done
-                      ? 'bg-emerald-500 text-white shadow-sm forge-pop'
+                      ? 'bg-emerald-500 text-white forge-day-done'
                       : d.isToday
-                      ? 'border-2 accent-border bg-transparent'
+                      ? 'border-2 accent-border bg-transparent forge-today-ring'
                       : 'bg-[#1C1C21]'
                   }`}
+                  style={d.done ? { animationDelay: `${200 + i * 60}ms` } : undefined}
                 >
                   {d.done && <Check className="w-4 h-4 stroke-[3]" />}
                 </div>
               </div>
             ))}
-          </div>
+            <span className="col-span-7 text-[12px] font-semibold text-zinc-500 pt-0.5 flex items-center justify-center gap-1">
+              Full history in Progress <ChevronRight className="w-3.5 h-3.5" />
+            </span>
+          </button>
         </section>
 
         {/* Hero "Up Next" Workout Card (or Clean Empty-Split Starter Card) */}
@@ -235,26 +256,46 @@ export function TodayTab({
             </div>
 
             {next && next.exercises.length > 0 && (
-              <div className="space-y-2 pt-1">
-                {next.exercises.map((ex, i) => {
-                  const meta = getExerciseMeta(ex.id);
-                  return (
-                    <div key={`${ex.id}-${i}`} className="flex items-center justify-between gap-2 text-[15px]">
-                      <span className="text-zinc-200 font-medium truncate">
-                        {ex.supersetGroup ? '↳ ' : ''}{meta.name}
-                      </span>
-                      <span className="text-[13px] font-mono text-zinc-400 flex-shrink-0">
-                        {ex.targetSets}×{ex.targetReps}
-                      </span>
-                    </div>
-                  );
-                })}
+              <div className="pt-1">
+                {(() => {
+                  const layout = supersetLayout(next.exercises);
+                  return next.exercises.map((ex, i) => {
+                    const meta = getExerciseMeta(ex.id);
+                    const ss = layout[i];
+                    return (
+                      <div
+                        key={`${ex.id}-${i}`}
+                        className={`relative flex items-center justify-between gap-2 text-[15px] ${ss ? 'pl-3 forge-ss-row' : ''} ${ss?.first ? 'pt-1.5' : ''} ${ss?.last ? 'pb-1.5' : ''} ${ss && !ss.last ? 'pb-1' : 'pb-2'}`}
+                        style={ss ? { '--ss': ss.color } : undefined}
+                      >
+                        {ss && (
+                          <span
+                            className={`absolute left-0 w-[3px] ${ss.first ? 'top-2.5 rounded-t-full' : 'top-0'} ${ss.last ? 'bottom-2.5 rounded-b-full' : 'bottom-0'}`}
+                            style={{ background: ss.color }}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="text-zinc-200 font-medium truncate flex items-center gap-2">
+                          {ss && (
+                            <span className="text-[10.5px] font-black px-1.5 py-[2px] rounded-md text-white flex-shrink-0" style={{ background: ss.color }}>
+                              {ss.label}
+                            </span>
+                          )}
+                          <span className="truncate">{meta.name}</span>
+                        </span>
+                        <span className="text-[13px] font-mono text-zinc-400 flex-shrink-0">
+                          {ex.targetSets}×{ex.targetReps}
+                        </span>
+                      </div>
+                    );
+                  });
+                })()}
               </div>
             )}
 
             <button
               onClick={onStartOrResume}
-              className="w-full min-h-[54px] rounded-2xl accent-bg font-bold text-base flex items-center justify-center gap-2 forge-tap forge-pulse-cta shadow-lg"
+              className="w-full min-h-[54px] rounded-2xl accent-bg font-bold text-base flex items-center justify-center gap-2 forge-tap forge-pulse-cta forge-shine shadow-lg"
             >
               <Play className="w-5 h-5 fill-current" />
               {activeWorkout ? 'Resume Workout' : 'Start Workout'}
@@ -303,14 +344,24 @@ export function TodayTab({
 
         {/* 2-Column Quick Glance Cards */}
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-1.5">
-            <p className="text-[13px] font-semibold text-zinc-400">Last Session</p>
+          <button
+            onClick={() => {
+              triggerHaptic(8);
+              onGoProgress?.();
+            }}
+            className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-1.5 text-left forge-tap"
+          >
+            <p className="text-[13px] font-semibold text-zinc-400 flex items-center justify-between">
+              Last Session
+              {lastWorkout?.feel && FEEL_EMOJI[lastWorkout.feel] && <span className="text-[16px] forge-pop-in">{FEEL_EMOJI[lastWorkout.feel]}</span>}
+            </p>
             {lastWorkout ? (
               <>
                 <p className="text-base font-bold text-zinc-100 truncate">{lastWorkout.name}</p>
                 <p className="text-[13px] text-zinc-400">
                   {lastWorkout.completedSets} sets · {Math.round((lastWorkout.durationSec || 0) / 60)}m
                 </p>
+                <p className="text-[13px] accent-text font-medium">History →</p>
               </>
             ) : (
               <>
@@ -318,52 +369,23 @@ export function TodayTab({
                 <p className="text-[13px] text-zinc-500">Log your first day</p>
               </>
             )}
-          </div>
-
-          <button
-            onClick={onGoSquad}
-            className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 text-left space-y-1.5 forge-tap"
-          >
-            <p className="text-[13px] font-semibold text-zinc-400 flex items-center gap-1.5">
-              <Crown className="w-4 h-4 accent-text" /> Squad Race
-            </p>
-            <p className="text-base font-bold text-zinc-100">
-              {rivalWeek !== null ? `You ${stats.uniqueWeekDays} – ${rivalWeek}` : 'Invite Friend'}
-            </p>
-            <p className="text-[13px] accent-text font-medium">
-              {rivalWeek !== null ? 'View leaderboard →' : 'Link permanent Squad →'}
-            </p>
           </button>
-        </div>
 
-        {/* 12-Week Consistency Heatmap */}
-        <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-3.5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-zinc-100">12-Week Consistency</h3>
-            <span className="text-[13px] font-semibold text-zinc-400">{workouts.length} sessions</span>
-          </div>
-          <div className="grid grid-cols-12 gap-1.5">
-            {heatmap.map((d) => (
-              <button
-                key={d.key}
-                onClick={() => {
-                  triggerHaptic(6);
-                  setSelectedHeatDay(selectedHeatDay?.key === d.key ? null : d);
-                }}
-                className={`aspect-square rounded-[6px] forge-tap ${
-                  d.names.length > 0 ? 'accent-bg' : 'bg-[#1C1C21]'
-                } ${selectedHeatDay?.key === d.key ? 'ring-2 ring-white scale-110' : ''}`}
-                aria-label={d.key}
-              />
-            ))}
-          </div>
-          {selectedHeatDay && (
-            <p className="text-sm text-zinc-300 pt-1">
-              <span className="font-semibold text-zinc-100">{selectedHeatDay.key}:</span>{' '}
-              {selectedHeatDay.names.length > 0 ? selectedHeatDay.names.join(', ') : 'Rest day'}
-            </p>
+          {duelMe && duelOpponents.length > 0 ? (
+            <DuelCard me={duelMe} opponents={duelOpponents} compact onOpen={onGoSquad} />
+          ) : (
+            <button
+              onClick={onGoSquad}
+              className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 text-left space-y-1.5 forge-tap"
+            >
+              <p className="text-[13px] font-semibold text-zinc-400 flex items-center gap-1.5">
+                <Crown className="w-4 h-4 accent-text" /> Weekly Duel
+              </p>
+              <p className="text-base font-bold text-zinc-100">Invite Friend</p>
+              <p className="text-[13px] accent-text font-medium">Link permanent Squad →</p>
+            </button>
           )}
-        </section>
+        </div>
 
         {/* Recent Personal Records */}
         {stats.recentPRs.length > 0 && (
@@ -371,12 +393,25 @@ export function TodayTab({
             <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
               <Trophy className="w-4 h-4 accent-text" /> Recent Personal Records
             </h3>
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {stats.recentPRs.map((pr, idx) => (
-                <div key={idx} className="flex items-center justify-between text-[15px]">
-                  <span className="text-zinc-200 font-medium truncate pr-2">{pr.name}</span>
-                  <span className="text-sm font-bold accent-text tabular-nums flex-shrink-0">
-                    {pr.best1RM} {profile.unit} 1RM
+                <div
+                  key={idx}
+                  className="flex items-center gap-3 rounded-2xl bg-[#1C1C21]/70 px-3 py-2.5 forge-list-in relative overflow-hidden forge-pr-row"
+                  style={{ animationDelay: `${idx * 70}ms` }}
+                >
+                  <span className="w-9 h-9 rounded-xl flex items-center justify-center text-[18px] flex-shrink-0 forge-pr-medal" style={{ animationDelay: `${idx * 400}ms` }}>
+                    🏆
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14.5px] text-zinc-100 font-semibold truncate">{pr.name}</span>
+                    <span className="block text-[12px] text-zinc-500">
+                      {new Date(pr.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </span>
+                  </span>
+                  <span className="text-right flex-shrink-0">
+                    <span className="block text-[16px] font-black text-amber-400 tabular-nums leading-tight">{pr.best1RM}</span>
+                    <span className="block text-[11px] font-semibold text-zinc-500">{profile.unit} e1RM</span>
                   </span>
                 </div>
               ))}

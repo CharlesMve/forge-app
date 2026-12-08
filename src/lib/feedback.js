@@ -56,3 +56,32 @@ export const triggerHaptic = (pattern = 10) => {
     // Ignore on browsers without haptics
   }
 };
+
+// ============================================================================
+// GAME-FEEL SOUND DESIGN (all tiny Web Audio synths, no files)
+// ============================================================================
+const NOTE = (semitones) => 523.25 * Math.pow(2, semitones / 12); // from C5
+const MAJOR = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+
+// Each completed set in an exercise plays the next note up a major scale
+export const playSetPop = (setNumber = 1) => {
+  const step = MAJOR[Math.min(MAJOR.length - 1, Math.max(0, setNumber - 1))];
+  playTone(NOTE(step), 0.09, 'sine', 0.12);
+  setTimeout(() => playTone(NOTE(step + 12), 0.07, 'triangle', 0.05), 45);
+};
+
+// Exercise finished: quick rising arpeggio
+export const playExerciseComplete = () => {
+  [0, 4, 7, 12].forEach((s, i) => setTimeout(() => playTone(NOTE(s), 0.14, 'triangle', 0.11), i * 70));
+};
+
+// New personal record: little fanfare
+export const playPRFanfare = () => {
+  const seq = [
+    [7, 0], [7, 110], [7, 220], [12, 330], [16, 560], [19, 700],
+  ];
+  seq.forEach(([s, t]) => setTimeout(() => playTone(NOTE(s), s === 19 ? 0.42 : 0.13, 'triangle', 0.13), t));
+};
+
+// Rest countdown tick (last 3 seconds)
+export const playTick = (high = false) => playTone(high ? 1046.5 : 880, 0.05, 'square', 0.035);

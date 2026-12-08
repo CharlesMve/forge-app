@@ -119,49 +119,8 @@ export const getAccentTheme = (id, colorMode = 'dark') => {
 // ============================================================================
 // EXERCISE LIBRARY & MUSCLE TARGETS
 // ============================================================================
-export const EXERCISE_LIBRARY = [
-  // Chest
-  { id: 'bb-bench', name: 'Barbell Bench Press', muscle: 'Chest', equipment: 'Barbell' },
-  { id: 'incline-bb-bench', name: 'Incline Barbell Bench Press', muscle: 'Chest', equipment: 'Barbell' },
-  { id: 'cg-bb-bench', name: 'Close-Grip Barbell Bench Press', muscle: 'Chest', equipment: 'Barbell' },
-  { id: 'db-bench', name: 'Flat Dumbbell Bench Press', muscle: 'Chest', equipment: 'Dumbbell' },
-  { id: 'incline-db-bench', name: 'Incline Dumbbell Press', muscle: 'Chest', equipment: 'Dumbbell' },
-  { id: 'weighted-dips', name: 'Weighted Dips', muscle: 'Chest', equipment: 'Weighted BW' },
-  { id: 'cable-fly', name: 'Cable Chest Fly', muscle: 'Chest', equipment: 'Cable' },
-  // Back
-  { id: 'pendlay-row', name: 'Pendlay Row', muscle: 'Back', equipment: 'Barbell' },
-  { id: 'bb-row', name: 'Barbell Bent-Over Row', muscle: 'Back', equipment: 'Barbell' },
-  { id: 'weighted-chinups', name: 'Weighted Chin-Ups', muscle: 'Back', equipment: 'Weighted BW' },
-  { id: 'weighted-pullups', name: 'Weighted Pull-Ups', muscle: 'Back', equipment: 'Weighted BW' },
-  { id: 'cs-db-row', name: 'Chest-Supported Dumbbell Row', muscle: 'Back', equipment: 'Dumbbell' },
-  { id: 'sa-db-row', name: 'Single-Arm Dumbbell Row', muscle: 'Back', equipment: 'Dumbbell' },
-  { id: 'lat-pulldown', name: 'Lat Pulldown', muscle: 'Back', equipment: 'Cable' },
-  // Shoulders
-  { id: 'strict-ohp', name: 'Strict Barbell Overhead Press', muscle: 'Shoulders', equipment: 'Barbell' },
-  { id: 'seated-db-ohp', name: 'Seated Dumbbell Shoulder Press', muscle: 'Shoulders', equipment: 'Dumbbell' },
-  { id: 'cable-face-pulls', name: 'Cable Face Pulls', muscle: 'Shoulders', equipment: 'Cable' },
-  { id: 'cable-lat-raise', name: 'Cable Lateral Raises', muscle: 'Shoulders', equipment: 'Cable' },
-  { id: 'db-lat-raise', name: 'Dumbbell Lateral Raises', muscle: 'Shoulders', equipment: 'Dumbbell' },
-  // Quads
-  { id: 'bb-back-squat', name: 'Barbell Back Squat', muscle: 'Quads', equipment: 'Barbell' },
-  { id: 'bb-front-squat', name: 'Barbell Front Squat', muscle: 'Quads', equipment: 'Barbell' },
-  { id: 'db-bss', name: 'Dumbbell Bulgarian Split Squat', muscle: 'Quads', equipment: 'Dumbbell' },
-  { id: 'leg-press', name: 'Leg Press', muscle: 'Quads', equipment: 'Machine' },
-  { id: 'leg-ext', name: 'Leg Extension', muscle: 'Quads', equipment: 'Machine' },
-  // Hamstrings & Glutes
-  { id: 'conv-deadlift', name: 'Conventional / Trap Bar Deadlift', muscle: 'Hamstrings/Glutes', equipment: 'Barbell' },
-  { id: 'bb-rdl', name: 'Barbell RDL', muscle: 'Hamstrings/Glutes', equipment: 'Barbell' },
-  { id: 'bb-hip-thrust', name: 'Barbell Hip Thrust', muscle: 'Hamstrings/Glutes', equipment: 'Barbell' },
-  { id: 'nordic-curl', name: 'Nordic Hamstring Curls / GHR', muscle: 'Hamstrings/Glutes', equipment: 'Bodyweight' },
-  { id: 'seated-leg-curl', name: 'Seated / Lying Leg Curls', muscle: 'Hamstrings/Glutes', equipment: 'Machine' },
-  // Biceps & Triceps & Calves
-  { id: 'bb-curl', name: 'Barbell / EZ-Bar Curls', muscle: 'Biceps', equipment: 'Barbell' },
-  { id: 'hammer-curl', name: 'Hammer Curls', muscle: 'Biceps', equipment: 'Dumbbell' },
-  { id: 'cable-oh-tri', name: 'Cable Overhead Tricep Ext.', muscle: 'Triceps', equipment: 'Cable' },
-  { id: 'cable-pushdown', name: 'Cable Tricep Pushdown', muscle: 'Triceps', equipment: 'Cable' },
-  { id: 'standing-calf', name: 'Standing Calf Raises', muscle: 'Calves', equipment: 'Machine' },
-  { id: 'seated-calf', name: 'Seated Calf Raises', muscle: 'Calves', equipment: 'Machine' },
-];
+// The full library (~230 lifts with aliases) lives in lib/exerciseLibrary.js
+export { EXERCISE_LIBRARY } from './lib/exerciseLibrary.js';
 export const MUSCLE_TARGETS = {
   Chest: { min: 10, max: 16 },
   Back: { min: 12, max: 18 },
