@@ -1,0 +1,115 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Page background colour is set by the app (dark/light) so Safari's status bar matches */
+html, body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 260ms ease;
+}
+@keyframes forgeFadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes forgeSlideUp {
+  from { opacity: 0; transform: translateY(28px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes forgePop {
+  0% { transform: scale(0.82); }
+  55% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+@keyframes forgeToastIn {
+  from { opacity: 0; transform: translate(-50%, 16px) scale(0.94); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+@keyframes forgeToastOut {
+  from { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  to { opacity: 0; transform: translate(-50%, 12px) scale(0.94); }
+}
+@keyframes forgeConfettiFly {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(0.5); }
+}
+@keyframes forgePulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 var(--accent-muted); }
+  50% { box-shadow: 0 0 0 10px transparent; }
+}
+.forge-fade { animation: forgeFadeUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.forge-sheet { animation: forgeSlideUp 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.forge-pop { animation: forgePop 260ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.forge-toast-in { animation: forgeToastIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.forge-toast-out { animation: forgeToastOut 230ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+.forge-tap { transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 220ms ease, border-color 220ms ease, color 220ms ease, opacity 180ms ease; }
+.forge-tap:active { transform: scale(0.96); }
+.forge-stagger > * { animation: forgeFadeUp 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.forge-stagger > *:nth-child(1) { animation-delay: 20ms; }
+.forge-stagger > *:nth-child(2) { animation-delay: 55ms; }
+.forge-stagger > *:nth-child(3) { animation-delay: 90ms; }
+.forge-stagger > *:nth-child(4) { animation-delay: 125ms; }
+.forge-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.forge-stagger > *:nth-child(6) { animation-delay: 195ms; }
+.forge-pulse-cta { animation: forgePulseGlow 2.6s ease-in-out infinite; }
+.forge-confetti-piece { animation: forgeConfettiFly 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.accent-bg { background-color: var(--accent); color: var(--accent-fg); transition: background-color 250ms ease, color 250ms ease, transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.accent-text { color: var(--accent-soft); transition: color 250ms ease; }
+.accent-muted-bg { background-color: var(--accent-muted); color: var(--accent-soft); transition: background-color 250ms ease, color 250ms ease; }
+.accent-border { border-color: var(--accent-border); transition: border-color 250ms ease; }
+.accent-stroke { stroke: var(--accent); }
+.accent-left { border-left: 3px solid var(--accent); }
+.accent-focus:focus { box-shadow: 0 0 0 2px var(--accent); }
+
+/* ============================================================== */
+/* CRISP iOS LIGHT MODE OVERRIDES                                 */
+/* ============================================================== */
+.forge-light {
+  background-color: #F3F4F6 !important;
+  color: #111115 !important;
+}
+.forge-light .bg-\[\#09090B\] { background-color: #F3F4F6 !important; }
+.forge-light .bg-\[\#09090B\]\/85,
+.forge-light .bg-\[\#09090B\]\/90,
+.forge-light .bg-\[\#09090B\]\/95 {
+  background-color: rgba(243, 244, 246, 0.88) !important;
+}
+.forge-light .bg-\[\#131316\] {
+  background-color: #FFFFFF !important;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.045);
+}
+.forge-light .bg-\[\#1C1C21\] { background-color: #ECEEF2 !important; }
+.forge-light .hover\:bg-\[\#232329\]:hover { background-color: #E2E5EC !important; }
+.forge-light .bg-black\/35 { background-color: rgba(255, 255, 255, 0.78) !important; }
+.forge-light .bg-black\/80 { background-color: rgba(15, 23, 42, 0.42) !important; }
+.forge-light .bg-black\/75 { background-color: rgba(15, 23, 42, 0.38) !important; }
+.forge-light .text-zinc-50,
+.forge-light .text-zinc-100 { color: #09090B !important; }
+.forge-light .text-zinc-200 { color: #27272A !important; }
+.forge-light .text-zinc-300 { color: #3F3F46 !important; }
+.forge-light .text-zinc-400 { color: #52525B !important; }
+.forge-light .text-zinc-500 { color: #71717A !important; }
+.forge-light .border-white\/\[0\.05\],
+.forge-light .border-white\/\[0\.06\],
+.forge-light .border-white\/\[0\.07\],
+.forge-light .border-white\/\[0\.08\] { border-color: rgba(15, 23, 42, 0.08) !important; }
+.forge-light .border-white\/10,
+.forge-light .border-white\/15 { border-color: rgba(15, 23, 42, 0.14) !important; }
+.forge-light .stroke-zinc-800 { stroke: #E4E4E7 !important; }
+.forge-light .ring-offset-\[\#09090B\] { --tw-ring-offset-color: #F3F4F6 !important; }
+.forge-light .ring-white { --tw-ring-color: #18181B !important; }
+.forge-light .forge-toast-pill {
+  background-color: #18181B !important;
+  color: #FAFAFA !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forge-fade, .forge-sheet, .forge-pop, .forge-toast-in, .forge-toast-out, .forge-stagger > *, .forge-pulse-cta, .forge-confetti-piece {
+    animation: none !important;
+  }
+}
+      

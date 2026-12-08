@@ -1,0 +1,394 @@
+import { useState, useRef } from 'react';
+import {
+  Dumbbell,
+  Users,
+  ChevronLeft,
+  Sparkles,
+  Upload,
+  Sun,
+  Moon,
+  ArrowRight,
+  CheckCircle2,
+} from 'lucide-react';
+import { triggerHaptic } from '../lib/feedback.js';
+import { clampNumber, generateSquadCode, readFileAsText } from '../lib/utils.js';
+import { ACCENT_THEMES, AVATAR_COLORS } from '../constants.js';
+import { SAMPLE_WORKOUT_JSON, parseWorkoutJSONImport } from '../lib/routines.js';
+
+// ============================================================================
+// FIRST-TIME ONBOARDING WIZARD
+// ============================================================================
+export const ONBOARDING_STEPS = ['welcome', 'profile', 'look', 'training', 'split', 'squad'];
+export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, onPreviewTheme, onComplete, showToast }) {
+  const [step, setStep] = useState(0);
+  const [displayName, setDisplayName] = useState(profile.displayName || '');
+  const [avatarColor, setAvatarColor] = useState(profile.avatarColor || AVATAR_COLORS[0]);
+  const [unit, setUnit] = useState(profile.unit || 'lbs');
+  const [weeklyTarget, setWeeklyTarget] = useState(clampNumber(profile.weeklyTarget || 5, 3, 7));
+  const [squadCode, setSquadCode] = useState('');
+  const [importText, setImportText] = useState('');
+  const [imported, setImported] = useState(null);
+  const [launching, setLaunching] = useState(false);
+  const fileRef = useRef(null);
+
+  const stepId = ONBOARDING_STEPS[step];
+  const isLast = step === ONBOARDING_STEPS.length - 1;
+  const initials = (displayName.trim() || 'A').slice(0, 2).toUpperCase();
+
+  const tryParse = (raw) => {
+    try {
+      const result = parseWorkoutJSONImport(raw, allExercises);
+      setImported(result);
+      triggerHaptic(12);
+      showToast(`Loaded ${result.routines.length} workout ${result.routines.length === 1 ? 'day' : 'days'}`);
+    } catch (err) {
+      setImported(null);
+      showToast(err?.message || 'Could not read that JSON');
+    }
+  };
+
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const raw = await readFileAsText(file);
+      setImportText(raw);
+      tryParse(raw);
+    } catch {
+      showToast('Could not read that file');
+    }
+  };
+
+  const goNext = async () => {
+    triggerHaptic(8);
+    if (!isLast) {
+      setStep((s) => s + 1);
+      return;
+    }
+    if (launching) return;
+    setLaunching(true);
+    try {
+      await onComplete({
+        displayName,
+        avatarColor,
+        accentColor: profile.accentColor,
+        colorMode: profile.colorMode,
+        unit,
+        weeklyTarget,
+        squadCode,
+        routines: imported?.routines || [],
+        customExercises: [...(profile.customExercises || []), ...(imported?.newCustomExercises || [])],
+      });
+    } finally {
+      setLaunching(false);
+    }
+  };
+
+  const optionBtn = (active) =>
+    `min-h-[52px] rounded-2xl font-bold text-base flex items-center justify-center gap-2 forge-tap ${
+      active ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'
+    }`;
+
+  return (
+    <div className="w-full max-w-[480px] mx-auto min-h-[100dvh] flex flex-col px-5">
+      {/* Progress */}
+      <div
+        style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 16px), 22px)' }}
+        className="flex items-center gap-1.5"
+      >
+        {ONBOARDING_STEPS.map((s, i) => (
+          <div
+            key={s}
+            className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${i <= step ? 'accent-bg' : 'bg-[#1C1C21]'}`}
+          />
+        ))}
+      </div>
+
+      <div key={stepId} className="flex-1 flex flex-col pt-8 pb-6 forge-fade">
+        {stepId === 'welcome' && (
+          <div className="flex-1 flex flex-col items-center justify-center text-center space-y-5">
+            <div
+              className="w-20 h-20 rounded-[26px] flex items-center justify-center shadow-2xl forge-pop"
+              style={{ backgroundColor: activeTheme.accent, color: activeTheme.fg }}
+            >
+              <Dumbbell className="w-10 h-10" />
+            </div>
+            <div className="space-y-2">
+              <h1 className="text-[34px] font-extrabold tracking-tight text-zinc-50">Welcome to FORGE</h1>
+              <p className="text-base text-zinc-400 leading-relaxed max-w-[320px] mx-auto">
+                Log your lifts, keep a rest-day-aware streak, and race your squad. Setup takes under a minute.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {stepId === 'profile' && (
+          <div className="space-y-6">
+            <div className="space-y-1.5">
+              <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">What should we call you?</h2>
+              <p className="text-sm text-zinc-400">Shown on your Squad leaderboard.</p>
+            </div>
+            <div className="flex items-center gap-3.5">
+              <div className={`w-14 h-14 rounded-full font-bold text-lg flex items-center justify-center flex-shrink-0 ${avatarColor}`}>
+                {initials}
+              </div>
+              <input
+                autoFocus
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value.slice(0, 24))}
+                placeholder="Your name"
+                className="flex-1 min-w-0 bg-[#131316] border border-white/[0.08] rounded-2xl px-4 py-3.5 text-lg font-semibold outline-none accent-focus"
+              />
+            </div>
+            <div className="space-y-2.5">
+              <p className="text-[13px] font-semibold text-zinc-400">Avatar Color</p>
+              <div className="flex gap-2.5">
+                {AVATAR_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setAvatarColor(c)}
+                    className={`w-10 h-10 rounded-full forge-tap ${c} ${
+                      avatarColor === c ? 'ring-2 ring-white ring-offset-2 ring-offset-[#09090B] scale-110' : 'opacity-80'
+                    }`}
+                    aria-label="Avatar color"
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {stepId === 'look' && (
+          <div className="space-y-6">
+            <div className="space-y-1.5">
+              <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Pick your look</h2>
+              <p className="text-sm text-zinc-400">You can change this anytime in Settings.</p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                { id: 'dark', label: 'Dark', icon: Moon },
+                { id: 'light', label: 'Light', icon: Sun },
+              ].map((m) => {
+                const Icon = m.icon;
+                return (
+                  <button
+                    key={m.id}
+                    onClick={() => onPreviewTheme({ colorMode: m.id })}
+                    className={optionBtn((isLight ? 'light' : 'dark') === m.id)}
+                  >
+                    <Icon className="w-5 h-5" /> {m.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="space-y-2.5">
+              <p className="text-[13px] font-semibold text-zinc-400">Accent Color</p>
+              <div className="grid grid-cols-4 gap-2.5">
+                {ACCENT_THEMES.map((theme) => {
+                  const active = (profile.accentColor || 'cobalt') === theme.id;
+                  return (
+                    <button
+                      key={theme.id}
+                      onClick={() => onPreviewTheme({ accentColor: theme.id })}
+                      className={`min-h-[72px] rounded-2xl bg-[#131316] border flex flex-col items-center justify-center gap-1.5 forge-tap ${
+                        active ? 'accent-border' : 'border-white/[0.07]'
+                      }`}
+                    >
+                      <span
+                        className={`w-7 h-7 rounded-full ${active ? 'forge-pop' : ''}`}
+                        style={{ backgroundColor: isLight ? theme.lightAccent : theme.accent }}
+                      />
+                      <span className={`text-[11px] font-semibold ${active ? 'accent-text' : 'text-zinc-400'}`}>
+                        {theme.name.replace('Stealth ', '')}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {stepId === 'training' && (
+          <div className="space-y-6">
+            <div className="space-y-1.5">
+              <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Training basics</h2>
+              <p className="text-sm text-zinc-400">Your weekly goal sets how many rest days your streak allows.</p>
+            </div>
+            <div className="space-y-2.5">
+              <p className="text-[13px] font-semibold text-zinc-400">Weight Unit</p>
+              <div className="grid grid-cols-2 gap-2.5">
+                {['lbs', 'kg'].map((u) => (
+                  <button key={u} onClick={() => setUnit(u)} className={optionBtn(unit === u)}>
+                    {u.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2.5">
+              <p className="text-[13px] font-semibold text-zinc-400">Weekly Goal</p>
+              <div className="grid grid-cols-5 gap-2">
+                {[3, 4, 5, 6, 7].map((n) => (
+                  <button key={n} onClick={() => setWeeklyTarget(n)} className={`${optionBtn(weeklyTarget === n)} text-lg`}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <p className="text-sm text-zinc-400 pt-1">
+                {weeklyTarget} days/week · <span className="accent-text font-semibold">{7 - weeklyTarget} free rest {7 - weeklyTarget === 1 ? 'day' : 'days'}</span> before your streak resets.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {stepId === 'split' && (
+          <div className="space-y-5">
+            <div className="space-y-1.5">
+              <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Bring your split</h2>
+              <p className="text-sm text-zinc-400">
+                Optional — upload or paste a FORGE JSON file. Skip to start with a blank canvas.
+              </p>
+            </div>
+
+            {imported ? (
+              <div className="rounded-[24px] bg-[#131316] border accent-border p-5 space-y-3 forge-fade">
+                <div className="flex items-center justify-between">
+                  <p className="font-bold text-base flex items-center gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-500" /> {imported.routines.length}{' '}
+                    {imported.routines.length === 1 ? 'day' : 'days'} ready
+                  </p>
+                  <button
+                    onClick={() => {
+                      setImported(null);
+                      setImportText('');
+                    }}
+                    className="min-h-[36px] px-3 rounded-xl bg-[#1C1C21] text-xs font-semibold text-zinc-300"
+                  >
+                    Clear
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {imported.routines.map((r) => (
+                    <div key={r.id} className="flex items-center justify-between text-[15px]">
+                      <span className="text-zinc-100 font-semibold truncate pr-2">
+                        {r.name}
+                        {r.subtitle ? <span className="text-zinc-400 font-medium"> · {r.subtitle}</span> : null}
+                      </span>
+                      <span className="text-[13px] font-mono text-zinc-400 flex-shrink-0">{r.exercises.length} lifts</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <textarea
+                  value={importText}
+                  onChange={(e) => setImportText(e.target.value)}
+                  placeholder="Paste JSON here..."
+                  rows={6}
+                  className="w-full bg-[#131316] border border-white/[0.08] rounded-2xl p-3.5 text-sm font-mono outline-none"
+                />
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    onClick={() => fileRef.current?.click()}
+                    className="min-h-[46px] rounded-2xl bg-[#1C1C21] text-zinc-100 text-sm font-semibold flex items-center justify-center gap-1.5 forge-tap"
+                  >
+                    <Upload className="w-4 h-4 accent-text" /> File
+                  </button>
+                  <button
+                    onClick={() => setImportText(SAMPLE_WORKOUT_JSON)}
+                    className="min-h-[46px] rounded-2xl bg-[#1C1C21] text-zinc-100 text-sm font-semibold flex items-center justify-center gap-1.5 forge-tap"
+                  >
+                    <Sparkles className="w-4 h-4 accent-text" /> Sample
+                  </button>
+                  <button
+                    disabled={!importText.trim()}
+                    onClick={() => tryParse(importText)}
+                    className="min-h-[46px] rounded-2xl accent-bg text-sm font-bold disabled:opacity-40 forge-tap"
+                  >
+                    Load
+                  </button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept=".json,.txt,.md,application/json,text/plain"
+                    onChange={handleFile}
+                    className="hidden"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {stepId === 'squad' && (
+          <div className="space-y-6">
+            <div className="space-y-1.5">
+              <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Train with friends?</h2>
+              <p className="text-sm text-zinc-400">Optional — join a friend&apos;s Squad or create one. You can do this later.</p>
+            </div>
+            <div className="space-y-3">
+              <input
+                value={squadCode}
+                onChange={(e) => setSquadCode(e.target.value.toUpperCase().slice(0, 8))}
+                placeholder="Enter 6-letter code"
+                className="w-full bg-[#131316] border border-white/[0.08] rounded-2xl px-4 py-3.5 text-lg font-mono uppercase tracking-widest outline-none accent-focus"
+              />
+              <button
+                onClick={() => setSquadCode(generateSquadCode())}
+                className="w-full min-h-[48px] rounded-2xl bg-[#1C1C21] text-zinc-100 text-sm font-semibold flex items-center justify-center gap-2 forge-tap"
+              >
+                <Users className="w-4 h-4 accent-text" /> Create a new Squad code
+              </button>
+              {squadCode && (
+                <p className="text-sm text-zinc-400 text-center">
+                  You&apos;ll join Squad <span className="accent-text font-mono font-bold">{squadCode}</span>
+                </p>
+              )}
+            </div>
+            <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-1.5">
+              <p className="text-[13px] font-semibold text-zinc-400">Ready to go</p>
+              <p className="text-base font-bold text-zinc-100">
+                {(displayName.trim() || 'Athlete')} · {weeklyTarget} days/wk · {unit.toUpperCase()}
+              </p>
+              <p className="text-[13px] text-zinc-400">
+                {imported ? `${imported.routines.length}-day split loaded` : 'Starting with a blank split'}
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Footer Nav */}
+      <div
+        style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 16px), 24px)' }}
+        className="flex gap-2.5"
+      >
+        {step > 0 && (
+          <button
+            onClick={() => setStep((s) => s - 1)}
+            className="min-w-[56px] min-h-[54px] rounded-2xl bg-[#131316] border border-white/[0.08] text-zinc-300 flex items-center justify-center forge-tap"
+            aria-label="Back"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+        )}
+        <button
+          onClick={goNext}
+          disabled={launching}
+          className="flex-1 min-h-[54px] rounded-2xl accent-bg font-bold text-base flex items-center justify-center gap-2 forge-tap shadow-lg disabled:opacity-60"
+        >
+          {stepId === 'welcome'
+            ? 'Get Started'
+            : isLast
+            ? 'Launch FORGE'
+            : stepId === 'split' && !imported
+            ? 'Skip for now'
+            : 'Continue'}
+          <ArrowRight className="w-5 h-5" />
+        </button>
+      </div>
+    </div>
+  );
+}
