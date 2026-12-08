@@ -1,10 +1,11 @@
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Clock, Layers, Weight, Check } from 'lucide-react';
 import { clampNumber } from '../../lib/utils.js';
 import { triggerHaptic } from '../../lib/feedback.js';
 import { useCountUp } from '../../hooks/useCountUp.js';
 import { Sheet } from '../Sheet.jsx';
 import { Toggle } from '../ui.jsx';
+import { useSticky, HOUR } from '../../hooks/useSticky.js';
 
 const FEELS = [
   { id: 1, emoji: '😮‍💨', label: 'Rough' },
@@ -19,9 +20,11 @@ export const FEEL_EMOJI = Object.fromEntries(FEELS.map((f) => [f.id, f.emoji]));
 // FINISH WORKOUT: quick recap, how it felt, note, save
 // ============================================================================
 export function FinishWorkoutModal({ activeWorkout, elapsedSec, profile, isSubmitting, onClose, onConfirm, canSaveTemplate = true }) {
-  const [note, setNote] = useState('');
-  const [saveTemplate, setSaveTemplate] = useState(false);
-  const [feel, setFeel] = useState(null);
+  // Closing this to squeeze in one more set keeps what you typed and picked
+  const draftOpts = { ttl: 12 * HOUR, scope: activeWorkout.startedAt };
+  const [note, setNote] = useSticky('finish-note', '', draftOpts);
+  const [saveTemplate, setSaveTemplate] = useSticky('finish-template', false, draftOpts);
+  const [feel, setFeel] = useSticky('finish-feel', null, draftOpts);
 
   const summary = useMemo(() => {
     let sets = 0;

@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   Dumbbell,
   Users,
@@ -16,21 +16,36 @@ import { triggerHaptic } from '../lib/feedback.js';
 import { clampNumber, generateSquadCode, readFileAsText } from '../lib/utils.js';
 import { ACCENT_THEMES, AVATAR_COLORS } from '../constants.js';
 import { SAMPLE_WORKOUT_JSON, parseWorkoutJSONImport } from '../lib/routines.js';
+import { useSticky, clearSticky, HOUR } from '../hooks/useSticky.js';
+
+// Setup answers survive iOS reloading the app halfway through (for an hour)
+const ONB = { ttl: HOUR };
+export const ONBOARDING_STICKY_KEYS = ['onb-step', 'onb-name', 'onb-avatar', 'onb-unit', 'onb-target', 'onb-squad', 'onb-import-text', 'onb-imported', 'onb-look'];
+export const clearOnboardingDraft = () => ONBOARDING_STICKY_KEYS.forEach(clearSticky);
 
 // ============================================================================
 // FIRST-TIME ONBOARDING WIZARD
 // ============================================================================
 export const ONBOARDING_STEPS = ['welcome', 'profile', 'look', 'training', 'split', 'squad'];
 export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, onPreviewTheme, onComplete, onExploreDemo, showToast }) {
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useSticky('onb-step', 0, ONB);
   const [dir, setDir] = useState('right');
-  const [displayName, setDisplayName] = useState(profile.displayName || '');
-  const [avatarColor, setAvatarColor] = useState(profile.avatarColor || AVATAR_COLORS[0]);
-  const [unit, setUnit] = useState(profile.unit || 'lbs');
-  const [weeklyTarget, setWeeklyTarget] = useState(clampNumber(profile.weeklyTarget || 5, 3, 7));
-  const [squadCode, setSquadCode] = useState('');
-  const [importText, setImportText] = useState('');
-  const [imported, setImported] = useState(null);
+  const [displayName, setDisplayName] = useSticky('onb-name', profile.displayName || '', ONB);
+  const [avatarColor, setAvatarColor] = useSticky('onb-avatar', profile.avatarColor || AVATAR_COLORS[0], ONB);
+  const [unit, setUnit] = useSticky('onb-unit', profile.unit || 'lbs', ONB);
+  const [weeklyTarget, setWeeklyTarget] = useSticky('onb-target', clampNumber(profile.weeklyTarget || 5, 3, 7), ONB);
+  const [squadCode, setSquadCode] = useSticky('onb-squad', '', ONB);
+  const [importText, setImportText] = useSticky('onb-import-text', '', ONB);
+  const [imported, setImported] = useSticky('onb-imported', null, ONB);
+  const [look, setLook] = useSticky('onb-look', null, ONB);
+  // Re-apply the colors picked before a reload
+  useEffect(() => {
+    if (look) onPreviewTheme(look);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const previewTheme = (patch) => {
+    setLook((l) => ({ ...(l || {}), ...patch }));
+    onPreviewTheme(patch);
+  };
   const [launching, setLaunching] = useState(false);
   const fileRef = useRef(null);
 
@@ -218,7 +233,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                 return (
                   <button
                     key={m.id}
-                    onClick={() => onPreviewTheme({ colorMode: m.id })}
+                    onClick={() => previewTheme({ colorMode: m.id })}
                     className={optionBtn((isLight ? 'light' : 'dark') === m.id)}
                   >
                     <Icon className="w-5 h-5" /> {m.label}
@@ -234,7 +249,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                   return (
                     <button
                       key={theme.id}
-                      onClick={() => onPreviewTheme({ accentColor: theme.id })}
+                      onClick={() => previewTheme({ accentColor: theme.id })}
                       className={`min-h-[72px] rounded-2xl bg-[#131316] border flex flex-col items-center justify-center gap-1.5 forge-tap ${
                         active ? 'accent-border' : 'border-white/[0.07]'
                       }`}

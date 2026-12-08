@@ -34,3 +34,12 @@ export const readSavedRest = () => {
   }
   return { restEndTime: null, restTotalSec: 120 };
 };
+
+// The Workouts wheel spins in on its own at most once every 2 hours, so opening
+// the tab mid-session (music on) stays quiet and still.
+const WHEEL_AUTOSPIN_KEY = 'forge_wheel_autospin_v1';
+export const WHEEL_AUTOSPIN_EVERY_MS = 2 * 60 * 60 * 1000;
+export const lastWheelAutoSpin = () => Number(readLocalJSON(WHEEL_AUTOSPIN_KEY, 0)) || 0;
+export const wheelAutoSpinDue = (now = Date.now()) => now - lastWheelAutoSpin() >= WHEEL_AUTOSPIN_EVERY_MS;
+export const markWheelAutoSpin = (now = Date.now()) => writeLocalJSON(WHEEL_AUTOSPIN_KEY, now);
+export const resetWheelAutoSpin = () => removeLocalKey(WHEEL_AUTOSPIN_KEY);

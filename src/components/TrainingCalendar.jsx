@@ -11,6 +11,7 @@ import { getDateKey, getStartOfWeek, addDays } from '../lib/utils.js';
 import { monthKeyOf } from '../lib/recap.js';
 import { normalizeMuscle, muscleSort } from '../lib/muscles.js';
 import { useCountUp } from '../hooks/useCountUp.js';
+import { useSticky, HOUR } from '../hooks/useSticky.js';
 import { FEEL_EMOJI } from './modals/FinishWorkoutModal.jsx';
 
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -108,10 +109,18 @@ export function TrainingCalendar({
   const today = new Date();
   const todayKey = getDateKey(today);
   const thisMonth = firstOfMonth(today);
-  const [view, setView] = useState('month');
-  const [cursor, setCursor] = useState(thisMonth);
+  // The month / year you were looking at and the day you tapped stick for an hour
+  const [view, setView] = useSticky('cal-view', 'month', { ttl: HOUR });
+  const [cursorKey, setCursorKey] = useSticky('cal-month', null, { ttl: HOUR }); // 'YYYY-M', null = this month
+  const cursor = useMemo(() => {
+    const [cy, cm] = String(cursorKey || '').split('-').map(Number);
+    if (!cursorKey || !Number.isFinite(cy) || !Number.isFinite(cm)) return thisMonth;
+    const d = new Date(cy, cm, 1);
+    return d > thisMonth ? thisMonth : d;
+  }, [cursorKey, thisMonth.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setCursor = (d) => setCursorKey(d.getTime() === thisMonth.getTime() ? null : `${d.getFullYear()}-${d.getMonth()}`);
   const [anim, setAnim] = useState({ cls: 'forge-pop-in', origin: '50% 50%', n: 0 });
-  const [selectedKey, setSelectedKey] = useState(null);
+  const [selectedKey, setSelectedKey] = useSticky('cal-day', null, { ttl: HOUR });
   const [showAll, setShowAll] = useState(false);
   const touch = useRef(null);
 

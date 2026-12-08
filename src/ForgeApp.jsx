@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'firebase/auth';
 import {
   doc,
@@ -56,13 +56,17 @@ import { PlateCalculatorModal } from './components/modals/PlateCalculatorModal.j
 import { RoutineTransferModal } from './components/modals/RoutineTransferModal.jsx';
 import { SettingsModal } from './components/modals/SettingsModal.jsx';
 import { CelebrationBurst } from './components/CelebrationBurst.jsx';
-import { OnboardingFlow } from './components/OnboardingFlow.jsx';
+import { OnboardingFlow, clearOnboardingDraft } from './components/OnboardingFlow.jsx';
 import { WorkoutCompleteOverlay } from './components/WorkoutCompleteOverlay.jsx';
 import { Aurora } from './components/fx.jsx';
 import { CheerOverlay, CHEERS, isLive } from './components/LiveTraining.jsx';
 import { MonthlyRecap } from './components/MonthlyRecap.jsx';
 import { buildDuelInfo, DEMO_DUEL, demoRivalHistory, duelRecord, pointsPerWorkout, makeDemoDuel } from './lib/duel.js';
 import { buildMonthlyRecap, recapMonths, monthKeyOf } from './lib/recap.js';
+import { useSticky, clearSticky, pruneSticky, HOUR } from './hooks/useSticky.js';
+
+// Remembered per workout; cleared when it's saved or discarded
+const WORKOUT_STICKY_KEYS = ['wk-minimized', 'wk-abs', 'wk-run', 'wk-stretch', 'wk-scroll', 'finish-note', 'finish-template', 'finish-feel'];
 
 const ZERO_DUEL = { score: 0, showUp: 0, work: 0, prs: 0, workouts: 0, sets: 0, prCount: 0, goal: 5, workPct: 0 };
 const CHEERS_SEEN_KEY = 'forge_cheers_seen';
@@ -149,7 +153,9 @@ export function ForgeAppInner() {
   const enqueueCheersRef = useRef(enqueueCheers);
 
   // Navigation & UI
-  const [activeTab, setActiveTab] = useState('today');
+  // Where you were: kept for an hour so iOS reloading the app (e.g. after
+  // switching to your music) drops you back on the same tab / day editor
+  const [activeTab, setActiveTab] = useSticky('tab', 'today', { ttl: HOUR });
   const [toast, setToast] = useState(null);
   const toastLeaveTimerRef = useRef(null);
   const toastClearTimerRef = useRef(null);
@@ -164,16 +170,37 @@ export function ForgeAppInner() {
       if (id !== cur) tabDirRef.current = TAB_ORDER.indexOf(id) > TAB_ORDER.indexOf(cur) ? 'right' : 'left';
       return id;
     });
-    if (id !== 'workouts') setEditingRoutineId(null);
-  }, []);
+  }, [setActiveTab]);
   const [showStreakInfo, setShowStreakInfo] = useState(false);
-  const [editingRoutineId, setEditingRoutineId] = useState(null);
+  const [editingRoutineId, setEditingRoutineId] = useSticky('editing-day', null, { ttl: HOUR });
+  useEffect(() => pruneSticky(), []);
+
+  // Each screen keeps its own scroll position, like a native tab bar
+  const viewKey = activeTab === 'workouts' && editingRoutineId ? `workouts:${editingRoutineId}` : activeTab;
+  const scrollMem = useRef({});
+  const viewKeyRef = useRef(viewKey);
+  useEffect(() => {
+    const onScroll = () => {
+      scrollMem.current[viewKeyRef.current] = window.scrollY;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  useLayoutEffect(() => {
+    if (viewKeyRef.current === viewKey) return undefined;
+    viewKeyRef.current = viewKey;
+    const y = scrollMem.current[viewKey] || 0;
+    window.scrollTo(0, y);
+    // charts and cards can settle a frame later
+    const raf = requestAnimationFrame(() => window.scrollTo(0, y));
+    return () => cancelAnimationFrame(raf);
+  }, [viewKey]);
   const [showRoutineTransfer, setShowRoutineTransfer] = useState(false);
 
   // Active Workout State (Wall-clock timestamps for iOS lock-screen resilience)
   // Restored from the phone on launch, so iOS closing the app mid-workout loses nothing
   const [activeWorkout, setActiveWorkout] = useState(() => readLocalJSON(LOCAL_SESSION_KEY, null));
-  const [workoutMinimized, setWorkoutMinimized] = useState(false);
+  const [workoutMinimized, setWorkoutMinimized] = useSticky('wk-minimized', false, { ttl: 12 * HOUR, scope: activeWorkout?.startedAt });
   const [nowTick, setNowTick] = useState(Date.now());
   const [restEndTime, setRestEndTime] = useState(() => readSavedRest().restEndTime);
   const [restTotalSec, setRestTotalSec] = useState(() => readSavedRest().restTotalSec);
@@ -413,7 +440,10 @@ export function ForgeAppInner() {
   // Save the in-progress workout: instantly to the phone, batched to the cloud
   useEffect(() => {
     if (activeWorkout) writeLocalJSON(LOCAL_SESSION_KEY, activeWorkout);
-    else removeLocalKey(LOCAL_SESSION_KEY);
+    else {
+      removeLocalKey(LOCAL_SESSION_KEY);
+      WORKOUT_STICKY_KEYS.forEach(clearSticky);
+    }
 
     clearTimeout(sessionWriteTimerRef.current);
     sessionFlushRef.current = null;
@@ -563,6 +593,7 @@ export function ForgeAppInner() {
         onboarded: true,
       };
       await updateProfile(nextProfile);
+      clearOnboardingDraft();
       triggerCelebration(true);
       showToast(
         nextProfile.routines.length > 0
@@ -1465,12 +1496,14 @@ export function ForgeAppInner() {
                       key={tab.id}
                       onClick={() => {
                         triggerHaptic(6);
-                        if (tab.id !== activeTab) {
-                          tabDirRef.current =
-                            TAB_ORDER.indexOf(tab.id) > TAB_ORDER.indexOf(activeTab) ? 'right' : 'left';
+                        if (tab.id === activeTab) {
+                          // Tapping the tab you're on: back to its top (and out of the day editor)
+                          if (tab.id === 'workouts' && editingRoutine) setEditingRoutineId(null);
+                          else window.scrollTo({ top: 0, behavior: 'smooth' });
+                          return;
                         }
+                        tabDirRef.current = TAB_ORDER.indexOf(tab.id) > TAB_ORDER.indexOf(activeTab) ? 'right' : 'left';
                         setActiveTab(tab.id);
-                        if (tab.id !== 'workouts') setEditingRoutineId(null);
                       }}
                       className={`relative z-[1] min-h-[54px] flex flex-col items-center justify-center rounded-[24px] forge-tab-btn ${
                         active ? 'accent-text' : 'text-zinc-400'

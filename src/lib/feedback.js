@@ -2,14 +2,18 @@
 // SAFE WEB AUDIO API CHIMES (iOS SAFARI FRIENDLY)
 // ============================================================================
 let sharedAudioCtx = null;
+const getAudioCtx = () => {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+  if (sharedAudioCtx.state === 'suspended') {
+    sharedAudioCtx.resume().catch(() => {});
+  }
+  return sharedAudioCtx;
+};
 export const playTone = (freq = 784, duration = 0.14, type = 'sine', volume = 0.14) => {
   try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
-    if (sharedAudioCtx.state === 'suspended') {
-      sharedAudioCtx.resume().catch(() => {});
-    }
+    if (!getAudioCtx()) return;
     const osc = sharedAudioCtx.createOscillator();
     const gain = sharedAudioCtx.createGain();
     osc.type = type;
@@ -85,3 +89,61 @@ export const playPRFanfare = () => {
 
 // Rest countdown tick (last 3 seconds)
 export const playTick = (high = false) => playTone(high ? 1046.5 : 880, 0.05, 'square', 0.035);
+
+// ============================================================================
+// SPLIT WHEEL SOUNDS: a soft wooden clicker instead of a beep
+// ============================================================================
+let clickNoise = null;
+let lastClickAt = 0;
+
+// One peg passing the flapper: a short filtered "tk" with a little woody body.
+// Fast spins are thinned out so they purr instead of buzzing.
+export const playWheelClick = (accent = false) => {
+  try {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - lastClickAt < 55) return;
+    lastClickAt = nowMs;
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (!clickNoise) {
+      const len = Math.floor(ctx.sampleRate * 0.025);
+      clickNoise = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = clickNoise.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = clickNoise;
+    src.playbackRate.value = 0.92 + Math.random() * 0.16;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = accent ? 1500 : 1250;
+    band.Q.value = 1.4;
+    const hiss = ctx.createGain();
+    hiss.gain.value = 0.16;
+    src.connect(band);
+    band.connect(hiss);
+    hiss.connect(ctx.destination);
+    src.start(t);
+
+    const body = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    body.type = 'sine';
+    body.frequency.setValueAtTime(accent ? 560 : 480, t);
+    body.frequency.exponentialRampToValueAtTime(240, t + 0.03);
+    bodyGain.gain.setValueAtTime(0.022, t);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0005, t + 0.04);
+    body.connect(bodyGain);
+    bodyGain.connect(ctx.destination);
+    body.start(t);
+    body.stop(t + 0.05);
+  } catch {
+    // Gracefully ignore audio restrictions
+  }
+};
+
+// The wheel lands: a soft two-note marimba "bloop"
+export const playWheelLand = () => {
+  playTone(392, 0.16, 'sine', 0.045);
+  setTimeout(() => playTone(587.33, 0.22, 'sine', 0.038), 70);
+};

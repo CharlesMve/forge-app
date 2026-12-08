@@ -1,10 +1,12 @@
 // ============================================================================
-// SPLIT WHEEL: your rotation as a prize wheel. It spins to "up next" when the
-// tab opens, spins to any day you tap, and can pick a random day for you.
+// SPLIT WHEEL: your rotation as a prize wheel. It spins in to "up next" when the
+// tab opens (at most once every 2 hours), spins to any day you tap or flick, and
+// can pick a random day for you.
 // ============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Pencil, Dices } from 'lucide-react';
-import { triggerHaptic, playTick, playSetPop } from '../../lib/feedback.js';
+import { triggerHaptic, playWheelClick, playWheelLand } from '../../lib/feedback.js';
+import { wheelAutoSpinDue, markWheelAutoSpin } from '../../lib/storage.js';
 
 const VB = 340;
 const C = VB / 2;
@@ -39,7 +41,10 @@ export function SplitWheel({ routines, colors, identities, nextId, onStart, onEd
   const seg = 360 / n;
   const nextIdx = Math.max(0, routines.findIndex((r) => r.id === nextId));
   const [selIdx, setSelIdx] = useState(nextIdx);
-  const [rot, setRot] = useState(-nextIdx * seg - 720);
+  // Only the first visit in a 2-hour window gets the spin-in; otherwise the
+  // wheel is already sitting on "up next" when the tab opens.
+  const [autoSpin] = useState(() => wheelAutoSpinDue());
+  const [rot, setRot] = useState(() => -nextIdx * seg - (autoSpin ? 720 : 0));
   const [animMs, setAnimMs] = useState(0);
   const [spinning, setSpinning] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -62,7 +67,7 @@ export function SplitWheel({ routines, colors, identities, nextId, onStart, onEd
       const t = 1 - Math.pow(1 - p, 1 / 3);
       timers.current.push(
         setTimeout(() => {
-          if (soundEnabled) playTick(j % 2 === 0);
+          if (soundEnabled) playWheelClick(j % 2 === 0);
           triggerHaptic(4);
         }, t * ms)
       );
@@ -71,7 +76,7 @@ export function SplitWheel({ routines, colors, identities, nextId, onStart, onEd
       setTimeout(() => {
         setSpinning(false);
         setSettleKey((k) => k + 1);
-        if (soundEnabled) playSetPop(3);
+        if (soundEnabled) playWheelLand();
         triggerHaptic([10, 40, 14]);
       }, ms + 40)
     );
@@ -81,8 +86,10 @@ export function SplitWheel({ routines, colors, identities, nextId, onStart, onEd
     setSelIdx(idx);
   };
 
-  // Spin in to "up next" when the wheel first appears
+  // Spin in to "up next" when the wheel first appears (if it's been 2+ hours)
   useEffect(() => {
+    if (!autoSpin) return undefined;
+    markWheelAutoSpin();
     let raf2 = 0;
     const raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => spinTo(-nextIdx * seg, 1800, nextIdx));
@@ -198,7 +205,7 @@ export function SplitWheel({ routines, colors, identities, nextId, onStart, onEd
     const segNow = Math.round(next / seg);
     if (segNow !== d.seg) {
       d.seg = segNow;
-      if (soundEnabled) playTick(false);
+      if (soundEnabled) playWheelClick(false);
       triggerHaptic(4);
     }
   };

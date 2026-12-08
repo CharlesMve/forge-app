@@ -9,10 +9,23 @@ import { Lock, Unlock, Play, Save, Zap, Target, Scissors } from 'lucide-react';
 import { triggerHaptic, playTick, playSetPop, playCelebrationChord } from '../../lib/feedback.js';
 import { FOCUS, planSmartSession, squeezeRoutine, planToRoutine } from '../../lib/quickBuilder.js';
 import { SparkBurst } from '../fx.jsx';
+import { useSticky, readSticky, HOUR } from '../../hooks/useSticky.js';
 
 const ITEM_H = 58;
 const STRIP = 18;
 const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+
+// A built session is remembered for an hour, unless it's gone stale: a workout
+// was logged since, or (for Squeeze) your next day changed.
+const lastLoggedAt = (workouts) => workouts.reduce((m, w) => Math.max(m, new Date(w.date).getTime() || 0), 0);
+const restoreBuild = (saved, workouts, nextRoutine) => {
+  if (!saved || !saved.plan || !Array.isArray(saved.reels) || !saved.reels.length) return null;
+  if (lastLoggedAt(workouts) > (saved.builtAt || 0)) return null;
+  if (saved.plan.mode === 'squeeze' && saved.nextId !== nextRoutine?.id) return null;
+  return saved;
+};
+// Reels as they look once they've landed (no animation on the way back in)
+const settledReels = (reels) => reels.map((r) => ({ item: r.item, ms: 0, spinKey: r.spinKey, strip: [r.item.ex] }));
 const TONE = {
   gap: 'forge-qb-tone-gap',
   fresh: 'forge-qb-tone-fresh',
@@ -133,18 +146,43 @@ export function QuickBuilder({
   onStart,
   onSaveAsDay,
 }) {
-  const [minutes, setMinutes] = useState(30);
-  const [mode, setMode] = useState('gaps');
-  const [focus, setFocus] = useState('auto');
-  const [plan, setPlan] = useState(null);
-  const [reels, setReels] = useState([]);
-  const [locked, setLocked] = useState({});
+  const [minutes, setMinutes] = useSticky('qb-minutes', 30, { ttl: HOUR });
+  const [mode, setMode] = useSticky('qb-mode', 'gaps', { ttl: HOUR });
+  const [focus, setFocus] = useSticky('qb-focus', 'auto', { ttl: HOUR });
+  const [restored] = useState(() => restoreBuild(readSticky('qb-build'), workouts, nextRoutine));
+  const [build_, setBuild] = useSticky('qb-build', null, { ttl: HOUR });
+  const [plan, setPlan] = useState(restored?.plan || null);
+  const [reels, setReels] = useState(restored?.reels || []);
+  const [locked, setLocked] = useState(restored?.locked || {});
+  const builtAt = useRef(restored?.builtAt || 0);
   const [spinning, setSpinning] = useState(false);
   const [landed, setLanded] = useState({});
   const [doneKey, setDoneKey] = useState(0);
   const timers = useRef([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const canSqueeze = Boolean(nextRoutine && nextRoutine.exercises?.length);
+  useEffect(() => {
+    if (mode === 'squeeze' && !canSqueeze) setMode('gaps');
+  }, [mode, canSqueeze, setMode]);
+
+  // A workout logged after this was built (likely the one it built): start fresh
+  const loggedAt = lastLoggedAt(workouts);
+  useEffect(() => {
+    if (!plan || spinning || loggedAt <= builtAt.current) return;
+    setPlan(null);
+    setReels([]);
+    setLocked({});
+    setLanded({});
+  }, [loggedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Remember the machine as it stands (a stale build is dropped on the way in)
+  useEffect(() => {
+    if (!plan || !reels.length) {
+      if (build_) setBuild(null);
+      return;
+    }
+    setBuild({ plan, reels: settledReels(reels), locked, builtAt: builtAt.current, nextId: nextRoutine?.id || null });
+  }, [plan, reels, locked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const build = () => {
     if (spinning) return;
@@ -179,6 +217,7 @@ export function QuickBuilder({
     nextReels.forEach((r, i) => {
       if (!r.ms) nextLocked[i] = true;
     });
+    builtAt.current = Date.now();
     setLocked(nextLocked);
     setPlan(next);
     setReels(nextReels);

@@ -7,6 +7,7 @@ import { Target, X, Check, Minus, Plus, ScanLine, Sparkles } from 'lucide-react'
 import { triggerHaptic } from '../lib/feedback.js';
 import { Sheet } from './Sheet.jsx';
 import { useCountUp } from '../hooks/useCountUp.js';
+import { useSticky } from '../hooks/useSticky.js';
 import {
   GOAL_PRESETS,
   MUSCLE_ORDER,
@@ -391,7 +392,7 @@ const RANGES = [
 export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, showToast }) {
   const weeksData = useMemo(() => muscleWeeks(workouts, getExerciseMeta, 8), [workouts, getExerciseMeta]);
   // Early in the week with nothing logged yet? Open on last week so the map isn't blank
-  const [range, setRange] = useState(() =>
+  const [range, setRange] = useSticky('muscle-range', () =>
     Object.keys(weeksData.byWeek[0] || {}).length === 0 && Object.keys(weeksData.byWeek[1] || {}).length > 0 ? 'last' : 'week'
   );
   const [selected, setSelected] = useState(null);

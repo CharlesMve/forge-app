@@ -317,7 +317,12 @@ export function DayDetailEditor({
   const rowRefs = useRef({});
   const prevTops = useRef(null);
 
+  // Switched to a different day while open (e.g. Duplicate): start at the top.
+  // (Opening the editor fresh is handled by the app's per-screen scroll memory.)
+  const shownId = useRef(routine.id);
   useEffect(() => {
+    if (shownId.current === routine.id) return;
+    shownId.current = routine.id;
     setDraft(routine);
     setConfirmDelete(false);
     setShowLook(false);

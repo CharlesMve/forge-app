@@ -19,6 +19,7 @@ import { triggerHaptic } from '../lib/feedback.js';
 import { generateSquadCode } from '../lib/utils.js';
 import { AVATAR_COLORS } from '../constants.js';
 import { useMounted } from '../hooks/useCountUp.js';
+import { useSticky, HOUR, FOREVER } from '../hooks/useSticky.js';
 import { DuelCard } from './DuelCard.jsx';
 import { LiveTrainingCard } from './LiveTraining.jsx';
 
@@ -44,8 +45,8 @@ export function SquadTab({
   livePeople = [],
   onCheer,
 }) {
-  const [joinCode, setJoinCode] = useState('');
-  const [period, setPeriod] = useState('week');
+  const [joinCode, setJoinCode] = useSticky('squad-join-code', '', { ttl: HOUR });
+  const [period, setPeriod] = useSticky('squad-period', 'week', { ttl: FOREVER }); // a preference
   const [confirmLeave, setConfirmLeave] = useState(false);
 
   const mounted = useMounted(150);

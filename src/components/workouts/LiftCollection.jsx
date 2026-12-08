@@ -9,6 +9,7 @@ import { Search, X, Lock, TrendingUp, TrendingDown, Minus, Trophy, Disc3 } from 
 import { triggerHaptic } from '../../lib/feedback.js';
 import { Sheet } from '../Sheet.jsx';
 import { useCountUp } from '../../hooks/useCountUp.js';
+import { useSticky, HOUR } from '../../hooks/useSticky.js';
 import { TIERS, tierOf, liftStats, repMax } from '../../lib/dayIdentity.js';
 import { normalizeMuscle, muscleSort } from '../../lib/muscles.js';
 
@@ -162,10 +163,10 @@ function LiftDetail({ lift, meta, unit, isLight, onClose, onLoadBar }) {
 }
 
 export function LiftCollection({ workouts, allExercises, getExerciseMeta, unit, isLight, onLoadBar, showToast }) {
-  const [query, setQuery] = useState('');
-  const [muscle, setMuscle] = useState('All');
-  const [showAll, setShowAll] = useState(false);
-  const [showLocked, setShowLocked] = useState(false);
+  const [query, setQuery] = useSticky('lifts-query', '', { ttl: HOUR });
+  const [muscle, setMuscle] = useSticky('lifts-muscle', 'All', { ttl: HOUR });
+  const [showAll, setShowAll] = useSticky('lifts-show-all', false, { ttl: HOUR });
+  const [showLocked, setShowLocked] = useSticky('lifts-show-locked', false, { ttl: HOUR });
   const [openId, setOpenId] = useState(null);
 
   const stats = useMemo(() => liftStats(workouts), [workouts]);

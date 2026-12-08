@@ -11,6 +11,7 @@ import {
 import { Scale } from 'lucide-react';
 import { safe1RM } from '../lib/utils.js';
 import { useCountUp } from '../hooks/useCountUp.js';
+import { useSticky, FOREVER } from '../hooks/useSticky.js';
 import { TrainingCalendar } from './TrainingCalendar.jsx';
 import { MuscleMap } from './MuscleMap.jsx';
 
@@ -35,7 +36,7 @@ export function ProgressTab({
   nextRoutineName,
   onStartNext,
 }) {
-  const [selectedExId, setSelectedExId] = useState('bb-bench');
+  const [selectedExId, setSelectedExId] = useSticky('progress-lift', 'bb-bench', { ttl: FOREVER }); // a preference
   const totalCount = useCountUp(workouts.length, { duration: 900, delay: 100 });
   const streakCount = useCountUp(stats.streak, { duration: 900, delay: 180 });
   const volCount = useCountUp(stats.weekVolume, { duration: 1100, delay: 260 });

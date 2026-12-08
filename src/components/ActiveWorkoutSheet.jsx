@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   Dumbbell,
   Flame,
@@ -21,6 +21,7 @@ import { ExercisePickerModal } from './modals/ExercisePickerModal.jsx';
 import { Sheet } from './Sheet.jsx';
 import { SwapSheet } from './SwapSheet.jsx';
 import { supersetLayout } from '../lib/supersets.js';
+import { useSticky, readSticky, writeSticky, HOUR } from '../hooks/useSticky.js';
 
 // ============================================================================
 // ACTIVE WORKOUT SHEET (SAFE-AREA AWARE + 44PX TOUCH TARGETS)
@@ -73,10 +74,47 @@ export function ActiveWorkoutSheet({
   const [addExOpen, setAddExOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
-  const [absState, setAbsState] = useState({ running: false, moveIdx: 0, phase: 'work', endTime: null });
-  const [runState, setRunState] = useState({ running: false, startTime: null, accumulatedSec: 0 });
-  const [stretchTimer, setStretchTimer] = useState({ idx: null, endTime: null, halfAlerted: false, perSide: false, totalSec: 45 });
+  // Warm-up / cool-down timers belong to this workout: they keep running if you
+  // minimize the workout, switch tabs or iOS reloads the app.
+  const timerOpts = { ttl: 12 * HOUR, scope: activeWorkout.startedAt };
+  const [absState, setAbsState] = useSticky('wk-abs', { running: false, moveIdx: 0, phase: 'work', endTime: null }, timerOpts);
+  const [runState, setRunState] = useSticky('wk-run', { running: false, startTime: null, accumulatedSec: 0 }, timerOpts);
+  const [stretchTimer, setStretchTimer] = useSticky(
+    'wk-stretch',
+    { idx: null, endTime: null, halfAlerted: false, perSide: false, totalSec: 45 },
+    timerOpts
+  );
   const [tick, setTick] = useState(Date.now());
+
+  // Keep your place: each phase remembers how far down you'd scrolled, through
+  // minimizing, switching tabs and iOS reloading the app
+  const scrollerRef = useRef(null);
+  const scrollMap = useRef(readSticky('wk-scroll', activeWorkout.startedAt) || {});
+  const saveScroll = useRef(null);
+  saveScroll.current = () => writeSticky('wk-scroll', scrollMap.current, timerOpts);
+  useLayoutEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return undefined;
+    const y = scrollMap.current[activeWorkout.phase] || 0;
+    el.scrollTop = y;
+    const raf = requestAnimationFrame(() => {
+      el.scrollTop = y;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [activeWorkout.phase]);
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') saveScroll.current();
+    };
+    const onPageHide = () => saveScroll.current();
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', onPageHide);
+      saveScroll.current();
+    };
+  }, []);
 
   useEffect(() => {
     if (!absState.running && !runState.running && stretchTimer.idx === null) return;
@@ -316,7 +354,13 @@ export function ActiveWorkoutSheet({
         )}
       </header>
 
-      <div className="relative z-[1] flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-32">
+      <div
+        ref={scrollerRef}
+        onScroll={(e) => {
+          scrollMap.current[activeWorkout.phase] = e.currentTarget.scrollTop;
+        }}
+        className="relative z-[1] flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-32"
+      >
         {activeWorkout.phase === 'warmup' && (
           <div className="space-y-3.5 forge-fade">
             {activeWorkout.warmup.length === 0 ? (
