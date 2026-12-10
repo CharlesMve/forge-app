@@ -4,7 +4,6 @@ import {
   Play,
   Check,
   ChevronRight,
-  Settings,
   Trophy,
   Sparkles,
   Crown,
@@ -15,6 +14,7 @@ import { triggerHaptic } from '../lib/feedback.js';
 import { useCountUp, useMounted } from '../hooks/useCountUp.js';
 import { DuelCard } from './DuelCard.jsx';
 import { LiveTrainingCard } from './LiveTraining.jsx';
+import { TabHeader } from './TabHeader.jsx';
 import { monthName } from '../lib/recap.js';
 import { FEEL_EMOJI } from './modals/FinishWorkoutModal.jsx';
 import { supersetLayout } from '../lib/supersets.js';
@@ -69,33 +69,25 @@ export function TodayTab({
 
   return (
     <div className="flex flex-col">
-      {/* Sticky Safe-Area iOS Header */}
-      <header
-        style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
-        className="sticky top-0 z-20 px-4 pb-3.5 glass-bar border-b border-white/[0.06] flex items-end justify-between"
-      >
-        <div>
-          <p className="text-[13px] font-semibold text-zinc-400">
-            {greetingWord}, <span className="text-zinc-200">{profile.displayName || 'Athlete'}</span> · {todayFormatted}
-          </p>
-          <div className="flex items-center gap-2.5 mt-1">
-            <h1 className="text-[30px] font-extrabold tracking-tight leading-none text-zinc-50">Today</h1>
-            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#131316] border border-white/[0.08] text-zinc-400 flex items-center gap-1.5">
-              <span className={`w-2 h-2 rounded-full ${isCloudSynced ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-500'}`} />
-              {isCloudSynced ? 'Live' : 'Local'}
+      <TabHeader
+        title="Today"
+        icon={Flame}
+        fx="flame"
+        synced={isCloudSynced}
+        eyebrow={
+          <>
+            <span>{todayFormatted}</span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {greetingWord}, <b>{(profile.displayName || 'Athlete').split(' ')[0]}</b> 👋
             </span>
-          </div>
-        </div>
-        <button
-          onClick={onOpenSettings}
-          className="min-w-[44px] min-h-[44px] rounded-2xl bg-[#131316] border border-white/[0.08] text-zinc-300 flex items-center justify-center forge-tap"
-          aria-label="Settings"
-        >
-          <Settings className="w-5 h-5" />
-        </button>
-      </header>
+          </>
+        }
+        compactExtra={stats.streak > 0 ? `🔥 ${stats.streak}` : `${stats.uniqueWeekDays}/${profile.weeklyTarget}`}
+        onSettings={onOpenSettings}
+      />
 
-      <div className="px-4 pt-4 space-y-4 forge-stagger">
+      <div className="px-4 pt-2 space-y-4 forge-stagger">
         {/* Monthly recap is ready */}
         {recapPromptMonth && (
           <button
@@ -109,7 +101,6 @@ export function TodayTab({
               <span className="block text-[22px] font-extrabold tracking-tight mt-1 leading-tight">
                 Your {monthName(recapPromptMonth)} is ready
               </span>
-              <span className="block text-[13px] text-white/80 mt-0.5">Sessions, volume, PRs and more. Tap to play.</span>
             </span>
             <span className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
               <Play className="w-5 h-5 fill-current" />
@@ -194,11 +185,15 @@ export function TodayTab({
                       ? 'bg-emerald-500 text-white forge-day-done'
                       : d.isToday
                       ? 'border-2 accent-border bg-transparent forge-today-ring'
+                      : d.rest
+                      ? 'forge-rest-day'
                       : 'bg-[#1C1C21]'
                   }`}
                   style={d.done ? { animationDelay: `${200 + i * 60}ms` } : undefined}
+                  title={d.rest ? 'Rest day' : undefined}
                 >
                   {d.done && <Check className="w-4 h-4 stroke-[3]" />}
+                  {d.rest && <span className="text-[13px] leading-none" aria-label="Rest day">💤</span>}
                 </div>
               </div>
             ))}
@@ -315,9 +310,6 @@ export function TodayTab({
             </div>
             <div className="space-y-1">
               <h2 className="text-[22px] font-extrabold tracking-tight text-zinc-50">Build Your Split</h2>
-              <p className="text-sm text-zinc-400 leading-relaxed">
-                Add your own workout days, warm-ups, and stretches—or import a FORGE JSON file anytime.
-              </p>
             </div>
             <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button

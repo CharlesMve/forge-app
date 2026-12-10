@@ -8,7 +8,8 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
-import { Scale } from 'lucide-react';
+import { Scale, TrendingUp } from 'lucide-react';
+import { TabHeader } from './TabHeader.jsx';
 import { safe1RM } from '../lib/utils.js';
 import { useCountUp } from '../hooks/useCountUp.js';
 import { useSticky, FOREVER } from '../hooks/useSticky.js';
@@ -19,6 +20,7 @@ import { MuscleMap } from './MuscleMap.jsx';
 // TAB 3: PROGRESS (LARGE IOS METRICS, 44PX CALENDAR, 256PX CHARTS)
 // ============================================================================
 export function ProgressTab({
+  onOpenSettings,
   profile,
   activeTheme,
   isLight,
@@ -74,20 +76,29 @@ export function ProgressTab({
 
   return (
     <div className="flex flex-col">
-      <header
-        style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
-        className="sticky top-0 z-20 px-4 pb-3.5 glass-bar border-b border-white/[0.06] flex items-center justify-between"
-      >
-        <h1 className="text-[30px] font-extrabold tracking-tight text-zinc-50">Progress</h1>
-        <button
-          onClick={() => setShowBwPrompt(!showBwPrompt)}
-          className="min-h-[44px] px-3.5 rounded-2xl bg-[#131316] border border-white/[0.08] text-sm font-semibold text-zinc-200 flex items-center gap-1.5 forge-tap"
-        >
-          <Scale className="w-4 h-4 accent-text" /> + Bodyweight
-        </button>
-      </header>
+      <TabHeader
+        onSettings={onOpenSettings}
+        title="Progress"
+        icon={TrendingUp}
+        fx="chart"
+        eyebrow={
+          <>
+            <span>
+              <b>{workouts.length}</b> {workouts.length === 1 ? 'workout' : 'workouts'} logged
+            </span>
+            {stats.streak > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>🔥 {stats.streak} streak</span>
+              </>
+            )}
+          </>
+        }
+        compactExtra={`${workouts.length} logged`}
+        actions={[{ icon: Scale, label: 'Log bodyweight', text: 'Weigh in', onClick: () => setShowBwPrompt(!showBwPrompt) }]}
+      />
 
-      <div className="px-4 pt-4 space-y-4">
+      <div className="px-4 pt-2 space-y-4">
         {showBwPrompt && (
           <div className="rounded-[24px] bg-[#131316] border accent-border p-4 flex gap-2.5 forge-fade">
             <input
@@ -211,7 +222,7 @@ export function ProgressTab({
             </div>
           ) : (
             <p className="text-sm text-zinc-400 text-center py-10">
-              Log at least 2 sessions of {getExerciseMeta(selectedExId).name} to plot your 1RM trend.
+              Not enough sessions yet.
             </p>
           )}
         </section>

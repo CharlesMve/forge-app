@@ -278,7 +278,6 @@ export function QuickBuilder({
           <h2 className="text-lg font-extrabold text-zinc-50 flex items-center gap-2">
             <Zap className="w-5 h-5 accent-text forge-qb-bolt" /> Quick Builder
           </h2>
-          <p className="text-[13px] text-zinc-400">Short on time? It builds the right session.</p>
         </div>
         <div className="text-right">
           <p key={minutes} className="text-[30px] font-black tabular-nums leading-none text-zinc-50 forge-num-bump">{minutes}</p>
@@ -446,7 +445,6 @@ export function QuickBuilder({
               {plan.cut.length ? `Cut for time: ${plan.cut.join(', ')}. ` : ''}Warm-up and cool-down skipped. Still counts as {nextRoutine?.name}.
             </p>
           )}
-          {plan.mode === 'smart' && <p className="text-[12.5px] text-zinc-400">Lock what you like, pull again to re-roll the rest.</p>}
           <div className={`grid gap-2.5 ${plan.mode === 'smart' ? 'grid-cols-[1fr_1.6fr]' : 'grid-cols-1'}`}>
             {plan.mode === 'smart' && (
               <button
@@ -464,9 +462,6 @@ export function QuickBuilder({
             </button>
           </div>
         </div>
-      )}
-      {!plan && !spinning && (
-        <p className="relative text-center text-[13px] font-semibold text-zinc-400 forge-qb-cta">Grab the lever and pull it down ↓</p>
       )}
     </section>
   );

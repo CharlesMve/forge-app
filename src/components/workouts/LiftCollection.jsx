@@ -5,7 +5,7 @@
 // ============================================================================
 import { useMemo, useState } from 'react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from 'recharts';
-import { Search, X, Lock, TrendingUp, TrendingDown, Minus, Trophy, Disc3 } from 'lucide-react';
+import { Search, X, Lock, TrendingUp, TrendingDown, Minus, Trophy } from 'lucide-react';
 import { triggerHaptic } from '../../lib/feedback.js';
 import { Sheet } from '../Sheet.jsx';
 import { useCountUp } from '../../hooks/useCountUp.js';
@@ -132,7 +132,6 @@ function LiftDetail({ lift, meta, unit, isLight, onClose, onLoadBar }) {
                 );
               })}
             </div>
-            <p className="text-[11.5px] text-zinc-500 flex items-center gap-1"><Disc3 className="w-3.5 h-3.5" /> Tap a weight to load the bar in the plate calculator.</p>
           </div>
         )}
 
@@ -203,7 +202,6 @@ export function LiftCollection({ workouts, allExercises, getExerciseMeta, unit, 
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2">🏅 Lift Collection</h2>
-          <p className="text-[13px] text-zinc-400">Log a lift to collect it. Keep logging to rank it up.</p>
         </div>
         <div className="text-right flex-shrink-0">
           <p className="text-[22px] font-black tabular-nums text-zinc-50 leading-none">

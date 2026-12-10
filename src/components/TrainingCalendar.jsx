@@ -337,7 +337,6 @@ export function TrainingCalendar({
               >
                 <span className="text-left">
                   <span className="block text-[15px] font-extrabold">Play your {cursor.toLocaleDateString('en-US', { month: 'long' })} recap</span>
-                  <span className="block text-[12px] text-white/80">The highlights, story-style</span>
                 </span>
                 <span className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center"><Play className="w-4 h-4 fill-current" /></span>
               </button>
@@ -502,7 +501,6 @@ export function TrainingCalendar({
           <button onClick={() => go(-1)} className="min-h-[38px] px-3 rounded-xl bg-[#1C1C21] text-[13px] font-semibold text-zinc-300 flex items-center gap-1 forge-tap">
             <ChevronLeft className="w-4 h-4" /> {MONTHS_SHORT[shiftMonth(cursor, -1).getMonth()]}
           </button>
-          <span className="text-[11.5px] text-zinc-500">swipe to change month</span>
           <button
             onClick={() => go(1)}
             disabled={cursor.getTime() === thisMonth.getTime()}
@@ -527,7 +525,7 @@ export function TrainingCalendar({
               <SessionCard key={w.id} w={w} index={i} unit={profile.unit} getExerciseMeta={getExerciseMeta} onDelete={onDeleteWorkout} defaultOpen={selList.length === 1} />
             ))
           ) : selFuture ? (
-            <p className="text-[14px] text-zinc-400 flex items-center gap-2"><span className="text-xl">🔮</span> No log yet. This day hasn’t happened.</p>
+            <p className="text-[14px] text-zinc-400 flex items-center gap-2"><span className="text-xl">🔮</span> Hasn’t happened yet.</p>
           ) : selectedKey === todayKey ? (
             <div className="space-y-2.5">
               <p className="text-[14px] text-zinc-400 flex items-center gap-2"><span className="text-xl">⏳</span> No log yet today.</p>

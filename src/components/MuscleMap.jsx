@@ -269,7 +269,6 @@ function GoalSheet({ goal, routines, weeklyTarget, getExerciseMeta, knownMuscles
             <h3 className="font-extrabold text-xl flex items-center gap-2">
               <Target className="w-5 h-5 accent-text" /> Your muscle goals
             </h3>
-            <p className="text-[13px] text-zinc-400 mt-0.5">Hard sets per week. Pick what fits how you train.</p>
           </div>
           <button onClick={close} className="min-w-[44px] min-h-[44px] -mr-2 -mt-1 flex items-center justify-center text-zinc-400" aria-label="Close">
             <X className="w-5 h-5" />
@@ -323,11 +322,6 @@ function GoalSheet({ goal, routines, weeklyTarget, getExerciseMeta, knownMuscles
                   </span>
                 ))}
             </div>
-            {mode === 'plan' && (
-              <p className="text-[12px] text-zinc-500 leading-snug">
-                From the sets in your routines × {weeklyTarget} workouts a week. Change your routines and these follow.
-              </p>
-            )}
           </div>
         ) : (
           <div className="space-y-1.5">
@@ -361,7 +355,6 @@ function GoalSheet({ goal, routines, weeklyTarget, getExerciseMeta, knownMuscles
                 </div>
               );
             })}
-            <p className="text-[12px] text-zinc-500 px-1">Left number is your minimum, right is your max for a week.</p>
           </div>
         )}
 
@@ -556,9 +549,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, s
             >
               {neglected.m} {neglected.age >= 999 ? 'hasn’t been trained yet' : `hasn’t been hit in ${neglected.age} days`} →
             </button>
-          ) : (
-            <p className="text-[13px] text-zinc-400">Tap a muscle to see the details</p>
-          )}
+          ) : null}
         </div>
       </div>
 

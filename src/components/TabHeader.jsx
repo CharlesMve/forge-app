@@ -1,0 +1,129 @@
+import { useEffect, useState } from 'react';
+import { Settings } from 'lucide-react';
+import { triggerHaptic } from '../lib/feedback.js';
+
+// ============================================================================
+// TAB HEADER: no flat bar. At the top of a tab you get a big bouncy title with
+// a glass glyph tile; scroll down and it collapses into a floating liquid-glass
+// pill (twin of the tab bar at the bottom) over a soft blur that fades out.
+// ============================================================================
+function HeaderAction({ action, small, hidden = false }) {
+  const Icon = action.icon;
+  return (
+    <button
+      onClick={() => {
+        triggerHaptic(6);
+        action.onClick();
+      }}
+      aria-label={action.label}
+      tabIndex={hidden ? -1 : 0}
+      className={`forge-head-btn ${action.primary ? 'primary' : 'glass'} ${small ? 'small' : ''} ${action.text && !small ? 'with-text' : ''} forge-tap`}
+    >
+      {Icon && <Icon className={small ? 'w-[18px] h-[18px]' : 'w-5 h-5'} strokeWidth={action.primary ? 2.6 : 2.1} />}
+      {action.text && !small && <span>{action.text}</span>}
+      {action.badge ? <span className="forge-head-badge">{action.badge}</span> : null}
+    </button>
+  );
+}
+
+export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [], synced = null, compactExtra = null, onSettings = null }) {
+  // Settings lives in the same spot on every tab (and in the collapsed bar)
+  const gear = onSettings ? { icon: Settings, label: 'Settings', onClick: onSettings } : null;
+  const compactActions = gear ? [...actions, gear] : actions;
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setCompact(window.scrollY > 74);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const glyph = (
+    <span className={`forge-head-glyph-icon forge-glyph-${fx}`} aria-hidden="true">
+      {Icon ? <Icon className="w-full h-full" strokeWidth={2.3} /> : null}
+    </span>
+  );
+
+  return (
+    <>
+      {/* Collapsed state: floating pill + fading blur, only once you've scrolled */}
+      <div className={`forge-topbar ${compact ? 'on' : ''}`} aria-hidden={!compact}>
+        <div className="forge-topbar-fade" style={{ height: 'calc(env(safe-area-inset-top, 0px) + 74px)' }} />
+        <div className="forge-topbar-row" style={{ top: 'max(calc(env(safe-area-inset-top, 0px) + 6px), 10px)' }}>
+          <button
+            className="forge-topbar-pill glass forge-tap"
+            tabIndex={compact ? 0 : -1}
+            onClick={() => {
+              triggerHaptic(6);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            aria-label={`${title}, back to top`}
+          >
+            <span className="forge-topbar-glyph">{glyph}</span>
+            <span className="text-[16px] font-extrabold tracking-tight">{title}</span>
+            {compactExtra && <span className="forge-topbar-extra">{compactExtra}</span>}
+          </button>
+          {compactActions.length > 0 && (
+            <div className="forge-topbar-actions">
+              {compactActions.map((a) => (
+                <HeaderAction key={a.label} action={a} small hidden={!compact} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Big title */}
+      <header className="forge-head px-4" style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 14px), 20px)' }}>
+        {(eyebrow || gear) && (
+          <div className="forge-head-top">
+            <p className="forge-head-eyebrow">{eyebrow}</p>
+            {gear && (
+              <button
+                onClick={() => {
+                  triggerHaptic(6);
+                  gear.onClick();
+                }}
+                aria-label="Settings"
+                className="forge-head-gear glass forge-tap"
+              >
+                <Settings className="w-[18px] h-[18px]" strokeWidth={2.1} />
+              </button>
+            )}
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="forge-head-title">
+              <span className="forge-head-glyph glass">
+                {glyph}
+                {synced !== null && (
+                  <span
+                    className={`forge-head-sync ${synced ? 'on' : ''}`}
+                    title={synced ? 'Synced live' : 'Saved on this phone'}
+                    aria-label={synced ? 'Synced live' : 'Saved on this phone'}
+                  />
+                )}
+              </span>
+              <span className="forge-head-word" aria-label={title}>
+                {title.split('').map((ch, i) => (
+                  <span key={i} aria-hidden="true" style={{ animationDelay: `${60 + i * 34}ms` }}>
+                    {ch === ' ' ? ' ' : ch}
+                  </span>
+                ))}
+              </span>
+            </h1>
+          </div>
+          {actions.length > 0 && (
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {actions.map((a) => (
+                <HeaderAction key={a.label} action={a} />
+              ))}
+            </div>
+          )}
+        </div>
+      </header>
+    </>
+  );
+}

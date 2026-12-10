@@ -360,7 +360,6 @@ export function MonthlyRecap({ recap, duel, name, unit, accent, soft, soundEnabl
             onClick={(e) => e.stopPropagation()}
             className="max-h-[72dvh] w-auto max-w-full rounded-[22px] shadow-2xl forge-pop-in"
           />
-          <p className="text-sm font-semibold text-white/85 text-center">Press and hold the image (or right-click) to save it</p>
           <button onClick={() => setImageUrl(null)} className="min-h-[48px] px-8 rounded-2xl bg-white/15 text-white font-bold forge-tap">
             Close
           </button>

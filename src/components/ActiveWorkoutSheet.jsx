@@ -1003,7 +1003,6 @@ export function ExerciseActionSheet({
           <button onClick={onSwap} className="p-3.5 rounded-2xl bg-[#1C1C21] text-left space-y-1.5 forge-tap">
             <ArrowLeftRight className="w-5 h-5 accent-text" />
             <p className="text-sm font-semibold">Swap Exercise</p>
-            <p className="text-[11.5px] text-zinc-500 -mt-1">Machine taken? Find a stand-in</p>
           </button>
           <button onClick={onRemove} className="p-3.5 rounded-2xl bg-rose-500/10 text-rose-400 text-left space-y-1.5 forge-tap">
             <Trash2 className="w-5 h-5" />

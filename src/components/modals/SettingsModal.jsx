@@ -1,10 +1,9 @@
-import { useRef } from 'react';
-import { X, Volume2, VolumeX, Download, Upload, Sun, Moon, Palette, Target, Scale, User, Database, Check } from 'lucide-react';
-import { getDateKey, readFileAsText, downloadTextFile } from '../../lib/utils.js';
+import { X, Volume2, VolumeX, Sun, Moon, Palette, Target, Scale, User, Check, Bell, ShieldCheck, ChevronRight } from 'lucide-react';
 import { ACCENT_THEMES, getAccentTheme, AVATAR_COLORS } from '../../constants.js';
 import { triggerHaptic, playChime } from '../../lib/feedback.js';
 import { Sheet } from '../Sheet.jsx';
 import { Segmented, Toggle } from '../ui.jsx';
+import { NotificationSettings } from './NotificationSettings.jsx';
 
 function Group({ icon: Icon, title, children, delay = 0 }) {
   return (
@@ -17,31 +16,16 @@ function Group({ icon: Icon, title, children, delay = 0 }) {
   );
 }
 
-export function SettingsModal({ profile, workouts, updateProfile, onImportBackup, onClose, showToast }) {
-  const fileRef = useRef(null);
-
-  const exportJSON = () => {
-    const ok = downloadTextFile(`forge-backup-${getDateKey()}.json`, JSON.stringify({ profile, workouts }, null, 2));
-    showToast(ok ? 'Backup exported' : 'Export blocked by browser');
-  };
-
-  const handleImportFile = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      const raw = await readFileAsText(file);
-      let parsed;
-      try {
-        parsed = JSON.parse(raw || '{}');
-      } catch {
-        parsed = raw; // Fenced / annotated split files are handled by the split importer
-      }
-      onImportBackup(parsed);
-    } catch {
-      showToast('Invalid backup JSON file');
-    }
-  };
+export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBackup, onPreviewNotifications, onClose, showToast }) {
+  const backup = profile.backup || {};
+  const lastBackup = Math.max(backup.lastCloudAt || 0, backup.lastFileAt || 0);
+  const autoOn = backup.auto !== false && Boolean(backup.code);
+  const backedUp = Boolean(lastBackup) && (autoOn || Date.now() - lastBackup < 8 * 86400000);
+  const agoText = (() => {
+    if (!lastBackup) return autoOn ? 'Backing up…' : 'Not backed up yet';
+    const h = Math.round((Date.now() - lastBackup) / 3600000);
+    return h < 1 ? 'Backed up just now' : h < 24 ? `Backed up ${h}h ago` : `Backed up ${Math.round(h / 24)}d ago`;
+  })();
 
   const isLight = profile.colorMode === 'light';
   const initial = (profile.displayName || 'A').trim().charAt(0).toUpperCase() || 'A';
@@ -174,23 +158,35 @@ export function SettingsModal({ profile, workouts, updateProfile, onImportBackup
             </div>
           </Group>
 
-          {/* Data */}
-          <Group icon={Database} title="Your data" delay={150}>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button onClick={exportJSON} className="min-h-[48px] rounded-2xl bg-[#131316] font-semibold text-sm flex items-center justify-center gap-2 forge-tap">
-                <Download className="w-4 h-4 accent-text" /> Export JSON
-              </button>
-              <button
-                onClick={() => fileRef.current?.click()}
-                className="min-h-[48px] rounded-2xl bg-[#131316] font-semibold text-sm flex items-center justify-center gap-2 forge-tap"
-              >
-                <Upload className="w-4 h-4 text-zinc-300" /> Import JSON
-              </button>
-              <input ref={fileRef} type="file" accept=".json,.txt,.md,application/json,text/plain" onChange={handleImportFile} className="hidden" />
-            </div>
-            <p className="text-[12px] text-zinc-500">
-              {workouts.length} workouts · {profile.routines?.length || 0} days · {(profile.customExercises || []).length} custom lifts
-            </p>
+          {/* Backup */}
+          <Group icon={ShieldCheck} title="Backup & restore" delay={150}>
+            <button
+              onClick={() => {
+                triggerHaptic(8);
+                onOpenBackup();
+              }}
+              className={`w-full rounded-2xl p-3.5 flex items-center gap-3 text-left forge-tap ${backedUp ? 'bg-emerald-500/10' : 'bg-white/[0.04]'}`}
+            >
+              <span className="text-[26px]" aria-hidden="true">{backedUp ? '🛡️' : '☁️'}</span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[15px] font-bold text-zinc-100">{autoOn ? 'Backing up automatically' : 'Backup & restore'}</span>
+                <span className="block text-[12.5px] text-zinc-400">
+                  {agoText} · {workouts.length} workouts
+                </span>
+              </span>
+              <ChevronRight className="w-5 h-5 text-zinc-400" />
+            </button>
+          </Group>
+
+          {/* Notifications */}
+          <Group icon={Bell} title="Notifications" delay={200}>
+            <NotificationSettings
+              user={user}
+              profile={profile}
+              updateProfile={updateProfile}
+              showToast={showToast}
+              onPreviewDesigns={onPreviewNotifications}
+            />
           </Group>
 
           <p className="text-center text-[11.5px] text-zinc-600 pt-1">FORGE · built for you and your squad 🏋️</p>

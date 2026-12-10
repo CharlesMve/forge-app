@@ -10,7 +10,9 @@ import {
   Link2,
   ArrowUpDown,
   Check,
+  Dumbbell,
 } from 'lucide-react';
+import { TabHeader } from './TabHeader.jsx';
 import { triggerHaptic } from '../lib/feedback.js';
 import { splitColors, dayIdentity, dayMuscles, DAY_COLORS, DAY_EMOJIS, estimateMinutes } from '../lib/dayIdentity.js';
 import { MiniBody } from './MuscleMap.jsx';
@@ -35,6 +37,7 @@ import { ExercisePickerModal } from './modals/ExercisePickerModal.jsx';
 // lift collection and quick tools
 // ============================================================================
 export function WorkoutsTab({
+  onOpenSettings,
   routines,
   lastByRoutine,
   workouts = [],
@@ -106,44 +109,40 @@ export function WorkoutsTab({
 
   return (
     <div className="flex flex-col">
-      <header
-        style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
-        className="sticky top-0 z-20 px-4 pb-3.5 glass-bar border-b border-white/[0.06] flex items-center justify-between gap-2"
-      >
-        <div>
-          <h1 className="text-[30px] font-extrabold tracking-tight text-zinc-50 leading-tight">Workouts</h1>
-          {routines.length > 0 && (
-            <p className="text-[12.5px] text-zinc-400 -mt-0.5">
-              {routines.length} days · ~{Math.floor(weekMin / 60) ? `${Math.floor(weekMin / 60)}h ` : ''}
-              {weekMin % 60}m a week
-            </p>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={onOpenTransfer}
-            className="min-h-[44px] px-3.5 rounded-2xl bg-[#131316] border border-white/[0.08] text-zinc-200 text-sm font-semibold flex items-center gap-1.5 forge-tap"
-          >
-            <Upload className="w-4 h-4 accent-text" /> Import
-          </button>
-          <button
-            onClick={onCreateRoutine}
-            className="min-h-[44px] px-3.5 rounded-2xl accent-bg text-sm font-bold flex items-center gap-1 forge-tap"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" /> Day
-          </button>
-        </div>
-      </header>
+      <TabHeader
+        onSettings={onOpenSettings}
+        title="Workouts"
+        icon={Dumbbell}
+        fx="lift"
+        eyebrow={
+          routines.length > 0 ? (
+            <>
+              <span>
+                <b>{routines.length}</b> {routines.length === 1 ? 'day' : 'days'} in rotation
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                ~{Math.floor(weekMin / 60) ? `${Math.floor(weekMin / 60)}h ` : ''}
+                {weekMin % 60}m a week
+              </span>
+            </>
+          ) : (
+            <span>Build your rotation</span>
+          )
+        }
+        compactExtra={routines.length > 0 ? `${routines.length} days` : null}
+        actions={[
+          { icon: Upload, label: 'Import a plan', onClick: onOpenTransfer },
+          { icon: Plus, label: 'New day', text: 'Day', onClick: onCreateRoutine, primary: true },
+        ]}
+      />
 
-      <div className="px-4 pt-4 space-y-4">
+      <div className="px-4 pt-2 space-y-4">
         {routines.length === 0 ? (
           <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-7 text-center space-y-4 forge-pop-in">
             <div className="text-[44px] forge-float">🎡</div>
             <div className="space-y-1">
               <h3 className="text-lg font-bold text-zinc-100">Build your rotation</h3>
-              <p className="text-sm text-zinc-400">
-                Create a day, import a plan, or let the Quick Builder below put a session together.
-              </p>
             </div>
             <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button
@@ -192,7 +191,6 @@ export function WorkoutsTab({
 
             {reorder ? (
               <div className="space-y-2 forge-fade">
-                <p className="text-[12.5px] text-zinc-400 px-1">The order is your rotation: after the last day it loops back to the first.</p>
                 {routines.map((r, idx) => (
                   <div
                     key={r.id}
@@ -275,7 +273,6 @@ export function WorkoutsTab({
           >
             <span className="block text-[26px] forge-tool-icon">🧮</span>
             <p className="text-[15px] font-bold text-zinc-100">Plate Calculator</p>
-            <p className="text-[13px] text-zinc-400">What goes on the bar</p>
           </button>
           <button
             onClick={onStartFreestyle}
@@ -283,7 +280,6 @@ export function WorkoutsTab({
           >
             <span className="block text-[26px] forge-tool-icon">🎨</span>
             <p className="text-[15px] font-bold text-zinc-100">Freestyle</p>
-            <p className="text-[13px] text-zinc-400">Blank session, add as you go</p>
           </button>
         </div>
       </div>
@@ -420,33 +416,26 @@ export function DayDetailEditor({
 
   return (
     <div className="flex flex-col forge-fade">
-      <header
-        style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
-        className="sticky top-0 z-20 px-4 pb-3 glass-bar border-b border-white/[0.06] flex items-center justify-between"
-      >
-        <button
-          onClick={onBack}
-          className="min-h-[44px] flex items-center gap-1 text-base font-semibold text-zinc-300 hover:text-white"
-        >
-          <ChevronLeft className="w-5 h-5" /> Workouts
-        </button>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => onDuplicate(draft)}
-            className="min-h-[44px] px-3.5 rounded-2xl bg-[#1C1C21] text-zinc-200 text-sm font-semibold forge-tap"
-          >
-            Duplicate
+      {/* Floating glass controls over a soft fade, no flat bar */}
+      <div className="forge-topbar on forge-editor-bar">
+        <div className="forge-topbar-fade" style={{ height: 'calc(env(safe-area-inset-top, 0px) + 74px)' }} />
+        <div className="forge-topbar-row" style={{ top: 'max(calc(env(safe-area-inset-top, 0px) + 6px), 10px)' }}>
+          <button onClick={onBack} className="forge-topbar-pill glass forge-tap pl-2.5 pr-4" aria-label="Back to Workouts">
+            <ChevronLeft className="w-5 h-5" strokeWidth={2.6} />
+            <span className="text-[15px] font-bold">Workouts</span>
           </button>
-          <button
-            onClick={onStart}
-            className="min-h-[44px] px-4 rounded-2xl accent-bg text-sm font-bold flex items-center gap-1.5 forge-tap"
-          >
-            <Play className="w-4 h-4 fill-current" /> Start
-          </button>
+          <div className="forge-topbar-actions">
+            <button onClick={() => onDuplicate(draft)} className="forge-head-btn glass with-text small-text forge-tap">
+              Duplicate
+            </button>
+            <button onClick={onStart} className="forge-head-btn primary with-text forge-tap">
+              <Play className="w-4 h-4 fill-current" /> Start
+            </button>
+          </div>
         </div>
-      </header>
+      </div>
 
-      <div className="px-4 pt-4 space-y-5">
+      <div className="px-4 space-y-5" style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 66px), 70px)' }}>
         <div className="relative rounded-[24px] p-4 space-y-3 forge-editor-hero" style={{ '--day': draft.color || dayColor }}>
           <div className="flex items-center gap-3">
             <button
@@ -563,7 +552,7 @@ export function DayDetailEditor({
         {segment === 'warmup' && (
           <div className="space-y-3 forge-fade">
             {draft.warmup.length === 0 && (
-              <p className="text-center text-[14px] text-zinc-500 py-3">No warm-up yet. A couple of minutes here pays off.</p>
+              <p className="text-center text-[14px] text-zinc-500 py-3">No warm-up yet.</p>
             )}
             {draft.warmup.map((item, idx) => {
               const typeDef = WARMUP_TYPES.find((t) => t.id === item.type) || WARMUP_TYPES[0];
@@ -646,7 +635,7 @@ export function DayDetailEditor({
         {segment === 'workout' && (
           <div className="forge-fade">
             {draft.exercises.length === 0 && (
-              <p className="text-center text-[14px] text-zinc-500 py-3">No lifts yet. Add your first one below.</p>
+              <p className="text-center text-[14px] text-zinc-500 py-3">No lifts yet.</p>
             )}
             {draft.exercises.map((ex, idx) => {
               const meta = getExerciseMeta(ex.id);
@@ -799,7 +788,7 @@ export function DayDetailEditor({
         {segment === 'cooldown' && (
           <div className="space-y-3 forge-fade">
             {draft.cooldown.length === 0 && (
-              <p className="text-center text-[14px] text-zinc-500 py-3">No stretches yet. Your future self says thanks.</p>
+              <p className="text-center text-[14px] text-zinc-500 py-3">No stretches yet.</p>
             )}
             {draft.cooldown.map((cd, idx) => (
               <div

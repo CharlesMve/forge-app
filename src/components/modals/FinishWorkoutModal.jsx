@@ -89,7 +89,7 @@ export function FinishWorkoutModal({ activeWorkout, elapsedSec, profile, isSubmi
             </p>
           ) : unfinished > 0 ? (
             <p className="text-[12.5px] text-zinc-400 text-center -mt-1">
-              {unfinished} lift{unfinished === 1 ? '' : 's'} not fully done. That’s fine, it all still counts.
+              {unfinished} lift{unfinished === 1 ? '' : 's'} not fully done.
             </p>
           ) : (
             <p className="text-[12.5px] text-emerald-400 font-semibold text-center -mt-1 flex items-center justify-center gap-1">

@@ -1,32 +1,26 @@
 import { useState, useMemo } from 'react';
-import {
-  doc,
-  addDoc,
-  updateDoc,
-  collection,
-  arrayUnion,
-  arrayRemove,
-} from 'firebase/firestore';
-import {
-  Flame,
-  Copy,
-  Crown,
-  Bell,
-  LogOut,
-} from 'lucide-react';
-import { db, appId } from '../lib/firebase.js';
-import { triggerHaptic } from '../lib/feedback.js';
+import { Copy, Crown, LogOut, Users } from 'lucide-react';
 import { generateSquadCode } from '../lib/utils.js';
 import { AVATAR_COLORS } from '../constants.js';
 import { useMounted } from '../hooks/useCountUp.js';
 import { useSticky, HOUR, FOREVER } from '../hooks/useSticky.js';
 import { DuelCard } from './DuelCard.jsx';
 import { LiveTrainingCard } from './LiveTraining.jsx';
+import { TabHeader } from './TabHeader.jsx';
+import { TrashTalkCard } from './squad/TrashTalkCard.jsx';
+import { monthKeyOf } from '../lib/squad.js';
+import { SquadFeed } from './squad/SquadFeed.jsx';
 
 // ============================================================================
 // TAB 4: SQUAD (PERMANENT CLOUD-SYNCED FRIEND COMPETITION)
 // ============================================================================
+const RACE_PREVIEW = 5;
+
 export function SquadTab({
+  onOpenSettings,
+  onJoinSquad,
+  onLeaveSquad,
+  demoMembers = [],
   user,
   profile,
   stats,
@@ -40,98 +34,102 @@ export function SquadTab({
   duelMe,
   duelOpponents = [],
   prevWeekKey,
-  duelStakes,
-  onSaveStakes,
+  stakes = null,
+  onSetIdea,
+  onPickPunishment,
   livePeople = [],
   onCheer,
+  talk,
+  feed,
 }) {
   const [joinCode, setJoinCode] = useSticky('squad-join-code', '', { ttl: HOUR });
   const [period, setPeriod] = useSticky('squad-period', 'week', { ttl: FOREVER }); // a preference
   const [confirmLeave, setConfirmLeave] = useState(false);
 
   const mounted = useMounted(150);
+  const [raceAll, setRaceAll] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const weekKey = duelMe?.duel?.weekKey;
   const leaderboard = useMemo(() => {
-    const list =
+    const myUid = user?.uid || 'me';
+    // You: always your live numbers (your own synced copy can lag a little)
+    const meRow = {
+      uid: myUid,
+      name: profile.displayName || 'Athlete',
+      avatarColor: profile.avatarColor,
+      workoutsCountWeek: stats.uniqueWeekDays,
+      workoutsCountMonth: stats.uniqueMonthDays,
+      streak: stats.streak,
+      prsWeek: stats.prsWeek,
+      isMe: true,
+    };
+    const thisMonth = monthKeyOf();
+    // Others: numbers from an older week/month (they haven't opened the app since) count as 0
+    const others =
       squadMembers.length > 0
-        ? [...squadMembers]
-        : [
-            {
-              uid: user?.uid || 'me',
-              name: profile.displayName || 'Athlete',
-              avatarColor: profile.avatarColor,
-              workoutsCountWeek: stats.uniqueWeekDays,
-              workoutsCountMonth: stats.uniqueMonthDays,
-              streak: stats.streak,
-              prsWeek: stats.prsWeek,
-            },
-          ];
-
-    if (list.length === 1 && demoRivalEnabled) {
-      list.push({
-        uid: 'demo-rival',
-        name: 'Marcus (Demo)',
-        avatarColor: 'bg-sky-400 text-zinc-950',
-        workoutsCountWeek: 3,
-        workoutsCountMonth: 11,
-        streak: 10,
-        prsWeek: 2,
-      });
-    }
-
+        ? squadMembers
+            .filter((m) => m.uid !== myUid)
+            .map((m) => ({
+              ...m,
+              workoutsCountWeek: !m.duelWeek || m.duelWeek === weekKey ? m.workoutsCountWeek || 0 : 0,
+              workoutsCountMonth: !m.monthKey || m.monthKey === thisMonth ? m.workoutsCountMonth || 0 : 0,
+              prsWeek: !m.duelWeek || m.duelWeek === weekKey ? m.prsWeek || 0 : 0,
+            }))
+        : demoMembers;
     const key = period === 'week' ? 'workoutsCountWeek' : 'workoutsCountMonth';
-    return list.sort((a, b) => (b[key] || 0) - (a[key] || 0));
-  }, [squadMembers, demoRivalEnabled, user, profile, stats, period]);
-
-  const sendNudge = async (customText = null) => {
-    if (!user || !db || !profile.squadCode) {
-      showToast('Create or join a Squad first');
-      return;
-    }
-    addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'squad_feed'), {
-      squadCode: profile.squadCode,
-      uid: user.uid,
-      userName: profile.displayName,
-      type: 'nudge',
-      title: 'Gym Nudge',
-      summary: customText || `${profile.displayName} says: Time to hit the gym!`,
-      createdAt: new Date().toISOString(),
-      reactions: { fire: [], fist: [], trophy: [] },
-    }).catch((err) => console.error('Nudge error:', err));
-    showToast('Nudge sent!');
-  };
-
-  const toggleReaction = async (item, emojiKey) => {
-    if (!user || !db) return;
-    const cur = item.reactions?.[emojiKey] || [];
-    const hasReacted = cur.includes(user.uid);
-    const feedDoc = doc(db, 'artifacts', appId, 'public', 'data', 'squad_feed', item.id);
-    triggerHaptic(6);
-    // Atomic add/remove: two people reacting at once can't overwrite each other
-    updateDoc(feedDoc, {
-      [`reactions.${emojiKey}`]: hasReacted ? arrayRemove(user.uid) : arrayUnion(user.uid),
-    }).catch(() => {});
-  };
+    const list = [meRow, ...others].sort((a, b) => (b[key] || 0) - (a[key] || 0) || (a.isMe ? -1 : b.isMe ? 1 : 0));
+    // Ties share a rank
+    let rank = 0;
+    let prev = null;
+    return list.map((m, i) => {
+      const val = m[key] || 0;
+      if (val !== prev) rank = i + 1;
+      prev = val;
+      return { ...m, val, rank };
+    });
+  }, [squadMembers, demoMembers, user, profile.displayName, profile.avatarColor, stats, period, weekKey]);
+  const raceMax = Math.max(1, ...leaderboard.map((m) => m.val));
+  const topVal = leaderboard[0]?.val || 0;
+  // Big squads: top 5 (plus you, if you're further down) until "Show all"
+  const raceRows =
+    raceAll || leaderboard.length <= RACE_PREVIEW + 1
+      ? leaderboard
+      : leaderboard.filter((m, i) => i < RACE_PREVIEW || m.isMe);
 
   return (
     <div className="flex flex-col">
-      <header
-        style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 18px)' }}
-        className="sticky top-0 z-20 px-4 pb-3.5 glass-bar border-b border-white/[0.06] flex items-center justify-between"
-      >
-        <h1 className="text-[30px] font-extrabold tracking-tight text-zinc-50">Squad</h1>
-        <span className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#131316] border border-white/[0.08] text-zinc-300 flex items-center gap-1.5">
-          <span className={`w-2 h-2 rounded-full ${isCloudSynced ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-500'}`} />
-          {isCloudSynced ? 'Live Sync' : 'Local'}
-        </span>
-      </header>
+      <TabHeader
+        onSettings={onOpenSettings}
+        title="Squad"
+        icon={Users}
+        fx="squad"
+        synced={isCloudSynced}
+        eyebrow={
+          profile.squadCode ? (
+            <>
+              <span>
+                Squad <b className="font-mono tracking-wider">{profile.squadCode}</b>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {Math.max(1, squadMembers.length)} {Math.max(1, squadMembers.length) === 1 ? 'member' : 'members'}
+              </span>
+            </>
+          ) : (
+            <span>{demoRivalEnabled ? 'Demo squad · join a real one below' : 'No squad yet'}</span>
+          )
+        }
+        compactExtra={
+          duelMe && duelOpponents.length === 1 ? `⚔️ ${duelMe.duel.score}–${duelOpponents[0].duel.score}` : null
+        }
+      />
 
-      <div className="px-4 pt-4 space-y-4">
+      <div className="px-4 pt-2 space-y-4">
         {!profile.squadCode && (
           <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-bold text-zinc-100">Permanent Squad</h2>
-                <p className="text-[13px] text-zinc-400">Link once — stays synced forever.</p>
               </div>
               <button
                 onClick={() => setDemoRivalEnabled(!demoRivalEnabled)}
@@ -158,16 +156,18 @@ export function SquadTab({
                 className="flex-1 bg-[#1C1C21] rounded-2xl px-4 py-3 text-base font-mono uppercase outline-none"
               />
               <button
-                onClick={() => {
+                onClick={async () => {
                   const clean = joinCode.trim().toUpperCase();
-                  if (clean.length < 4) return;
-                  updateProfile({ squadCode: clean });
-                  setJoinCode('');
-                  showToast(`Joined Squad ${clean}`);
+                  if (clean.length < 4 || joining) return;
+                  setJoining(true);
+                  const ok = await onJoinSquad(clean);
+                  setJoining(false);
+                  if (ok) setJoinCode('');
                 }}
-                className="min-h-[48px] px-5 rounded-2xl bg-[#1C1C21] accent-text font-bold text-base"
+                disabled={joining}
+                className="min-h-[48px] px-5 rounded-2xl bg-[#1C1C21] accent-text font-bold text-base disabled:opacity-50"
               >
-                Join
+                {joining ? '…' : 'Join'}
               </button>
             </div>
           </div>
@@ -182,10 +182,21 @@ export function SquadTab({
             me={duelMe}
             opponents={duelOpponents}
             prevWeekKey={prevWeekKey}
-            stakes={duelStakes}
-            onSaveStakes={onSaveStakes}
+            stakes={stakes}
+            onSetIdea={onSetIdea}
+            onPickPunishment={onPickPunishment}
           />
         )}
+
+        {/* Talk that Talk: nudges, flexes, taunts, roasts, hype */}
+        <TrashTalkCard
+          rivals={talk.rivals}
+          buildContext={talk.buildContext}
+          recentTids={talk.recentTids}
+          limits={talk.limits}
+          onSend={talk.onSend}
+          hasSquad={talk.rivals.length > 0}
+        />
 
         {/* Attendance Race */}
         <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4">
@@ -208,19 +219,17 @@ export function SquadTab({
             </div>
           </div>
 
-          <div className="space-y-4">
-            {leaderboard.map((m, idx) => {
-              const val = period === 'week' ? m.workoutsCountWeek || 0 : m.workoutsCountMonth || 0;
-              const max = Math.max(
-                1,
-                ...leaderboard.map((x) => (period === 'week' ? x.workoutsCountWeek || 0 : x.workoutsCountMonth || 0))
-              );
+          <div className={leaderboard.length > 3 ? 'space-y-3' : 'space-y-4'}>
+            {raceRows.map((m, idx) => {
+              const big = leaderboard.length > 3;
+              const gap = raceRows[idx - 1] && m.rank - raceRows[idx - 1].rank > 1 && m.isMe && !raceAll;
               return (
-                <div key={m.uid} className="space-y-2 forge-slide-in-left" style={{ animationDelay: `${120 + idx * 110}ms` }}>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className={`relative w-10 h-10 rounded-full font-bold text-sm flex items-center justify-center ${m.avatarColor || AVATAR_COLORS[0]}`}>
-                        {idx === 0 && val > 0 && (
+                <div key={m.uid} className={`space-y-2 forge-slide-in-left ${gap ? 'pt-2 border-t border-white/[0.06]' : ''}`} style={{ animationDelay: `${120 + Math.min(idx, 6) * 80}ms` }}>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {big && <span className="w-5 text-center text-sm font-black text-zinc-500 tabular-nums flex-shrink-0">{m.rank}</span>}
+                      <div className={`relative ${big ? 'w-9 h-9 text-[12px]' : 'w-10 h-10 text-sm'} rounded-full font-bold flex items-center justify-center flex-shrink-0 ${m.avatarColor || AVATAR_COLORS[0]}`}>
+                        {m.val === topVal && m.val > 0 && (
                           <Crown
                             className="forge-crown absolute -top-3.5 left-1/2 w-5 h-5 text-amber-400 fill-amber-400 drop-shadow"
                             aria-label="Leader"
@@ -228,82 +237,36 @@ export function SquadTab({
                         )}
                         {(m.name || 'A').slice(0, 2).toUpperCase()}
                       </div>
-                      <div>
-                        <p className="text-base font-bold text-zinc-100">{m.name}</p>
-                        <p className="text-[13px] text-zinc-400">{m.streak || 0} streak · {m.prsWeek || 0} PRs</p>
+                      <div className="min-w-0">
+                        <p className={`${big ? 'text-[15px]' : 'text-base'} font-bold truncate ${m.isMe ? 'accent-text' : 'text-zinc-100'}`}>{m.isMe ? 'You' : m.name}</p>
+                        <p className="text-[13px] text-zinc-400">{m.streak || 0} streak · {m.prsWeek || 0} PR{(m.prsWeek || 0) === 1 ? '' : 's'}</p>
                       </div>
                     </div>
-                    <span className="text-[24px] font-extrabold accent-text tabular-nums">{val}</span>
+                    <span className={`${big ? 'text-[20px]' : 'text-[24px]'} font-extrabold accent-text tabular-nums flex-shrink-0`}>{m.val}</span>
                   </div>
-                  <div className="h-2.5 rounded-full bg-[#1C1C21] overflow-hidden">
+                  <div className={`${big ? 'h-2' : 'h-2.5'} rounded-full bg-[#1C1C21] overflow-hidden`}>
                     <div
-                      className={`h-full rounded-full forge-bar-grow ${idx === 0 ? 'accent-bg' : 'bg-zinc-500'}`}
-                      style={{ width: mounted ? `${Math.max(8, Math.round((val / max) * 100))}%` : '0%' }}
+                      className={`h-full rounded-full forge-bar-grow ${m.val === topVal && m.val > 0 ? 'accent-bg' : 'bg-zinc-500'}`}
+                      style={{ width: mounted ? `${Math.max(8, Math.round((m.val / raceMax) * 100))}%` : '0%' }}
                     />
                   </div>
                 </div>
               );
             })}
           </div>
+          {leaderboard.length > RACE_PREVIEW + 1 && (
+            <button onClick={() => setRaceAll(!raceAll)} className="forge-show-all forge-tap">
+              {raceAll ? 'Show less' : `Show all ${leaderboard.length}`}
+            </button>
+          )}
         </section>
-
-        {/* 1-Tap Hype / Trash-Talk Nudges */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            onClick={() => sendNudge(`${profile.displayName}: Get to the gym today! 💪`)}
-            className="min-h-[48px] rounded-2xl bg-[#131316] border border-white/[0.07] text-sm font-semibold text-zinc-200 flex items-center justify-center gap-1.5 forge-tap forge-wiggle"
-          >
-            <Bell className="w-4 h-4 accent-text" /> Gym Nudge
-          </button>
-          <button
-            onClick={() => sendNudge(`${profile.displayName}: Don't let me take the lead this week 👀`)}
-            className="min-h-[48px] rounded-2xl bg-[#131316] border border-white/[0.07] text-sm font-semibold text-zinc-200 flex items-center justify-center gap-1.5 forge-tap forge-wiggle"
-          >
-            <Flame className="w-4 h-4 accent-text" /> Friendly Flex
-          </button>
-        </div>
 
         {/* Live Activity Feed */}
         <section className="space-y-3">
-          <h3 className="text-base font-bold text-zinc-200 px-1">Activity Feed</h3>
-          {squadFeed.length === 0 ? (
-            <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-6 text-center text-sm text-zinc-400">
-              Completed workouts and nudges appear here in real time.
-            </div>
-          ) : (
-            squadFeed.map((item) => (
-              <div key={item.id} className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-2.5">
-                <div className="flex justify-between text-[13px]">
-                  <span className="font-bold text-zinc-200">{item.userName}</span>
-                  <span className="text-zinc-400">{new Date(item.createdAt).toLocaleDateString()}</span>
-                </div>
-                <p className="text-base font-bold accent-text">{item.title}</p>
-                <p className="text-sm text-zinc-300">{item.summary}</p>
-                <div className="flex items-center gap-2 pt-1">
-                  {[
-                    { key: 'fire', emoji: '🔥' },
-                    { key: 'fist', emoji: '💪' },
-                    { key: 'trophy', emoji: '🏆' },
-                  ].map(({ key, emoji }) => {
-                    const list = item.reactions?.[key] || [];
-                    const active = user && list.includes(user.uid);
-                    return (
-                      <button
-                        key={key}
-                        onClick={() => toggleReaction(item, key)}
-                        className={`min-h-[38px] px-3 rounded-full text-sm flex items-center gap-1.5 forge-tap ${
-                          active ? 'accent-muted-bg font-bold' : 'bg-[#1C1C21] text-zinc-300'
-                        }`}
-                      >
-                        <span>{emoji}</span>
-                        {list.length > 0 && <span>{list.length}</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))
-          )}
+          <h3 className="text-[17px] font-extrabold text-zinc-100 px-1 flex items-center gap-2">
+            <span aria-hidden="true">📡</span> Activity
+          </h3>
+          <SquadFeed items={feed.items} me={feed.me} people={feed.people} onReact={feed.onReact} highlightId={feed.highlightId} />
         </section>
 
         {/* Permanent Squad Code Card */}
@@ -337,9 +300,8 @@ export function SquadTab({
                   <span className="text-sm text-rose-400 font-semibold">Leave {profile.squadCode}?</span>
                   <button
                     onClick={() => {
-                      updateProfile({ squadCode: '' });
+                      onLeaveSquad();
                       setConfirmLeave(false);
-                      showToast('Left Squad');
                     }}
                     className="min-h-[38px] px-3.5 rounded-xl bg-rose-500 text-white text-sm font-bold"
                   >

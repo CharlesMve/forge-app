@@ -102,17 +102,22 @@ export const computeRestAwareStreak = (workouts, weeklyTarget = 5) => {
   const yesterday = addDays(today, -1);
   const currentWeekMonday = getStartOfWeek();
 
-  // 1. Evaluate current week: max(mondayOfCurrentWeek, firstWorkoutDate) through yesterday
+  // 1. Evaluate the current week, Monday through yesterday.
+  // Every day without a workout uses one of this week's rest days, including days
+  // before your very first workout (so a first workout on Tuesday still leaves
+  // Monday counted as a rest day). Only days from your first workout on can
+  // break the streak, so starting mid-week never costs you a streak.
   const curStart = firstWorkoutDate > currentWeekMonday ? firstWorkoutDate : currentWeekMonday;
-  let missedDaysBeforeToday = 0;
+  let missedDaysBeforeToday = 0; // rest days used this week (shown on Today)
+  let missedSinceStart = 0; // the ones that count against the streak
   let lastMissedInCurrentWeek = null;
 
-  if (curStart <= yesterday) {
-    for (let d = new Date(curStart); d <= yesterday; d = addDays(d, 1)) {
-      if (!loggedSet.has(getDateKey(d))) {
-        missedDaysBeforeToday++;
-        lastMissedInCurrentWeek = new Date(d);
-      }
+  for (let d = new Date(currentWeekMonday); d <= yesterday; d = addDays(d, 1)) {
+    if (loggedSet.has(getDateKey(d))) continue;
+    missedDaysBeforeToday++;
+    if (d >= curStart) {
+      missedSinceStart++;
+      lastMissedInCurrentWeek = new Date(d);
     }
   }
 
@@ -120,7 +125,7 @@ export const computeRestAwareStreak = (workouts, weeklyTarget = 5) => {
   let streak = 0;
 
   // Count workouts in current week (including today if logged)
-  if (missedDaysBeforeToday > allowedRest) {
+  if (missedSinceStart > allowedRest) {
     for (let d = addDays(lastMissedInCurrentWeek, 1); d <= today; d = addDays(d, 1)) {
       if (loggedSet.has(getDateKey(d))) streak++;
     }
@@ -237,4 +242,11 @@ export const downloadTextFile = (filename, text) => {
   } catch {
     return false;
   }
+};
+
+// Quick, non-cryptographic fingerprint of a string (to notice "something changed")
+export const hashText = (str = '') => {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+  return `${str.length.toString(36)}-${(h >>> 0).toString(36)}`;
 };

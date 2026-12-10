@@ -117,7 +117,6 @@ export function SwapSheet({ current, allExercises, lastExerciseMap, onClose, onP
           >
             <Search className="w-4 h-4" /> Search every lift
           </button>
-          <p className="text-[11.5px] text-zinc-500 text-center -mt-1">Sets you already finished stay logged under {current.name}.</p>
         </>
       )}
     </Sheet>

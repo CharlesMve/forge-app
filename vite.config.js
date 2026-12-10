@@ -10,12 +10,17 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      manifest: false, // Home Screen setup stays in index.html's Apple meta tags
+      manifest: false, // the app manifest + icons live in public/ (manifest.webmanifest)
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        globIgnores: ['**/icon-512.png'], // only the Home Screen install needs the big icon
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: '/index.html',
+        // The server functions under /api must never be answered by the offline page
+        navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
+        // Push notifications: shows them, badges the icon, opens the right screen on tap
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

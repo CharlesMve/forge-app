@@ -27,7 +27,7 @@ export const clearOnboardingDraft = () => ONBOARDING_STICKY_KEYS.forEach(clearSt
 // FIRST-TIME ONBOARDING WIZARD
 // ============================================================================
 export const ONBOARDING_STEPS = ['welcome', 'profile', 'look', 'training', 'split', 'squad'];
-export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, onPreviewTheme, onComplete, onExploreDemo, showToast }) {
+export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, onPreviewTheme, onComplete, onExploreDemo, onRestore, showToast }) {
   const [step, setStep] = useSticky('onb-step', 0, ONB);
   const [dir, setDir] = useState('right');
   const [displayName, setDisplayName] = useSticky('onb-name', profile.displayName || '', ONB);
@@ -148,7 +148,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                 className="text-base text-zinc-400 leading-relaxed max-w-[320px] mx-auto forge-pop-in"
                 style={{ animationDelay: '230ms' }}
               >
-                Log your lifts, keep a rest-day-aware streak, and race your squad. Setup takes under a minute.
+                Log your lifts. Race your squad.
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-2 pt-1">
@@ -167,6 +167,21 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                 </span>
               ))}
             </div>
+            {onRestore && (
+              <button
+                onClick={() => {
+                  triggerHaptic(8);
+                  onRestore();
+                }}
+                className="forge-restore-entry forge-pop-in forge-tap"
+                style={{ animationDelay: '620ms' }}
+              >
+                <span className="text-[20px]" aria-hidden="true">🛡️</span>
+                <span className="text-left">
+                  <span className="block text-[14.5px] font-bold text-zinc-100">Been here before?</span>
+                </span>
+              </button>
+            )}
             {onExploreDemo && (
               <button
                 onClick={() => {
@@ -186,7 +201,6 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
           <div className="space-y-6">
             <div className="space-y-1.5">
               <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">What should we call you?</h2>
-              <p className="text-sm text-zinc-400">Shown on your Squad leaderboard.</p>
             </div>
             <div className="flex items-center gap-3.5">
               <div className={`w-14 h-14 rounded-full font-bold text-lg flex items-center justify-center flex-shrink-0 ${avatarColor}`}>
@@ -222,7 +236,6 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
           <div className="space-y-6">
             <div className="space-y-1.5">
               <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Pick your look</h2>
-              <p className="text-sm text-zinc-400">You can change this anytime in Settings.</p>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               {[
@@ -273,7 +286,6 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
           <div className="space-y-6">
             <div className="space-y-1.5">
               <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Training basics</h2>
-              <p className="text-sm text-zinc-400">Your weekly goal sets how many rest days your streak allows.</p>
             </div>
             <div className="space-y-2.5">
               <p className="text-[13px] font-semibold text-zinc-400">Weight Unit</p>
@@ -305,9 +317,6 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
           <div className="space-y-5">
             <div className="space-y-1.5">
               <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Bring your split</h2>
-              <p className="text-sm text-zinc-400">
-                Optional — upload or paste a FORGE JSON file. Skip to start with a blank canvas.
-              </p>
             </div>
 
             {imported ? (
@@ -385,7 +394,6 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
           <div className="space-y-6">
             <div className="space-y-1.5">
               <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Train with friends?</h2>
-              <p className="text-sm text-zinc-400">Optional — join a friend&apos;s Squad or create one. You can do this later.</p>
             </div>
             <div className="space-y-3">
               <input

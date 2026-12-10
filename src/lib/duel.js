@@ -133,3 +133,45 @@ export const makeDemoDuel = (score, goal = 5, workouts = null) => {
     workPct: Math.round((work / 40) * 100),
   };
 };
+
+// Demo squadmates beyond Marcus (Squad tab demo / Test Lab), up to a full squad
+const DEMO_NAMES = ['Jordan', 'Priya', 'Sam', 'Leo', 'Maya', 'Theo', 'Ines', 'Kai', 'Zoe', 'Omar', 'Nina', 'Eli', 'Ruby'];
+const DEMO_COLORS = [
+  'bg-emerald-400 text-zinc-950',
+  'bg-fuchsia-400 text-zinc-950',
+  'bg-amber-400 text-zinc-950',
+  'bg-rose-400 text-zinc-950',
+  'bg-violet-400 text-zinc-950',
+  'bg-lime-400 text-zinc-950',
+  'bg-orange-400 text-zinc-950',
+  'bg-teal-400 text-zinc-950',
+];
+export const makeDemoSquad = (size) =>
+  DEMO_NAMES.slice(0, Math.max(0, Math.min(13, size - 2))).map((name, i) => {
+    const workouts = [4, 2, 3, 1, 5, 0, 3, 2, 4, 1, 2, 3, 0][i];
+    const score = Math.round(workouts * 17 + ((i * 7) % 13));
+    return {
+      uid: `demo-${name.toLowerCase()}`,
+      name: `${name} (Demo)`,
+      avatarColor: DEMO_COLORS[i % DEMO_COLORS.length],
+      duel: makeDemoDuel(score, 5, workouts),
+      history: {},
+      workoutsCountWeek: workouts,
+      workoutsCountMonth: workouts * 3 + (i % 4),
+      weeklyTarget: 5,
+      streak: [12, 4, 7, 1, 20, 0, 9, 3, 15, 2, 5, 8, 0][i],
+      prsWeek: i % 3 === 0 ? 1 : 0,
+      lastWorkoutAt: new Date(Date.now() - ((i % 5) + (workouts ? 0 : 6)) * 86400000).toISOString(),
+    };
+  });
+
+// Marcus's line on the Attendance Race in the demo squad
+export const DEMO_SQUAD_MARCUS = {
+  uid: 'demo-rival',
+  name: 'Marcus (Demo)',
+  avatarColor: 'bg-sky-400 text-zinc-950',
+  workoutsCountWeek: 3,
+  workoutsCountMonth: 11,
+  streak: 10,
+  prsWeek: 2,
+};

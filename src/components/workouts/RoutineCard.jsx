@@ -76,7 +76,7 @@ export function RoutineCard({ r, identity, isNext, lastDate, sessions, getExerci
           {/* BACK */}
           <div className="forge-flip-face forge-flip-back">
             <div className="h-full overflow-y-auto pr-1 space-y-1">
-              {r.exercises.length === 0 && <p className="text-[13px] text-zinc-400">No lifts yet. Tap Edit to add some.</p>}
+              {r.exercises.length === 0 && <p className="text-[13px] text-zinc-400">No lifts yet.</p>}
               {r.exercises.map((ex, i) => {
                 const ss = ssLayout[i];
                 return (
