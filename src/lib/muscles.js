@@ -2,65 +2,11 @@
 // MUSCLE GOALS: flexible weekly set targets for any kind of program
 // ============================================================================
 import { getStartOfWeek, addDays } from './utils.js';
+import { MUSCLE_ORDER, normalizeMuscle, muscleSort } from './muscleNames.js';
+import { creditsOf, isTimed } from './exerciseData.js';
+import { isWorking } from './rules.js';
 
-// The order muscles are listed in everywhere (top of the body to the bottom)
-export const MUSCLE_ORDER = [
-  'Shoulders',
-  'Chest',
-  'Back',
-  'Biceps',
-  'Triceps',
-  'Forearms',
-  'Core',
-  'Quads',
-  'Hamstrings/Glutes',
-  'Calves',
-];
-
-// Friendly names people (or imported plans) might use, mapped onto the body map
-const ALIASES = {
-  delts: 'Shoulders',
-  deltoids: 'Shoulders',
-  shoulder: 'Shoulders',
-  pecs: 'Chest',
-  pectorals: 'Chest',
-  lats: 'Back',
-  traps: 'Back',
-  'upper back': 'Back',
-  'lower back': 'Back',
-  bicep: 'Biceps',
-  tricep: 'Triceps',
-  forearm: 'Forearms',
-  grip: 'Forearms',
-  abs: 'Core',
-  abdominals: 'Core',
-  obliques: 'Core',
-  core: 'Core',
-  quadriceps: 'Quads',
-  quad: 'Quads',
-  legs: 'Quads',
-  hamstrings: 'Hamstrings/Glutes',
-  hamstring: 'Hamstrings/Glutes',
-  glutes: 'Hamstrings/Glutes',
-  glute: 'Hamstrings/Glutes',
-  posterior: 'Hamstrings/Glutes',
-  calf: 'Calves',
-};
-
-export const normalizeMuscle = (raw) => {
-  const m = String(raw || 'Other').trim();
-  if (MUSCLE_ORDER.includes(m)) return m;
-  return ALIASES[m.toLowerCase()] || m;
-};
-
-export const muscleSort = (a, b) => {
-  const ia = MUSCLE_ORDER.indexOf(a);
-  const ib = MUSCLE_ORDER.indexOf(b);
-  if (ia === -1 && ib === -1) return a.localeCompare(b);
-  if (ia === -1) return 1;
-  if (ib === -1) return -1;
-  return ia - ib;
-};
+export { MUSCLE_ORDER, normalizeMuscle, muscleSort };
 
 const BIG = ['Shoulders', 'Chest', 'Back', 'Quads', 'Hamstrings/Glutes'];
 const SMALL = ['Biceps', 'Triceps', 'Calves'];
@@ -75,7 +21,7 @@ export const GOAL_PRESETS = {
   plan: {
     label: 'Match my plan',
     emoji: '🧭',
-    blurb: 'Targets come from your own routines and weekly goal. Works for any split.',
+    blurb: 'Your own routines, held to the least each muscle needs to grow.',
   },
   muscle: {
     label: 'Build muscle',
@@ -102,24 +48,94 @@ export const GOAL_PRESETS = {
   },
 };
 
-// Sets per week your routines plan for each muscle, scaled by how often you train
-export const planTargets = (routines = [], weeklyTarget = 4, getExerciseMeta) => {
-  if (!routines.length) return null;
-  const perCycle = {};
+// The least weekly sets (helpers counted as half) a muscle needs to keep growing. A plan below this can't
+// score 100% just by being followed.
+export const MUSCLE_FLOOR = { Chest: 8, Back: 8, Shoulders: 8, Quads: 8, 'Hamstrings/Glutes': 8, Biceps: 6, Triceps: 6, Calves: 5, Core: 4, Forearms: 3 };
+// Tracked even when a plan forgets them. The rest only count if you train them on purpose.
+const ALWAYS = ['Shoulders', 'Chest', 'Back', 'Biceps', 'Triceps', 'Quads', 'Hamstrings/Glutes'];
+const round1 = (n) => Math.round(n * 10) / 10;
+
+// Sets a week your routines give each muscle, scaled by how often you train
+export const plannedSets = (routines = [], weeklyTarget = 4, getExerciseMeta) => {
+  const out = {};
+  if (!routines.length) return out;
+  const scale = Math.max(1, weeklyTarget) / routines.length;
+  const direct = {};
   routines.forEach((r) =>
     (r.exercises || []).forEach((ex) => {
-      const m = normalizeMuscle(getExerciseMeta(ex.id).muscle);
-      perCycle[m] = (perCycle[m] || 0) + (Number(ex.targetSets) || 3);
+      const sets = (Number(ex.targetSets) || 3) * scale;
+      Object.entries(creditsOf(getExerciseMeta(ex.id))).forEach(([m, k]) => {
+        out[m] = (out[m] || 0) + sets * k;
+        if (k === 1) direct[m] = true;
+      });
     })
   );
-  const scale = Math.max(1, weeklyTarget) / routines.length;
-  const out = {};
-  Object.entries(perCycle).forEach(([m, sets]) => {
-    const planned = sets * scale;
-    if (planned < 1) return;
-    out[m] = { min: Math.max(1, Math.round(planned * 0.8)), max: Math.max(2, Math.round(planned * 1.15)), planned: Math.round(planned) };
+  Object.keys(out).forEach((m) => {
+    if (!direct[m] && !ALWAYS.includes(m)) delete out[m];
+    else out[m] = round1(out[m]);
   });
-  return Object.keys(out).length ? out : null;
+  return out;
+};
+export const planTargets = (routines = [], weeklyTarget = 4, getExerciseMeta) => {
+  if (!routines.length) return null;
+  const planned = plannedSets(routines, weeklyTarget, getExerciseMeta);
+  if (!Object.keys(planned).length) return null;
+  const out = {};
+  [...new Set([...ALWAYS, ...Object.keys(planned)])].forEach((m) => {
+    const p = planned[m] || 0;
+    const floor = MUSCLE_FLOOR[m] || 4;
+    const min = Math.max(floor, Math.round(p * 0.8));
+    out[m] = { min, max: Math.max(min + 3, Math.round(p * 1.2)), planned: Math.round(p) };
+  });
+  return out;
+};
+// What a plan is short on, worst first: [{ m, planned, floor, short }]
+export const planGaps = (routines = [], weeklyTarget = 4, getExerciseMeta) => {
+  if (!routines.length || !routines.some((r) => (r.exercises || []).length)) return [];
+  const planned = plannedSets(routines, weeklyTarget, getExerciseMeta);
+  return [...new Set([...ALWAYS, ...Object.keys(planned)])]
+    .map((m) => ({ m, planned: planned[m] || 0, floor: MUSCLE_FLOOR[m] || 4 }))
+    .filter((g) => g.planned < g.floor - 0.25)
+    .map((g) => ({ ...g, short: round1(g.floor - g.planned) }))
+    .sort((a, b) => b.short / b.floor - a.short / a.floor);
+};
+// Marcus's fix for a gap: a lift, and the day it fits best (the one already working that area)
+const FIXES = {
+  Chest: ['incline-db-bench', 'cable-fly', 'pec-deck'],
+  Back: ['cs-db-row', 'lat-pulldown', 'seated-cable-row'],
+  Shoulders: ['db-lat-raise', 'cable-lat-raise', 'cable-face-pulls'],
+  Biceps: ['incline-db-curl', 'cable-curl', 'hammer-curl'],
+  Triceps: ['rope-pushdown', 'cable-oh-tri', 'db-oh-tri'],
+  Quads: ['leg-ext', 'leg-press', 'goblet-squat'],
+  'Hamstrings/Glutes': ['seated-leg-curl', 'db-rdl', 'bb-hip-thrust'],
+  Calves: ['standing-calf', 'seated-calf', 'sl-calf'],
+  Core: ['cable-crunch', 'hanging-leg-raise', 'plank'],
+  Forearms: ['wrist-curl', 'farmers-carry', 'reverse-curl'],
+};
+const NEAR = {
+  Chest: ['Chest', 'Shoulders', 'Triceps'], Back: ['Back', 'Biceps'], Shoulders: ['Shoulders', 'Chest', 'Back'], Biceps: ['Back', 'Biceps'],
+  Triceps: ['Chest', 'Triceps', 'Shoulders'], Quads: ['Quads', 'Hamstrings/Glutes'], 'Hamstrings/Glutes': ['Hamstrings/Glutes', 'Quads'], Calves: ['Calves', 'Quads', 'Hamstrings/Glutes'],
+  Core: ['Core', 'Quads'], Forearms: ['Back', 'Biceps', 'Forearms'],
+};
+export const gapFix = (gap, routines, weeklyTarget, getExerciseMeta) => {
+  const used = new Set(routines.flatMap((r) => (r.exercises || []).map((e) => e.id)));
+  const id = (FIXES[gap.m] || []).find((x) => !used.has(x)) || (FIXES[gap.m] || [])[0];
+  if (!id) return null;
+  const near = NEAR[gap.m] || [gap.m];
+  const best = routines
+    .map((r) => {
+      const load = (r.exercises || []).reduce((a, e) => a + (Number(e.targetSets) || 3), 0);
+      const fit = (r.exercises || []).reduce((a, e) => {
+        const cr = creditsOf(getExerciseMeta(e.id));
+        return a + near.reduce((x, m, i) => x + (cr[m] || 0) * (3 - i), 0);
+      }, 0);
+      return { r, score: fit - load * 0.35 };
+    })
+    .sort((a, b) => b.score - a.score)[0];
+  if (!best) return null;
+  const perWeek = Math.max(1, weeklyTarget) / routines.length;
+  const sets = Math.max(2, Math.min(4, Math.round(gap.short / perWeek)));
+  return { exerciseId: id, routine: best.r, sets, reps: isTimed(getExerciseMeta(id)) ? '30-60' : ['Calves', 'Core', 'Forearms', 'Shoulders'].includes(gap.m) ? '12-15' : '10-12' };
 };
 
 export const defaultMuscleGoal = (routines) => ({ mode: routines?.length ? 'plan' : 'muscle', custom: {} });
@@ -135,7 +151,7 @@ export const resolveTargets = (goal, routines, weeklyTarget, getExerciseMeta) =>
   return GOAL_PRESETS[g.mode]?.targets || GOAL_PRESETS.muscle.targets;
 };
 
-// Working sets per muscle, by week, for the last `weeks` weeks (index 0 = this week)
+// Sets per muscle (helpers count half), by week, for the last `weeks` weeks (index 0 = this week)
 export const muscleWeeks = (workouts, getExerciseMeta, weeks = 8) => {
   const thisWeek = getStartOfWeek();
   const starts = Array.from({ length: weeks }, (_, i) => addDays(thisWeek, -7 * i));
@@ -147,17 +163,18 @@ export const muscleWeeks = (workouts, getExerciseMeta, weeks = 8) => {
   workouts.forEach((w) => {
     const d = new Date(w.date);
     (w.exercises || []).forEach((ex) => {
-      const sets = (ex.sets || []).filter((s) => s.completed && s.type !== 'W').length;
+      const sets = (ex.sets || []).filter(isWorking).length;
       if (!sets) return;
       const meta = getExerciseMeta(ex.id);
-      const m = normalizeMuscle(meta.muscle);
-      if (!lastTrained[m] || d > lastTrained[m]) lastTrained[m] = d;
-      if (d < earliest) return;
-      const idx = starts.findIndex((s) => d >= s);
-      if (idx === -1) return;
-      byWeek[idx][m] = (byWeek[idx][m] || 0) + sets;
-      const exMap = (exByWeek[idx][m] = exByWeek[idx][m] || {});
-      exMap[meta.name] = (exMap[meta.name] || 0) + sets;
+      const idx = d < earliest ? -1 : starts.findIndex((s) => d >= s);
+      // full credit for what the lift is for, half for the muscles helping
+      Object.entries(creditsOf(meta)).forEach(([m, k]) => {
+        if (k === 1 && (!lastTrained[m] || d > lastTrained[m])) lastTrained[m] = d;
+        if (idx === -1) return;
+        byWeek[idx][m] = (byWeek[idx][m] || 0) + sets * k;
+        const exMap = (exByWeek[idx][m] = exByWeek[idx][m] || {});
+        exMap[meta.name] = (exMap[meta.name] || 0) + sets * k;
+      });
     });
   });
   return { starts, byWeek, exByWeek, lastTrained };

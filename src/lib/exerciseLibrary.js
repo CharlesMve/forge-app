@@ -9,7 +9,7 @@ const ROWS = [
   // ---------------- CHEST ----------------
   ['bb-bench', 'Barbell Bench Press', 'Chest', 'Barbell', 'h-press', 'bench|bench press|flat bench|flat barbell bench|bb bench|barbell bench|flat bench press'],
   ['incline-bb-bench', 'Incline Barbell Bench Press', 'Chest', 'Barbell', 'incline-press', 'incline bench|incline press|incline barbell press|incline bb bench'],
-  ['cg-bb-bench', 'Close-Grip Barbell Bench Press', 'Chest', 'Barbell', 'h-press', 'close grip bench|cgbp|close grip bench press|narrow grip bench'],
+  ['cg-bb-bench', 'Close-Grip Barbell Bench Press', 'Triceps', 'Barbell', 'tri-press', 'close grip bench|cgbp|close grip bench press|narrow grip bench'],
   ['db-bench', 'Flat Dumbbell Bench Press', 'Chest', 'Dumbbell', 'h-press', 'db bench|dumbbell bench|dumbbell bench press|flat db press|db press|dumbbell chest press'],
   ['incline-db-bench', 'Incline Dumbbell Press', 'Chest', 'Dumbbell', 'incline-press', 'incline db press|incline dumbbell bench|incline db bench|incline dumbbell bench press'],
   ['weighted-dips', 'Weighted Dips', 'Chest', 'Weighted BW', 'dip', 'weighted dip|weighted chest dips|dips weighted'],
@@ -216,7 +216,7 @@ const ROWS = [
   ['pistol-squat', 'Pistol Squat', 'Quads', 'Bodyweight', 'lunge', 'pistols|single leg squat'],
   ['wall-sit', 'Wall Sit', 'Quads', 'Bodyweight', 'squat', 'wall sits'],
   ['sled-push', 'Sled Push', 'Quads', 'Sled', 'lunge', 'prowler push|sled|prowler'],
-  ['hip-adduction', 'Hip Adduction Machine', 'Quads', 'Machine', 'adduction', 'adductor|adductors|inner thigh|adduction|copenhagen adduction'],
+  ['hip-adduction', 'Hip Adduction Machine', 'Hamstrings/Glutes', 'Machine', 'adduction', 'adductor|adductors|inner thigh|adduction|copenhagen adduction'],
 
   // ---------------- HAMSTRINGS / GLUTES ----------------
   ['conv-deadlift', 'Conventional / Trap Bar Deadlift', 'Hamstrings/Glutes', 'Barbell', 'hinge', 'deadlift|deadlifts|conventional deadlift|dl|trap bar deadlift|hex bar deadlift|barbell deadlift'],

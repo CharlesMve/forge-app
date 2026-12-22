@@ -4,8 +4,8 @@ import { talkMode } from '../../lib/trashTalk.js';
 import { SparkBurst } from '../fx.jsx';
 import { FaceIcon } from '../FaceIcon.jsx';
 
-const firstName = (n) => String(n || '').replace(' (Demo)', '').split(' ')[0];
-const PAGE = 8;
+const firstName = (n) => String(n || '').split(' ')[0];
+const PAGE = 4;
 
 export const timeAgo = (iso, now = Date.now()) => {
   const t = new Date(iso || 0).getTime();
@@ -69,7 +69,7 @@ function Reactions({ item, me, people, onReact, list, invite }) {
 
 // ============================================================================
 // ACTIVITY FEED: workouts, nudges, trash talk and stakes, with reactions.
-// Eight at a time; "Show more" reveals the next eight.
+// Four at a time; "Show more" adds four until there's nothing older.
 // ============================================================================
 export function SquadFeed({ items, me, people, onReact, highlightId, down = false }) {
   const [shown, setShown] = useState(PAGE);
@@ -86,7 +86,7 @@ export function SquadFeed({ items, me, people, onReact, highlightId, down = fals
     return (
       <div className="forge-feed-empty rounded-[24px] p-6 text-center">
         <p className="text-[28px]" aria-hidden="true">{down ? '📡' : '🦗'}</p>
-        <p className="text-sm text-zinc-400 mt-1">{down ? 'Can’t reach your squad’s activity. Trying again…' : 'Quiet in here.'}</p>
+        <p className="text-sm text-zinc-400 mt-1">{down ? 'Can’t reach your squad’s activity. Trying again…' : 'Quiet in here. Go give them something to talk about.'}</p>
       </div>
     );
   }
@@ -120,7 +120,7 @@ export function SquadFeed({ items, me, people, onReact, highlightId, down = fals
           title = isPick ? '🎲 Punishment picked' : '🎲 Stakes idea';
           const who = pickedFor === 'you' ? 'You' : pickedFor.replace(/^you\b/, 'You');
           const verb = pickedFor === 'you' || / & | others$/.test(pickedFor) ? 'have' : 'has';
-          body = isPick ? `${who} ${verb} to: “${item.text}”` : `Loser has to: “${item.text}”`;
+          body = isPick ? `${who} ${verb} to: “${item.text}”` : `Last place has to: “${item.text}”`;
         } else {
           const m = talkMode(kind);
           title = `${m.emoji} ${m.feedTitle}`;
@@ -167,6 +167,7 @@ export function SquadFeed({ items, me, people, onReact, highlightId, down = fals
       {items.length > shown && (
         <button onClick={() => setShown((n) => n + PAGE)} className="forge-feed-more forge-tap">
           Show more
+          <span className="opacity-60 font-semibold"> · {items.length - shown} older</span>
         </button>
       )}
     </div>

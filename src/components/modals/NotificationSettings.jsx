@@ -123,7 +123,7 @@ export function NotificationSettings({ user, profile, updateProfile, showToast, 
 
       {['squad', 'you'].map((group) => (
         <div key={group} className="space-y-1">
-          <p className="text-[11.5px] font-bold uppercase tracking-wider text-zinc-500 px-0.5 pt-1">{group === 'squad' ? 'From your squad' : 'For you'}</p>
+          <p className="text-[14px] font-bold text-zinc-400 px-0.5 pt-1">{group === 'squad' ? 'From your squad' : 'For you'}</p>
           <div className="rounded-2xl bg-[#131316] divide-y divide-white/[0.05]">
             {NOTIFY_CATEGORIES.filter((c) => c.group === group).map((c) => (
               <div key={c.id}>
@@ -158,10 +158,10 @@ export function NotificationSettings({ user, profile, updateProfile, showToast, 
           <Toggle on={prefs.quiet !== false} onChange={(v) => savePrefs({ quiet: v })} label="Quiet hours" />
         </div>
         {prefs.quiet !== false && (
-          <div className="flex items-center gap-2 pl-8">
-            <input type="time" value={prefs.quietFrom} onChange={(e) => savePrefs({ quietFrom: e.target.value || '22:30' })} className="bg-[#1C1C21] rounded-xl px-3 py-2 text-[14.5px] font-semibold outline-none" aria-label="Quiet from" />
+          <div className="flex items-center gap-2">
+            <input type="time" value={prefs.quietFrom} onChange={(e) => savePrefs({ quietFrom: e.target.value || '22:30' })} className="flex-1 min-w-0 bg-[#1C1C21] rounded-xl px-2.5 py-2 text-[14.5px] font-semibold outline-none" aria-label="Quiet from" />
             <span className="text-zinc-500 text-sm">to</span>
-            <input type="time" value={prefs.quietTo} onChange={(e) => savePrefs({ quietTo: e.target.value || '07:30' })} className="bg-[#1C1C21] rounded-xl px-3 py-2 text-[14.5px] font-semibold outline-none" aria-label="Quiet until" />
+            <input type="time" value={prefs.quietTo} onChange={(e) => savePrefs({ quietTo: e.target.value || '07:30' })} className="flex-1 min-w-0 bg-[#1C1C21] rounded-xl px-2.5 py-2 text-[14.5px] font-semibold outline-none" aria-label="Quiet until" />
           </div>
         )}
       </div>

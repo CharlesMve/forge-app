@@ -5,7 +5,7 @@
 // so writes are safe to repeat and two phones can't double-pay.
 // ============================================================================
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, deleteField } from 'firebase/firestore';
 import { getDateKey, addDays } from '../lib/utils.js';
 import { writeLocalJSON } from '../lib/storage.js';
 import {
@@ -13,6 +13,7 @@ import {
 } from './plates.js';
 import { priceOf } from './shop.js';
 import { avatarOf } from './clubData.js';
+import { goalAt } from '../lib/trainPlan.js';
 
 const mergePlates = (cur = {}, patch = {}) => ({
   ...cur,
@@ -22,13 +23,14 @@ const mergePlates = (cur = {}, patch = {}) => ({
   marks: { ...(cur.marks || {}), ...(patch.marks || {}) },
 });
 
+// workouts: the ones that count (countsFull). streakWorkouts: the ones the streak counts. plan: goals and pauses.
 export function usePlates({
-  user, db, appId, profile, setProfile, localProfileKey, ready, workouts, todayKey, squadOthers, feedItems, activeWorkout, showToast, quiet = false,
+  user, db, appId, profile, setProfile, localProfileKey, ready, workouts, streakWorkouts, plan, todayKey, squadOthers, feedItems, activeWorkout, showToast, quiet = false,
 }) {
   const plates = profile.plates || null;
   const ledger = plates?.ledger || null;
   const done = plates?.done || null;
-  const goal = Number(profile.weeklyTarget) || 5;
+  const goal = goalAt(plan, new Date(`${todayKey}T12:00:00`));
   const myUid = user?.uid || 'me';
   const myAvatar = avatarOf(profile);
   const hasAvatar = Boolean(myAvatar);
@@ -67,7 +69,7 @@ export function usePlates({
     }
     if (!ready || !profile.onboarded || startingRef.current) return;
     startingRef.current = true;
-    write(startWallet({ workouts, goal, avatar: myAvatar, hasAvatar, inSquad, now: new Date() }), true);
+    write(startWallet({ workouts, goal: plan, avatar: myAvatar, hasAvatar, inSquad, now: new Date() }), true);
   }, [started, ready, profile.onboarded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- pay each day's first workout (from the day the wallet started)
@@ -76,13 +78,32 @@ export function usePlates({
     const fresh = workoutCredits(
       ledger,
       (workouts || []).filter((w) => getDateKey(w.date) >= sinceDay),
-      workouts,
-      goal
+      streakWorkouts,
+      plan
     );
     if (Object.keys(fresh).length) write({ ledger: fresh });
-  }, [started, ready, workouts, ledger, sinceDay, goal, write]);
+  }, [started, ready, workouts, streakWorkouts, ledger, sinceDay, plan, write]);
 
-  const balance = useMemo(() => balanceOf(ledger), [ledger]);
+  // ---- a deleted workout gives back what it paid (if it was that day's only one that counted)
+  const unpay = useCallback(
+    (dayKey) => {
+      const k = `w:${dayKey}`;
+      if (!started || !(Number(ledger?.[k]) > 0)) return;
+      setProfile((prev) => {
+        const led = { ...(prev.plates?.ledger || {}) };
+        delete led[k];
+        const next = { ...prev, plates: { ...prev.plates, ledger: led } };
+        writeLocalJSON(localProfileKey, next);
+        return next;
+      });
+      const u = userRef.current;
+      if (!u || !db) return;
+      setDoc(doc(db, 'artifacts', appId, 'users', u.uid, 'profile', 'main'), { plates: { ledger: { [k]: deleteField() } } }, { merge: true }).catch(() => {});
+    },
+    [started, ledger, setProfile, db, appId, localProfileKey]
+  );
+
+  const balance = useMemo(() => Math.max(0, balanceOf(ledger)), [ledger]);
   const owned = useMemo(() => ownedOf(ledger), [ledger]);
   const weekKey = useMemo(() => weekKeyOf(new Date(`${todayKey}T12:00:00`)), [todayKey]);
 
@@ -98,8 +119,8 @@ export function usePlates({
 
   // ---- milestones (lifetime; the first two workouts of a day count)
   const life = useMemo(
-    () => lifetimeStats({ workouts, goal, hasAvatar, inSquad, gainsSince: started ? sinceDay : null, now: new Date(`${todayKey}T12:00:00`) }),
-    [workouts, goal, hasAvatar, inSquad, started, sinceDay, todayKey]
+    () => lifetimeStats({ workouts, streakWorkouts, goal: plan, hasAvatar, inSquad, gainsSince: started ? sinceDay : null, now: new Date(`${todayKey}T12:00:00`) }),
+    [workouts, streakWorkouts, plan, hasAvatar, inSquad, started, sinceDay, todayKey]
   );
   const milestones = useMemo(() => milestoneList(life, ledger), [life, ledger]);
 
@@ -122,7 +143,7 @@ export function usePlates({
     const prevWeek = getDateKey(addDays(new Date(`${weekKey}T12:00:00`), -7));
     if (prevWeek >= weekKeyOf(new Date(plates.since))) {
       const pf = weekFacts(workouts, prevWeek, profile.unit || 'lbs');
-      for (const q of weeklyQuests({ uid: myUid, weekKey: prevWeek, facts: pf, goal, ledger, done })) if (q.progress >= q.target && !q.claimed) pay[q.key] = q.reward;
+      for (const q of weeklyQuests({ uid: myUid, weekKey: prevWeek, facts: pf, goal: goalAt(plan, new Date(`${prevWeek}T12:00:00`)), ledger, done })) if (q.progress >= q.target && !q.claimed) pay[q.key] = q.reward;
     }
     const total = Object.values(pay).reduce((s, v) => s + v, 0);
     if (total > 0) {
@@ -215,6 +236,8 @@ export function usePlates({
     countsToday,
     claim,
     buy,
+    unpay,
+    plan,
     collectBackPay,
     write,
   };

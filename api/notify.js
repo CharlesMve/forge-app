@@ -29,7 +29,7 @@ export default async function handler(req, res) {
     }
     // My own workout finished itself while the app was in the background
     if (kind === 'autoFinished') {
-      const r = await sendToUser(uid, buildNotification('autoFinished', { workout: clean(body.workout, 40), minutes: Number(body.minutes) || 0 }));
+      const r = await sendToUser(uid, buildNotification('autoFinished', { workout: clean(body.workout, 40), minutes: Number(body.minutes) || 0, counts: body.counts, canResume: body.canResume }));
       return sendJson(res, 200, r);
     }
     if (!SOCIAL.includes(kind)) return sendJson(res, 400, { error: 'unknown kind' });

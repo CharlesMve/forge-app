@@ -4,12 +4,13 @@
 // main bundle can use it without loading the clubhouse.
 // ============================================================================
 import { getDateKey, getStartOfWeek, addDays } from '../lib/utils.js';
+import { restDaysAt, pausedOn } from '../lib/trainPlan.js';
 
 // ---------------------------------------------------------------- gains
 // Your avatar's build follows your training, one day at a time:
 //  · a day you train adds a little (once a day, however many workouts)
 //  · a day you don't train uses one of the week's rest days (7 − your weekly goal, Mon–Sun);
-//    with none left, it costs a bit (a little less than a training day earns)
+//    with none left, it costs a bit (a little less than a training day earns). Paused days cost nothing.
 //  · past 55% every training day adds less and less, so the top end takes real consistency
 // 0 = Skinny ... 1 = Average ... 2 = Buff (the renderer's range); shown as 0–100%.
 // Everyone starts at 25% the day the Club starts for them (the launch, or the day they join): no head
@@ -30,7 +31,6 @@ const dayOf = (key) => {
   const [y, m, d] = String(key).split('-').map(Number);
   return new Date(y, (m || 1) - 1, d || 1);
 };
-const restDays = (goal) => Math.max(0, 7 - Math.max(1, Math.min(7, Number(goal) || 5)));
 
 // Replayed day by day from the day the Club started for you (`since`, a date key; without one, from
 // your first workout).
@@ -47,7 +47,6 @@ export function gainsFromWorkouts(workouts, goal = 5, now = new Date(), since = 
     set.add(k);
     if (!lastIso || new Date(w.date) > new Date(lastIso)) lastIso = w.date;
   }
-  const allowed = restDays(goal);
   const trainedToday = set.has(todayKey);
   const start = since && since <= todayKey ? since : set.size ? [...set].sort()[0] : null;
   if (!start) {
@@ -58,13 +57,17 @@ export function gainsFromWorkouts(workouts, goal = 5, now = new Date(), since = 
   let max = g;
   let week = getStartOfWeek(first).getTime();
   let used = 0;
+  let allowed = restDaysAt(goal, first);
   for (let d = first; d < today; d = addDays(d, 1)) {
     const wk = getStartOfWeek(d).getTime();
     if (wk !== week) {
       week = wk;
       used = 0;
+      allowed = restDaysAt(goal, d);
     }
-    if (set.has(getDateKey(d))) g = gainDay(g);
+    const k = getDateKey(d);
+    if (set.has(k)) g = gainDay(g);
+    else if (pausedOn(goal, k)) continue;
     else if (used < allowed) used++;
     else g = lossDay(g);
     if (g > max) max = g;
@@ -83,7 +86,7 @@ export function projectGains(snap, goal = 5, workoutDay = '', now = new Date()) 
   if (!Number.isFinite(g)) g = GAINS.start;
   const from = String(snap?.day || '');
   if (!from || from >= todayKey) return r3(g);
-  const allowed = restDays(goal);
+  const allowed = restDaysAt(goal, now);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   let d = dayOf(from);
   let week = getStartOfWeek(d).getTime();
@@ -100,6 +103,7 @@ export function projectGains(snap, goal = 5, workoutDay = '', now = new Date()) 
       g = gainDay(g);
       continue;
     }
+    if (pausedOn(goal, k)) continue;
     if (used < allowed) used++;
     else g = lossDay(g);
   }
@@ -111,7 +115,8 @@ export function projectGains(snap, goal = 5, workoutDay = '', now = new Date()) 
 // the app). Older app versions published { g, last } (their gains after their last workout).
 export function memberGains(m, now = new Date()) {
   const c = m?.club;
-  const goal = Number(m?.weeklyTarget) || 5;
+  // their goal and pauses, as they publish them
+  const goal = { log: [{ from: '0000-00-00', goal: Number(m?.weeklyTarget) || 5 }], pauses: Array.isArray(m?.pauses) ? m.pauses : [] };
   const workoutDay = getDateKey(m?.lastWorkoutAt) || '';
   if (c && c.v === 2 && c.day && Number.isFinite(Number(c.g))) return projectGains(c, goal, workoutDay, now);
   if (c && Number.isFinite(Number(c.g))) {
@@ -137,6 +142,7 @@ export const shortLift = (name = '') =>
 export function bestLift(prMap, nameOf) {
   let best = null;
   Object.entries(prMap || {}).forEach(([id, p]) => {
+    if (p.measure === 'assist' || p.measure === 'carry') return; // (help from a machine isn't weight you lifted)
     const v = Number(p.bestWeight) || 0;
     if (v > 0 && (!best || v > best.v)) best = { v, id };
   });

@@ -5,15 +5,16 @@
 // recap. Replaces the old 12-week heatmap, calendar and Recent History list.
 // ============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Trophy, Play, CalendarDays, Grid3x3, Trash2, Clock, Dumbbell, Timer, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Play, CalendarDays, Grid3x3, Timer, RotateCcw, Plus, Snowflake } from 'lucide-react';
 import { canResume, IDLE_MIN } from '../lib/autoFinish.js';
+import { addDeadline, canAddTo, countsStreak, leftText, setsOf } from '../lib/rules.js';
+import { goalAt, pausedOn } from '../lib/trainPlan.js';
+import { SessionCard, resumeUntil } from './SessionCard.jsx';
 import { triggerHaptic } from '../lib/feedback.js';
 import { getDateKey, getStartOfWeek, addDays } from '../lib/utils.js';
 import { monthKeyOf } from '../lib/recap.js';
-import { normalizeMuscle, muscleSort } from '../lib/muscles.js';
 import { useCountUp } from '../hooks/useCountUp.js';
 import { useSticky, HOUR } from '../hooks/useSticky.js';
-import { FEEL_EMOJI } from './modals/FinishWorkoutModal.jsx';
 
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -22,104 +23,14 @@ const REST_LINES = ['Recovery is where the gains happen.', 'Rest day. Muscles we
 const firstOfMonth = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
 const shiftMonth = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, 1);
 const keyOf = (y, m, day) => `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-const fmtVol = (v) => (v >= 10000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toLocaleString());
-const setsOf = (w) =>
-  Number(w.completedSets) ||
-  (w.exercises || []).reduce((a, ex) => a + (ex.sets || []).filter((s) => s.completed && s.type !== 'W').length, 0);
-
-// "until 2 AM" / "until midnight": how long an auto-completed workout can still be resumed
-const resumeUntil = (w) => {
-  const d = new Date(Number(w.autoFinished?.resumeBy) || 0);
-  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: d.getMinutes() ? '2-digit' : undefined });
-};
-
-function SessionCard({ w, unit, getExerciseMeta, onDelete, onResume, defaultOpen = false, index = 0 }) {
-  const [open, setOpen] = useState(defaultOpen);
-  const muscles = useMemo(() => {
-    const set = new Set();
-    (w.exercises || []).forEach((ex) => {
-      if ((ex.sets || []).some((s) => s.completed && s.type !== 'W')) set.add(normalizeMuscle(getExerciseMeta(ex.id).muscle));
-    });
-    return [...set].sort(muscleSort);
-  }, [w, getExerciseMeta]);
-  const prs = Array.isArray(w.prs) ? w.prs : [];
-  const time = new Date(w.date).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  const auto = Boolean(w.autoFinished);
-  const resumable = auto && onResume && canResume(w);
-
-  return (
-    <div className="rounded-2xl bg-[#1C1C21] p-3.5 space-y-2.5 forge-pop-in" style={{ animationDelay: `${index * 60}ms` }}>
-      <button onClick={() => { triggerHaptic(6); setOpen(!open); }} className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left">
-        <div className="min-w-0">
-          <p className="font-bold text-[15px] text-zinc-100 truncate flex items-center gap-1.5">
-            {w.name}
-            {w.feel && FEEL_EMOJI[w.feel] && <span className="text-[14px]" title="How it felt">{FEEL_EMOJI[w.feel]}</span>}
-            {prs.length > 0 && <span className="text-[12px] font-bold text-amber-400 flex items-center gap-0.5"><Trophy className="w-3.5 h-3.5" />{prs.length}</span>}
-          </p>
-          <p className="text-[12.5px] text-zinc-400 mt-0.5 flex items-center gap-2 flex-wrap">
-            {auto && <span className="flex items-center gap-1 text-amber-400 font-semibold"><Timer className="w-3 h-3" />Auto-completed</span>}
-            <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{time} · {Math.round((w.durationSec || 0) / 60)}m</span>
-            <span className="flex items-center gap-1"><Dumbbell className="w-3 h-3" />{setsOf(w)} sets</span>
-            {Number(w.totalVolume) > 0 && <span>{fmtVol(Number(w.totalVolume))} {unit}</span>}
-          </p>
-        </div>
-        {open ? <ChevronUp className="w-5 h-5 text-zinc-400 flex-shrink-0" /> : <ChevronDown className="w-5 h-5 text-zinc-400 flex-shrink-0" />}
-      </button>
-      {resumable && (
-        <button
-          onClick={() => onResume(w)}
-          className="w-full min-h-[46px] rounded-xl accent-bg font-bold text-[14.5px] flex items-center justify-center gap-2 forge-tap forge-shine"
-        >
-          <RotateCcw className="w-4 h-4" /> Resume workout
-          <span className="font-semibold opacity-80 text-[12.5px]">· until {resumeUntil(w)}</span>
-        </button>
-      )}
-      {muscles.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {muscles.map((m) => (
-            <span key={m} className="px-2 py-0.5 rounded-full bg-[#131316] text-[11.5px] font-semibold text-zinc-300">{m}</span>
-          ))}
-        </div>
-      )}
-      {open && (
-        <div className="pt-2.5 border-t border-white/[0.06] space-y-2 text-sm forge-fade">
-          {prs.length > 0 && (
-            <div className="rounded-xl bg-amber-400/10 px-3 py-2 space-y-0.5">
-              {prs.map((p, i) => (
-                <p key={i} className="text-[13px] text-amber-400 font-semibold flex items-center gap-1.5">
-                  <Trophy className="w-3.5 h-3.5" /> {p.name} · {p.best1RM} {unit} est. 1RM
-                </p>
-              ))}
-            </div>
-          )}
-          {(w.exercises || []).map((ex, i) => {
-            const done = (ex.sets || []).filter((s) => s.completed && s.type !== 'W');
-            if (!done.length) return null;
-            return (
-              <div key={i} className="flex justify-between gap-3 text-zinc-200">
-                <span className="truncate">{getExerciseMeta(ex.id).name}</span>
-                <span className="text-zinc-400 font-mono text-[12px] text-right flex-shrink-0">
-                  {done.slice(0, 4).map((s) => `${s.weight || 0}×${s.reps || 0}`).join(' ')}
-                  {done.length > 4 ? ` +${done.length - 4}` : ''}
-                </span>
-              </div>
-            );
-          })}
-          {w.sessionNote && <p className="text-zinc-400 italic">“{w.sessionNote}”</p>}
-          <button onClick={() => onDelete(w.id)} className="min-h-[44px] text-rose-400 font-semibold flex items-center gap-1.5">
-            <Trash2 className="w-4 h-4" /> Delete Session
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 export function TrainingCalendar({
   workouts,
   profile,
+  plan,
   getExerciseMeta,
   onDeleteWorkout,
+  onEditWorkout,
+  onAddWorkout,
   recapList = [],
   onOpenRecap,
   nextRoutineName,
@@ -144,6 +55,15 @@ export function TrainingCalendar({
   const [selectedKey, setSelectedKey] = useSticky('cal-day', null, { ttl: HOUR });
   const [showAll, setShowAll] = useState(false);
   const touch = useRef(null);
+  const dayCard = useRef(null);
+  const reveal = useRef(false);
+  // Tapped a day: slide what's under the calendar into view
+  useEffect(() => {
+    if (!reveal.current || !selectedKey) return undefined;
+    reveal.current = false;
+    const t = setTimeout(() => dayCard.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 90);
+    return () => clearTimeout(t);
+  }, [selectedKey]);
   // Asked to open a day (an auto-completed workout's notification): month view, that month, that day
   useEffect(() => {
     if (!focus?.key) return;
@@ -151,6 +71,7 @@ export function TrainingCalendar({
     setView('month');
     setCursor(firstOfMonth(d));
     setSelectedKey(focus.key);
+    reveal.current = true;
     setAnim((a) => ({ cls: 'forge-pop-in', origin: '50% 50%', n: a.n + 1 }));
   }, [focus?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   // Auto-completed today and still resumable: say so right at the top
@@ -174,8 +95,10 @@ export function TrainingCalendar({
         .filter(([, list]) => list.some((w) => Number(w.prsCount) > 0 || (Array.isArray(w.prs) && w.prs.length)))
         .map(([k]) => k)
     );
+    // days that count toward the week's goal
+    const good = new Set(workouts.filter(countsStreak).map((w) => getDateKey(w.date)));
     const earliest = workouts.length ? firstOfMonth(new Date(workouts[workouts.length - 1].date)) : thisMonth;
-    return { byDay, heat, prDays, earliest };
+    return { byDay, heat, prDays, good, earliest };
   }, [workouts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const minMonth = useMemo(() => {
@@ -266,7 +189,6 @@ export function TrainingCalendar({
   const cPRs = useCountUp(monthPRs, { duration: 700, delay: 260 });
   const isPastMonth = cursor < thisMonth;
   const hasRecap = recapList.some((d) => monthKeyOf(d) === monthKeyOf(cursor));
-  const weeklyTarget = Math.max(1, profile.weeklyTarget || 4);
   const thisWeekStart = getStartOfWeek(today);
 
   // ---------- year numbers ----------
@@ -311,7 +233,7 @@ export function TrainingCalendar({
   const selFuture = selectedKey ? selectedKey > todayKey : false;
 
   const sessionsSorted = [...monthWorkouts].sort((a, b) => new Date(b.date) - new Date(a.date));
-  const sessionsShown = showAll ? sessionsSorted : sessionsSorted.slice(0, 4);
+  const sessionsShown = showAll ? sessionsSorted : sessionsSorted.slice(0, 3);
 
   return (
     <section id="training-calendar" className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4 overflow-hidden" style={{ scrollMarginTop: 'calc(env(safe-area-inset-top, 0px) + 78px)' }}>
@@ -325,7 +247,7 @@ export function TrainingCalendar({
           <h2 key={`${view}-${anim.n}`} className="text-lg font-bold text-zinc-100 flex items-center gap-1.5 forge-pop-in">
             {view === 'month' ? cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : `${y} in training`}
           </h2>
-          <p className="text-[12.5px] text-zinc-400">{view === 'month' ? 'Tap for the year view' : 'Tap a month to zoom in'}</p>
+          
         </button>
         <div className="flex items-center gap-1 flex-shrink-0">
           {(view === 'year' || cursor.getTime() !== thisMonth.getTime()) && (
@@ -350,7 +272,7 @@ export function TrainingCalendar({
             <Timer className="w-5 h-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">Auto-completed</p>
+            <p className="text-[13px] font-bold text-amber-400">Auto-completed</p>
             <p className="text-[15px] font-extrabold text-zinc-50 truncate leading-tight">{w.name}</p>
             <p className="text-[12.5px] text-zinc-400 leading-snug mt-0.5">No progress for {IDLE_MIN} min, saved at {Math.round((w.durationSec || 0) / 60)} min. Resume until {resumeUntil(w)}.</p>
           </div>
@@ -360,7 +282,7 @@ export function TrainingCalendar({
         </div>
       ))}
 
-      <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} data-no-swipe>
         {view === 'month' ? (
           <div key={`m-${anim.n}`} className={anim.cls} style={{ transformOrigin: anim.origin }}>
             {/* Month stats */}
@@ -399,7 +321,8 @@ export function TrainingCalendar({
               {Array.from({ length: rows }, (_, r) => {
                 const weekStart = addDays(new Date(y, mo, 1 - lead), r * 7);
                 let trainedThisWeek = 0;
-                for (let i = 0; i < 7; i++) if (data.byDay[getDateKey(addDays(weekStart, i))]) trainedThisWeek++;
+                for (let i = 0; i < 7; i++) if (data.good.has(getDateKey(addDays(weekStart, i)))) trainedThisWeek++;
+                const weeklyTarget = goalAt(plan, weekStart);
                 const futureWeek = weekStart > today;
                 const currentWeek = weekStart.getTime() === thisWeekStart.getTime();
                 const hit = trainedThisWeek >= weeklyTarget;
@@ -416,6 +339,7 @@ export function TrainingCalendar({
                       const prevTrained = c > 0 && day > 1 && data.byDay[keyOf(y, mo, day - 1)];
                       const isToday = k === todayKey;
                       const future = k > todayKey;
+                      const iced = !trained && pausedOn(plan, k);
                       const sel = selectedKey === k;
                       const heat = data.heat[k] || 0;
                       return (
@@ -425,12 +349,13 @@ export function TrainingCalendar({
                             onClick={() => {
                               triggerHaptic(6);
                               setSelectedKey(sel ? null : k);
+                              reveal.current = !sel;
                             }}
                             style={{ animationDelay: `${(r * 7 + c) * 12}ms` }}
                             className={`relative w-full aspect-square rounded-xl text-[14px] font-bold flex items-center justify-center forge-tap forge-cascade ${
-                              trained ? `forge-heat-${heat}` : future ? 'forge-cal-future' : 'forge-cal-rest'
+                              trained ? `forge-heat-${heat}` : iced ? 'forge-cal-ice' : future ? 'forge-cal-future' : 'forge-cal-rest'
                             } ${isToday ? 'forge-cal-today' : ''} ${sel ? 'forge-cal-sel' : ''}`}
-                            aria-label={`${k}${trained ? `, ${list.length} session${list.length > 1 ? 's' : ''}` : future ? ', no log yet' : ', rest day'}`}
+                            aria-label={`${k}${trained ? `, ${list.length} session${list.length > 1 ? 's' : ''}` : iced ? ', on a break' : future ? ', still to come' : ', rest day'}`}
                           >
                             {day}
                             {data.prDays.has(k) && <span className="forge-pr-star" aria-hidden="true">★</span>}
@@ -561,7 +486,7 @@ export function TrainingCalendar({
 
       {/* Selected day */}
       {view === 'month' && selectedKey && (
-        <div key={selectedKey} className="rounded-2xl border border-white/[0.07] p-3.5 space-y-2.5 forge-pop-in">
+        <div key={selectedKey} ref={dayCard} style={{ scrollMargin: '90px 0 130px' }} className="rounded-2xl border border-white/[0.07] p-3.5 space-y-2.5 forge-pop-in">
           <div className="flex items-baseline justify-between">
             <p className="font-extrabold text-[16px] text-zinc-50">
               {selDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
@@ -570,23 +495,44 @@ export function TrainingCalendar({
           </div>
           {selList.length > 0 ? (
             selList.map((w, i) => (
-              <SessionCard key={w.id} w={w} index={i} unit={profile.unit} getExerciseMeta={getExerciseMeta} onDelete={onDeleteWorkout} onResume={onResumeWorkout} defaultOpen={selList.length === 1} />
+              <SessionCard key={w.id} w={w} index={i} unit={profile.unit} getExerciseMeta={getExerciseMeta} onDelete={onDeleteWorkout} onEdit={onEditWorkout} onResume={onResumeWorkout} defaultOpen={selList.length === 1} />
             ))
           ) : selFuture ? (
-            <p className="text-[14px] text-zinc-400 flex items-center gap-2"><span className="text-xl">🔮</span> Hasn’t happened yet.</p>
+            <p className="text-[15px] text-zinc-400">{pausedOn(plan, selectedKey) ? 'You’re on a break. Rest up.' : 'Hasn’t happened yet.'}</p>
           ) : selectedKey === todayKey ? (
             <div className="space-y-2.5">
-              <p className="text-[14px] text-zinc-400 flex items-center gap-2"><span className="text-xl">⏳</span> No log yet today.</p>
               {onStartNext && nextRoutineName && (
-                <button onClick={onStartNext} className="w-full min-h-[48px] rounded-2xl accent-bg font-bold forge-tap forge-shine">
+                <button onClick={onStartNext} className="w-full min-h-[50px] rounded-2xl accent-bg font-bold text-[16px] forge-tap">
                   Start {nextRoutineName}
                 </button>
               )}
             </div>
-          ) : (
-            <p className="text-[14px] text-zinc-400 flex items-center gap-2">
-              <span className="text-xl">😴</span> {REST_LINES[selDate.getDate() % REST_LINES.length]}
+          ) : canAddTo(selectedKey) ? (
+            <div className="space-y-2.5">
+              <p className="text-[15px] text-zinc-400 leading-snug">Nothing logged. Trained and forgot? You can still add it for {leftText(addDeadline(selectedKey) - Date.now())}.</p>
+              <button
+                onClick={() => {
+                  triggerHaptic(10);
+                  onAddWorkout(selectedKey);
+                }}
+                className="w-full min-h-[50px] rounded-2xl accent-muted-bg font-bold text-[16px] flex items-center justify-center gap-2 forge-tap"
+              >
+                <Plus className="w-5 h-5" strokeWidth={2.6} /> Add the workout
+              </button>
+            </div>
+          ) : pausedOn(plan, selectedKey) ? (
+            <p className="text-[15px] text-zinc-400 flex items-center gap-2">
+              <Snowflake className="w-5 h-5 text-sky-400" /> You were on a break. The streak stayed put.
             </p>
+          ) : (Date.now() - selDate.getTime()) / 86400000 < 8 ? (
+            <p className="text-[15px] text-zinc-400">Nothing logged, and it’s too late to add one. You get 48 hours.</p>
+          ) : (
+            <p className="text-[15px] text-zinc-400">{REST_LINES[selDate.getDate() % REST_LINES.length]}</p>
+          )}
+          {selList.length > 0 && canAddTo(selectedKey) && (
+            <button onClick={() => onAddWorkout(selectedKey)} className="w-full min-h-[40px] text-[14px] font-bold text-zinc-400 flex items-center justify-center gap-1.5 forge-tap">
+              <Plus className="w-4 h-4" /> Add another
+            </button>
           )}
         </div>
       )}
@@ -594,17 +540,15 @@ export function TrainingCalendar({
       {/* Sessions this month (replaces Recent History) */}
       {view === 'month' && (
         <div className="space-y-2">
-          <h3 className="text-[13px] font-bold uppercase tracking-wider text-zinc-400 px-0.5">
-            {cursor.toLocaleDateString('en-US', { month: 'long' })} sessions
-          </h3>
+          <h3 className="text-[16px] font-extrabold px-0.5 pt-1">All of {cursor.toLocaleDateString('en-US', { month: 'long' })}</h3>
           {sessionsSorted.length === 0 ? (
-            <p className="text-[14px] text-zinc-500 px-0.5 py-2">{isPastMonth ? 'Nothing logged this month.' : 'No sessions yet this month. Today’s a great day to start.'}</p>
+            <p className="text-[14px] text-zinc-500 px-0.5 py-2">{isPastMonth ? 'Nothing logged this month.' : 'Nothing yet this month.'}</p>
           ) : (
             <>
               {sessionsShown.map((w, i) => (
-                <SessionCard key={`${w.id}-${anim.n}`} w={w} index={i} unit={profile.unit} getExerciseMeta={getExerciseMeta} onDelete={onDeleteWorkout} onResume={onResumeWorkout} />
+                <SessionCard key={`${w.id}-${anim.n}`} w={w} index={i} showDay unit={profile.unit} getExerciseMeta={getExerciseMeta} onDelete={onDeleteWorkout} onEdit={onEditWorkout} onResume={onResumeWorkout} />
               ))}
-              {sessionsSorted.length > 4 && (
+              {sessionsSorted.length > 3 && (
                 <button onClick={() => { triggerHaptic(6); setShowAll(!showAll); }} className="w-full min-h-[44px] rounded-2xl bg-[#1C1C21] text-[14px] font-semibold accent-text forge-tap">
                   {showAll ? 'Show less' : `Show all ${sessionsSorted.length}`}
                 </button>

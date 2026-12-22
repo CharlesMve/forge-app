@@ -502,7 +502,7 @@ export function contextChips(ctx) {
 // Build the context from what the app knows
 // ----------------------------------------------------------------------------
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const firstName = (n) => String(n || 'them').replace(' (Demo)', '').trim().split(/\s+/)[0] || 'them';
+const firstName = (n) => String(n || 'them').trim().split(/\s+/)[0] || 'them';
 const dayDiff = (iso, now) => {
   if (!iso) return null;
   const a = new Date(iso);
@@ -561,7 +561,7 @@ export function buildTalkContext({ me, them, duel = {}, unit = 'lbs', now = new 
   };
 }
 
-// Swap sides: what the other person would say to you (used by the demo rival)
+// Swap sides: what the other person would say to you (used to preview a reply)
 export const flipContext = (c) => ({
   ...c,
   me: { ...c.them, first: c.them.first, trainedToday: c.them.trainedToday },

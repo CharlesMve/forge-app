@@ -11,7 +11,7 @@ import { AVATAR_COLORS } from '../constants.js';
 export const FaceContext = createContext({});
 export const useFaces = () => useContext(FaceContext);
 
-const initialsOf = (n) => String(n || 'A').replace(' (Demo)', '').trim().slice(0, 2).toUpperCase() || 'A';
+const initialsOf = (n) => String(n || 'A').trim().slice(0, 2).toUpperCase() || 'A';
 
 export function FaceIcon({ uid, name, color, face: faceProp = null, className = '', square = false, children = null, title }) {
   const faces = useContext(FaceContext);

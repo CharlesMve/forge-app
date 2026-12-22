@@ -2,7 +2,8 @@
 // DAY IDENTITY, MASTERY & LIFT STATS for the Workouts tab
 // ============================================================================
 import { normalizeMuscle } from './muscles.js';
-import { safe1RM, clampNumber } from './utils.js';
+import { creditsOf, measureOf } from './exerciseData.js';
+import { est1RM, secsOf, setVolume, addSetToBest, prOfLift } from './records.js';
 
 export const DAY_COLORS = ['#3B82F6', '#8B5CF6', '#EC4899', '#F97316', '#10B981', '#06B6D4', '#EAB308', '#EF4444'];
 export const DAY_EMOJIS = ['💪', '💥', '🧲', '🦵', '⚡', '🔥', '🏋️', '🦍', '🚀', '🎯', '🗿', '🐉', '🌋', '🧠', '🥷', '👑'];
@@ -12,12 +13,22 @@ const PUSH = ['Chest', 'Shoulders', 'Triceps'];
 const PULL = ['Back', 'Biceps', 'Forearms'];
 const LOWER = ['Quads', 'Hamstrings/Glutes', 'Calves'];
 
-export const dayMuscles = (routine, getExerciseMeta) => {
+// Sets by what each lift is for: enough to tell a push day from a pull day
+const dayMains = (routine, getExerciseMeta) => {
   const out = {};
   (routine.exercises || []).forEach((ex) => {
     const m = normalizeMuscle(getExerciseMeta(ex.id).muscle);
     out[m] = (out[m] || 0) + (Number(ex.targetSets) || 3);
   });
+  return out;
+};
+
+// Sets each muscle gets out of a day, helpers counted as half
+export const dayMuscles = (routine, getExerciseMeta) => {
+  const out = {};
+  (routine.exercises || []).forEach((ex) =>
+    Object.entries(creditsOf(getExerciseMeta(ex.id))).forEach(([m, k]) => (out[m] = (out[m] || 0) + (Number(ex.targetSets) || 3) * k))
+  );
   return out;
 };
 
@@ -60,14 +71,14 @@ export const splitColors = (routines) => {
 };
 
 export const dayIdentity = (routine, getExerciseMeta, color) => {
-  const muscles = dayMuscles(routine, getExerciseMeta);
-  const type = dayType(muscles);
-  const totalSets = Object.values(muscles).reduce((a, b) => a + b, 0);
+  const mains = dayMains(routine, getExerciseMeta);
+  const type = dayType(mains);
+  const totalSets = Object.values(mains).reduce((a, b) => a + b, 0);
   return {
     color,
     emoji: routine.emoji || type.emoji,
     typeLabel: type.label,
-    muscles,
+    muscles: dayMuscles(routine, getExerciseMeta),
     totalSets,
     estMin: estimateMinutes(routine),
   };
@@ -116,7 +127,9 @@ export const tierOf = (sessions) => {
   };
 };
 
-export const liftStats = (workouts) => {
+// Everything about each lift you've done: { [id]: { sessions, history, best, volume, last, prs, recent } }
+//   history: one point per session (best estimated max; reps or seconds for bodyweight lifts and holds)
+export const liftStats = (workouts, metaOf) => {
   const out = {};
   [...workouts]
     .sort((a, b) => new Date(a.date) - new Date(b.date))
@@ -124,24 +137,32 @@ export const liftStats = (workouts) => {
       (w.exercises || []).forEach((ex) => {
         const sets = (ex.sets || []).filter((s) => s.completed && s.type !== 'W');
         if (!sets.length) return;
-        const s = (out[ex.id] = out[ex.id] || { id: ex.id, sessions: 0, history: [], best: null, volume: 0, last: null, prs: [] });
-        let sessBest = null;
+        const meta = metaOf ? metaOf(ex.id) : { id: ex.id };
+        const measure = measureOf(meta);
+        const s = (out[ex.id] = out[ex.id] || { id: ex.id, measure, sessions: 0, history: [], best: null, volume: 0, last: null, prs: [], recent: [], rec: null });
+        // what the chart follows
+        const value = (st) => (measure === 'reps' ? est1RM(st.weight, st.reps) : measure === 'time' || measure === 'carry' ? secsOf(st) : Number(st.reps) || 0);
+        let top = null;
         sets.forEach((st) => {
-          const wv = clampNumber(st.weight, 0, 2500);
-          const rv = clampNumber(st.reps, 0, 100);
-          s.volume += wv * rv;
-          const e = safe1RM(wv, rv);
-          if (!sessBest || e > sessBest.e1rm) sessBest = { e1rm: e, weight: wv, reps: rv };
+          s.volume += setVolume(meta, st, w.bw);
+          const v = value(st);
+          const wt = Number(st.weight) || 0;
+          if (!top || (measure === 'body' && wt !== top.weight ? wt > top.weight : v > top.v)) top = { v, weight: wt, reps: Number(st.reps) || 0, secs: secsOf(st) };
         });
         s.sessions += 1;
         s.last = w.date;
-        if (sessBest && sessBest.e1rm > 0) {
-          s.history.push({ date: w.date, e1rm: sessBest.e1rm });
-          if (!s.best || sessBest.e1rm > s.best.e1rm) {
-            s.prs.push({ date: w.date, ...sessBest, gain: s.best ? sessBest.e1rm - s.best.e1rm : 0, first: !s.best });
-            s.best = { ...sessBest, date: w.date };
-          }
+        s.recent.unshift({ date: w.date, name: w.name, sets, note: ex.note || '', effort: ex.effort || null });
+        if (s.recent.length > 12) s.recent.pop();
+        const pr = prOfLift(meta, ex.sets, s.rec);
+        if (top && top.v > 0) {
+          const pt = { date: w.date, e1rm: Math.round(top.v), weight: top.weight, reps: top.reps, secs: top.secs };
+          s.history.push(pt);
+          if (!s.best) s.prs.push({ ...pt, first: true });
+          else if (pr && pr.scored) s.prs.push({ ...pt, ...pr, best1RM: pt.e1rm });
+          if (!s.best || top.v > s.best.e1rm) s.best = { ...pt };
         }
+        s.rec = s.rec || { measure, best1RM: 0, raw1RM: 0, bestWeight: 0, leastHelp: null, bestSecs: 0, bestReps: 0, bestVolume: 0, tops: [], sessions: 0 };
+        sets.forEach((st) => addSetToBest(s.rec, st, w.date));
       });
     });
   return out;

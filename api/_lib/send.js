@@ -56,7 +56,7 @@ export async function sendToUser(uid, note, { force = false, pushDoc = null } = 
     if (kind !== 'test' && prefs[categoryOf(kind)] === false) return { sent: false, why: 'turned-off' };
     if (respectsQuietHours(kind) && inQuietHours(prefs, data.tz)) return { sent: false, why: 'quiet-hours' };
     // Looking at the app right now: the in-app banner already showed it
-    const social = !['rest', 'reminder', 'recap', 'duelWin', 'duelLoss', 'duelTie', 'test'].includes(kind);
+    const social = !['rest', 'reminder', 'recap', 'duelWin', 'duelLoss', 'duelMid', 'duelTie', 'seasonWin', 'seasonOver', 'test'].includes(kind);
     if (social && Date.now() - (Number(data.activeAt) || 0) < 70 * 1000) return { sent: false, why: 'in-app' };
   }
   const payload = JSON.stringify({ title: note.title, body: note.body, tag: note.tag, url: note.url, kind, badge: note.badge });

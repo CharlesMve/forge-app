@@ -1,12 +1,12 @@
 // ============================================================================
 // SPLIT WHEEL: your rotation as a prize wheel. It spins in to "up next" when the
-// tab opens (at most once every 2 hours), spins to any day you tap or flick, and
-// can pick a random day for you.
+// tab opens (at most once every 2 hours) and spins to any day you tap or flick.
+// Whatever it points at opens underneath (onPick).
 // ============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Pencil, Dices } from 'lucide-react';
 import { triggerHaptic, playWheelClick, playWheelLand } from '../../lib/feedback.js';
 import { wheelAutoSpinDue, markWheelAutoSpin } from '../../lib/storage.js';
+import { usePane } from '../../app/pane.jsx';
 
 const VB = 340;
 const C = VB / 2;
@@ -36,15 +36,17 @@ const shortName = (name, n) => {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 };
 
-export function SplitWheel({ routines, colors, identities, nextId, onStart, onEdit, soundEnabled }) {
+export function SplitWheel({ routines, colors, identities, nextId, picked, onPick, soundEnabled, corner = null }) {
+  const pane = usePane();
   const n = routines.length;
   const seg = 360 / n;
   const nextIdx = Math.max(0, routines.findIndex((r) => r.id === nextId));
-  const [selIdx, setSelIdx] = useState(nextIdx);
+  const startIdx = picked && picked !== nextId ? Math.max(0, routines.findIndex((r) => r.id === picked)) : nextIdx;
+  const [selIdx, setSelIdx] = useState(startIdx);
   // Only the first visit in a 2-hour window gets the spin-in; otherwise the
   // wheel is already sitting on "up next" when the tab opens.
-  const [autoSpin] = useState(() => wheelAutoSpinDue());
-  const [rot, setRot] = useState(() => -nextIdx * seg - (autoSpin ? 720 : 0));
+  const [autoSpin] = useState(() => startIdx === nextIdx && wheelAutoSpinDue());
+  const [rot, setRot] = useState(() => -startIdx * seg - (autoSpin ? 720 : 0));
   const [animMs, setAnimMs] = useState(0);
   const [spinning, setSpinning] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -86,9 +88,11 @@ export function SplitWheel({ routines, colors, identities, nextId, onStart, onEd
     setSelIdx(idx);
   };
 
-  // Spin in to "up next" when the wheel first appears (if it's been 2+ hours)
+  // Spin in to "up next" the first time you see the wheel (if it's been 2+ hours)
+  const spunIn = useRef(false);
   useEffect(() => {
-    if (!autoSpin) return undefined;
+    if (!autoSpin || !pane.active || spunIn.current) return undefined;
+    spunIn.current = true;
     markWheelAutoSpin();
     let raf2 = 0;
     const raf1 = requestAnimationFrame(() => {
@@ -97,9 +101,9 @@ export function SplitWheel({ routines, colors, identities, nextId, onStart, onEd
     return () => {
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
-      clearTimers();
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pane.active]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => clearTimers, []);
 
   // Split changed (reordered / added / removed): settle on the same day quietly
   const idsKey = routines.map((r) => r.id).join('|');
@@ -114,6 +118,14 @@ export function SplitWheel({ routines, colors, identities, nextId, onStart, onEd
     setSelIdx(idx);
   }, [idsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   selIdRef.current = routines[selIdx]?.id;
+  // a workout moved "up next" along: follow it, unless you're looking at another day
+  const nextRef = useRef(nextId);
+  useEffect(() => {
+    if (nextRef.current === nextId) return;
+    const was = nextRef.current;
+    nextRef.current = nextId;
+    if (selIdRef.current === was) goTo(nextIdx);
+  }, [nextId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goTo = (idx) => {
     if (idx === selIdx && !spinning) return;
@@ -121,15 +133,6 @@ export function SplitWheel({ routines, colors, identities, nextId, onStart, onEd
     let target = base + Math.round((rotRef.current - base) / 360) * 360;
     if (Math.abs(target - rotRef.current) < 1) target = rotRef.current;
     spinTo(target, 650 + Math.min(600, Math.abs(target - rotRef.current) * 3), idx);
-  };
-
-  const spinRandom = () => {
-    if (n < 2) return;
-    let idx = Math.floor(Math.random() * n);
-    if (idx === selIdx) idx = (idx + 1 + Math.floor(Math.random() * (n - 1))) % n;
-    const base = -idx * seg;
-    const target = base + Math.floor((rotRef.current - base) / 360) * 360 - 360 * 3;
-    spinTo(target, 2600, idx);
   };
 
   // ---------- finger spinning ----------
@@ -235,8 +238,13 @@ export function SplitWheel({ routines, colors, identities, nextId, onStart, onEd
   const liveIdx = (((Math.round(-rot / seg) % n) + n) % n);
   const shownIdx = dragging ? liveIdx : selIdx;
   const sel = routines[shownIdx] || routines[0];
-  const id = identities[sel.id];
   const isNext = sel.id === nextId;
+  // tell the card underneath, as slices go by under your finger and when a spin lands
+  const pickRef = useRef(onPick);
+  pickRef.current = onPick;
+  useEffect(() => {
+    if (!spinning) pickRef.current(sel.id);
+  }, [sel.id, spinning]);
   const labelSize = n <= 3 ? 13 : n <= 5 ? 11.5 : 10;
 
   const segments = useMemo(
@@ -250,23 +258,8 @@ export function SplitWheel({ routines, colors, identities, nextId, onStart, onEd
   );
 
   return (
-    <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 pb-4 space-y-3 overflow-hidden forge-wheel-card">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-bold text-zinc-100">Your Rotation</h2>
-          <p className="text-[13px] text-zinc-400">{n}-day split · spin it or tap a slice</p>
-        </div>
-        {n > 1 && (
-          <button
-            onClick={spinRandom}
-            disabled={spinning}
-            className="min-h-[40px] px-3 rounded-2xl bg-[#1C1C21] text-[13px] font-semibold text-zinc-200 flex items-center gap-1.5 forge-tap disabled:opacity-50"
-          >
-            <Dices className="w-4 h-4 accent-text" /> Spin
-          </button>
-        )}
-      </div>
-
+    <section className="relative forge-wheel-card" data-no-swipe>
+      {corner}
       <div
         ref={wrapRef}
         onPointerDown={onPointerDown}
@@ -287,16 +280,8 @@ export function SplitWheel({ routines, colors, identities, nextId, onStart, onEd
           {/* marquee bulbs */}
           {Array.from({ length: BULBS }, (_, i) => {
             const [x, y] = pt((360 / BULBS) * i, R_OUT + 11);
-            return (
-              <circle
-                key={i}
-                cx={x}
-                cy={y}
-                r="3.2"
-                className={`forge-bulb ${spinning || dragging ? 'forge-bulb-fast' : ''}`}
-                style={{ animationDelay: `${(i % 4) * (spinning ? 70 : 260)}ms` }}
-              />
-            );
+            const moving = spinning || dragging;
+            return <circle key={i} cx={x} cy={y} r="3.2" className={`forge-bulb ${moving ? 'forge-bulb-fast' : ''} ${i % 2 ? 'dim' : ''}`} style={moving ? { animationDelay: `${(i % 4) * 70}ms` } : undefined} />;
           })}
 
           <g
@@ -359,41 +344,12 @@ export function SplitWheel({ routines, colors, identities, nextId, onStart, onEd
 
         {/* hub */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div
-            key={`${sel.id}-${spinning}`}
-            className={`pointer-events-auto w-[50%] aspect-square rounded-full glass flex flex-col items-center justify-center text-center px-3 ${
-              spinning ? 'opacity-70' : 'forge-pop-in'
-            }`}
-          >
-            {spinning ? (
-              <span className="text-[34px] forge-spin-emoji">🎡</span>
-            ) : (
+          <div key={`${sel.id}-${spinning}`} className={`wheel-hub ${spinning ? 'opacity-70' : 'forge-pop-in'}`} style={{ '--day': colors[sel.id] }}>
+            <span className={`text-[40px] leading-none ${spinning ? 'forge-spin-emoji' : ''}`}>{spinning ? '🎡' : identities[sel.id]?.emoji}</span>
+            {!spinning && (
               <>
-                <span
-                  className={`text-[9.5px] font-black tracking-[0.16em] px-2 py-0.5 rounded-full mb-1 ${isNext ? 'accent-bg forge-next-badge' : 'bg-white/10 text-zinc-300'}`}
-                >
-                  {isNext ? 'UP NEXT' : `DAY ${shownIdx + 1}`}
-                </span>
-                <span className="text-[13.5px] font-extrabold leading-tight text-zinc-50 line-clamp-2">{sel.name}</span>
-                <span className="text-[11px] text-zinc-400 mt-0.5 tabular-nums">
-                  ~{id?.estMin} min · {id?.totalSets} sets
-                </span>
-                <div className="flex items-center gap-1.5 mt-1.5">
-                  <button
-                    onClick={() => onEdit(sel.id)}
-                    className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center forge-tap"
-                    aria-label={`Edit ${sel.name}`}
-                  >
-                    <Pencil className="w-3.5 h-3.5 text-zinc-200" />
-                  </button>
-                  <button
-                    onClick={() => onStart(sel)}
-                    className="h-8 px-3 rounded-full accent-bg text-[12.5px] font-bold flex items-center gap-1 forge-tap"
-                    aria-label={`Start ${sel.name}`}
-                  >
-                    <Play className="w-3 h-3 fill-current" /> Go
-                  </button>
-                </div>
+                <span className="text-[16.5px] font-extrabold leading-[1.15] line-clamp-2 mt-1.5 text-balance">{sel.name.split(/\s[—–-]\s/)[0]}</span>
+                <span className={`text-[13px] font-bold mt-0.5 ${isNext ? 'accent-text' : 'text-zinc-400'}`}>{isNext ? 'Up next' : `Day ${shownIdx + 1}`}</span>
               </>
             )}
           </div>

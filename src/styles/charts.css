@@ -1,0 +1,23 @@
+/* ---------- charts ---------- */
+.forge-chart-grid { stroke: rgba(255,255,255,0.06); stroke-width: 1; }
+.forge-chart-tick { font-size: 11.5px; font-weight: 600; fill: #8B8B94; font-variant-numeric: tabular-nums; }
+.forge-chart-goal { stroke: #10B981; stroke-width: 1.5; stroke-dasharray: 5 5; opacity: 0.8; }
+.forge-chart-goal-text { font-size: 11px; font-weight: 700; fill: #10B981; }
+.forge-chart-dot { fill: #71717A; opacity: 0.55; }
+.forge-chart-star { fill: #FBBF24; stroke: #131316; stroke-width: 2; }
+.forge-chart-now { fill: var(--accent); stroke: #F4F4F5; stroke-width: 2.5; }
+.forge-chart-hair { stroke: rgba(255,255,255,0.28); stroke-width: 1; stroke-dasharray: 3 4; }
+.forge-chart-line { stroke-dasharray: 1; animation: chartDraw 900ms var(--ease-out) backwards; }
+.forge-chart-area { animation: forgeFadeIn 700ms ease 350ms backwards; }
+@keyframes chartDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.forge-chart-tip { position: absolute; left: 0; top: -14px; pointer-events: none; padding: 6px 10px; border-radius: 12px; background: #26262D; border: 1px solid rgba(255,255,255,0.10); box-shadow: 0 10px 24px -8px rgba(0,0,0,0.7); text-align: center; will-change: transform; }
+.forge-chart-tip b { display: block; font-size: 14.5px; font-weight: 800; color: #FAFAFA; font-variant-numeric: tabular-nums; }
+.forge-chart-tip span { display: block; font-size: 11.5px; font-weight: 600; color: #A1A1AA; }
+.forge-light .forge-chart-grid { stroke: rgba(15,23,42,0.07); }
+.forge-light .forge-chart-tick { fill: #6B7280; }
+.forge-light .forge-chart-star { stroke: #fff; fill: #F59E0B; }
+.forge-light .forge-chart-now { stroke: #fff; }
+.forge-light .forge-chart-hair { stroke: rgba(15,23,42,0.3); }
+.forge-light .forge-chart-tip { background: #fff; border-color: rgba(15,23,42,0.10); box-shadow: 0 10px 24px -8px rgba(15,23,42,0.3); }
+.forge-light .forge-chart-tip b { color: #111115; }
+.forge-light .forge-chart-tip span { color: #52525B; }

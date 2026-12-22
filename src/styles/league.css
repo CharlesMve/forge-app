@@ -1,0 +1,85 @@
+/* ==========================================================================
+   THE SQUAD LEAGUE
+   ========================================================================== */
+.podium { display: grid; align-items: end; gap: 8px; padding-top: 30px; }
+.podium.n3 { grid-template-columns: 1fr 1.16fr 1fr; }
+.podium.n2 { grid-template-columns: 1fr 1fr; padding-left: 34px; padding-right: 34px; }
+.podium.n1 { grid-template-columns: 0.5fr; justify-content: center; }
+.podium-spot { display: flex; flex-direction: column; min-width: 0; }
+.podium-who { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; margin-bottom: 9px; animation: podiumHop 720ms var(--spring) 260ms backwards; }
+.podium-face { width: 58px; height: 58px; font-size: 19px; }
+.p1 .podium-face { width: 74px; height: 74px; font-size: 24px; box-shadow: 0 0 0 3px #FBBF24, 0 14px 34px -10px rgba(251,191,36,0.6); }
+.p2 .podium-face { box-shadow: 0 0 0 2.5px #CBD5E1; }
+.p3 .podium-face { box-shadow: 0 0 0 2.5px #D8925B; }
+.podium-crown { position: absolute; top: -25px; width: 30px; height: 30px; color: #B45309; fill: #FBBF24; stroke-width: 1.6; filter: drop-shadow(0 4px 8px rgba(180,83,9,0.45)); animation: podiumCrown 700ms var(--spring) 780ms backwards; transform-origin: 50% 100%; z-index: 1; }
+.podium-name { font-size: 14.5px; font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #F4F4F5; }
+.forge-light .podium-name { color: #0B0B10; }
+.podium-block { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 12px; border-radius: 18px 18px 10px 10px; overflow: hidden; transform-origin: 50% 100%; animation: podiumRise 640ms var(--spring-soft) backwards; }
+.podium-block::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1.5px; background: rgba(255,255,255,0.7); opacity: 0.7; }
+.podium-block b { font-size: 25px; line-height: 28px; font-weight: 900; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.podium-block span { font-size: 12.5px; font-weight: 700; opacity: 0.75; margin-top: 1px; white-space: nowrap; }
+.p1 .podium-block { height: 118px; color: #3B2203; background: linear-gradient(180deg, #FDE68A, #FBBF24 40%, rgba(217,119,6,0.55)); }
+.p1 .podium-block b { font-size: 34px; line-height: 38px; }
+.p2 .podium-block { height: 90px; color: #1E293B; background: linear-gradient(180deg, #F1F5F9, #CBD5E1 45%, rgba(100,116,139,0.55)); animation-delay: 90ms; }
+.p3 .podium-block { height: 74px; color: #3A1D08; background: linear-gradient(180deg, #F3C49C, #D8925B 50%, rgba(146,84,44,0.6)); animation-delay: 170ms; }
+.p4 .podium-block { height: 64px; color: #A1A1AA; background: #1C1C21; }
+.p4 .podium-block::before { opacity: 0.12; }
+.forge-light .p4 .podium-block { background: #ECEEF2; color: #52525B; }
+.podium.quiet .podium-face { filter: saturate(0.5); opacity: 0.85; }
+@keyframes podiumRise { from { transform: scaleY(0.05); opacity: 0.4; } to { transform: none; opacity: 1; } }
+@keyframes podiumHop { 0% { opacity: 0; transform: translateY(44px) scale(0.7); } 60% { opacity: 1; transform: translateY(-7px) scale(1.04); } 100% { transform: none; } }
+@keyframes podiumCrown { 0% { opacity: 0; transform: translateY(-34px) rotate(-24deg); } 60% { opacity: 1; transform: translateY(3px) rotate(5deg); } 100% { transform: none; } }
+
+.lg-row { display: flex; align-items: center; gap: 11px; min-height: 62px; padding: 8px 12px 8px 6px; border-radius: 18px; background: #1A1A1F; animation: forgeFadeUp 420ms var(--ease-out) backwards; }
+.forge-light .lg-row { background: #F3F4F7; }
+.lg-row.me { background: var(--accent-muted); }
+.lg-place { width: 26px; display: flex; justify-content: center; font-size: 15px; font-weight: 800; color: #8B8B94; font-variant-numeric: tabular-nums; }
+.lg-score { font-size: 22px; font-weight: 900; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; text-align: right; line-height: 1.05; }
+.lg-score small { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0; color: #34D399; }
+.forge-light .lg-score small { color: #047857; }
+.lg-days { display: flex; gap: 3.5px; margin-top: 4px; }
+.lg-days i { width: 17px; height: 17px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 9.5px; font-weight: 800; color: #71717A; background: rgba(255,255,255,0.055); }
+.lg-days i.on { background: #10B981; color: #052E1F; }
+.lg-days i.today { box-shadow: 0 0 0 1.5px var(--accent); }
+.lg-days i.later { opacity: 0.5; }
+.forge-light .lg-days i { background: rgba(15,23,42,0.07); color: #71717A; }
+.forge-light .lg-days i.on { color: #fff; background: #10B981; }
+.lg-weeks { display: flex; gap: 4px; margin-top: 4px; }
+.lg-weeks i { min-width: 20px; height: 20px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11.5px; font-weight: 800; color: #8B8B94; background: rgba(255,255,255,0.055); font-variant-numeric: tabular-nums; }
+.lg-weeks i.later { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.08); }
+.lg-weeks i.now { box-shadow: 0 0 0 1.5px var(--accent); }
+.lg-weeks i.p1 { background: #FBBF24; color: #3B2203; }
+.lg-weeks i.p2 { background: #CBD5E1; color: #1E293B; }
+.lg-weeks i.p3 { background: #D8925B; color: #2E1606; }
+.lg-weeks i.out { background: rgba(56,189,248,0.16); color: #7DD3FC; }
+.forge-light .lg-weeks i { background: rgba(15,23,42,0.07); color: #52525B; }
+.forge-light .lg-weeks i.later { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(15,23,42,0.1); }
+.forge-light .lg-weeks i.p1 { background: #FBBF24; color: #3B2203; }
+.forge-light .lg-weeks i.p2 { background: #CBD5E1; color: #1E293B; }
+.forge-light .lg-weeks i.p3 { background: #E0A472; color: #2E1606; }
+.forge-light .lg-weeks i.out { color: #0369A1; }
+.lg-trophy { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 7px; font-size: 11.5px; font-weight: 800; color: #3B2203; background: linear-gradient(135deg, #FDE68A, #F59E0B); }
+/* the stakes tickets sit on the league card: a hairline between */
+.league .forge-stakes { padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.07); }
+.forge-light .league .forge-stakes { border-top-color: rgba(15,23,42,0.08); }
+.league .forge-ticket-who, .league .forge-verdict-sub { font-size: 12.5px; font-weight: 700; text-transform: none; letter-spacing: 0; }
+
+/* no squad yet */
+.sq-join { position: relative; overflow: hidden; }
+.sq-faces { display: flex; justify-content: center; padding: 8px 0 2px; }
+.sq-faces span { width: 60px; height: 60px; margin: 0 -7px; border-radius: 50%; border: 3px solid #131316; display: flex; align-items: center; justify-content: center; background: #26262D; color: #71717A; animation: forgePopIn 560ms var(--spring) backwards; }
+.forge-light .sq-faces span { border-color: #fff; background: #E4E7EC; color: #9CA3AF; }
+.sq-faces span.you { background: var(--accent); color: var(--accent-fg); z-index: 2; transform: scale(1.14); }
+.sq-code { font-size: 34px; line-height: 40px; font-weight: 900; letter-spacing: 0.14em; padding-left: 0.14em; font-variant-numeric: tabular-nums; }
+
+.lg-mini > * { margin-right: -6px; box-shadow: 0 0 0 2.5px #131316; }
+.forge-light .lg-mini > * { box-shadow: 0 0 0 2.5px #fff; }
+.lg-mini > .first { box-shadow: 0 0 0 2px #131316, 0 0 0 4px #FBBF24; z-index: 1; margin-right: -2px; }
+.forge-light .lg-mini > .first { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #FBBF24; }
+
+/* the season is over */
+.so-cup { position: relative; width: 104px; height: 104px; margin: 14px auto 0; }
+.so-face { box-shadow: 0 0 0 4px #FBBF24, 0 22px 50px -16px rgba(251,191,36,0.7); animation: podiumHop 720ms var(--spring) 120ms backwards; z-index: 1; }
+.so-trophy { position: absolute; right: -14px; bottom: -8px; z-index: 2; width: 52px; height: 52px; border-radius: 18px; display: flex; align-items: center; justify-content: center; color: #3B2203; background: linear-gradient(150deg, #FEF3C7, #FBBF24 50%, #D97706); box-shadow: 0 10px 22px -8px rgba(217,119,6,0.8); animation: forgePopIn 560ms var(--spring) 620ms backwards; }
+.so-rays { position: absolute; inset: -70px; border-radius: 50%; background: repeating-conic-gradient(rgba(251,191,36,0.2) 0 10deg, transparent 10deg 24deg); -webkit-mask: radial-gradient(closest-side, #000 40%, transparent); mask: radial-gradient(closest-side, #000 40%, transparent); animation: soSpin 26s linear infinite; }
+@keyframes soSpin { to { transform: rotate(360deg); } }

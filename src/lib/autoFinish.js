@@ -7,21 +7,11 @@
 // Plain JS (no browser APIs): the app runs it while it's open, and the
 // server's scheduled check runs the very same code when the app is closed.
 // ============================================================================
+import { prOfLift, scoredPRs, setVolume } from './records.js';
+import { RULES_V, isWorking, meetsRules } from './rules.js';
+
 export const IDLE_MS = 90 * 60 * 1000;
 export const IDLE_MIN = 90;
-
-const clamp = (v, lo, hi) => {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return lo;
-  return Math.min(hi, Math.max(lo, n));
-};
-const e1rm = (weight, reps) => {
-  const w = clamp(weight, 0, 2500);
-  const r = clamp(reps, 0, 100);
-  if (w <= 0 || r <= 0) return 0;
-  if (r === 1) return Math.round(w);
-  return Math.round(w * (1 + Math.min(r, 30) / 30));
-};
 
 // How far through: working sets done / planned (warm-up sets don't count).
 // A session with no sets yet (warm-up or cooldown only) counts those items instead.
@@ -64,81 +54,73 @@ export function resumeDeadline(startedAt) {
 }
 export const canResume = (w, now = Date.now()) => Boolean(w?.autoFinished?.session && now < (Number(w.autoFinished.resumeBy) || 0));
 
-// Best lifts so far (to spot PRs), from your saved workouts: { [exerciseId]: { best1RM, bestWeight } }
-export function prMapOf(workouts) {
-  const map = {};
-  [...(workouts || [])]
-    .sort((a, b) => new Date(a.date || 0) - new Date(b.date || 0))
-    .forEach((w) =>
-      (w.exercises || []).forEach((ex) =>
-        (ex.sets || [])
-          .filter((s) => s.completed && s.type !== 'W')
-          .forEach((s) => {
-            const wv = clamp(s.weight, 0, 2500);
-            const rv = clamp(s.reps, 0, 100);
-            const cur = map[ex.id] || { best1RM: 0, bestWeight: 0 };
-            cur.best1RM = Math.max(cur.best1RM, e1rm(wv, rv));
-            cur.bestWeight = Math.max(cur.bestWeight, wv);
-            map[ex.id] = cur;
-          })
-      )
-    );
-  return map;
+// Sets, volume and PRs of a workout's lifts, against your bests before it ({ [id]: best } from bestsOf)
+export function tallyLifts(exercises, { bests = {}, metaOf, bw = 0 }) {
+  let volume = 0;
+  let sets = 0;
+  const prs = [];
+  (exercises || []).forEach((ex) => {
+    const meta = metaOf(ex.id);
+    (ex.sets || []).filter(isWorking).forEach((s) => {
+      sets++;
+      volume += setVolume(meta, s, bw);
+    });
+    const pr = prOfLift(meta, ex.sets, bests[ex.id]);
+    if (!pr) return;
+    prs.push({ exerciseId: ex.id, name: meta.name || ex.id, ...pr, best1RM: pr.measure === 'reps' ? Math.round(pr.weight * (pr.reps === 1 ? 1 : 1 + Math.min(12, pr.reps) / 30)) : 0, bestWeight: pr.weight });
+  });
+  return { sets, volume: Math.round(volume), prs, prsCount: scoredPRs(prs).length };
 }
 
-// The saved workout, exactly as Finish builds it. opts: { prMap, nameOf, endAt, sessionNote, feel, auto }
-export function buildWorkoutDoc(aw, { prMap = {}, nameOf = (id) => id, endAt = Date.now(), sessionNote = '', feel = null, auto = null } = {}) {
+const cleanSet = (s) => ({
+  type: s.type || 'N',
+  weight: s.weight ?? '',
+  reps: s.reps ?? '',
+  ...(s.secs !== undefined && s.secs !== '' ? { secs: Number(s.secs) || 0 } : {}),
+  completed: true,
+});
+
+// The saved workout, exactly as Finish builds it.
+// opts: { bests, metaOf, bw (your bodyweight, in the workout's unit), unit, endAt, sessionNote, feel, auto }
+export function buildWorkoutDoc(aw, { bests = {}, metaOf, bw = 0, unit = 'lbs', endAt = Date.now(), sessionNote = '', feel = null, auto = null } = {}) {
   const durationSec = Math.max(60, Math.floor((endAt - aw.startedAt) / 1000));
-  let totalVolume = 0;
-  let completedSets = 0;
-  const newPRs = [];
-  (aw.exercises || []).forEach((ex) => {
-    const prevPR = prMap[ex.id]; // undefined = first time logging this lift
-    let exBest1RM = 0;
-    let exBestWeight = 0;
-    (ex.sets || []).forEach((s) => {
-      if (s.completed && s.type !== 'W') {
-        const w = clamp(s.weight, 0, 2500);
-        const r = clamp(s.reps, 0, 100);
-        totalVolume += w * r;
-        completedSets++;
-        const est = e1rm(w, r);
-        if (est > exBest1RM) exBest1RM = est;
-        if (w > exBestWeight) exBestWeight = w;
-      }
-    });
-    if (prevPR && exBest1RM > 0 && (exBest1RM > prevPR.best1RM || exBestWeight > prevPR.bestWeight)) {
-      newPRs.push({ exerciseId: ex.id, name: nameOf(ex.id), best1RM: exBest1RM, bestWeight: exBestWeight });
-    }
-  });
+  const { sets, volume, prs, prsCount } = tallyLifts(aw.exercises, { bests, metaOf, bw });
   const doc = {
-    routineId: aw.routineId,
+    rv: RULES_V,
+    unit: aw.unit || unit,
+    counts: meetsRules(sets, durationSec),
+    routineId: aw.routineId || 'custom',
     name: aw.name,
-    category: aw.category,
+    category: aw.category || 'Custom',
     date: new Date(endAt).toISOString(),
     durationSec,
-    totalVolume: Math.round(totalVolume),
-    completedSets,
-    prsCount: newPRs.length,
-    prs: newPRs,
+    totalVolume: volume,
+    completedSets: sets,
+    prsCount,
+    prs,
     warmupDone: (aw.warmup || []).some((w) => w.completed),
     cooldownDone: (aw.cooldown || []).some((c) => c.completed),
     runTime: aw.runTime || '',
     sessionNote: String(sessionNote || '').slice(0, 300),
     ...(feel ? { feel } : {}),
-    exercises: (aw.exercises || []).map((ex) => ({
-      id: ex.id,
-      supersetGroup: ex.supersetGroup || null,
-      sets: (ex.sets || []).filter((s) => s.completed),
-    })),
+    ...(bw > 0 ? { bw } : {}),
+    ...(aw.light ? { light: true } : {}),
+    exercises: (aw.exercises || [])
+      .map((ex) => ({
+        id: ex.id,
+        supersetGroup: ex.supersetGroup || null,
+        ...(ex.effort ? { effort: ex.effort } : {}),
+        sets: (ex.sets || []).filter((s) => s.completed).map(cleanSet),
+      }))
+      .filter((ex) => ex.sets.length),
     ...(auto ? { autoFinished: auto } : {}),
   };
-  return { doc, newPRs, completedSets, totalVolume: Math.round(totalVolume), durationSec };
+  return { doc, newPRs: prs, completedSets: sets, totalVolume: volume, durationSec };
 }
 
 // Everything an auto-finish saves: the workout (ending when you last did something) + what's
 // needed to resume it today
-export function buildAutoFinish(aw, { prMap, nameOf, now = Date.now(), resumeBy } = {}) {
+export function buildAutoFinish(aw, { bests, metaOf, bw, unit, now = Date.now(), resumeBy } = {}) {
   const endAt = Math.max(Number(aw.startedAt) + 60000, Math.min(now, lastProgressAt(aw)));
   const auto = {
     at: Math.min(now, lastProgressAt(aw) + IDLE_MS),
@@ -146,5 +128,5 @@ export function buildAutoFinish(aw, { prMap, nameOf, now = Date.now(), resumeBy 
     resumeBy: resumeBy || resumeDeadline(aw.startedAt),
     session: aw,
   };
-  return buildWorkoutDoc(aw, { prMap, nameOf, endAt, auto });
+  return buildWorkoutDoc(aw, { bests, metaOf, bw, unit, endAt, auto });
 }

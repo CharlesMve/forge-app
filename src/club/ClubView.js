@@ -32,7 +32,7 @@ export function clubEngine() {
 
 // Places in the loft, one per person (where they start, and where they sleep): you, four more, and
 // Marcus, who's always around and sleeps on the futon he rolls out in the gym
-const MARCUS = 'demo-rival';
+const MARCUS = 'marcus';
 const SLOTS = [
   { x: 262, y: 176, sleep: 'bed0' },
   { x: 226, y: 190, sleep: 'couch1' },
@@ -42,13 +42,8 @@ const SLOTS = [
   { x: 200, y: 192, sleep: 'mat' },
 ];
 
-// The club regulars: the demo squad's looks, and who fills the house when you're not in a squad
-export const DEMO_CAST = [
-  { id: 'demo-rival', name: 'Marcus', color: '#ef4444', cfg: { gender: 'm', build: 2, skin: 'light', hair: 'buzz', hairColor: '#b5622d', top: 'tank', topColor: '#22252f', bottom: 'shorts', bottomColor: '#7f1d1d', shoeColor: '#f4f4f6', accent: '#ef4444', expr: 'mean', shoe: 'court', shoeWay: 1, acc: { hat: 'headband', bandCol: 2, chain: true, watch: true } } },
-  { id: 'demo-priya', name: 'Priya', color: '#8b5cf6', cfg: { gender: 'f', build: 1, skin: 'tan', hair: 'ponytail', hairColor: '#1f1517', top: 'crop', topColor: '#8b5cf6', bottom: 'leggings', bottomColor: '#1d2030', shoeColor: '#f4f4f6', accent: '#a78bfa', expr: 'smirk', shoe: 'runner', shoeWay: 1, acc: { ears: 'hoops' } } },
-  { id: 'demo-jordan', name: 'Jordan', color: '#16a34a', cfg: { gender: 'm', build: 0.2, skin: 'deep', hair: 'locs', hairColor: '#1c1310', top: 'graphic', topWay: 1, topColor: '#ecebe7', print: 0, outer: 'zipcrop', outerWay: 0, bottom: 'sweats', bottomWay: 1, bottomColor: '#1c1d20', shoeColor: '#fafafa', accent: '#fafafa', expr: 'chill', shoe: 'skatehi', shoeWay: 0, acc: { beads: true, rings: true } } },
-  { id: 'demo-maya', name: 'Maya', color: '#f97316', cfg: { gender: 'f', build: 1.85, skin: 'pale', hair: 'bun', hairColor: '#e8c170', top: 'crophood', topWay: 5, topColor: '#ece3d0', bottom: 'baggy', bottomWay: 0, bottomColor: '#8ba7c6', shoeColor: '#fb923c', accent: '#fdba74', expr: 'grin', shoe: 'canvas', shoeWay: 1, acc: { nose: true, ears: 'studs', belt: true } } },
-];
+// Marcus, the coach. He lives here whoever else moves in
+export const RESIDENT = { id: MARCUS, name: 'Marcus', color: '#ef4444', cfg: { gender: 'm', build: 2, skin: 'light', hair: 'buzz', hairColor: '#b5622d', top: 'tank', topColor: '#22252f', bottom: 'shorts', bottomColor: '#7f1d1d', shoeColor: '#f4f4f6', accent: '#ef4444', expr: 'mean', shoe: 'court', shoeWay: 1, acc: { hat: 'headband', bandCol: 2, chain: true, watch: true } } };
 export const DEFAULT_ME = { gender: 'm', build: 1, skin: 'brown', hair: 'crop', hairColor: '#2c1f1f', top: 'tee', topColor: '#dde0e8', bottom: 'shorts', bottomColor: '#30364a', shoeColor: '#3b82f6', accent: '#3b82f6', expr: 'smile', shoe: 'low', shoeWay: 6, acc: { wrist: true, bandCol: 3 } };
 
 const KINDS = [
@@ -578,6 +573,12 @@ export class ClubView {
     this.kick();
   }
 
+  // on another tab: the picture stays, nothing moves
+  setAsleep(on) {
+    if (this.asleep === on) return;
+    this.asleep = on;
+    if (!on) this.kick();
+  }
   detach() {
     if (!this.attached) return;
     if (this.full) this.exitFull(true);
@@ -830,7 +831,7 @@ export class ClubView {
       if (uid && uid === this.data.myUid) return 'You';
       const a = this.club.byId[idOf(uid)];
       if (a) return a.id === 'you' ? 'You' : a.name;
-      return String(fallback || 'Someone').replace(' (Demo)', '').split(' ')[0];
+      return String(fallback || 'Someone').split(' ')[0];
     };
     const talkish = (f) => (f.type === 'talk' || f.type === 'nudge') && KIND[f.type === 'nudge' ? 'nudge' : f.mode];
     // both people have to be in the clubhouse (someone without an avatar isn't there to talk, or be talked to)
@@ -2065,7 +2066,7 @@ export class ClubView {
     this.raf = 0;
     if (document.visibilityState === 'hidden') return;
     const sheetOn = this.sheet.classList.contains('on');
-    const worldOn = this.attached && (this.inView || this.full);
+    const worldOn = this.attached && !this.asleep && (this.inView || this.full);
     if (!worldOn && !(sheetOn && (this.attached || this.sheetHosted))) return;
     const { CLUB, WORLD } = this.E;
     const dt = Math.min(0.05, (now - this.last) / 1000);

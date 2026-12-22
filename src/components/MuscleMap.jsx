@@ -3,11 +3,12 @@
 // measured against goals that fit YOUR program (plan, preset or custom)
 // ============================================================================
 import { useEffect, useMemo, useState } from 'react';
-import { Target, X, Check, Minus, Plus, ScanLine, Sparkles } from 'lucide-react';
+import { Target, X, Check, Minus, Plus, Sparkles } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { Sheet } from './Sheet.jsx';
+import { muscleLabel } from '../lib/muscleNames.js';
 import { useCountUp } from '../hooks/useCountUp.js';
-import { useSticky } from '../hooks/useSticky.js';
+import { useSticky, HOUR } from '../hooks/useSticky.js';
 import {
   GOAL_PRESETS,
   MUSCLE_ORDER,
@@ -19,7 +20,10 @@ import {
   planTargets,
   defaultMuscleGoal,
   daysAgo,
+  planGaps,
+  gapFix,
 } from '../lib/muscles.js';
+import { Haptic } from './Haptic.jsx';
 
 // ---------- body geometry (viewBox 0 0 120 240) ----------
 const E = (cx, cy, rx, ry) => `M${cx - rx} ${cy} a${rx} ${ry} 0 1 0 ${2 * rx} 0 a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
@@ -112,7 +116,6 @@ const BACK = [
   },
   { m: 'Calves', parts: [{ d: E(49, 195, 7, 16.5) }, { d: E(71, 195, 7, 16.5) }], y: 195 },
 ];
-const ON_MAP = new Set([...FRONT, ...BACK].map((g) => g.m));
 
 // Small, static front + back figure tinted by how much a day hits each muscle
 export function MiniBody({ muscles = {}, color = 'var(--accent)', className = '' }) {
@@ -310,7 +313,7 @@ function GoalSheet({ goal, routines, weeklyTarget, getExerciseMeta, knownMuscles
 
         {mode !== 'custom' ? (
           <div className="rounded-2xl bg-[#1C1C21] p-3.5 space-y-2">
-            <p className="text-[12px] font-bold uppercase tracking-wider text-zinc-400">
+            <p className="text-[14px] font-bold text-zinc-400">
               {mode === 'plan' ? 'Based on your routines' : 'Targets'}
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -376,13 +379,50 @@ function GoalSheet({ goal, routines, weeklyTarget, getExerciseMeta, knownMuscles
   );
 }
 
+// A plan that leaves a muscle behind can't score 100% by being followed, so it offers the fix
+function PlanCheck({ routines, weeklyTarget, getExerciseMeta, onAddLift }) {
+  const [skipped, setSkipped] = useSticky('plan-gap-skip', [], { ttl: 14 * 24 * HOUR });
+  const gaps = useMemo(() => planGaps(routines, weeklyTarget, getExerciseMeta), [routines, weeklyTarget, getExerciseMeta]);
+  const gap = gaps.find((g) => !skipped.includes(g.m));
+  if (!gap) return null;
+  const fix = gapFix(gap, routines, weeklyTarget, getExerciseMeta);
+  if (!fix) return null;
+  const lift = getExerciseMeta(fix.exerciseId).name;
+  const need = Math.ceil(gap.floor);
+  return (
+    <div onClick={(e) => e.stopPropagation()}>
+      <div className="gap-card">
+        <p className="text-[15px] font-bold leading-snug">Your plan is short on {gap.m === 'Hamstrings/Glutes' ? 'hamstrings and glutes' : gap.m.toLowerCase()}</p>
+        <p className="text-[14px] text-zinc-400 leading-snug mt-0.5">
+          {fmt(gap.planned)} sets a week, and it takes about {need}. {lift} on {fix.routine.name} would cover it.
+        </p>
+        <div className="flex gap-2 pt-3">
+          <button
+            onClick={() => {
+              triggerHaptic([10, 30, 14]);
+              onAddLift(fix);
+            }}
+            className="relative flex-1 min-h-[44px] px-3 rounded-[14px] accent-bg font-bold text-[14.5px] forge-tap"
+          >
+            Add {fix.sets} sets
+            <Haptic />
+          </button>
+          <button onClick={() => setSkipped([...skipped, gap.m])} className="min-h-[44px] px-4 rounded-[14px] text-[14.5px] font-bold text-zinc-400 forge-tap">
+            No thanks
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const RANGES = [
   ['week', 'This week'],
   ['last', 'Last week'],
   ['avg', '4-wk avg'],
 ];
 
-export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, showToast }) {
+export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, onAddLift, showToast }) {
   const weeksData = useMemo(() => muscleWeeks(workouts, getExerciseMeta, 8), [workouts, getExerciseMeta]);
   // Early in the week with nothing logged yet? Open on last week so the map isn't blank
   const [range, setRange] = useSticky('muscle-range', () =>
@@ -476,11 +516,9 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, s
     <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4 forge-mm" onClick={() => setSelected(null)}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
-            <ScanLine className="w-5 h-5 accent-text" /> Muscle Map
-          </h2>
-          <p className="text-[13px] text-zinc-400 mt-0.5">
-            {GOAL_PRESETS[goal.mode]?.emoji} {GOAL_PRESETS[goal.mode]?.label} · {fmt(totalSets)} sets
+          <h2 className="text-[19px] font-extrabold tracking-tight">Muscle map</h2>
+          <p className="text-[13.5px] font-medium text-zinc-400 mt-0.5">
+            {fmt(totalSets)} sets, aiming for {goal.mode === 'plan' ? 'your plan' : (GOAL_PRESETS[goal.mode]?.label || 'your goals').toLowerCase()}
           </p>
         </div>
         <button
@@ -553,10 +591,12 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, s
         </div>
       </div>
 
+      <PlanCheck routines={profile.routines} weeklyTarget={profile.weeklyTarget} getExerciseMeta={getExerciseMeta} onAddLift={onAddLift} />
+
       {/* The body */}
       <div className="relative flex items-start gap-2 px-2 forge-mm-stage">
-        <Figure groups={FRONT} label="FRONT" values={view.sets} targets={targets} selected={sel} onSelect={select} revealed={revealed} scanKey={scanKey} />
-        <Figure groups={BACK} label="BACK" values={view.sets} targets={targets} selected={sel} onSelect={select} revealed={revealed} scanKey={scanKey} />
+        <Figure groups={FRONT} label="Front" values={view.sets} targets={targets} selected={sel} onSelect={select} revealed={revealed} scanKey={scanKey} />
+        <Figure groups={BACK} label="Back" values={view.sets} targets={targets} selected={sel} onSelect={select} revealed={revealed} scanKey={scanKey} />
       </div>
       <div className="flex items-center justify-center gap-3.5 text-[11.5px] font-semibold text-zinc-400 -mt-1">
         <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full forge-mm-legend-low" /> Building</span>
@@ -587,7 +627,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, s
 
           {/* last 8 weeks */}
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">Last 8 weeks</p>
+            <p className="text-[13px] font-semibold text-zinc-400 mb-1.5">Last 8 weeks</p>
             <div className="relative h-[64px] flex items-end gap-1.5">
               {selTarget && (
                 <div
@@ -613,15 +653,16 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, s
                 );
               })}
             </div>
-            <div className="flex justify-between text-[10.5px] text-zinc-500 mt-1">
-              <span>8 wks ago</span>
+            <div className="flex justify-between text-[12px] text-zinc-500 mt-1">
+              <span>8 weeks ago</span>
               <span>this week</span>
             </div>
           </div>
 
+          {selTop.some(([, n]) => n % 1) && <p className="text-[13px] text-zinc-500">Lifts that help this muscle count for half.</p>}
           {selTop.length > 0 && (
             <div className="space-y-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">What hit it</p>
+              <p className="text-[13px] font-semibold text-zinc-400">What hit it</p>
               {selTop.map(([name, n]) => (
                 <div key={name} className="flex justify-between text-[13.5px]">
                   <span className="text-zinc-200 truncate pr-2">{name}</span>
@@ -634,57 +675,33 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, s
       )}
 
       {/* Every tracked muscle with its target zone */}
-      <div className="space-y-2.5" onClick={(e) => e.stopPropagation()}>
+      <div className="grid grid-cols-2 gap-x-5 gap-y-3" onClick={(e) => e.stopPropagation()}>
         {tracked.map((m, i) => {
           const count = view.sets[m] || 0;
           const t = targets[m];
           const st = muscleStatus(count, t);
-          const scaleMax = Math.max(t.max * 1.25, count, 1);
-          const isSel = sel === m;
+          const scaleMax = Math.max(t.max * 1.15, count, 1);
           return (
-            <button
-              key={m}
-              onClick={() => select(m)}
-              className={`w-full text-left space-y-1.5 rounded-xl -mx-1 px-1 py-0.5 transition ${isSel ? 'bg-[#1C1C21]' : ''}`}
-            >
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-zinc-200 font-medium flex items-center gap-2">
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      st === 'hit' ? 'bg-emerald-500' : st === 'over' ? 'bg-amber-500' : st === 'low' ? 'forge-mm-legend-low' : 'bg-zinc-600'
-                    }`}
-                  />
-                  {m}
-                  {!ON_MAP.has(m) && <span className="text-[11px] text-zinc-500">(not on map)</span>}
+            <button key={m} onClick={() => select(m)} aria-pressed={sel === m} className="text-left min-h-[44px] forge-tap">
+              <span className="flex items-baseline justify-between gap-1.5">
+                <span className={`${muscleLabel(m).length > 10 ? 'text-[13px] tracking-[-0.03em]' : 'text-[14px]'} font-bold truncate ${sel === m ? 'accent-text' : ''}`}>{muscleLabel(m)}</span>
+                <span className={`text-[13.5px] font-bold tabular-nums flex-shrink-0 ${st === 'hit' ? 'text-emerald-400' : st === 'over' ? 'text-amber-400' : 'text-zinc-400'}`}>
+                  {fmt(count)}
+                  <span className="font-medium opacity-70">/{t.min}</span>
                 </span>
+              </span>
+              <span className="relative block h-2.5 mt-1.5 rounded-full bg-[#1C1C21] overflow-hidden">
+                <span className="absolute inset-y-0 bg-emerald-500/20" style={{ left: `${(t.min / scaleMax) * 100}%`, width: `${((t.max - t.min) / scaleMax) * 100}%` }} />
                 <span
-                  className={`tabular-nums ${
-                    st === 'hit' ? 'text-emerald-400 font-bold' : st === 'over' ? 'text-amber-400 font-bold' : 'text-zinc-400 font-semibold'
-                  }`}
-                >
-                  {fmt(count)} <span className="text-zinc-500 font-medium">/ {t.min}–{t.max}</span>
-                </span>
-              </div>
-              <div className="relative h-2.5 rounded-full bg-[#1C1C21] overflow-hidden">
-                <div
-                  className="absolute inset-y-0 bg-emerald-500/20"
-                  style={{ left: `${(t.min / scaleMax) * 100}%`, width: `${((t.max - t.min) / scaleMax) * 100}%` }}
+                  className={`relative block h-full rounded-full ${st === 'hit' ? 'bg-emerald-500' : st === 'over' ? 'bg-amber-500' : 'accent-bg'}`}
+                  style={{ width: revealed ? `${(count / scaleMax) * 100}%` : '0%', transition: `width 900ms cubic-bezier(0.22, 1, 0.36, 1) ${200 + i * 50}ms` }}
                 />
-                <div
-                  className={`relative h-full rounded-full ${
-                    st === 'hit' ? 'bg-emerald-500' : st === 'over' ? 'bg-amber-500' : 'accent-bg'
-                  }`}
-                  style={{
-                    width: revealed ? `${(count / scaleMax) * 100}%` : '0%',
-                    transition: `width 900ms cubic-bezier(0.22, 1, 0.36, 1) ${200 + i * 60}ms`,
-                  }}
-                />
-              </div>
+              </span>
             </button>
           );
         })}
         {extras.length > 0 && (
-          <p className="text-[12.5px] text-zinc-500 pt-1 flex items-center gap-1.5">
+          <p className="col-span-2 text-[13px] text-zinc-500 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" /> Also trained: {extras.map((m) => `${m} (${fmt(view.sets[m])})`).join(', ')}
           </p>
         )}

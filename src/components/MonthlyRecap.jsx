@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Share2, Trophy, Flame, Dumbbell, Calendar as CalendarIcon, Swords, Sparkles, Timer } from 'lucide-react';
+import { X, Share2, Trophy, Flame, Dumbbell, Calendar as CalendarIcon, Sparkles, Timer } from 'lucide-react';
 import { useCountUp } from '../hooks/useCountUp.js';
 import { volumeComparison, drawRecapImage } from '../lib/recap.js';
 import { formatDuration, getDateKey } from '../lib/utils.js';
@@ -48,7 +48,7 @@ function MonthDots({ recap }) {
 // ============================================================================
 // MONTHLY RECAP (story-style, tap through)
 // ============================================================================
-export function MonthlyRecap({ recap, duel, name, unit, accent, soft, soundEnabled, onClose, showToast }) {
+export function MonthlyRecap({ recap, league, name, unit, accent, soft, soundEnabled, onClose, showToast }) {
   const [idx, setIdx] = useState(0);
   const [sharing, setSharing] = useState(false);
   const [imageUrl, setImageUrl] = useState(null); // fallback when the share sheet isn't available
@@ -58,10 +58,10 @@ export function MonthlyRecap({ recap, duel, name, unit, accent, soft, soundEnabl
 
   const slides = useMemo(() => {
     const s = ['intro', 'showup', 'volume', 'prs', 'favorites'];
-    if (duel && duel.w + duel.l + duel.t > 0) s.push('duel');
+    if (league) s.push('league');
     s.push('summary');
     return s;
-  }, [duel]);
+  }, [league]);
   const slide = slides[idx];
   const isLast = idx === slides.length - 1;
 
@@ -132,7 +132,7 @@ export function MonthlyRecap({ recap, duel, name, unit, accent, soft, soundEnabl
     if (sharing) return;
     setSharing(true);
     try {
-      const blob = await drawRecapImage(recap, { accent, soft, name, unit, duel, light: document.querySelector('.forge-light') !== null });
+      const blob = await drawRecapImage(recap, { accent, soft, name, unit, league, light: document.querySelector('.forge-light') !== null });
       const file = new File([blob], `forge-${recap.monthKey}-recap.png`, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
         try {
@@ -301,16 +301,18 @@ export function MonthlyRecap({ recap, duel, name, unit, accent, soft, soundEnabl
             </div>
           )}
 
-          {slide === 'duel' && (
-            <div className="space-y-5 text-center">
-              <Swords className="w-14 h-14 mx-auto forge-badge-in" />
-              <p className="text-[18px] font-semibold text-white/80 forge-pop-in">Weekly duels vs {duel.rivalName}</p>
-              <p className="text-[84px] font-black leading-none forge-pop-in" style={{ animationDelay: '120ms' }}>
-                {duel.w}–{duel.l}
-                {duel.t ? `–${duel.t}` : ''}
+          {slide === 'league' && (
+            <div className="space-y-3 text-center">
+              <div className="text-[70px] leading-none forge-pop-in">{league.won ? '👑' : league.best === 2 ? '🥈' : league.best === 3 ? '🥉' : '⚔️'}</div>
+              <p className="text-[18px] font-semibold text-white/80 forge-pop-in">In the squad league</p>
+              <p className="text-[76px] font-black tracking-tight leading-none tabular-nums forge-pop-in" style={{ animationDelay: '150ms' }}>
+                {league.won || league.pts}
               </p>
-              <p className="text-[20px] font-bold forge-pop-in" style={{ animationDelay: '300ms' }}>
-                {duel.w > duel.l ? 'You owned the month. 👑' : duel.w < duel.l ? 'Revenge arc starts now.' : 'Dead even. Tiebreaker month.'}
+              <p className="text-[18px] font-bold forge-pop-in" style={{ animationDelay: '260ms' }}>
+                {league.won ? `of ${league.weeks} week${league.weeks === 1 ? '' : 's'} won` : `points, best finish ${['', '1st', '2nd', '3rd', '4th', '5th'][league.best] || league.best}`}
+              </p>
+              <p className="text-[15px] text-white/75 forge-pop-in" style={{ animationDelay: '400ms' }}>
+                {league.won > league.weeks / 2 ? 'You owned the month.' : league.won ? 'More where that came from.' : 'Next month has your name on it.'}
               </p>
             </div>
           )}

@@ -1,12 +1,26 @@
 // GET /api/cron: runs once an hour (vercel.json). Sends the few scheduled
 // pushes: one daily reminder (which also covers a streak on the line and the
-// duel's last day), Monday's duel result, and the monthly recap. Each goes out
-// at most once per day/week/month per person, in their own time zone.
-import { admin, APP_ID, squadMembers, squadOf } from './_lib/firebase.js';
+// league week's last day), Monday's league result, the end of a season, and the
+// monthly recap. Each goes out at most once per day/week/month per person, in
+// their own time zone. It also clears squad activity older than 30 days.
+import { admin, APP_ID, paths, squadMembers, squadOf } from './_lib/firebase.js';
 import { sendToUser, sendJson, localParts, toMinutes } from './_lib/send.js';
 import { buildNotification, DEFAULT_NOTIFY_PREFS } from '../src/lib/notifyContent.js';
-import { pointsPerWorkoutFor, weekKeyFor, shiftDate, record } from './_lib/dates.js';
+import { weekKeyFor, shiftDate } from './_lib/dates.js';
+import { leaguePerson, placeWeek, weekVerdict, pointsPerWorkout, seasonOf, seasonTable, seasonChampion, seasonName, SEASONS_FROM } from '../src/lib/league.js';
 import { autoFinishPass } from './_lib/autofinish.js';
+
+const FEED_DAYS = 30;
+// Old activity goes for good (a few hundred at a time; the next hour gets the rest)
+async function sweepFeed(db) {
+  const before = new Date(Date.now() - FEED_DAYS * 86400000).toISOString();
+  const old = await db.collection(paths.feed()).where('createdAt', '<', before).limit(300).get();
+  if (old.empty) return 0;
+  const batch = db.batch();
+  old.docs.forEach((d) => batch.delete(d.ref));
+  await batch.commit();
+  return old.size;
+}
 
 export default async function handler(req, res) {
   const secret = process.env.CRON_SECRET;
@@ -18,6 +32,7 @@ export default async function handler(req, res) {
     const { db } = admin();
     // Workouts left running with the app closed: finish them first (so today's reminder knows)
     const autoLog = await autoFinishPass().catch((e) => [{ kind: 'autoFinished', error: e.message }]);
+    const swept = await sweepFeed(db).catch(() => 0);
     const snap = await db.collectionGroup('push').get();
     const docs = snap.docs.filter((d) => d.ref.path.startsWith(`artifacts/${APP_ID}/users/`) && d.id === 'main');
     const squadCache = {};
@@ -55,46 +70,49 @@ export default async function handler(req, res) {
       // People who left, were removed, or have been gone 45+ days don't count
       const rivals = members.filter((m) => m.uid && m.uid !== uid && !m.removed && (!m.lastActive || Date.now() - new Date(m.lastActive).getTime() < 45 * 86400000));
       const rival = rivals.length === 1 ? rivals[0] : null;
-      const scoreOf = (m, wk) => (m ? (m.duelWeek === wk ? Math.round(m.duel?.score || 0) : m.duelHistory?.[wk]) : undefined);
-      // In a bigger squad, the person to beat: the leader, or the runner-up if that's you
-      const toBeat = (wk) => {
-        if (rival) return rival;
-        const ranked = [...rivals].sort((a, b) => (scoreOf(b, wk) || 0) - (scoreOf(a, wk) || 0));
-        return ranked[0] || null;
-      };
+      const people = me ? [me, ...rivals].map((m) => ({ ...leaguePerson(m, weekKey), isMe: m.uid === uid })) : [];
+      const standing = placeWeek(people, weekKey);
+      const mineNow = standing.find((r) => r.isMe);
+      // The person to beat: whoever's in front, or the runner-up if that's you
+      const toBeat = standing.find((r) => !r.isMe && !r.out) || null;
 
-      // Monday morning: last week's duel result
+      // Monday morning: how last week's league ended
       if (prefs.duel !== false && local.weekday === 0 && local.minutes >= 8 * 60 && sent.duelWeek !== weekKey && rivals.length) {
-        const mine = scoreOf(me, prevWeek);
-        const board = rivals.map((r) => ({ name: r.name, score: scoreOf(r, prevWeek) })).filter((x) => x.score !== undefined);
-        const hasStakes = Boolean(me?.stakesIdeas?.[prevWeek] || rivals.some((r) => r.stakesIdeas?.[prevWeek]));
-        if (mine !== undefined && board.length) {
-          if (rival) {
-            const theirs = board[0].score;
-            const kind = mine > theirs ? 'duelWin' : mine < theirs ? 'duelLoss' : 'duelTie';
-            const r = record(me?.duelHistory, rival.duelHistory, weekKey);
-            await fire(kind, { mine, theirs, rivalName: rival.name, hasStakes, record: `${r.w}–${r.l}${r.t ? `–${r.t}` : ''}` }, 'duelWeek', weekKey);
-          } else {
-            const all = [{ name: '', score: mine, me: true }, ...board].sort((x, y) => y.score - x.score || (x.me ? -1 : 1));
-            const best = all[0].score;
-            const leaders = all.filter((x) => x.score === best);
-            const place = all.findIndex((x) => x.score === mine) + 1;
-            const kind = mine === best ? (leaders.length === 1 ? 'duelWin' : 'duelTie') : 'duelLoss';
-            const other = kind === 'duelLoss' ? leaders[0] : all.find((x) => !x.me);
-            await fire(kind, { mine, theirs: other.score, rivalName: other.name, hasStakes, place, size: all.length }, 'duelWeek', weekKey);
-          }
-        } else {
-          marks.duelWeek = weekKey; // nothing to report (new squad); stay quiet
+        const rows = placeWeek(people, prevWeek);
+        const verdict = weekVerdict(rows);
+        const row = rows.find((r) => r.isMe);
+        const hasStakes = [me, ...rivals].some((m) => m?.stakesIdeas?.[prevWeek]);
+        if (verdict && row && !row.out) {
+          const won = verdict.winners.some((r) => r.isMe);
+          const lost = verdict.losers.some((r) => r.isMe);
+          const kind = won ? (verdict.tied ? 'duelTie' : 'duelWin') : lost ? 'duelLoss' : 'duelMid';
+          const inIt = rows.filter((r) => !r.out);
+          const other = won ? inIt.find((r) => !r.isMe) : verdict.winners[0];
+          await fire(
+            kind,
+            { mine: row.score, theirs: other.score, rivalName: other.name, hasStakes, place: row.place, size: inIt.length, pts: row.pts, loserName: verdict.losers.length === 1 ? verdict.losers[0].name : '' },
+            'duelWeek',
+            weekKey
+          );
+        } else marks.duelWeek = weekKey; // nothing to report (new squad, on a break); stay quiet
+        // ...and if that was the month's last week, the season
+        const season = seasonOf(prevWeek);
+        if (season !== seasonOf(weekKey) && season >= SEASONS_FROM && sent.season !== season && marks.duelWeek) {
+          const champ = seasonChampion(people, season, weekKey);
+          const table = seasonTable(people, season, weekKey);
+          const mine = table.rows.find((r) => r.isMe);
+          if (champ) await fire(champ.isMe ? 'seasonWin' : 'seasonOver', { season: seasonName(season), pts: champ.pts, theirs: champ.pts, mine: mine?.pts, rivalName: champ.name }, 'season', season);
+          else marks.season = season;
         }
       }
 
       // The one daily reminder (only if you haven't trained yet today). On the
       // weekend it warns about a streak that needs saving; on Sunday it's the
-      // duel's last day.
+      // league week's last day. Never while you're on a break.
       const remindAt = toMinutes(prefs.reminderTime, 17 * 60 + 30);
-      if (prefs.reminder !== false && !trainedToday && sent.reminder !== local.date && local.minutes >= remindAt && local.minutes < remindAt + 180) {
+      const onBreak = s.pausedUntil && String(s.pausedUntil) >= local.date;
+      if (prefs.reminder !== false && !trainedToday && !onBreak && sent.reminder !== local.date && local.minutes >= remindAt && local.minutes < remindAt + 180) {
         const trainedToday2 = (m) => m.lastWorkoutAt && localParts(data.tz, new Date(m.lastWorkoutAt)).date === local.date;
-        const target = toBeat(weekKey);
         const trainedRival = rival ? (trainedToday2(rival) ? rival : null) : rivals.find(trainedToday2) || null;
         const need = goal - thisWeek;
         const streak = Number(s.streak) || 0;
@@ -109,15 +127,15 @@ export default async function handler(req, res) {
             nextDay: s.nextDay || 'Your workout',
             rivalTrained: Boolean(trainedRival),
             trainedName: trainedRival?.name,
-            rivalName: target?.name,
-            duel: target ? { mine: scoreOf(me, weekKey) || 0, theirs: scoreOf(target, weekKey) || 0 } : null,
-            ppw: pointsPerWorkoutFor(goal),
+            rivalName: toBeat?.name,
+            duel: toBeat && mineNow && !mineNow.out ? { mine: mineNow.score, theirs: toBeat.score } : null,
+            ppw: pointsPerWorkout(goal),
             week: thisWeek,
             goal,
             streak,
             need,
             streakRisk: streak >= 2 && restLeft === 0,
-            lastDuelDay: local.weekday === 6 && Boolean(target),
+            lastDuelDay: local.weekday === 6 && Boolean(toBeat),
           },
           'reminder',
           local.date
@@ -131,7 +149,7 @@ export default async function handler(req, res) {
 
       if (Object.keys(marks).length) await d.ref.set({ sent: { ...sent, ...marks } }, { merge: true });
     }
-    return sendJson(res, 200, { users: docs.length, log: [...autoLog, ...log] });
+    return sendJson(res, 200, { users: docs.length, swept, log: [...autoLog, ...log] });
   } catch (err) {
     return sendJson(res, err.status || 500, { error: err.message });
   }

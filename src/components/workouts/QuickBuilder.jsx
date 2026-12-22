@@ -10,6 +10,8 @@ import { triggerHaptic, playTick, playSetPop, playCelebrationChord } from '../..
 import { FOCUS, planSmartSession, squeezeRoutine, planToRoutine } from '../../lib/quickBuilder.js';
 import { SparkBurst } from '../fx.jsx';
 import { useSticky, readSticky, HOUR } from '../../hooks/useSticky.js';
+import { MIN_MINUTES } from '../../lib/rules.js';
+import { muscleLabel, normalizeMuscle } from '../../lib/muscleNames.js';
 
 const ITEM_H = 58;
 const STRIP = 18;
@@ -129,8 +131,8 @@ function Lever({ onPull, disabled, soundEnabled }) {
           }}
         />
       </div>
-      <span className={`text-[9.5px] font-black tracking-[0.18em] mt-2 transition-colors ${pct > 0.72 ? 'accent-text' : 'text-zinc-500'}`}>
-        {hint && !dragging ? 'DRAG ↓' : 'PULL'}
+      <span className={`text-[12.5px] font-bold mt-1.5 transition-colors ${pct > 0.72 ? 'accent-text' : 'text-zinc-500'}`}>
+        {hint && !dragging ? 'Drag ↓' : 'Pull'}
       </span>
     </div>
   );
@@ -146,7 +148,9 @@ export function QuickBuilder({
   onStart,
   onSaveAsDay,
 }) {
-  const [minutes, setMinutes] = useSticky('qb-minutes', 30, { ttl: HOUR });
+  // nothing under half an hour: it wouldn't count
+  const [picked, setMinutes] = useSticky('qb-minutes', 45, { ttl: HOUR });
+  const minutes = Math.max(MIN_MINUTES, Number(picked) || 45);
   const [mode, setMode] = useSticky('qb-mode', 'gaps', { ttl: HOUR });
   const [focus, setFocus] = useSticky('qb-focus', 'auto', { ttl: HOUR });
   const [restored] = useState(() => restoreBuild(readSticky('qb-build'), workouts, nextRoutine));
@@ -261,8 +265,8 @@ export function QuickBuilder({
     const f = FOCUS.find((x) => x.id === focus);
     return planToRoutine(plan, {
       id: `quick-${Date.now()}`,
-      name: `${f.emoji} ${minutes}-min ${f.id === 'auto' ? 'Smart' : f.label} session`,
-      subtitle: 'Built by Quick Builder',
+      name: `${minutes}-min ${f.id === 'auto' ? '' : `${f.label} `}session`.replace('  ', ' '),
+      subtitle: 'Quick session',
     });
   }, [plan, nextRoutine, minutes, focus]);
 
@@ -276,12 +280,12 @@ export function QuickBuilder({
       <div className="relative flex items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-zinc-50 flex items-center gap-2">
-            <Zap className="w-5 h-5 accent-text forge-qb-bolt" /> Quick Builder
+            <Zap className="w-5 h-5 accent-text forge-qb-bolt" /> Quick session
           </h2>
         </div>
         <div className="text-right">
           <p key={minutes} className="text-[30px] font-black tabular-nums leading-none text-zinc-50 forge-num-bump">{minutes}</p>
-          <p className="text-[11px] font-bold text-zinc-400 -mt-0.5">minutes</p>
+          <p className="text-[13px] font-semibold text-zinc-400">minutes</p>
         </div>
       </div>
 
@@ -289,7 +293,7 @@ export function QuickBuilder({
       <div className="relative" data-no-sheet-drag>
         <input
           type="range"
-          min="10"
+          min={MIN_MINUTES}
           max="90"
           step="5"
           value={minutes}
@@ -302,11 +306,11 @@ export function QuickBuilder({
             setMinutes(v);
           }}
           className="forge-range w-full"
-          style={{ '--fill': `${((minutes - 10) / 80) * 100}%` }}
+          style={{ '--fill': `${((minutes - MIN_MINUTES) / (90 - MIN_MINUTES)) * 100}%` }}
           aria-label="Minutes available"
         />
-        <div className="flex justify-between text-[10.5px] font-semibold text-zinc-500 px-0.5 -mt-0.5">
-          {[10, 30, 50, 70, 90].map((m) => (
+        <div className="flex justify-between text-[12.5px] font-semibold text-zinc-500 px-0.5 -mt-0.5">
+          {[30, 45, 60, 75, 90].map((m) => (
             <span key={m}>{m}</span>
           ))}
         </div>
@@ -360,7 +364,7 @@ export function QuickBuilder({
         </div>
       ) : (
         <p className="relative text-[13px] text-zinc-300 forge-fade">
-          Fits <span className="font-bold text-zinc-50">{nextRoutine?.name}</span> (your next day) into {minutes} min: big lifts stay, extras get trimmed.
+          Fits <span className="font-bold text-zinc-50">{nextRoutine?.name}</span> into {minutes} minutes. The big lifts stay.
         </p>
       )}
 
@@ -393,7 +397,7 @@ export function QuickBuilder({
                               <span className={`text-[10.5px] font-bold px-1.5 py-[1px] rounded-md truncate ${TONE[r.item.tone] || ''}`}>{r.item.reason}</span>
                             </span>
                           ) : (
-                            <span className="text-[11px] text-zinc-500 leading-tight">{e.muscle}</span>
+                            <span className="text-[11px] text-zinc-500 leading-tight">{muscleLabel(normalizeMuscle(e.muscle))}</span>
                           )}
                         </div>
                       );
@@ -436,7 +440,7 @@ export function QuickBuilder({
             )}
             {plan.mode === 'smart' && plan.newlyOnTarget.length > 0 && (
               <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 forge-pop-in" style={{ animationDelay: '200ms' }}>
-                🎯 Puts {plan.newlyOnTarget.join(' & ')} on target
+                🎯 Puts {plan.newlyOnTarget.slice(0, 3).map(muscleLabel).join(', ')} on target
               </span>
             )}
           </div>
@@ -451,14 +455,14 @@ export function QuickBuilder({
                 onClick={() => onSaveAsDay(routine)}
                 className="min-h-[50px] rounded-2xl bg-black/25 text-zinc-100 text-sm font-bold flex items-center justify-center gap-1.5 forge-tap"
               >
-                <Save className="w-4 h-4" /> Save as day
+                <Save className="w-4 h-4" /> Save it
               </button>
             )}
             <button
               onClick={() => onStart(routine)}
               className="min-h-[50px] rounded-2xl accent-bg text-sm font-black flex items-center justify-center gap-1.5 forge-tap forge-shine"
             >
-              <Play className="w-4 h-4 fill-current" /> Start this session
+              <Play className="w-4 h-4 fill-current" /> Start it
             </button>
           </div>
         </div>

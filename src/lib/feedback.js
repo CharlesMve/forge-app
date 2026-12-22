@@ -72,14 +72,16 @@ export const playCelebrationChord = () => {
   setTimeout(() => playTone(659.25, 0.14, 'triangle', 0.12), 90);
   setTimeout(() => playTone(783.99, 0.22, 'triangle', 0.14), 180);
 };
+// Phones that can vibrate (Android). iPhone can't: see components/Haptic.jsx
+export const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
 export const triggerHaptic = (pattern = 10) => {
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate(pattern);
       return;
     }
-    // iPhone fallback (iOS 18+): Safari has no vibration API, but toggling a native
-    // <input switch> plays the system tap haptic. Must run inside a tap handler.
+    // iPhones before iOS 26.5: flipping a native <input switch> from a tap handler plays the system tick.
+    // (Newer ones only tick for a real finger on the switch, which is what <Haptic /> is for.)
     if (typeof document === 'undefined') return;
     const label = document.createElement('label');
     label.setAttribute('aria-hidden', 'true');

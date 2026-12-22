@@ -1,3 +1,6 @@
+import { est1RM } from './records.js';
+import { restDaysAt, pausedOn } from './trainPlan.js';
+
 // ============================================================================
 // SAFE MATH & SANITIZATION UTILITIES
 // ============================================================================
@@ -26,13 +29,8 @@ export const getStartOfMonth = (dateInput = new Date()) => {
   const d = new Date(dateInput);
   return new Date(d.getFullYear(), d.getMonth(), 1, 0, 0, 0, 0);
 };
-export const safe1RM = (weight, reps) => {
-  const w = clampNumber(weight, 0, 2500);
-  const r = clampNumber(reps, 0, 100);
-  if (w <= 0 || r <= 0) return 0;
-  if (r === 1) return Math.round(w);
-  return Math.round(w * (1 + Math.min(r, 30) / 30));
-};
+// Estimated 1-rep max, rounded. Reps past 12 don't raise it (see records.js)
+export const safe1RM = (weight, reps) => Math.round(est1RM(weight, reps));
 export const formatDuration = (totalSec = 0) => {
   const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
   const h = Math.floor(sec / 3600);
@@ -60,16 +58,16 @@ export const addDays = (date, delta) => {
   return d;
 };
 // A streak only grows two ways: training on back-to-back days, or skipping a
-// day while that week (Mon–Sun) still has a rest day left. Your weekly goal
-// sets the rest days (goal 5 → 2 rest days a week). Every day of the week
+// day while that week (Mon–Sun) still has a rest day left. The weekly goal
+// each week was trained under sets its rest days (goal 5 → 2 a week). Every day
 // without a workout uses one, and the first skip past them resets the streak
-// to 0. Today never counts against you: the day isn't over yet.
-// The streak is the number of days trained since it last reset.
-export const computeRestAwareStreak = (workouts, weeklyTarget = 5, now = new Date()) => {
-  const goal = clampNumber(weeklyTarget, 1, 7);
-  const allowedRest = Math.max(0, 7 - goal);
+// to 0. Paused days are skipped over. Today never counts against you: the day
+// isn't over yet. The streak is the number of days trained since it last reset.
+// (plan: a goal, or your goals over time and pauses; see trainPlan.js)
+export const computeRestAwareStreak = (workouts, plan = 5, now = new Date()) => {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const weekStart = getStartOfWeek(today);
+  const allowedRest = restDaysAt(plan, today);
 
   const logged = new Set();
   let first = null;
@@ -85,7 +83,10 @@ export const computeRestAwareStreak = (workouts, weeklyTarget = 5, now = new Dat
 
   // This week's rest days used so far (Monday to yesterday)
   let usedThisWeek = 0;
-  for (let d = new Date(weekStart); d < today; d = addDays(d, 1)) if (!logged.has(getDateKey(d))) usedThisWeek++;
+  for (let d = new Date(weekStart); d < today; d = addDays(d, 1)) {
+    const k = getDateKey(d);
+    if (!logged.has(k) && !pausedOn(plan, k)) usedThisWeek++;
+  }
   const restDaysRemaining = Math.max(0, allowedRest - usedThisWeek);
   const streakAliveThisWeek = usedThisWeek <= allowedRest;
 
@@ -93,19 +94,23 @@ export const computeRestAwareStreak = (workouts, weeklyTarget = 5, now = new Dat
   if (first) {
     let skips = 0;
     let week = null;
+    let allowed = 0;
     for (let d = getStartOfWeek(first); d <= today; d = addDays(d, 1)) {
       const wk = getStartOfWeek(d).getTime();
       if (wk !== week) {
         week = wk;
         skips = 0;
+        allowed = restDaysAt(plan, d);
       }
-      if (logged.has(getDateKey(d))) {
+      const k = getDateKey(d);
+      if (logged.has(k)) {
         streak++;
         continue;
       }
       if (d.getTime() === today.getTime()) continue; // still time to train today
+      if (pausedOn(plan, k)) continue;
       skips++;
-      if (skips > allowedRest) streak = 0; // out of rest days this week: the streak resets
+      if (skips > allowed) streak = 0; // out of rest days this week: the streak resets
     }
   }
 
@@ -118,13 +123,14 @@ export const computeRestAwareStreak = (workouts, weeklyTarget = 5, now = new Dat
   };
 };
 // A squadmate's streak is only updated when they open the app. If they've skipped past their rest days since
-// their last workout, it's over, whatever their last sync says.
-export const streakNow = (streak, lastWorkoutAt, weeklyTarget = 5, now = new Date()) => {
+// their last workout, it's over, whatever their last sync says. (pauses: theirs, if they have any)
+export const streakNow = (streak, lastWorkoutAt, weeklyTarget = 5, now = new Date(), pauses = []) => {
   const n = Number(streak) || 0;
   const last = lastWorkoutAt ? new Date(lastWorkoutAt) : null;
   if (!n || !last || Number.isNaN(last.getTime())) return n;
   const allowed = Math.max(0, 7 - clampNumber(weeklyTarget, 1, 7));
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const plan = { log: [], pauses };
   let week = null;
   let skips = 0;
   for (let d = addDays(last, 1); d < today; d = addDays(d, 1)) {
@@ -133,6 +139,7 @@ export const streakNow = (streak, lastWorkoutAt, weeklyTarget = 5, now = new Dat
       week = wk;
       skips = 0;
     }
+    if (pausedOn(plan, getDateKey(d))) continue;
     skips++;
     if (skips > allowed) return 0;
   }

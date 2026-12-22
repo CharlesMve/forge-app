@@ -1,0 +1,37 @@
+/* ==========================================================================
+   TODAY
+   ========================================================================== */
+.day-list { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); }
+.day-list li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; padding: 4px 0; }
+.day-list li.ss { padding-left: 13px; }
+.day-list li.ss::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ss); }
+.day-list li.ss.first::before { top: 9px; border-radius: 3px 3px 0 0; }
+.day-list li.ss.last::before { bottom: 9px; border-radius: 0 0 3px 3px; }
+.day-lift { min-width: 0; font-size: 15.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-target { flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.day-trend { width: 19px; height: 19px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; }
+.day-trend.up { background: rgba(16,185,129,0.2); color: #34D399; }
+.day-trend.more { background: rgba(56,189,248,0.18); color: #7DD3FC; }
+.day-trend.same { background: rgba(255,255,255,0.09); color: #A1A1AA; }
+.day-trend.down { background: rgba(251,191,36,0.18); color: #FBBF24; }
+.day-trend.new { background: rgba(167,139,250,0.2); color: #C4B5FD; }
+.forge-light .day-trend.up { color: #047857; background: rgba(16,185,129,0.17); }
+.forge-light .day-trend.more { color: #0369A1; background: rgba(14,165,233,0.15); }
+.forge-light .day-trend.same { color: #6B7280; background: rgba(15,23,42,0.07); }
+.forge-light .day-trend.down { color: #B45309; background: rgba(245,158,11,0.17); }
+.forge-light .day-trend.new { color: #6D28D9; background: rgba(139,92,246,0.15); }
+.forge-light .day-short { background: rgba(15,23,42,0.06); }
+
+.week-day { width: 34px; height: 34px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 14px; background: #1C1C21; }
+.week-day.done { background: #10B981; color: #fff; }
+.week-day.today { background: transparent; box-shadow: inset 0 0 0 2px var(--accent); }
+.week-day.rest { background: rgba(99,102,241,0.13); }
+.week-day.ice { background: linear-gradient(180deg, rgba(125,211,252,0.3), rgba(56,189,248,0.12)); color: #BAE6FD; }
+.forge-light .week-day { background: #ECEEF2; }
+.forge-light .week-day.done { background: #10B981; }
+.forge-light .week-day.today { background: transparent; }
+.forge-light .week-day.rest { background: rgba(99,102,241,0.12); }
+.forge-light .week-day.ice { background: linear-gradient(180deg, #BAE6FD, #E0F2FE); color: #0369A1; }
+.week-frozen { background-image: radial-gradient(120% 90% at 85% 0%, rgba(125,211,252,0.16), transparent 60%); }
+.pr-rows > * + * { border-top: 1px solid rgba(255,255,255,0.06); }
+.forge-light .pr-rows > * + * { border-top-color: rgba(15,23,42,0.07); }

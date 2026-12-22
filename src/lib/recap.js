@@ -1,4 +1,7 @@
-import { getDateKey, getStartOfWeek, addDays, safe1RM, clampNumber, formatDuration } from './utils.js';
+import { countsStreak } from './rules.js';
+import { goalAt } from './trainPlan.js';
+import { measureOf } from './exerciseData.js';
+import { getDateKey, getStartOfWeek, addDays, safe1RM, formatDuration } from './utils.js';
 
 // ============================================================================
 // MONTHLY RECAP
@@ -62,10 +65,11 @@ export const buildMonthlyRecap = (workouts, getExerciseMeta, weeklyTarget, month
     weekdayCount[new Date(w.date).getDay()] += 1;
     (w.exercises || []).forEach((ex) => {
       const ws = workingSets(ex);
+      const byWeight = measureOf(getExerciseMeta(ex.id)) === 'reps';
       setsByEx[ex.id] = (setsByEx[ex.id] || 0) + ws.length;
       const muscle = getExerciseMeta(ex.id).muscle || 'Other';
       setsByMuscle[muscle] = (setsByMuscle[muscle] || 0) + ws.length;
-      ws.forEach((s) => {
+      if (byWeight) ws.forEach((s) => {
         monthBest[ex.id] = Math.max(monthBest[ex.id] || 0, safe1RM(s.weight, s.reps));
       });
     });
@@ -86,15 +90,14 @@ export const buildMonthlyRecap = (workouts, getExerciseMeta, weeklyTarget, month
   const bestDay = weekdayCount.indexOf(Math.max(...weekdayCount));
 
   // Weeks starting in this month where you hit your goal
-  const goal = clampNumber(weeklyTarget, 1, 7);
   let weeks = 0;
   let weeksHit = 0;
   for (let d = getStartOfWeek(start); d < end; d = addDays(d, 7)) {
     if (d < start || addDays(d, 7) > new Date()) continue;
     weeks += 1;
     const wEnd = addDays(d, 7);
-    const n = new Set(workouts.filter((w) => new Date(w.date) >= d && new Date(w.date) < wEnd).map((w) => getDateKey(w.date))).size;
-    if (n >= goal) weeksHit += 1;
+    const n = new Set(workouts.filter((w) => countsStreak(w) && new Date(w.date) >= d && new Date(w.date) < wEnd).map((w) => getDateKey(w.date))).size;
+    if (n >= goalAt(weeklyTarget, d)) weeksHit += 1;
   }
 
   const longest = inMonth.reduce((a, w) => ((Number(w.durationSec) || 0) > (Number(a?.durationSec) || 0) ? w : a), null);
@@ -166,7 +169,7 @@ const roundRect = (ctx, x, y, w, h, radius) => {
   ctx.closePath();
 };
 
-export const drawRecapImage = async (recap, { accent, soft, name, unit, duel, light = false }) => {
+export const drawRecapImage = async (recap, { accent, soft, name, unit, league, light = false }) => {
   // light / dark palettes so the shared image matches the app's look
   const P = light
     ? { bg: '#F6F7FB', fade: 'rgba(246,247,251,0)', ink: '#0B0B10', dim: 'rgba(11,11,16,0.55)', sub: 'rgba(11,11,16,0.62)', tile: 'rgba(255,255,255,0.78)', edge: 'rgba(15,23,42,0.08)', glowA: 0.35, glowB: 0.22 }
@@ -241,7 +244,7 @@ export const drawRecapImage = async (recap, { accent, soft, name, unit, duel, li
   };
   if (recap.topGain) line('Biggest PR jump', `${recap.topGain.name}  +${recap.topGain.gain} ${unit}`);
   else if (recap.topLift) line('Top lift (est. 1RM)', `${recap.topLift.name}  ${recap.topLift.e1rm} ${unit}`);
-  if (duel && duel.w + duel.l + duel.t > 0) line('Squad duels', `${duel.w}–${duel.l}${duel.t ? `–${duel.t}` : ''} this month`);
+  if (league) line('Squad league', league.won ? `${league.won} week${league.won === 1 ? '' : 's'} won` : `${league.pts} points`);
   else if (recap.favorite) line('Favorite lift', `${recap.favorite.name} · ${recap.favorite.sets} sets`);
 
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));

@@ -1,23 +1,33 @@
-import { X, Volume2, VolumeX, Sun, Moon, Palette, Target, Scale, User, Check, Bell, ShieldCheck, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { X, Sun, Moon, Check, ChevronRight, Snowflake } from 'lucide-react';
 import { ACCENT_THEMES, getAccentTheme, AVATAR_COLORS } from '../../constants.js';
 import { triggerHaptic, playChime } from '../../lib/feedback.js';
 import { Sheet } from '../Sheet.jsx';
 import { Segmented, Toggle } from '../ui.jsx';
 import { NotificationSettings } from './NotificationSettings.jsx';
 import { faceOfDoc } from '../../club/clubData.js';
+import { activePause, dayFromKey, goalLogOf, pauseDaysLeft, pausesLeft, upcomingGoal, withGoal } from '../../lib/trainPlan.js';
 
-function Group({ icon: Icon, title, children, delay = 0 }) {
+function Group({ title, children, delay = 0 }) {
   return (
-    <section className="rounded-2xl bg-[#1C1C21]/70 p-4 space-y-3.5 forge-list-in" style={{ animationDelay: `${delay}ms` }}>
-      <h4 className="text-[12px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-        <Icon className="w-4 h-4 accent-text" /> {title}
-      </h4>
+    <section className="rounded-[20px] bg-[#1C1C21]/70 p-4 space-y-3.5 forge-list-in" style={{ animationDelay: `${delay}ms` }}>
+      <h4 className="text-[16px] font-extrabold tracking-tight">{title}</h4>
       {children}
     </section>
   );
 }
 
-export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBackup, onPreviewNotifications, onClose, showToast }) {
+export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBackup, onPreviewNotifications, onStreak, onClose, showToast }) {
+  const log = goalLogOf(profile);
+  const coming = upcomingGoal(log);
+  const goal = coming?.goal ?? (profile.weeklyTarget || 5);
+  const [asked, setAsked] = useState(null);
+  const pause = activePause(profile.pauses);
+  const setGoal = (g) => {
+    const next = withGoal(log, g, { fresh: workouts.length === 0 });
+    setAsked(g);
+    updateProfile({ goalLog: next, ...(workouts.length === 0 ? { weeklyTarget: g } : {}) });
+  };
   const backup = profile.backup || {};
   const lastBackup = Math.max(backup.lastCloudAt || 0, backup.lastFileAt || 0);
   const autoOn = backup.auto !== false && Boolean(backup.code);
@@ -43,7 +53,7 @@ export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBa
           </div>
 
           {/* You */}
-          <Group icon={User} title="You">
+          <Group title="You">
             <div className="flex items-center gap-3">
               <div key={`${initial}-${profile.avatarColor}`} className={`relative w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-black flex-shrink-0 forge-avatar-pop ${profile.avatarColor || AVATAR_COLORS[0]}`}>
                 {faceOfDoc(profile) ? (
@@ -83,7 +93,7 @@ export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBa
           </Group>
 
           {/* Look */}
-          <Group icon={Palette} title="Look" delay={50}>
+          <Group title="Look" delay={50}>
             <Segmented
               value={isLight ? 'light' : 'dark'}
               onChange={(v) => updateProfile({ colorMode: v })}
@@ -93,7 +103,7 @@ export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBa
               ]}
             />
             <div className="flex items-center justify-between">
-              <span className="text-[14px] text-zinc-300 font-semibold">Accent</span>
+              <span className="text-[15px] text-zinc-300 font-semibold">Accent</span>
               <span key={profile.accentColor} className="text-[13px] font-bold accent-text forge-pop-in">{getAccentTheme(profile.accentColor).name}</span>
             </div>
             <div className="flex items-center justify-between gap-1.5">
@@ -120,40 +130,52 @@ export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBa
           </Group>
 
           {/* Training */}
-          <Group icon={Target} title="Training" delay={100}>
+          <Group title="Training" delay={100}>
             <div className="space-y-2">
               <div className="flex items-baseline justify-between">
-                <span className="text-[14px] text-zinc-300 font-semibold">Weekly goal</span>
-                <span className="text-[12.5px] text-zinc-400">
-                  {profile.weeklyTarget || 5} days · {7 - (profile.weeklyTarget || 5)} rest
+                <span className="text-[15px] text-zinc-300 font-semibold">Days a week</span>
+                <span className="text-[13.5px] text-zinc-400">
+                  {7 - goal} rest day{7 - goal === 1 ? '' : 's'}
                 </span>
               </div>
-              <Segmented
-                size="sm"
-                value={profile.weeklyTarget || 5}
-                onChange={(v) => updateProfile({ weeklyTarget: v })}
-                options={[3, 4, 5, 6, 7].map((n) => ({ value: n, label: String(n) }))}
-              />
+              <Segmented size="sm" value={goal} onChange={setGoal} options={[3, 4, 5, 6, 7].map((n) => ({ value: n, label: String(n) }))} />
+              {coming ? (
+                <p key={coming.goal} className="text-[13.5px] font-semibold accent-text forge-pop-in">
+                  Starts {dayFromKey(coming.from).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}. This week stays at {profile.weeklyTarget || 5}.
+                </p>
+              ) : asked !== null ? (
+                <p className="text-[13.5px] font-semibold text-zinc-400">Past weeks keep the goal they had.</p>
+              ) : null}
             </div>
+            <button
+              onClick={() => {
+                triggerHaptic(8);
+                onStreak();
+              }}
+              className="w-full min-h-[52px] rounded-2xl bg-[#131316] px-4 flex items-center gap-3 text-left forge-tap"
+            >
+              <Snowflake className="w-5 h-5 text-sky-400 flex-shrink-0" />
+              <span className="flex-1 text-[15px] font-semibold">{pause ? 'Streak is paused' : 'Pause my streak'}</span>
+              <span className="text-[13.5px] font-semibold text-zinc-400">{pause ? `${pauseDaysLeft(pause)} day${pauseDaysLeft(pause) === 1 ? '' : 's'} left` : `${pausesLeft(profile.pauses)} left`}</span>
+              <ChevronRight className="w-4 h-4 text-zinc-500" />
+            </button>
             <div className="space-y-2">
-              <span className="text-[14px] text-zinc-300 font-semibold flex items-center gap-1.5">
-                <Scale className="w-4 h-4 text-zinc-500" /> Weight unit
-              </span>
+              <span className="text-[15px] text-zinc-300 font-semibold">Weights in</span>
               <Segmented
                 size="sm"
                 value={profile.unit}
-                onChange={(u) => updateProfile({ unit: u, barWeight: u === 'lbs' ? 45 : 20 })}
+                onChange={(u) => {
+                  updateProfile({ unit: u, unitBase: profile.unitBase || profile.unit, barWeight: u === 'lbs' ? 45 : 20 });
+                  if (workouts.length) showToast(`Everything you've logged is in ${u} now`);
+                }}
                 options={[
-                  { value: 'lbs', label: 'LBS' },
-                  { value: 'kg', label: 'KG' },
+                  { value: 'lbs', label: 'lbs' },
+                  { value: 'kg', label: 'kg' },
                 ]}
               />
             </div>
             <div className="flex items-center justify-between min-h-[44px]">
-              <span className="text-[14px] text-zinc-300 font-semibold flex items-center gap-2">
-                {profile.soundEnabled ? <Volume2 className="w-4 h-4 accent-text" /> : <VolumeX className="w-4 h-4 text-zinc-500" />}
-                Sounds & timer chimes
-              </span>
+              <span className="text-[15px] text-zinc-300 font-semibold">Sounds</span>
               <Toggle
                 on={Boolean(profile.soundEnabled)}
                 label="Sounds"
@@ -166,7 +188,7 @@ export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBa
           </Group>
 
           {/* Backup */}
-          <Group icon={ShieldCheck} title="Backup & restore" delay={150}>
+          <Group title="Backup" delay={150}>
             <button
               onClick={() => {
                 triggerHaptic(8);
@@ -176,9 +198,9 @@ export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBa
             >
               <span className="text-[26px]" aria-hidden="true">{backedUp ? '🛡️' : '☁️'}</span>
               <span className="flex-1 min-w-0">
-                <span className="block text-[15px] font-bold text-zinc-100">{autoOn ? 'Backing up automatically' : 'Backup & restore'}</span>
-                <span className="block text-[12.5px] text-zinc-400">
-                  {agoText} · {workouts.length} workouts
+                <span className="block text-[15px] font-bold text-zinc-100">{autoOn ? 'Backing up by itself' : 'Back up or restore'}</span>
+                <span className="block text-[13.5px] text-zinc-400">
+                  {agoText}, {workouts.length} workouts
                 </span>
               </span>
               <ChevronRight className="w-5 h-5 text-zinc-400" />
@@ -186,7 +208,7 @@ export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBa
           </Group>
 
           {/* Notifications */}
-          <Group icon={Bell} title="Notifications" delay={200}>
+          <Group title="Notifications" delay={200}>
             <NotificationSettings
               user={user}
               profile={profile}
@@ -196,7 +218,7 @@ export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBa
             />
           </Group>
 
-          <p className="text-center text-[11.5px] text-zinc-600 pt-1">FORGE · built for you and your squad 🏋️</p>
+          
         </>
       )}
     </Sheet>

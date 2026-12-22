@@ -1,0 +1,155 @@
+// ============================================================================
+// THE PAGES: every tab in its own pane, side by side. Swipe anywhere (that isn't
+// already something you slide) and they follow your finger; see pager.js.
+// ============================================================================
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { PaneContext, Frozen } from './pane.jsx';
+
+// Things you already slide or drag sideways keep their own gesture
+const OWN_GESTURE = '[data-no-swipe], input, textarea, select, .no-scrollbar, .club-stage, canvas, [role="slider"]';
+const slidesItself = (el, stop, dx) => {
+  if (el.closest?.(OWN_GESTURE)) return true;
+  for (let n = el; n && n !== stop; n = n.parentElement) {
+    if (n.scrollWidth > n.clientWidth + 4) {
+      const o = getComputedStyle(n).overflowX;
+      if ((o === 'auto' || o === 'scroll') && (dx < 0 ? n.scrollLeft < n.scrollWidth - n.clientWidth - 1 : n.scrollLeft > 1)) return true;
+    }
+  }
+  return false;
+};
+
+function Pane({ index, id, active, fresh, pager, children, render, scrollers }) {
+  const outer = useRef(null);
+  const inner = useRef(null);
+  const setOuter = useCallback(
+    (el) => {
+      outer.current = el;
+      pager.setPane(index, el);
+    },
+    [pager, index]
+  );
+  const ctx = useMemo(() => ({ active, scroller: () => inner.current }), [active]);
+  useEffect(() => {
+    scrollers.current[id] = inner.current;
+  }, [id, scrollers]);
+  // hidden pages aren't laid out or painted at all, but they keep their height so your place on them is kept
+  useEffect(() => {
+    const el = inner.current?.firstElementChild;
+    if (!el || typeof ResizeObserver !== 'function') return undefined;
+    const ro = new ResizeObserver(() => {
+      if (outer.current?.hasAttribute('data-off')) return;
+      const h = el.offsetHeight;
+      if (h > 0) el.style.containIntrinsicSize = `auto ${h}px`;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <section ref={setOuter} className="forge-pane" data-tab={id} data-off="" aria-hidden={!active} inert={active ? undefined : ''}>
+      <div ref={inner} className="forge-pane-scroll">
+        <div className="forge-pane-body">
+          <PaneContext.Provider value={ctx}>
+            <Frozen active={active} fresh={fresh}>
+              {render ? children : null}
+            </Frozen>
+          </PaneContext.Provider>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// pages: [{ id, node, render }]. canSwipe(): false while something else owns the screen
+export function PagerView({ pages, active, fresh, pager, scrollers, canSwipe }) {
+  const root = useRef(null);
+  const canRef = useRef(canSwipe);
+  canRef.current = canSwipe;
+
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return undefined;
+    let g = null;
+    const start = (e) => {
+      if (e.touches.length !== 1 || !canRef.current()) {
+        g = null;
+        return;
+      }
+      const t = e.touches[0];
+      g = { x0: t.clientX, y0: t.clientY, target: e.target, on: false, from: Math.round(pager.pos), pos0: pager.pos, w: el.clientWidth || 1, seen: [] };
+    };
+    const move = (e) => {
+      if (!g) return;
+      if (e.touches.length > 1) {
+        end();
+        return;
+      }
+      const t = e.touches[0];
+      const dx = t.clientX - g.x0;
+      const dy = t.clientY - g.y0;
+      if (!g.on) {
+        if (Math.abs(dx) < 9 && Math.abs(dy) < 9) return;
+        // up or down: it's a scroll, leave it alone for the rest of this touch
+        if (Math.abs(dx) < Math.abs(dy) * 1.25 || slidesItself(g.target, el, dx) || !canRef.current()) {
+          g = null;
+          return;
+        }
+        g.on = true;
+        g.x0 = t.clientX;
+        g.pos0 = pager.pos;
+        g.from = pager.mode === 'spring' ? pager.rest : Math.round(pager.pos);
+        pager.grab('page');
+        el.classList.add('sliding');
+      }
+      if (e.cancelable) e.preventDefault();
+      pager.drag(Math.max(g.from - 1, Math.min(g.from + 1, g.pos0 - (t.clientX - g.x0) / g.w)));
+      g.seen.push({ x: t.clientX, t: performance.now() });
+      if (g.seen.length > 5) g.seen.shift();
+    };
+    const end = () => {
+      const was = g;
+      g = null;
+      if (!was?.on) return;
+      el.classList.remove('sliding');
+      const a = was.seen[0];
+      const b = was.seen[was.seen.length - 1];
+      const v = a && b.t - a.t > 8 && performance.now() - b.t < 80 ? ((b.x - a.x) / (b.t - a.t)) * 1000 : 0;
+      pager.release(-v / was.w, { from: was.from });
+    };
+    // a swipe never ends in a tap on whatever it started on
+    const click = (e) => {
+      if (pager.mode === 'page' || el.classList.contains('sliding')) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    el.addEventListener('click', click, true);
+    // older iPhones without `overflow: clip`: put it straight back if anything scrolls the frame itself
+    const straighten = () => {
+      if (el.scrollLeft) el.scrollLeft = 0;
+      if (el.scrollTop) el.scrollTop = 0;
+    };
+    el.addEventListener('scroll', straighten, { passive: true });
+    return () => {
+      el.removeEventListener('scroll', straighten);
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end);
+      el.removeEventListener('touchcancel', end);
+      el.removeEventListener('click', click, true);
+    };
+  }, [pager]);
+
+  return (
+    <main ref={root} className="forge-pages">
+      {pages.map((p, i) => (
+        <Pane key={p.id} index={i} id={p.id} active={p.id === active} fresh={fresh} pager={pager} scrollers={scrollers} render={p.render}>
+          {p.node}
+        </Pane>
+      ))}
+    </main>
+  );
+}

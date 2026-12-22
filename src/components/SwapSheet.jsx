@@ -6,8 +6,10 @@
 import { useMemo, useState } from 'react';
 import { X, ArrowLeftRight, Search, Sparkles } from 'lucide-react';
 import { Sheet } from './Sheet.jsx';
+import { MuscleTags } from './MuscleTags.jsx';
 import { triggerHaptic } from '../lib/feedback.js';
-import { normalizeMuscle } from '../lib/muscles.js';
+import { muscleLabel, normalizeMuscle } from '../lib/muscleNames.js';
+import { setText } from '../lib/records.js';
 
 export const swapAlternatives = (current, allExercises, lastMap) => {
   const muscle = normalizeMuscle(current.muscle);
@@ -48,16 +50,16 @@ export function SwapSheet({ current, allExercises, lastExerciseMap, onClose, onP
       >
         <span className="min-w-0 flex-1">
           <span className="block font-semibold text-[15px] text-zinc-100 truncate">{a.ex.name}</span>
-          <span className="block text-[12.5px] text-zinc-400">{a.ex.equipment}{a.samePattern ? ' · same movement' : ''}</span>
+          <MuscleTags ex={a.ex} small className="mt-1" />
         </span>
-        {lastSet ? (
-          <span className="text-right flex-shrink-0">
-            <span className="block text-[13px] font-bold text-zinc-100 tabular-nums">{lastSet.weight || 0}×{lastSet.reps || 0}</span>
-            <span className="block text-[11px] text-zinc-500">last time</span>
-          </span>
-        ) : (
-          <span className="text-[11px] font-bold px-2 py-1 rounded-full accent-muted-bg flex-shrink-0">NEW</span>
-        )}
+        <span className="text-right flex-shrink-0">
+          {lastSet ? (
+            <span className="block text-[13.5px] font-bold text-zinc-100 tabular-nums">Last {setText(a.ex, lastSet)}</span>
+          ) : (
+            <span className="inline-block text-[12.5px] font-bold px-2 py-0.5 rounded-lg accent-muted-bg">New</span>
+          )}
+          <span className="block mus-gear mt-1">{a.ex.equipment}</span>
+        </span>
       </button>
     );
   };
@@ -99,13 +101,13 @@ export function SwapSheet({ current, allExercises, lastExerciseMap, onClose, onP
 
           <div className="flex-1 overflow-y-auto space-y-1.5 -mx-1 px-1 overscroll-contain">
             {same.length > 0 && (
-              <p className="text-[11.5px] font-bold uppercase tracking-wider text-zinc-500 px-1 flex items-center gap-1">
+              <p className="text-[14px] font-semibold text-zinc-500 px-1 flex items-center gap-1">
                 <Sparkles className="w-3.5 h-3.5" /> Same movement
               </p>
             )}
             {same.map(row)}
             {other.length > 0 && (
-              <p className="text-[11.5px] font-bold uppercase tracking-wider text-zinc-500 px-1 pt-2">Also hits {normalizeMuscle(current.muscle)}</p>
+              <p className="text-[14px] font-semibold text-zinc-500 px-1 pt-2">Also hits {muscleLabel(normalizeMuscle(current.muscle)).toLowerCase()}</p>
             )}
             {other.map((a, i) => row(a, i + same.length))}
             {shown.length === 0 && <p className="text-[14px] text-zinc-400 text-center py-4">No matches with that equipment.</p>}

@@ -1,0 +1,106 @@
+/* ==========================================================================
+   WORKOUTS TAB: the wheel, the day it points at, ready-made plans
+   ========================================================================== */
+.forge-wheel-card { padding: 10px 0 2px; }
+.wheel-corner { position: absolute; top: 2px; z-index: 2; width: 46px; height: 46px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: #1C1C21; color: var(--accent-soft); }
+.wheel-corner.left { left: 0; }
+.wheel-corner.right { right: 0; }
+.forge-light .wheel-corner { background: #fff; color: var(--accent); box-shadow: 0 1px 6px rgba(15,23,42,0.1); }
+.wheel-hub { width: 48%; aspect-ratio: 1; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 14px; background: radial-gradient(90% 90% at 50% 0%, color-mix(in srgb, var(--day) 26%, #17171B), #131316 75%); box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 10px 30px -14px #000; }
+.forge-light .wheel-hub { background: radial-gradient(90% 90% at 50% 0%, color-mix(in srgb, var(--day) 18%, #fff), #fff 75%); box-shadow: inset 0 1px 0 #fff, 0 8px 24px -12px rgba(15,23,42,0.35); }
+/* bulbs only chase each other while the wheel turns */
+.forge-bulb { animation: none; opacity: 0.85; }
+.forge-bulb.dim { opacity: 0.35; }
+.forge-bulb-fast { animation: forgeBulb 0.32s ease-in-out infinite; }
+
+.peek { position: relative; background-image: radial-gradient(110% 70% at 100% 0%, color-mix(in srgb, var(--day) 20%, transparent), transparent 62%); animation: peekIn 460ms var(--spring) backwards; transform-origin: 50% 0; }
+@keyframes peekIn { from { opacity: 0.3; transform: translateY(-14px) scale(0.975); } to { opacity: 1; transform: none; } }
+.day-ink { color: color-mix(in srgb, var(--day) 74%, #fff); }
+.forge-light .day-ink { color: color-mix(in srgb, var(--day) 78%, #000); }
+.day-target.plain { font-weight: 700; color: #A1A1AA; }
+.forge-light .day-target.plain { color: #52525B; }
+
+.plan-card { border-radius: 22px; background: #1C1C21; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow 260ms ease; }
+.plan-card.on { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.forge-light .plan-card { background: #F3F4F7; }
+.plan-head { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 13px 16px 13px 13px; }
+.plan-days { width: 56px; height: 58px; border-radius: 17px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12.5px; line-height: 14px; font-weight: 700; color: var(--accent-soft); background: var(--accent-muted); }
+.plan-days b { font-size: 26px; line-height: 28px; font-weight: 900; letter-spacing: -0.03em; }
+.forge-light .plan-days { color: var(--accent); }
+.plan-new { margin-left: 8px; padding: 2px 7px; border-radius: 7px; font-size: 12px; font-weight: 700; color: #C4B5FD; background: rgba(167,139,250,0.18); }
+.forge-light .plan-new { color: #6D28D9; }
+.plan-share { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 15px; line-height: 1.55; padding: 16px; border-radius: 18px; background: #1C1C21; max-height: 46dvh; overflow-y: auto; }
+.forge-light .plan-share { background: #F3F4F7; }
+/* folds open: rows grow from nothing without measuring anything */
+.ws-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 380ms var(--spring-soft); }
+.ws-fold > div { overflow: hidden; min-height: 0; }
+.ws-fold[data-open] { grid-template-rows: 1fr; }
+
+/* ---------- plans: the card at the bottom of the tab ---------- */
+.plans-card { width: 100%; display: flex; align-items: center; gap: 18px; min-height: 96px; padding: 16px 18px 16px 16px; text-align: left; border-radius: 26px; background: #131316; border: 1px solid rgba(255,255,255,0.07); }
+.forge-light .plans-card { background: #fff; border-color: rgba(15,23,42,0.07); }
+.plans-deck { position: relative; width: 78px; height: 62px; flex-shrink: 0; }
+.plans-deck i { position: absolute; left: 50%; top: 50%; width: 42px; height: 54px; margin: -27px 0 0 -21px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 21px;
+  background: linear-gradient(150deg, var(--day), color-mix(in srgb, var(--day) 58%, #000)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 8px 16px -8px rgba(0,0,0,0.6), 0 0 0 2.5px #131316;
+  transform: translateX(calc(var(--i) * 17px)) translateY(calc(var(--i) * var(--i) * 3px)) rotate(calc(var(--i) * 11deg)); transition: transform 460ms var(--spring); }
+.forge-light .plans-deck i { box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 8px 16px -9px rgba(15,23,42,0.5), 0 0 0 2.5px #fff; }
+.plans-card:active .plans-deck i { transform: translateX(calc(var(--i) * 23px)) translateY(calc(var(--i) * var(--i) * 5px)) rotate(calc(var(--i) * 17deg)); }
+
+/* ---------- plans: the sheet ---------- */
+.step-in-r { animation: stepR 420ms var(--ease-out) both; }
+.step-in-l { animation: stepL 420ms var(--ease-out) both; }
+@keyframes stepR { from { opacity: 0; transform: translate3d(34px,0,0); } }
+@keyframes stepL { from { opacity: 0; transform: translate3d(-34px,0,0); } }
+.way { width: 100%; min-height: 74px; display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 12px; border-radius: 22px; background: #1C1C21; text-align: left; }
+.forge-light .way { background: #F3F4F7; }
+.way-ic { width: 50px; height: 50px; border-radius: 16px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--accent-soft); background: var(--accent-muted); }
+.forge-light .way-ic { color: var(--accent); }
+.way-ic svg { width: 23px; height: 23px; }
+.way b { display: block; font-size: 17px; line-height: 1.25; font-weight: 800; letter-spacing: -0.01em; }
+.way span span, .way b + span { display: block; font-size: 14.5px; line-height: 1.35; font-weight: 500; color: #A1A1AA; margin-top: 1px; }
+.forge-light .way b + span { color: #52525B; }
+
+/* your days going round: each one ticks, the next lights up, and the line underneath leads back to the first */
+.loop { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); padding: 14px 0 26px; }
+.loop-day { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; }
+.loop-tile { position: relative; width: 54px; height: 54px; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 25px; z-index: 1;
+  background: linear-gradient(150deg, var(--day), color-mix(in srgb, var(--day) 58%, #000)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35);
+  filter: saturate(0.35) brightness(0.62); transform: scale(0.9); transition: filter 420ms ease, transform 520ms var(--spring), box-shadow 420ms ease; }
+.forge-light .loop-tile { filter: saturate(0.45) brightness(1.12) opacity(0.55); }
+.loop-day.done .loop-tile { filter: saturate(0.75) brightness(0.8); }
+.forge-light .loop-day.done .loop-tile { filter: saturate(0.8) opacity(0.8); }
+.loop-day.now .loop-tile, .forge-light .loop-day.now .loop-tile { filter: none; transform: scale(1.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 12px 24px -10px var(--day), 0 0 0 4px color-mix(in srgb, var(--day) 28%, transparent); }
+.loop-day b { max-width: 100%; padding: 0 2px; font-size: 13px; font-weight: 700; color: #8B8B94; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 300ms ease; }
+.loop-day.now b { color: #FAFAFA; }
+.forge-light .loop-day.now b { color: #18181B; }
+.loop-tile i { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; border-radius: 50%; background: #10B981; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 3px #18181C; transform: scale(0); transition: transform 380ms var(--spring); }
+.forge-light .loop-tile i { box-shadow: 0 0 0 3px #fff; }
+.loop-tile i svg { width: 12px; height: 12px; }
+.loop-day.done .loop-tile i { transform: scale(1); }
+/* the way on: a dash between the tiles */
+.loop-day:not(:last-child)::after { content: ''; position: absolute; top: 25px; left: calc(50% + 34px); right: calc(-50% + 34px); height: 3px; border-radius: 3px; background: #2C2C33; }
+.loop-day.done:not(:last-child)::after { background: #10B981; transition: background 300ms ease 120ms; }
+.forge-light .loop-day:not(:last-child)::after { background: #DCDFE6; }
+.forge-light .loop-day.done:not(:last-child)::after { background: #10B981; }
+.loop-back { position: absolute; left: calc(50% / var(--n)); bottom: 2px; width: calc(100% - 100% / var(--n)); height: 18px; overflow: visible; }
+.loop-back path { fill: none; stroke: #2C2C33; stroke-width: 2.5; stroke-dasharray: 2 6; stroke-linecap: round; }
+.forge-light .loop-back path { stroke: #CDD1DA; }
+
+/* a line of notes turning into a lift */
+.reads { position: relative; height: 194px; border-radius: 20px; padding: 14px; display: flex; flex-direction: column; background: radial-gradient(120% 100% at 50% 0%, var(--accent-muted), transparent 70%), #17171B; }
+.forge-light .reads { background: radial-gradient(120% 100% at 50% 0%, var(--accent-muted), transparent 70%), #F3F4F7; }
+.reads-note { flex-shrink: 0; align-self: center; max-width: 100%; padding: 9px 14px; border-radius: 12px; font-size: 15px; font-weight: 600; color: #3F3A2A; background: linear-gradient(180deg, #FEF3C7, #FDE9A9); box-shadow: 0 8px 18px -10px rgba(0,0,0,0.6); transform: rotate(-1.2deg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: readsNote 460ms var(--spring) both; }
+@keyframes readsNote { from { opacity: 0; transform: translateY(-10px) rotate(-5deg) scale(0.95); } }
+.reads-arrow { width: 20px; height: 20px; margin: 9px auto; color: var(--accent-soft); flex-shrink: 0; animation: readsArrow 1.6s ease-in-out infinite; }
+.forge-light .reads-arrow { color: var(--accent); }
+@keyframes readsArrow { 50% { transform: translateY(3px); } }
+.reads-out { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.reads-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 5px 12px 5px 7px; border-radius: 13px; background: #232329; animation: readsRow 480ms var(--spring) both; }
+.forge-light .reads-row { background: #fff; box-shadow: 0 2px 8px -4px rgba(15,23,42,0.2); }
+@keyframes readsRow { from { opacity: 0; transform: translateY(-12px) scale(0.94); } }
+.reads-row i { min-width: 28px; height: 28px; padding: 0 6px; border-radius: 9px; font-style: normal; font-size: 13px; font-weight: 800; color: #fff; background: var(--accent); display: flex; align-items: center; justify-content: center; }
+.reads-row.pair i { background: #F59E0B; }
+.reads-row b { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reads-row em { font-style: normal; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.reads-row em small { font-size: 12.5px; font-weight: 600; color: #A1A1AA; margin-left: 7px; }
+.forge-light .reads-row em small { color: #6B7280; }

@@ -5,7 +5,7 @@ import { useSticky, FOREVER } from '../../hooks/useSticky.js';
 import { TALK_MODES, TALK_LIMIT, generateLine, talkMode, talkAction, talkDone, limitGroup, formatCountdown } from '../../lib/trashTalk.js';
 import { FaceIcon } from '../FaceIcon.jsx';
 
-const firstName = (n) => String(n || '').replace(' (Demo)', '').split(' ')[0];
+const firstName = (n) => String(n || '').split(' ')[0];
 
 // Ticks so the "back in" countdown stays honest
 const useNow = (ms = 20000) => {

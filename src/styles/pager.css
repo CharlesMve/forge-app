@@ -1,0 +1,92 @@
+/* ==========================================================================
+   SHELL, PAGES AND THE LIQUID TAB BAR
+   ========================================================================== */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+.forge-pages, .forge-solo { position: fixed; inset: 0; z-index: 1; overflow: hidden; }
+/* clip, not hidden: a hidden box can still be scrolled sideways by focus or scrollIntoView, and the pages would sit crooked */
+@supports (overflow: clip) { .forge-pages { overflow: clip; } }
+/* one plain scrolling page (setup) */
+.forge-solo { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.forge-pane { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.forge-pane-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.forge-pane-scroll::-webkit-scrollbar { display: none; }
+.forge-pane-body { width: 100%; max-width: 480px; margin: 0 auto; min-height: 100%; padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 14px) + 104px); }
+.has-dock .forge-pane-body { padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 14px) + 178px); }
+/* a tab you can't see costs nothing: not laid out, not painted, its animations stopped */
+.forge-pane[data-off] { visibility: hidden; pointer-events: none; }
+.forge-pane[data-off] .forge-pane-body { content-visibility: hidden; }
+.forge-pane[data-off] *, .forge-pane[data-off] *::before, .forge-pane[data-off] *::after { animation-play-state: paused !important; }
+.forge-pages.sliding { cursor: grabbing; }
+.forge-pages.sliding * { pointer-events: none; }
+
+/* Hands off the phone for a bit: decoration holds still until you touch it again */
+.forge-calm .forge-aurora-blob,
+.forge-calm .forge-pages *, .forge-calm .forge-pages *::before, .forge-calm .forge-pages *::after { animation-play-state: paused !important; }
+/* ...and anything scrolled out of view never moves in the first place */
+.forge-away, .forge-away *, .forge-away::before, .forge-away::after, .forge-away *::before, .forge-away *::after { animation-play-state: paused !important; }
+
+/* ---------- the invisible switch that ticks under your finger (see Haptic.jsx) ---------- */
+.forge-haptic { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; z-index: 3; cursor: pointer; touch-action: manipulation; }
+
+/* ---------- the bar ---------- */
+.tb-nav { position: fixed; left: 0; right: 0; bottom: max(env(safe-area-inset-bottom, 0px), 14px); margin: 0 auto; width: calc(100% - 2rem); max-width: 448px; z-index: 30; }
+.tb { padding: 6px; border-radius: 33px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform 420ms var(--spring); overflow: visible; }
+.tb.held { transform: scale(1.015); }
+.tb-stage { position: relative; height: 54px; }
+.tb-row { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); }
+.tb-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.tb-icon { position: relative; display: inline-flex; }
+.tb-icon svg { stroke-width: 1.9; }
+.tb-label { font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.005em; }
+.tb-base { color: #A1A1AA; }
+.tb-hot { color: var(--accent-soft); will-change: transform; right: auto; width: 500%; transform-origin: 0 0; }
+.tb-hot .tb-icon svg { stroke-width: 2.35; }
+.tb-hot .tb-label { font-weight: 700; }
+.forge-light .tb-base { color: #52525B; }
+.forge-light .tb-hot { color: var(--accent); }
+.tb-hits { z-index: 4; }
+.tb-hits button { position: relative; border-radius: 27px; -webkit-tap-highlight-color: transparent; }
+.tb-hits button:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+
+/* the drop */
+.tb-drop { --lift: 0; position: absolute; top: 0; bottom: 0; left: 0; width: 20%; z-index: 2; pointer-events: none; will-change: transform; }
+.tb-glass { position: absolute; inset: 0 3px; border-radius: 27px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.17), rgba(255,255,255,0.05)), var(--accent-muted);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), inset 0 0 0 1px rgba(255,255,255,0.07), 0 6px 16px -6px var(--accent);
+  opacity: calc(1 - var(--lift) * 0.62); }
+.tb-lens { position: absolute; inset: 0; overflow: hidden; border-radius: 27px; clip-path: inset(0 3px round 27px); }
+/* where the glass bends, the flat picture gives way to the bent one */
+.tb-lens:not(.tb-edge) {
+  -webkit-mask: linear-gradient(90deg, rgba(0,0,0,calc(1 - min(1, var(--lift)))) 9%, #000 25%, #000 75%, rgba(0,0,0,calc(1 - min(1, var(--lift)))) 91%);
+  mask: linear-gradient(90deg, rgba(0,0,0,calc(1 - min(1, var(--lift)))) 9%, #000 25%, #000 75%, rgba(0,0,0,calc(1 - min(1, var(--lift)))) 91%); }
+/* the rim: a magnified copy, only where the glass curves away. It only shows once the drop is moving */
+.tb-edge { opacity: calc(var(--lift) * 0.95);
+  -webkit-mask: linear-gradient(90deg, #000 9%, transparent 25%, transparent 75%, #000 91%);
+  mask: linear-gradient(90deg, #000 9%, transparent 25%, transparent 75%, #000 91%); }
+/* light bending round the edge: bright top-left, a cool and a warm fringe, a soft shadow inside */
+.tb-shine { position: absolute; inset: 0 3px; border-radius: 27px; opacity: calc(0.25 + var(--lift) * 0.75);
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255,255,255,0.55),
+    inset 1.5px 1.5px 1px -0.5px rgba(255,255,255,0.75),
+    inset -1.5px -1.5px 1px -0.5px rgba(255,255,255,0.4),
+    inset 3px 0 5px -2px rgba(120,190,255,0.5),
+    inset -3px 0 5px -2px rgba(255,150,190,0.42),
+    inset 0 0 14px rgba(255,255,255,0.10),
+    0 14px 30px -10px rgba(0,0,0,0.75); }
+.tb-shine::before { content: ''; position: absolute; inset: 2px; border-radius: inherit; background: radial-gradient(90% 60% at 26% 0%, rgba(255,255,255,0.42), transparent 60%); opacity: calc(var(--lift) * 0.8); }
+.forge-light .tb-glass { background: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(255,255,255,0.6)), var(--accent-muted); box-shadow: inset 0 1px 0 #fff, 0 0 0 0.5px rgba(15,23,42,0.08), 0 6px 16px -8px var(--accent); }
+.forge-light .tb-shine { opacity: calc(0.2 + var(--lift) * 0.8);
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255,255,255,0.9),
+    inset 1.5px 1.5px 1px -0.5px #fff,
+    inset -1.5px -1.5px 1px -0.5px rgba(255,255,255,0.8),
+    inset 3px 0 5px -2px rgba(80,150,255,0.35),
+    inset -3px 0 5px -2px rgba(255,110,160,0.3),
+    0 0 0 0.5px rgba(15,23,42,0.10),
+    0 12px 26px -10px rgba(15,23,42,0.4); }
+@media (min-width: 420px) { .tb-stage { height: 56px; } }
+@media (prefers-reduced-motion: reduce) { .tb-edge { display: none; } }
+
+/* the workout you put away */
+.dock { position: fixed; left: 0; right: 0; bottom: calc(max(env(safe-area-inset-bottom, 0px), 14px) + 84px); margin: 0 auto; width: calc(100% - 2rem); max-width: 448px; z-index: 40; }
+.dock-rest { position: absolute; inset: 0; transform-origin: 0 50%; background: var(--accent-muted); transition: transform 260ms linear; }

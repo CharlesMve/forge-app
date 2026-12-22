@@ -113,7 +113,7 @@ function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
       {!found ? (
         <>
           <div className="forge-backup-card space-y-3">
-            <p className="text-[13px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+            <p className="text-[14px] font-semibold text-zinc-400 flex items-center gap-1.5">
               <KeyRound className="w-4 h-4 accent-text" /> Recovery code
             </p>
             <input
@@ -130,7 +130,7 @@ function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
               {busy ? 'Looking…' : 'Find my backup'}
             </button>
           </div>
-          <div className="flex items-center gap-3 text-[12px] font-bold uppercase tracking-wider text-zinc-500">
+          <div className="flex items-center gap-3 text-[14px] font-semibold text-zinc-500">
             <span className="flex-1 h-px bg-white/10" /> or <span className="flex-1 h-px bg-white/10" />
           </div>
           <button onClick={() => fileRef.current?.click()} className="w-full min-h-[52px] rounded-2xl bg-[#1C1C21] font-semibold text-[15px] flex items-center justify-center gap-2 forge-tap">
@@ -141,7 +141,7 @@ function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
       ) : (
         <div className="space-y-3.5">
           <div className="forge-backup-found">
-            <p className="text-[12px] font-bold uppercase tracking-wider text-emerald-400">
+            <p className="text-[14px] font-semibold text-emerald-400">
               {found.source === 'code' ? 'Backup found 🎉' : 'Backup file loaded'}
             </p>
             <p className="text-[24px] font-black tracking-tight mt-1">{summary.name}</p>
@@ -312,7 +312,7 @@ export function BackupSheet({ profile, workouts, bodyweightLogs, user, updatePro
 
               {/* Recovery code */}
               <div className="forge-backup-card space-y-3">
-                <p className="text-[13px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                <p className="text-[14px] font-semibold text-zinc-400 flex items-center gap-1.5">
                   <KeyRound className="w-4 h-4 accent-text" /> Recovery code
                 </p>
                 {code ? (

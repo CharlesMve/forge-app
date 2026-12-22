@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Settings, CircleHelp } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
+import { usePane } from '../app/pane.jsx';
 
 // ============================================================================
 // TAB HEADER: no flat bar. At the top of a tab you get a big bouncy title with
@@ -11,9 +12,9 @@ function HeaderAction({ action, small, hidden = false }) {
   const Icon = action.icon;
   return (
     <button
-      onClick={() => {
+      onClick={(e) => {
         triggerHaptic(6);
-        action.onClick();
+        action.onClick(e);
       }}
       aria-label={action.label}
       tabIndex={hidden ? -1 : 0}
@@ -21,6 +22,7 @@ function HeaderAction({ action, small, hidden = false }) {
     >
       {Icon && <Icon className={small ? 'w-[18px] h-[18px]' : 'w-5 h-5'} strokeWidth={action.primary ? 2.6 : 2.1} />}
       {action.text && !small && <span>{action.text}</span>}
+      {action.fresh && <i className="head-dot" aria-label="Something new" />}
       {action.badge ? <span className="forge-head-badge">{action.badge}</span> : null}
     </button>
   );
@@ -32,13 +34,16 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
   const help = onHelp ? { icon: CircleHelp, label: 'How it works', onClick: onHelp } : null;
   const compactActions = [...actions, ...(help ? [help] : []), ...(gear ? [gear] : [])];
   const [compact, setCompact] = useState(false);
+  const pane = usePane();
 
   useEffect(() => {
-    const onScroll = () => setCompact(window.scrollY > 74);
+    const el = pane.scroller();
+    if (!el) return undefined;
+    const onScroll = () => setCompact(el.scrollTop > 74);
     onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, [pane]);
 
   const glyph = (
     <span className={`forge-head-glyph-icon forge-glyph-${fx}`} aria-hidden="true">
@@ -57,7 +62,7 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
             tabIndex={compact ? 0 : -1}
             onClick={() => {
               triggerHaptic(6);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              pane.scroller()?.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             aria-label={`${title}, back to top`}
           >
@@ -84,9 +89,9 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
               <div className="forge-head-tools">
                 {help && (
                   <button
-                    onClick={() => {
+                    onClick={(e) => {
                       triggerHaptic(6);
-                      help.onClick();
+                      help.onClick(e);
                     }}
                     aria-label={help.label}
                     className="forge-head-gear glass forge-tap"

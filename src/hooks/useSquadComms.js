@@ -2,31 +2,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { doc, addDoc, updateDoc, deleteDoc, collection, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { db, appId } from '../lib/firebase.js';
 import { readLocalJSON, writeLocalJSON, removeLocalKey } from '../lib/storage.js';
+import { weekVerdict, placeWeek } from '../lib/league.js';
 import { triggerHaptic, playTone } from '../lib/feedback.js';
 import { AVATAR_COLORS } from '../constants.js';
 import { buildNotification, firstName } from '../lib/notifyContent.js';
-import { generateLine, flipContext, limitStatus, limitGroup, talkMode, talkDone, TALK_WINDOW_MS } from '../lib/trashTalk.js';
+import { limitStatus, limitGroup, talkMode, talkDone, TALK_WINDOW_MS } from '../lib/trashTalk.js';
 import { notifyServer } from '../lib/push.js';
 
 const SENT_KEY = 'forge_talk_sent';
 const SEEN_KEY = 'forge_notice_seen';
-const DEMO_FEED_KEY = 'forge_demo_feed';
-const DEMO_STAKES_KEY = 'forge_demo_stakes';
+// Things that only live on this phone: sent with no cloud to send them to
+const LOCAL_FEED_KEY = 'forge_local_feed';
+export const FEED_DAYS = 30;
 const feedRef = () => collection(db, 'artifacts', appId, 'public', 'data', 'squad_feed');
 
 // The line itself shows up in the feed once it's sent
 const SENT_TAILS = ['No take-backs.', 'It\'s out there now.', 'They\'ll see it soon.', 'Delivered.', 'Bold.', 'Good luck.'];
-const DEMO_STAKES = [
-  'buy the post-workout smoothies',
-  '100 burpees on camera',
-  'post "my rival is stronger than me" on my story',
-  "carry the winner's gym bag for a week",
-  "do the winner's cardio",
-  'wear a "I lost the duel" shirt to the gym',
-];
-// What the demo rival fires back with
-const REPLY_MODE = { nudge: ['flex', 'taunt'], flex: ['mock', 'taunt'], taunt: ['taunt', 'mock'], mock: ['mock', 'taunt'], glaze: ['glaze', 'flex'] };
-
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const nowIso = () => new Date().toISOString();
 const readSeen = () => new Set(readLocalJSON(SEEN_KEY, []) || []);
@@ -39,42 +30,9 @@ const readSent = () => {
   return { nudge: Array.isArray(s.nudge) ? s.nudge : [], talk: Array.isArray(s.talk) ? s.talk : [] };
 };
 
-// Seed so the demo feed isn't empty the first time you look
-const seedDemoFeed = (me) => {
-  const t = Date.now();
-  return [
-    {
-      id: 'demo-seed-2',
-      type: 'talk',
-      mode: 'taunt',
-      tid: 'taunt:t7',
-      text: 'hope you like the view from second place 🥈 bring snacks',
-      uid: 'demo-rival',
-      userName: 'Marcus (Demo)',
-      avatarColor: 'bg-sky-400 text-zinc-950',
-      toUid: me,
-      createdAt: new Date(t - 3 * 3600 * 1000).toISOString(),
-      reactions: { laugh: [], skull: [] },
-    },
-    {
-      id: 'demo-seed-1',
-      type: 'workout',
-      title: 'Finished Pull Day',
-      summary: '54m · 19 sets · 11,840 lbs',
-      prsCount: 1,
-      uid: 'demo-rival',
-      userName: 'Marcus (Demo)',
-      avatarColor: 'bg-sky-400 text-zinc-950',
-      createdAt: new Date(t - 20 * 3600 * 1000).toISOString(),
-      reactions: { fire: [], fist: [], trophy: [] },
-    },
-  ];
-};
-
 // ============================================================================
 // SQUAD COMMS: trash talk, nudges, reactions, stakes and the notifications
-// they trigger. Works against Firestore in a real squad, and against a local
-// demo rival (who reacts and fires back) before you've joined one.
+// they trigger.
 // ============================================================================
 export function useSquadComms({
   user,
@@ -83,15 +41,9 @@ export function useSquadComms({
   showToast,
   goTab,
   squadOthers,
-  duelWeekKey,
+  weekKey: duelWeekKey,
   prevWeekKey,
-  duelMe,
-  duelOpponents = [],
-  demoActive,
-  demoRival,
-  demoPeople = [],
-  buildTalkCtx,
-  enabled,
+  people: leaguePeople = [], // everyone in the league, you included (see lib/league.js)
 }) {
   const me = user?.uid || 'me';
   const [notices, setNotices] = useState([]);
@@ -100,33 +52,28 @@ export function useSquadComms({
   const [realRecentTids, setRealRecentTids] = useState([]);
   const [realSends, setRealSends] = useState({ nudge: [], talk: [] });
   const [sentTick, setSentTick] = useState(0);
-  const [demoFeed, setDemoFeed] = useState(() => readLocalJSON(DEMO_FEED_KEY, null) || seedDemoFeed(me));
-  // The demo rival's stakes ideas and picks: { ideas: { week: text }, picks: { week: text } }
-  const [demoStakes, setDemoStakes] = useState(() => readLocalJSON(DEMO_STAKES_KEY, null) || { ideas: {}, picks: {} });
+  const [localFeed, setLocalFeed] = useState(() => (readLocalJSON(LOCAL_FEED_KEY, null) || []).filter((f) => Date.now() - new Date(f.createdAt || 0).getTime() < FEED_DAYS * 86400000));
   useEffect(() => {
-    writeLocalJSON(DEMO_STAKES_KEY, demoStakes);
-  }, [demoStakes]);
-  const timers = useRef([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
-
+    // (what the demo rival used to leave behind)
+    removeLocalKey('forge_demo_feed');
+    removeLocalKey('forge_demo_stakes');
+  }, []);
   useEffect(() => {
-    writeLocalJSON(DEMO_FEED_KEY, demoFeed.slice(0, 80));
-  }, [demoFeed]);
+    writeLocalJSON(LOCAL_FEED_KEY, localFeed.slice(0, 80));
+  }, [localFeed]);
 
   const inRealSquad = squadOthers.length > 0 && Boolean(profile.squadCode);
-  const useDemo = !inRealSquad && demoActive;
-  // What's kept on this phone belongs to one place: the demo squad, or (no cloud: the preview, or not signed in
-  // yet) one squad's code. The feed below shows that place's items next to whatever the cloud has, so something
-  // you send is always in the list, whichever way it was delivered.
-  const scope = inRealSquad ? `squad:${profile.squadCode}` : 'demo';
+  // What's kept on this phone belongs to one squad (or to you alone). The feed below shows those next to whatever
+  // the cloud has, so something you did is always in the list, whichever way it was delivered.
+  const scope = profile.squadCode ? `squad:${profile.squadCode}` : 'me';
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
   const addLocal = useCallback((item) => {
     const it = { scope: scopeRef.current, ...item };
-    setDemoFeed((f) => [it, ...f].slice(0, 80));
+    setLocalFeed((f) => [it, ...f].slice(0, 80));
     return it;
   }, []);
+  const removeLocal = useCallback((match) => setLocalFeed((f) => f.filter((x) => !match(x))), []);
 
   // ---------- notices ----------
   const pushNotice = useCallback((n) => {
@@ -173,10 +120,8 @@ export function useSquadComms({
   peopleRef.current = useMemo(() => {
     const map = { [me]: { name: profile.displayName || 'You', avatarColor: profile.avatarColor } };
     squadOthers.forEach((m) => (map[m.uid] = { name: m.name, avatarColor: m.avatarColor }));
-    if (demoRival) map[demoRival.uid] = { name: demoRival.name, avatarColor: demoRival.avatarColor };
-    demoPeople.forEach((p) => (map[p.uid] = { name: p.name, avatarColor: p.avatarColor }));
     return map;
-  }, [me, profile.displayName, profile.avatarColor, squadOthers, demoRival, demoPeople]);
+  }, [me, profile.displayName, profile.avatarColor, squadOthers]);
 
   const feedLoadedRef = useRef(false);
   // another squad (or none): nothing from the last one lingers while the new one loads
@@ -197,7 +142,7 @@ export function useSquadComms({
       const visible = all
         .filter((f) => f.type !== 'cheer')
         .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-      setRealFeed(visible.slice(0, 120));
+      setRealFeed(visible.filter((f) => now - new Date(f.createdAt || 0).getTime() < FEED_DAYS * 86400000).slice(0, 120));
       setRealRecentTids(visible.filter((f) => f.tid).slice(0, 50).reverse().map((f) => f.tid));
       const sends = { nudge: [], talk: [] };
       visible.forEach((f) => {
@@ -235,14 +180,10 @@ export function useSquadComms({
       }
       toShow.map((f) => noticeFromItem(f, lookup)).filter(Boolean).forEach(pushNotice);
 
-      // Housekeeping keeps the feed small for big squads: my own trash talk
-      // goes after 3 weeks, my own workout posts after 2 months
+      // Nothing in the feed is older than a month: each phone clears its own (and the server sweeps up after
+      // anyone who stopped opening the app)
       visible
-        .filter((f) => {
-          if (f.uid !== user.uid) return false;
-          const age = now - new Date(f.createdAt || 0).getTime();
-          return f.type === 'workout' ? age > 60 * 86400000 : age > 21 * 86400000;
-        })
+        .filter((f) => f.uid === user.uid && now - new Date(f.createdAt || 0).getTime() > FEED_DAYS * 86400000)
         .forEach((f) => deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'squad_feed', f.id)).catch(() => {}));
     },
     [user, pushNotice] // eslint-disable-line react-hooks/exhaustive-deps
@@ -286,59 +227,6 @@ export function useSquadComms({
     setSentTick((x) => x + 1);
   };
 
-  // ---------- demo rival behaviour ----------
-  const demoTalkToMe = useCallback(
-    (mode = null, from = null) => {
-      const sender = from || demoRival;
-      if (!sender) return;
-      const ctx = buildTalkCtx(sender);
-      if (!ctx) return;
-      const m = mode || pick(['taunt', 'mock', 'flex', 'nudge', 'glaze']);
-      const recent = demoFeed.filter((f) => f.tid).map((f) => f.tid);
-      const line = generateLine(m, flipContext(ctx), { recent });
-      const item = {
-        id: `demo-${Date.now()}`,
-        type: m === 'nudge' ? 'nudge' : 'talk',
-        mode: m,
-        tid: line.tid,
-        text: line.text,
-        uid: sender.uid,
-        userName: sender.name,
-        avatarColor: sender.avatarColor,
-        toUid: me,
-        createdAt: nowIso(),
-        reactions: { laugh: [], skull: [] },
-      };
-      addLocal(item);
-      pushNotice(noticeFromItem(item, (uid) => peopleRef.current[uid]));
-    },
-    [demoRival, buildTalkCtx, demoFeed, me, pushNotice, addLocal] // eslint-disable-line react-hooks/exhaustive-deps
-  );
-
-  // The demo rival 😂/💀s something you sent (shows in the feed, no notification)
-  const demoReactToMine = useCallback(
-    (itemId = null, key = null, by = null) => {
-      const reactor = by || demoRival;
-      if (!reactor) return false;
-      let found = false;
-      setDemoFeed((feed) => {
-        const here = (f) => (f.scope || 'demo') === scopeRef.current;
-        const idx = itemId ? feed.findIndex((f) => f.id === itemId) : feed.findIndex((f) => here(f) && f.uid === me && ['talk', 'nudge', 'stakes'].includes(f.type));
-        if (idx < 0) return feed;
-        const k = key || (Math.random() < 0.5 ? 'laugh' : 'skull');
-        const it = feed[idx];
-        if ((it.reactions?.[k] || []).includes(reactor.uid)) return feed;
-        found = true;
-        const next = [...feed];
-        next[idx] = { ...it, reactions: { ...(it.reactions || {}), [k]: [...(it.reactions?.[k] || []), reactor.uid] } };
-        return next;
-      });
-      return found || feedHasMine();
-    },
-    [demoRival, me] // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  const feedHasMine = () => demoFeed.some((f) => (f.scope || 'demo') === scopeRef.current && f.uid === me && ['talk', 'nudge', 'stakes'].includes(f.type));
-
   // ---------- send ----------
   const sendTalk = useCallback(
     ({ mode, text, tid, target }) => {
@@ -369,12 +257,8 @@ export function useSquadComms({
       logSend(group);
       showToast(`${talkDone(mode, firstName(target.name))} ${talkMode(mode).emoji} ${pick(SENT_TAILS)}`);
 
-      if (String(target.uid).startsWith('demo') || !db || !user) {
-        const local = addLocal({ ...item, id: `demo-${Date.now()}` });
-        // The demo rival reacts, then sometimes fires back
-        const them = { uid: target.uid, name: target.name, avatarColor: target.avatarColor };
-        if (Math.random() < 0.75) later(() => demoReactToMine(local.id, null, them), 2400 + Math.random() * 1200);
-        if (Math.random() < 0.6) later(() => demoTalkToMe(pick(REPLY_MODE[mode] || ['taunt']), them), 6200 + Math.random() * 1800);
+      if (!db || !user) {
+        addLocal({ ...item, id: `local-${Date.now()}` });
         return;
       }
       addDoc(feedRef(), item).then(
@@ -389,7 +273,7 @@ export function useSquadComms({
         }
       );
     },
-    [limits, profile, me, user, showToast, demoReactToMine, demoTalkToMe] // eslint-disable-line react-hooks/exhaustive-deps
+    [limits, profile, me, user, showToast] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // ---------- reactions ----------
@@ -398,8 +282,8 @@ export function useSquadComms({
       triggerHaptic(6);
       const cur = item.reactions?.[key] || [];
       const has = cur.includes(me);
-      if (String(item.id).startsWith('demo')) {
-        setDemoFeed((feed) =>
+      if (String(item.id).startsWith('local')) {
+        setLocalFeed((feed) =>
           feed.map((f) =>
             f.id === item.id ? { ...f, reactions: { ...(f.reactions || {}), [key]: has ? cur.filter((u) => u !== me) : [...cur, me] } } : f
           )
@@ -415,54 +299,40 @@ export function useSquadComms({
   );
 
   // ---------- stakes ----------
-  // Each person suggests what the loser has to do (once a week). After the
-  // week, the winner picks one of the suggestions and the loser owes it.
+  // Each person suggests what last place has to do (once a week). After the
+  // week, the winner picks one of the suggestions and last place owes it.
   const ideasOf = (uid) => {
     if (uid === me) return profile.stakesIdeas || {};
-    if (demoRival && uid === demoRival.uid) return demoStakes.ideas || {};
     return squadOthers.find((m) => m.uid === uid)?.stakesIdeas || {};
   };
   const picksOf = (uid) => {
     if (uid === me) return profile.stakesPicks || {};
-    if (demoRival && uid === demoRival.uid) return demoStakes.picks || {};
     return squadOthers.find((m) => m.uid === uid)?.stakesPicks || {};
   };
-  const people = useMemo(
-    () => [
-      { uid: me, name: profile.displayName || 'You', mine: true },
-      ...duelOpponents.map((o) => ({ uid: o.uid, name: o.name, mine: false })),
-    ],
-    [me, profile.displayName, duelOpponents]
-  );
-
   const stakes = useMemo(() => {
+    const people = leaguePeople.map((p) => ({ uid: p.uid, name: p.name, mine: Boolean(p.isMe) }));
     const ideasFor = (week) => people.map((p) => ({ ...p, text: ideasOf(p.uid)[week] || '' }));
     const current = { week: duelWeekKey, ideas: ideasFor(duelWeekKey) };
-    // Last week: who won, and has the winner picked yet?
-    const scores = people.map((p) => ({
-      ...p,
-      // No entry for last week means no workouts, so 0
-      score: (p.mine ? duelMe?.history?.[prevWeekKey] : duelOpponents.find((o) => o.uid === p.uid)?.history?.[prevWeekKey]) || 0,
-    }));
+    // Last week: who won, who came last, and has the winner picked yet?
     const lastIdeas = ideasFor(prevWeekKey).filter((i) => i.text);
+    const verdict = weekVerdict(placeWeek(leaguePeople, prevWeekKey));
     let last = null;
-    if (lastIdeas.length && scores.length > 1) {
-      const top = Math.max(...scores.map((x) => x.score));
-      const winners = scores.filter((x) => x.score === top);
-      const winner = winners.length === 1 ? winners[0] : null;
-      const pick = winner ? picksOf(winner.uid)[prevWeekKey] || '' : '';
+    if (lastIdeas.length && verdict) {
+      const who = (r) => ({ uid: r.uid, name: r.name, mine: Boolean(r.isMe), score: r.score });
+      const winner = verdict.winner ? who(verdict.winner) : null;
       last = {
         week: prevWeekKey,
         ideas: lastIdeas,
-        tied: !winner,
+        tied: verdict.tied,
         winner,
-        losers: winner ? scores.filter((x) => x.uid !== winner.uid) : [],
-        pick,
+        losers: verdict.losers.map(who),
+        pick: winner ? picksOf(winner.uid)[prevWeekKey] || '' : '',
         iWon: Boolean(winner?.mine),
+        iLost: verdict.losers.some((l) => l.isMe),
       };
     }
     return { current, last, myIdea: ideasOf(me)[duelWeekKey] || '' };
-  }, [people, duelWeekKey, prevWeekKey, duelMe, duelOpponents, profile.stakesIdeas, profile.stakesPicks, squadOthers, demoStakes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [leaguePeople, duelWeekKey, prevWeekKey, profile.stakesIdeas, profile.stakesPicks, squadOthers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const keepRecent = (obj) =>
     Object.fromEntries(Object.entries(obj || {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 4));
@@ -477,8 +347,8 @@ export function useSquadComms({
       reactions: { laugh: [], skull: [] },
       ...item,
     };
-    if (useDemo || !db || !user || !inRealSquad) {
-      addLocal({ ...full, id: `demo-${item.type}-${Date.now()}` });
+    if (!db || !user || !inRealSquad) {
+      addLocal({ ...full, id: `local-${item.type}-${Date.now()}` });
       return;
     }
     addDoc(feedRef(), full)
@@ -496,10 +366,9 @@ export function useSquadComms({
       if (!clean) return;
       updateProfile({ stakesIdeas: keepRecent({ ...(profile.stakesIdeas || {}), [duelWeekKey]: clean }) });
       showToast('Locked in 🔒 The winner picks on Monday.');
-      postStakesItem({ type: 'stakes', text: clean, title: '🎲 Stakes idea', summary: `Loser has to: ${clean}` }, null);
-      if (useDemo && !(demoStakes.ideas || {})[duelWeekKey]) later(() => demoAddIdea(duelWeekKey, clean), 4200);
+      postStakesItem({ type: 'stakes', text: clean, title: '🎲 Stakes idea', summary: `Last place has to: ${clean}` }, null);
     },
-    [stakes.myIdea, profile, duelWeekKey, useDemo, demoStakes, user, inRealSquad] // eslint-disable-line react-hooks/exhaustive-deps
+    [stakes.myIdea, profile, duelWeekKey, user, inRealSquad] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const pickPunishment = useCallback(
@@ -507,69 +376,19 @@ export function useSquadComms({
       const last = stakes.last;
       if (!last || !last.iWon || last.pick) return;
       updateProfile({ stakesPicks: keepRecent({ ...(profile.stakesPicks || {}), [last.week]: text }) });
-      const loserNames = last.losers.length > 2 ? 'Everyone else' : last.losers.map((l) => firstName(l.name)).join(' & ');
-      const has = last.losers.length === 2 ? 'have' : 'has';
+      const loserNames = last.losers.map((l) => firstName(l.name)).join(' & ');
+      const has = last.losers.length > 1 ? 'have' : 'has';
       showToast(`Done. ${loserNames} ${has} to ${text.replace(/^to\s+/i, '')} 😈`);
       postStakesItem(
         { type: 'stakesPick', text, toUids: last.losers.map((l) => l.uid), title: '🎲 Punishment picked', summary: `${loserNames} ${has} to: ${text}` },
         { kind: 'stakesPicked', to: last.losers.map((l) => l.uid), text }
       );
     },
-    [stakes.last, profile, user, useDemo, inRealSquad] // eslint-disable-line react-hooks/exhaustive-deps
-  );
-
-  // Demo rival: adds an idea, or picks your punishment after beating you
-  const demoAddIdea = useCallback(
-    (week = duelWeekKey, avoid = '') => {
-      const mineIdea = avoid || (profile.stakesIdeas || {})[week] || '';
-      const text = pick(DEMO_STAKES.filter((t) => t !== mineIdea));
-      setDemoStakes((d) => ({ ...d, ideas: { ...(d.ideas || {}), [week]: text } }));
-      if (!demoRival) return;
-      setDemoFeed((f) =>
-        [
-          {
-            id: `demo-stakes-${Date.now()}`,
-            type: 'stakes',
-            text,
-            uid: demoRival.uid,
-            userName: demoRival.name,
-            avatarColor: demoRival.avatarColor,
-            createdAt: nowIso(),
-            reactions: { laugh: [], skull: [] },
-          },
-          ...f,
-        ].slice(0, 80)
-      );
-    },
-    [duelWeekKey, profile.stakesIdeas, demoRival]
-  );
-  const demoPickForMe = useCallback(
-    (week, options) => {
-      if (!demoRival || !options.length) return;
-      const text = pick(options);
-      setDemoStakes((d) => ({ ...d, picks: { ...(d.picks || {}), [week]: text } }));
-      const item = {
-        id: `demo-pick-${Date.now()}`,
-        type: 'stakesPick',
-        text,
-        toUids: [me],
-        uid: demoRival.uid,
-        userName: demoRival.name,
-        avatarColor: demoRival.avatarColor,
-        createdAt: nowIso(),
-        reactions: { laugh: [], skull: [] },
-      };
-      addLocal(item);
-      pushNotice(noticeFromItem(item, (uid) => peopleRef.current[uid]));
-    },
-    [demoRival, me, pushNotice, addLocal] // eslint-disable-line react-hooks/exhaustive-deps
+    [stakes.last, profile, user, inRealSquad] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // ---------- what the Squad tab shows ----------
-  const localItems = useMemo(
-    () => (scope === 'demo' && !useDemo ? [] : demoFeed.filter((f) => (f.scope || 'demo') === scope)),
-    [demoFeed, scope, useDemo]
-  );
+  const localItems = useMemo(() => localFeed.filter((f) => (f.scope || 'me') === scope), [localFeed, scope]);
   const feedItems = useMemo(() => {
     const cloud = profile.squadCode ? realFeed : [];
     if (!localItems.length) return cloud;
@@ -583,7 +402,6 @@ export function useSquadComms({
   );
 
   return {
-    enabled,
     notices,
     currentNotice: notices[0] || null,
     pushNotice,
@@ -593,6 +411,7 @@ export function useSquadComms({
     handleFeed,
     feedItems,
     addLocal,
+    removeLocal,
     people: peopleRef.current,
     recentTids,
     limits,
@@ -601,54 +420,5 @@ export function useSquadComms({
     stakes,
     setIdea,
     pickPunishment,
-    // test helpers (Test Lab)
-    lab: {
-      demoTalkToMe,
-      demoReactToMine,
-      demoAddIdea,
-      // Fill in last week's ideas (yours + the demo rival's) so the winner can pick
-      prepareLastWeek: () => {
-        const mine = (profile.stakesIdeas || {})[prevWeekKey] || 'carry the other one\'s gym bag for a week';
-        const theirs = pick(DEMO_STAKES.filter((t) => t !== mine));
-        const withoutWeek = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k !== prevWeekKey));
-        updateProfile({ stakesIdeas: keepRecent({ ...(profile.stakesIdeas || {}), [prevWeekKey]: mine }), stakesPicks: withoutWeek(profile.stakesPicks) });
-        setDemoStakes((d) => ({ ideas: { ...(d.ideas || {}), [prevWeekKey]: theirs }, picks: withoutWeek(d.picks) }));
-        return [mine, theirs];
-      },
-      demoPickForMe: (options) => demoPickForMe(prevWeekKey, options),
-      resetLimits: () => {
-        removeLocalKey(SENT_KEY);
-        setSentTick((x) => x + 1);
-      },
-      resetStakes: () => {
-        updateProfile({ stakesIdeas: {}, stakesPicks: {} });
-        setDemoStakes({ ideas: {}, picks: {} });
-        removeLocalKey(DEMO_STAKES_KEY);
-      },
-      clearDemoFeed: () => setDemoFeed(seedDemoFeed(me)),
-      // A busy squad: lots of trash talk and workouts between everyone
-      fillDemoFeed: (count = 24) => {
-        const crew = [{ uid: me, name: profile.displayName || 'You', avatarColor: profile.avatarColor }, ...(inRealSquad ? squadOthers : demoPeople)];
-        if (crew.length < 2) return;
-        const t = Date.now();
-        const extra = Array.from({ length: count }, (_, i) => {
-          const from = crew[(i * 5 + 1) % crew.length];
-          const others = crew.filter((p) => p.uid !== from.uid);
-          const to = others[(i * 3) % others.length];
-          const at = new Date(t - (i + 1) * 47 * 60000).toISOString();
-          if (i % 4 === 3) {
-            return { id: `demo-fill-${t}-${i}`, type: 'workout', title: `Finished ${pick(['Push Day', 'Pull Day', 'Leg Day', 'Upper', 'Lower'])}`, summary: `${40 + (i % 5) * 6}m · ${14 + (i % 7)} sets`, prsCount: i % 8 === 3 ? 1 : 0, uid: from.uid, userName: from.name, avatarColor: from.avatarColor, createdAt: at, reactions: { fire: [], fist: [], trophy: [] } };
-          }
-          const mode = ['taunt', 'mock', 'flex', 'nudge', 'glaze'][i % 5];
-          const ctx = buildTalkCtx(to.uid === me ? from : to);
-          if (!ctx) return null;
-          const line = generateLine(mode, to.uid === me ? flipContext(ctx) : ctx, {});
-          return { id: `demo-fill-${t}-${i}`, type: mode === 'nudge' ? 'nudge' : 'talk', mode, tid: line.tid, text: line.text, uid: from.uid, userName: from.name, avatarColor: from.avatarColor, toUid: to.uid, toName: to.name, createdAt: at, reactions: { laugh: i % 3 === 0 ? [crew[(i + 2) % crew.length].uid] : [], skull: [] } };
-        }).filter(Boolean);
-        addSeen(extra.map((f) => `item:${f.id}`));
-        extra.forEach((f) => (f.scope = scopeRef.current));
-        setDemoFeed((f) => [...f, ...extra].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 80));
-      },
-    },
   };
 }

@@ -3,7 +3,7 @@ import { AVATAR_COLORS } from '../constants.js';
 import { triggerHaptic } from '../lib/feedback.js';
 import { useFaces } from './FaceIcon.jsx';
 
-const initials = (n) => String(n || 'A').replace(' (Demo)', '').slice(0, 2).toUpperCase();
+const initials = (n) => String(n || 'A').slice(0, 2).toUpperCase();
 
 // Per-kind look: sticker emoji, colour pair, and the little extra that makes it
 // unmistakable (a poke, sparkles, flames, a stamp, sprinkles, emoji rain...)
@@ -21,6 +21,9 @@ export const NOTICE_LOOKS = {
   reminder: { emoji: '🗓️', a: '#38BDF8', b: '#8B5CF6', fx: 'none' },
   duelWin: { emoji: '🏆', a: '#FDE047', b: '#CA8A04', fx: 'sparkle' },
   duelLoss: { emoji: '🪦', a: '#A1A1AA', b: '#3F3F46', fx: 'none' },
+  duelMid: { emoji: '📊', a: '#93C5FD', b: '#6366F1', fx: 'none' },
+  seasonWin: { emoji: '🏆', a: '#FDE047', b: '#CA8A04', fx: 'sparkle' },
+  seasonOver: { emoji: '🏁', a: '#93C5FD', b: '#6366F1', fx: 'none' },
   duelTie: { emoji: '🤝', a: '#93C5FD', b: '#6366F1', fx: 'none' },
   recap: { emoji: '🎞️', a: '#F0ABFC', b: '#6366F1', fx: 'sparkle' },
   removed: { emoji: '🚪', a: '#A1A1AA', b: '#3F3F46', fx: 'none' },

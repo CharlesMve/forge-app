@@ -10,7 +10,7 @@
 
 const pickOne = (arr, rnd = Math.random) => arr[Math.floor(rnd() * arr.length)];
 const vary = (text, rnd = Math.random) => text.replace(/\[([^\]]+)\]/g, (_, alts) => pickOne(alts.split('|'), rnd));
-export const firstName = (n) => String(n || 'Your squad').replace(' (Demo)', '').trim().split(/\s+/)[0];
+export const firstName = (n) => String(n || 'Your squad').trim().split(/\s+/)[0];
 
 // ▰▰▰▰▰▱▱▱▱▱ : who's ahead, readable on a lock screen
 export const scoreBar = (a, b, len = 10) => {
@@ -23,9 +23,9 @@ export const scoreBar = (a, b, len = 10) => {
 // reminder a day. Reactions, "someone's training", stakes ideas and backups
 // stay in the app.
 export const NOTIFY_CATEGORIES = [
-  { id: 'talk', label: 'Nudges & trash talk', emoji: '😈', group: 'squad' },
+  { id: 'talk', label: 'Nudges and trash talk', emoji: '😈', group: 'squad' },
   { id: 'finished', label: 'Squad workouts', emoji: '🏁', group: 'squad' },
-  { id: 'duel', label: 'Weekly duel', emoji: '⚔️', group: 'squad' },
+  { id: 'duel', label: 'League results', emoji: '🏆', group: 'squad' },
   { id: 'rest', label: 'Rest timer', emoji: '⏱️', group: 'you' },
   { id: 'reminder', label: 'Daily reminder', emoji: '🗓️', group: 'you' },
   { id: 'recap', label: 'Monthly recap', emoji: '🎞️', group: 'you' },
@@ -37,7 +37,7 @@ export const categoryOf = (kind) =>
   ({
     nudge: 'talk', flex: 'talk', taunt: 'talk', mock: 'talk', glaze: 'talk',
     finished: 'finished', pr: 'finished',
-    duelWin: 'duel', duelLoss: 'duel', duelTie: 'duel', stakesPicked: 'duel',
+    duelWin: 'duel', duelLoss: 'duel', duelTie: 'duel', duelMid: 'duel', seasonWin: 'duel', seasonOver: 'duel', stakesPicked: 'duel',
     rest: 'rest', reminder: 'reminder', recap: 'recap', autoFinished: 'auto',
   })[kind] || 'talk';
 
@@ -92,7 +92,7 @@ export function buildNotification(kind, d = {}, rnd = Math.random) {
       const lines = [];
       const bits = [d.minutes ? `${d.minutes}m` : '', d.sets ? `${d.sets} sets` : '', d.prs ? `${d.prs} PR${d.prs > 1 ? 's' : ''} 🏆` : ''].filter(Boolean);
       if (bits.length) lines.push(bits.join(' · '));
-      if (d.duel) lines.push(`Duel: ${from} ${d.duel.theirs} ${scoreBar(d.duel.theirs, d.duel.mine)} ${d.duel.mine} You`);
+      if (d.duel) lines.push(`League: ${from} ${d.duel.theirs}, you ${d.duel.mine}`);
       return {
         kind: d.prs ? 'pr' : 'finished',
         title: d.prs ? `🏆 ${from} hit ${d.prs > 1 ? `${d.prs} PRs` : 'a PR'} on ${d.workout || 'their workout'}` : `🏁 ${from} finished ${d.workout || 'a workout'}`,
@@ -114,8 +114,8 @@ export function buildNotification(kind, d = {}, rnd = Math.random) {
       };
     }
 
-    // One a day, and it carries whatever matters most today: a streak that
-    // needs saving, the duel's last day, or just what's next.
+    // One a day, and it carries whatever matters most today: a streak
+    // that needs saving, the league week's last day, or just what's next.
     case 'reminder': {
       const day = d.nextDay || 'Your workout';
       const rival = firstName(d.rivalName);
@@ -123,63 +123,70 @@ export function buildNotification(kind, d = {}, rnd = Math.random) {
       let title;
       if (d.streakRisk) {
         title = `🔥 ${d.streak}-day streak on the line`;
-        lines.push(`No rest days left this week. Skip today and it ${vary('[resets|goes up in smoke|dies]', rnd)}. ${day} is next.`);
+        lines.push(`No rest days left this week. ${day} today and it lives.`);
       } else if (d.lastDuelDay && d.duel) {
-        title = vary('⏳ [Last day of the duel|Duel ends tonight]', rnd);
-        lines.push(`You ${d.duel.mine} ${scoreBar(d.duel.mine, d.duel.theirs)} ${d.duel.theirs} ${rival}`);
+        title = '⏳ League week ends tonight';
+        lines.push(d.duel.mine >= d.duel.theirs ? `You ${d.duel.mine}, ${rival} ${d.duel.theirs}. Hold it.` : `${rival} ${d.duel.theirs}, you ${d.duel.mine}.`);
       } else {
-        title = vary(`🗓️ [${day} is on the menu|${day} is waiting|Today: ${day}]`, rnd);
+        title = vary(`🗓️ [${day} is next|${day} today|${day}, whenever you're ready]`, rnd);
       }
       if (d.rivalTrained) lines.push(`${firstName(d.trainedName || d.rivalName)} already trained today 👀`);
-      if (d.duel) {
+      if (d.duel && !d.lastDuelDay) {
         const diff = d.duel.mine - d.duel.theirs;
-        if (diff < 0) lines.push(`Down ${-diff}. One session ≈ +${d.ppw || 18}.`);
-        else if (diff > 0 && !d.lastDuelDay) lines.push(`Up ${diff}. Keep it that way.`);
-        else if (diff > 0) lines.push('Hold the lead.');
-        else lines.push('Dead even. Next session takes it.');
+        if (diff < 0) lines.push(`${-diff} behind ${rival}. One workout is about ${d.ppw || 18}.`);
+        else if (diff > 0) lines.push(`${diff} up on ${rival}. Keep it that way.`);
+        else lines.push(`Tied with ${rival}. Next workout takes it.`);
       }
-      if (!d.streakRisk && d.week !== undefined && d.goal) lines.push(`${d.week}/${d.goal} this week.`);
-      if (!lines.length) lines.push(vary("[Future you says thanks.|45 minutes. That's it.|Show up. That's the whole trick.]", rnd));
+      if (!d.streakRisk && d.week !== undefined && d.goal) lines.push(`${d.week} of ${d.goal} this week.`);
+      if (!lines.length) lines.push(vary('[45 minutes and it\'s done.|Showing up is most of it.|Future you says thanks.]', rnd));
       return { kind, title, body: lines.slice(0, 2).join('\n'), tag: 'reminder', url: '/' };
     }
 
+    // The league week is over: first, last (who owes the punishment), or in between
     case 'duelWin':
     case 'duelLoss':
+    case 'duelMid':
     case 'duelTie': {
       const rival = firstName(d.rivalName);
+      const ord = (n) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+      const pts = d.pts ? ` · +${d.pts} league point${d.pts === 1 ? '' : 's'}` : '';
       const title =
         kind === 'duelWin'
-          ? vary(`🏆 [You won the week|Duel won|Crown secured]`, rnd)
+          ? '🏆 You won the week'
           : kind === 'duelLoss'
-          ? vary(`🪦 [${rival} took the week|Duel lost]`, rnd)
-          : `🤝 Dead heat with ${rival}`;
-      const squad = Boolean(d.size && d.size > 2);
-      const owed = d.hasStakes
-        ? kind === 'duelWin'
-          ? squad
-            ? 'Pick the punishment 😈'
-            : `Pick ${rival}'s punishment 😈`
+          ? `🪦 Last place${d.size > 2 ? '' : ` to ${rival}`}`
+          : kind === 'duelMid'
+          ? `📊 ${ord(d.place)} of ${d.size} this week`
+          : '🤝 Tied at the top';
+      const owed = !d.hasStakes
+        ? ''
+        : kind === 'duelWin'
+          ? `Pick what ${d.loserName ? firstName(d.loserName) : 'last place'} has to do 😈`
           : kind === 'duelLoss'
-          ? `${rival} is picking your punishment…`
-          : 'Tie, so nobody owes anything.'
-        : '';
-      const ord = (n) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
-      const line1 = squad
-        ? kind === 'duelWin'
-          ? `You ${d.mine} · next best ${rival} ${d.theirs}`
-          : kind === 'duelLoss'
-          ? `${rival} ${d.theirs} · you ${d.mine}, ${ord(d.place)} of ${d.size}`
-          : `You and ${rival} tied at ${d.mine}`
-        : `You ${d.mine} – ${d.theirs} ${rival}${d.record ? ` · record ${d.record}` : ''}`;
+          ? `${rival} is picking what you have to do…`
+          : kind === 'duelMid'
+          ? 'Not last, so you owe nothing.'
+          : 'Nobody owes anything.';
+      const line1 = kind === 'duelWin' ? `${d.mine} points, ${rival} next with ${d.theirs}${pts}` : kind === 'duelTie' ? `You and ${rival}, ${d.mine} each${pts}` : `You ${d.mine}, ${rival} won with ${d.theirs}${pts}`;
       return { kind, title, body: [line1, owed || 'New week starts now.'].join('\n'), tag: 'duel', url: '/?tab=squad' };
     }
+
+    // The month's league season is over
+    case 'seasonWin':
+      return { kind, title: `🏆 You won the ${d.season} season`, body: `${d.pts} points. The trophy's next to your name now.`, tag: 'season', url: '/?tab=squad' };
+    case 'seasonOver':
+      return { kind, title: `🏁 The ${d.season} season is over`, body: `${firstName(d.rivalName)} took it with ${d.theirs} points${d.mine !== undefined ? `, you had ${d.mine}` : ''}.\nEveryone's back to zero.`, tag: 'season', url: '/?tab=squad' };
 
     // A workout that finished itself after 90 idle minutes
     case 'autoFinished':
       return {
         kind,
         title: `⏱️ ${d.workout || 'Your workout'} auto-completed`,
-        body: `No progress for ${d.idleMin || 90} min, so it ended when you last logged a set${d.minutes ? ` (${d.minutes} min)` : ''}.\n${vary('[Forgot to finish? You can resume it today.|Still going? Resume it today in the calendar.]', rnd)}`,
+        body: `No progress for ${d.idleMin || 90} min, so it ended when you last logged a set${d.minutes ? ` (${d.minutes} min)` : ''}.\n${
+          d.canResume === false
+            ? d.counts === false ? 'It\'s too short to count.' : 'It\'s in your calendar.'
+            : d.counts === false ? 'It\'s too short to count. Resume it today to change that.' : vary('[Forgot to finish? You can resume it today.|Still going? Resume it today in the calendar.]', rnd)
+        }`,
         tag: d.id ? String(d.id) : 'auto-finished',
         url: '/?tab=progress&resume=1',
       };

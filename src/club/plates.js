@@ -1,6 +1,8 @@
 // ============================================================================
 // PLATES: the Club's currency, its quests and milestones. Plain functions
 // (no React, no engine) so the app, the Club tab and the tests share them.
+// Everything here is fed workouts that count (9+ sets and 30+ minutes; see
+// lib/rules.js), and `goal` can be a plan (your goals over time and pauses).
 //
 // Where Plates come from
 //  · your first workout of the day (a second or third one that day earns nothing):
@@ -22,6 +24,8 @@
 // ============================================================================
 import { getDateKey, getStartOfWeek, addDays } from '../lib/utils.js';
 import { gainsFromWorkouts, gainsPct } from './clubData.js';
+import { restDaysAt, pausedOn } from '../lib/trainPlan.js';
+import { countsFull } from '../lib/rules.js';
 import { itemsIn, priceOf } from './shop.js';
 
 // v2: the wallet the Club launches with (a v1 wallet, from testing before launch, starts over)
@@ -58,9 +62,8 @@ export function earnFor(w, streak = 1) {
 export const streakBoosted = (w, streak) => earnFor(w, streak) > earnFor(w, 1);
 
 // Your streak at the end of each day you trained (the app's rules: back-to-back days, or a skip while the
-// week still has a rest day left; today is never a skip)
-export function streaksByDay(workouts, goal = 5, now = new Date()) {
-  const allowed = Math.max(0, 7 - Math.max(1, Math.min(7, Number(goal) || 5)));
+// week still has a rest day left; paused days are skipped over; today is never a skip)
+export function streaksByDay(workouts, plan = 5, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const todayKey = getDateKey(today);
   const set = new Set((workouts || []).map((w) => getDateKey(w?.date)).filter((k) => k && k <= todayKey));
@@ -70,11 +73,13 @@ export function streaksByDay(workouts, goal = 5, now = new Date()) {
   let streak = 0;
   let skips = 0;
   let week = null;
+  let allowed = 0;
   for (let d = getStartOfWeek(first); d <= today; d = addDays(d, 1)) {
     const wk = getStartOfWeek(d).getTime();
     if (wk !== week) {
       week = wk;
       skips = 0;
+      allowed = restDaysAt(plan, d);
     }
     const k = getDateKey(d);
     if (set.has(k)) {
@@ -82,7 +87,7 @@ export function streaksByDay(workouts, goal = 5, now = new Date()) {
       out.set(k, streak);
       continue;
     }
-    if (k === todayKey) continue;
+    if (k === todayKey || pausedOn(plan, k)) continue;
     skips++;
     if (skips > allowed) streak = 0;
   }
@@ -127,7 +132,8 @@ export function workoutCredits(ledger, workouts, allWorkouts = workouts, goal = 
     const key = `w:${day}`;
     const have = ledger?.[key];
     const amt = earnFor(w, streaks.get(day) || 1);
-    if (have === undefined || (Number(have) > 0 && amt > Number(have))) out[key] = amt;
+    // (a workout you've edited never earns more than it did)
+    if (have === undefined || (Number(have) > 0 && amt > Number(have) && !w.edited)) out[key] = amt;
   }
   return out;
 }
@@ -139,7 +145,7 @@ export function streakWith(workoutDoc, workoutsBefore, goal = 5, now = new Date(
 // How much a just-saved workout adds (0 if you'd already trained today)
 export function earnedBy(workoutDoc, workoutsBefore, ledger, goal = 5, now = new Date()) {
   const day = getDateKey(workoutDoc?.date);
-  if (!day) return 0;
+  if (!day || !countsFull(workoutDoc)) return 0;
   const sameDay = (workoutsBefore || []).filter((w) => getDateKey(w.date) === day);
   const firstW = [...sameDay, workoutDoc].sort(byDate)[0];
   if (firstW !== workoutDoc) return 0;
@@ -149,32 +155,8 @@ export function earnedBy(workoutDoc, workoutsBefore, ledger, goal = 5, now = new
 }
 
 // ---------------------------------------------------------------- streak replay (for milestones)
-export function bestStreak(workouts, goal = 5, now = new Date()) {
-  const allowed = Math.max(0, 7 - Math.max(1, Math.min(7, Number(goal) || 5)));
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const set = new Set((workouts || []).map((w) => getDateKey(w?.date)).filter((k) => k && k <= getDateKey(today)));
-  if (!set.size) return 0;
-  const first = dayOf([...set].sort()[0]);
-  let streak = 0;
-  let best = 0;
-  let skips = 0;
-  let week = null;
-  for (let d = getStartOfWeek(first); d <= today; d = addDays(d, 1)) {
-    const wk = getStartOfWeek(d).getTime();
-    if (wk !== week) {
-      week = wk;
-      skips = 0;
-    }
-    if (set.has(getDateKey(d))) {
-      streak++;
-      if (streak > best) best = streak;
-      continue;
-    }
-    if (d.getTime() === today.getTime()) continue;
-    skips++;
-    if (skips > allowed) streak = 0;
-  }
-  return best;
+export function bestStreak(workouts, plan = 5, now = new Date()) {
+  return Math.max(0, ...streaksByDay(workouts, plan, now).values());
 }
 
 // ---------------------------------------------------------------- milestones (one-time)
@@ -199,12 +181,12 @@ export const MILESTONES = [
 ];
 
 // lifetime numbers milestones look at (workouts and PRs: first two workouts a day only)
-export function lifetimeStats({ workouts, goal, hasAvatar, inSquad, gainsSince = null, now = new Date() }) {
+export function lifetimeStats({ workouts, streakWorkouts = workouts, goal, hasAvatar, inSquad, gainsSince = null, now = new Date() }) {
   const counted = countedWorkouts(workouts);
   return {
     workouts: counted.length,
     prs: counted.reduce((s, w) => s + prsIn(w), 0),
-    streak: bestStreak(workouts, goal, now),
+    streak: bestStreak(streakWorkouts, goal, now),
     // gains only count from the Club's start (everyone begins at 25%)
     gains: gainsSince ? gainsPct(gainsFromWorkouts(workouts, goal, now, gainsSince).max) : 0,
     avatar: hasAvatar ? 1 : 0,

@@ -1,29 +1,20 @@
 import { useState, useRef, useEffect } from 'react';
-import {
-  Dumbbell,
-  Users,
-  Flame,
-  Trophy,
-  ChevronLeft,
-  Sparkles,
-  Upload,
-  Sun,
-  Moon,
-  ArrowRight,
-  CheckCircle2,
-  Shirt,
-  House,
-} from 'lucide-react';
+import { Dumbbell, Users, ChevronLeft, Sun, Moon, ArrowRight, CheckCircle2, Shirt, House, ClipboardPaste, FileUp } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { clampNumber, generateSquadCode, readFileAsText } from '../lib/utils.js';
 import { ACCENT_THEMES, AVATAR_COLORS } from '../constants.js';
-import { SAMPLE_WORKOUT_JSON, parseWorkoutJSONImport } from '../lib/routines.js';
+import { readPlan } from '../lib/planText.js';
+import { plantPlan } from '../lib/starterPlans.js';
+import { MIN_MINUTES, MIN_SETS } from '../lib/rules.js';
+import { StarterPlans } from './StarterPlans.jsx';
+import { Haptic } from './Haptic.jsx';
+import { Segmented } from './ui.jsx';
 import { useSticky, clearSticky, HOUR } from '../hooks/useSticky.js';
 import { myDefaultAvatar } from '../club/clubData.js';
 
 // Setup answers survive iOS reloading the app halfway through (for an hour)
 const ONB = { ttl: HOUR };
-export const ONBOARDING_STICKY_KEYS = ['onb-step', 'onb-name', 'onb-avatar', 'onb-unit', 'onb-target', 'onb-squad', 'onb-import-text', 'onb-imported', 'onb-look', 'onb-club'];
+export const ONBOARDING_STICKY_KEYS = ['onb-step', 'onb-name', 'onb-avatar', 'onb-unit', 'onb-target', 'onb-squad', 'onb-import-text', 'onb-imported', 'onb-plan-tab', 'onb-look', 'onb-club'];
 export const clearOnboardingDraft = () => ONBOARDING_STICKY_KEYS.forEach(clearSticky);
 
 // The Club's code (avatar editor) is loaded the first time it's needed
@@ -68,7 +59,7 @@ function ClubAvatarPreview({ look, ghost }) {
 // FIRST-TIME ONBOARDING WIZARD
 // ============================================================================
 export const ONBOARDING_STEPS = ['welcome', 'profile', 'avatar', 'look', 'training', 'split', 'squad'];
-export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, onPreviewTheme, onComplete, onExploreDemo, onRestore, showToast }) {
+export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, onPreviewTheme, onComplete, onRestore, showToast }) {
   const [step, setStep] = useSticky('onb-step', 0, ONB);
   const [dir, setDir] = useState('right');
   const [displayName, setDisplayName] = useSticky('onb-name', profile.displayName || '', ONB);
@@ -78,6 +69,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
   const [squadCode, setSquadCode] = useSticky('onb-squad', '', ONB);
   const [importText, setImportText] = useSticky('onb-import-text', '', ONB);
   const [imported, setImported] = useSticky('onb-imported', null, ONB);
+  const [planTab, setPlanTab] = useSticky('onb-plan-tab', 'ready', ONB);
   const [look, setLook] = useSticky('onb-look', null, ONB);
   const [clubLook, setClubLook] = useSticky('onb-club', null, ONB); // { look, face } once you've made your avatar
   const draftLook = myDefaultAvatar(avatarColor);
@@ -114,13 +106,12 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
 
   const tryParse = (raw) => {
     try {
-      const result = parseWorkoutJSONImport(raw, allExercises);
+      const result = readPlan(raw, allExercises);
       setImported(result);
-      triggerHaptic(12);
-      showToast(`Loaded ${result.routines.length} workout ${result.routines.length === 1 ? 'day' : 'days'}`);
+      triggerHaptic([10, 30, 14]);
     } catch (err) {
       setImported(null);
-      showToast(err?.message || 'Could not read that JSON');
+      showToast(err?.message || 'I couldn’t read that one');
     }
   };
 
@@ -137,8 +128,14 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
     }
   };
 
+  // typed a plan but didn't tap Read it: read it now instead of skipping past it
+  const unread = stepId === 'split' && !imported && planTab === 'type' && Boolean(importText.trim());
   const goNext = async () => {
     triggerHaptic(8);
+    if (unread) {
+      tryParse(importText);
+      return;
+    }
     if (!isLast) {
       setDir('right');
       setStep((s) => s + 1);
@@ -187,72 +184,32 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
 
       <div key={stepId} className={`flex-1 flex flex-col pt-8 pb-6 ${dir === 'left' ? 'forge-step-in-left' : 'forge-step-in-right'}`}>
         {stepId === 'welcome' && (
-          <div className="flex-1 flex flex-col items-center justify-center text-center space-y-5">
-            <div className="relative forge-float">
+          <div className="flex-1 flex flex-col items-center justify-center text-center">
+            <div className="relative onb-hello">
               <span className="forge-glow-ring" />
               <div
-                className="relative w-24 h-24 rounded-[30px] flex items-center justify-center forge-badge-in"
-                style={{
-                  background: `linear-gradient(145deg, ${activeTheme.soft}, ${activeTheme.accent})`,
-                  color: activeTheme.fg,
-                  boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.4), 0 18px 40px -12px rgba(0,0,0,0.5)',
-                }}
+                className="relative w-[104px] h-[104px] rounded-[32px] flex items-center justify-center forge-badge-in"
+                style={{ background: `linear-gradient(145deg, ${activeTheme.soft}, ${activeTheme.accent})`, color: activeTheme.fg, boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.4), 0 22px 48px -16px rgba(0,0,0,0.6)' }}
               >
-                <Dumbbell className="w-12 h-12" />
+                <Dumbbell className="w-[52px] h-[52px]" />
               </div>
             </div>
-            <div className="space-y-2">
-              <h1 className="text-[36px] font-extrabold tracking-tight text-zinc-50 forge-pop-in" style={{ animationDelay: '150ms' }}>
-                Welcome to FORGE
-              </h1>
-              <p
-                className="text-base text-zinc-400 leading-relaxed max-w-[320px] mx-auto forge-pop-in"
-                style={{ animationDelay: '230ms' }}
-              >
-                Log your lifts. Race your squad.
-              </p>
-            </div>
-            <div className="flex flex-wrap justify-center gap-2 pt-1">
-              {[
-                { icon: Dumbbell, label: 'Log every set' },
-                { icon: Flame, label: 'Smart streaks' },
-                { icon: Trophy, label: 'PR celebrations' },
-                { icon: Users, label: 'Squad races' },
-              ].map(({ icon: Icon, label }, i) => (
-                <span
-                  key={label}
-                  className="glass inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[13px] font-semibold text-zinc-200 forge-pop-in"
-                  style={{ animationDelay: `${330 + i * 80}ms` }}
-                >
-                  <Icon className="w-4 h-4 accent-text" /> {label}
-                </span>
-              ))}
-            </div>
+            <h1 className="text-[40px] leading-[44px] font-black tracking-[-0.035em] mt-9 forge-pop-in" style={{ animationDelay: '150ms' }}>
+              Welcome to FORGE
+            </h1>
+            <p className="text-[17px] text-zinc-400 leading-relaxed max-w-[310px] mt-3 text-pretty forge-pop-in" style={{ animationDelay: '230ms' }}>
+              Log your lifts. Race your squad.
+            </p>
             {onRestore && (
               <button
                 onClick={() => {
                   triggerHaptic(8);
                   onRestore();
                 }}
-                className="forge-restore-entry forge-pop-in forge-tap"
-                style={{ animationDelay: '620ms' }}
+                className="min-h-[48px] mt-5 px-4 text-[15px] font-bold accent-text forge-pop-in forge-tap"
+                style={{ animationDelay: '420ms' }}
               >
-                <span className="text-[20px]" aria-hidden="true">🛡️</span>
-                <span className="text-left">
-                  <span className="block text-[14.5px] font-bold text-zinc-100">Been here before?</span>
-                </span>
-              </button>
-            )}
-            {onExploreDemo && (
-              <button
-                onClick={() => {
-                  triggerHaptic(8);
-                  onExploreDemo();
-                }}
-                className="text-sm font-semibold accent-text underline underline-offset-4 decoration-2 min-h-[44px] px-3 forge-pop-in"
-                style={{ animationDelay: '700ms' }}
-              >
-                Preview only: skip setup &amp; explore with demo data
+                Been here before? Restore a backup
               </button>
             )}
           </div>
@@ -276,7 +233,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
               />
             </div>
             <div className="space-y-2.5">
-              <p className="text-[13px] font-semibold text-zinc-400">Avatar Color</p>
+              <p className="text-[13px] font-semibold text-zinc-400">Your color</p>
               <div className="flex gap-2.5">
                 {AVATAR_COLORS.map((c) => (
                   <button
@@ -297,7 +254,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
           <div className="space-y-5">
             <div className="space-y-1.5">
               <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Make your Club avatar</h2>
-              <p className="text-[15px] text-zinc-400 leading-relaxed">Your squad&apos;s pixel clubhouse. Train to bulk it up, earn Plates to dress it up.</p>
+              <p className="text-[15px] text-zinc-400 leading-relaxed">Your squad&apos;s pixel clubhouse. Train and it gets bigger. Earn Plates and it gets dressed.</p>
             </div>
             <div className="forge-onb-stage">
               <span className="forge-onb-badge">
@@ -342,7 +299,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
               })}
             </div>
             <div className="space-y-2.5">
-              <p className="text-[13px] font-semibold text-zinc-400">Accent Color</p>
+              <p className="text-[13px] font-semibold text-zinc-400">Accent</p>
               <div className="grid grid-cols-4 gap-2.5">
                 {ACCENT_THEMES.map((theme) => {
                   const active = (profile.accentColor || 'cobalt') === theme.id;
@@ -372,20 +329,20 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
         {stepId === 'training' && (
           <div className="space-y-6">
             <div className="space-y-1.5">
-              <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Training basics</h2>
+              <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">How do you train?</h2>
             </div>
             <div className="space-y-2.5">
-              <p className="text-[13px] font-semibold text-zinc-400">Weight Unit</p>
+              <p className="text-[13px] font-semibold text-zinc-400">Weights in</p>
               <div className="grid grid-cols-2 gap-2.5">
                 {['lbs', 'kg'].map((u) => (
                   <button key={u} onClick={() => setUnit(u)} className={optionBtn(unit === u)}>
-                    {u.toUpperCase()}
+                    {u}
                   </button>
                 ))}
               </div>
             </div>
             <div className="space-y-2.5">
-              <p className="text-[13px] font-semibold text-zinc-400">Weekly Goal</p>
+              <p className="text-[13px] font-semibold text-zinc-400">Days a week</p>
               <div className="grid grid-cols-5 gap-2">
                 {[3, 4, 5, 6, 7].map((n) => (
                   <button key={n} onClick={() => setWeeklyTarget(n)} className={`${optionBtn(weeklyTarget === n)} text-lg`}>
@@ -393,86 +350,84 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                   </button>
                 ))}
               </div>
-              <p className="text-sm text-zinc-400 pt-1">
-                {weeklyTarget} days/week · <span className="accent-text font-semibold">{7 - weeklyTarget} free rest {7 - weeklyTarget === 1 ? 'day' : 'days'}</span> before your streak resets.
+              <p className="text-[15px] text-zinc-400 pt-1.5 leading-relaxed">
+                {7 - weeklyTarget === 0 ? 'No rest days' : <>That&apos;s <b className="accent-text">{7 - weeklyTarget} rest day{7 - weeklyTarget === 1 ? '' : 's'}</b></>} a week before your streak starts over. A workout counts from {MIN_SETS} sets and {MIN_MINUTES} minutes.
               </p>
             </div>
           </div>
         )}
 
         {stepId === 'split' && (
-          <div className="space-y-5">
-            <div className="space-y-1.5">
-              <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Bring your split</h2>
-            </div>
-
+          <div className="space-y-4">
+            <h2 className="text-[28px] leading-8 font-extrabold tracking-tight text-balance">{imported ? 'That’s your week' : 'What’s the plan?'}</h2>
             {imported ? (
-              <div className="rounded-[24px] bg-[#131316] border accent-border p-5 space-y-3 forge-fade">
-                <div className="flex items-center justify-between">
-                  <p className="font-bold text-base flex items-center gap-2">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-500" /> {imported.routines.length}{' '}
-                    {imported.routines.length === 1 ? 'day' : 'days'} ready
-                  </p>
-                  <button
-                    onClick={() => {
-                      setImported(null);
-                      setImportText('');
-                    }}
-                    className="min-h-[36px] px-3 rounded-xl bg-[#1C1C21] text-xs font-semibold text-zinc-300"
-                  >
-                    Clear
-                  </button>
-                </div>
-                <div className="space-y-2">
+              <>
+                <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] px-5 py-3 pr-rows">
                   {imported.routines.map((r) => (
-                    <div key={r.id} className="flex items-center justify-between text-[15px]">
-                      <span className="text-zinc-100 font-semibold truncate pr-2">
-                        {r.name}
-                        {r.subtitle ? <span className="text-zinc-400 font-medium"> · {r.subtitle}</span> : null}
+                    <div key={r.id} className="flex items-center justify-between gap-3 py-3">
+                      <span className="min-w-0">
+                        <b className="block text-[16.5px] font-bold truncate">
+                          {r.emoji ? `${r.emoji} ` : ''}
+                          {r.name}
+                        </b>
+                        {r.subtitle ? <span className="block text-[14px] text-zinc-400 truncate">{r.subtitle}</span> : null}
                       </span>
-                      <span className="text-[13px] font-mono text-zinc-400 flex-shrink-0">{r.exercises.length} lifts</span>
+                      <span className="text-[14px] font-semibold text-zinc-400 flex-shrink-0">{r.exercises.length} lift{r.exercises.length === 1 ? '' : 's'}</span>
                     </div>
                   ))}
                 </div>
-              </div>
+                <button onClick={() => setImported(null)} className="w-full min-h-[44px] text-[15px] font-bold text-zinc-400">
+                  Pick something else
+                </button>
+              </>
             ) : (
-              <div className="space-y-3">
-                <textarea
-                  value={importText}
-                  onChange={(e) => setImportText(e.target.value)}
-                  placeholder="Paste JSON here..."
-                  rows={6}
-                  className="w-full bg-[#131316] border border-white/[0.08] rounded-2xl p-3.5 text-sm font-mono outline-none"
-                />
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    onClick={() => fileRef.current?.click()}
-                    className="min-h-[46px] rounded-2xl bg-[#1C1C21] text-zinc-100 text-sm font-semibold flex items-center justify-center gap-1.5 forge-tap"
-                  >
-                    <Upload className="w-4 h-4 accent-text" /> File
-                  </button>
-                  <button
-                    onClick={() => setImportText(SAMPLE_WORKOUT_JSON)}
-                    className="min-h-[46px] rounded-2xl bg-[#1C1C21] text-zinc-100 text-sm font-semibold flex items-center justify-center gap-1.5 forge-tap"
-                  >
-                    <Sparkles className="w-4 h-4 accent-text" /> Sample
-                  </button>
-                  <button
-                    disabled={!importText.trim()}
-                    onClick={() => tryParse(importText)}
-                    className="min-h-[46px] rounded-2xl accent-bg text-sm font-bold disabled:opacity-40 forge-tap"
-                  >
-                    Load
-                  </button>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept=".json,.txt,.md,application/json,text/plain"
-                    onChange={handleFile}
-                    className="hidden"
-                  />
-                </div>
-              </div>
+              <>
+                <Segmented value={planTab} onChange={setPlanTab} options={[{ value: 'ready', label: 'Give me one' }, { value: 'type', label: 'I have one' }]} />
+                {planTab === 'ready' ? (
+                  <StarterPlans goal={weeklyTarget} onPick={(p) => setImported({ routines: plantPlan(p), newCustomExercises: [] })} />
+                ) : (
+                  <div className="space-y-3">
+                    <textarea
+                      value={importText}
+                      onChange={(e) => setImportText(e.target.value)}
+                      placeholder={'Push\nBench 4x5-8\nLateral raises 3x12\n\nPull\nPull-ups 3x8\nCable row 3x10'}
+                      rows={9}
+                      spellCheck={false}
+                      aria-label="Your plan"
+                      className="w-full bg-[#131316] border border-white/[0.08] rounded-[20px] p-4 text-base leading-relaxed outline-none accent-focus resize-none"
+                    />
+                    <div className={`grid gap-2 ${importText.trim() ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                      {importText.trim() ? (
+                        <button onClick={() => tryParse(importText)} className="relative min-h-[52px] rounded-2xl accent-muted-bg text-[16px] font-bold forge-tap">
+                          Read it
+                          <Haptic />
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            onClick={async () => {
+                              try {
+                                const t = await navigator.clipboard.readText();
+                                if (t.trim()) setImportText(t);
+                                else showToast('Nothing copied yet');
+                              } catch {
+                                showToast('Hold your finger in the box to paste');
+                              }
+                            }}
+                            className="min-h-[50px] rounded-2xl bg-[#1C1C21] text-[15px] font-bold flex items-center justify-center gap-2 forge-tap"
+                          >
+                            <ClipboardPaste className="w-[18px] h-[18px] accent-text" /> Paste
+                          </button>
+                          <button onClick={() => fileRef.current?.click()} className="min-h-[50px] rounded-2xl bg-[#1C1C21] text-[15px] font-bold flex items-center justify-center gap-2 forge-tap">
+                            <FileUp className="w-[18px] h-[18px] accent-text" /> From a file
+                          </button>
+                        </>
+                      )}
+                      <input ref={fileRef} type="file" accept=".txt,.md,.json,text/plain,application/json" onChange={handleFile} className="hidden" />
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -486,28 +441,28 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
               <input
                 value={squadCode}
                 onChange={(e) => setSquadCode(e.target.value.toUpperCase().slice(0, 8))}
-                placeholder="Enter 6-letter code"
-                className="w-full bg-[#131316] border border-white/[0.08] rounded-2xl px-4 py-3.5 text-lg font-mono uppercase tracking-widest outline-none accent-focus"
+                placeholder="Squad code"
+                className="w-full bg-[#131316] border border-white/[0.08] rounded-2xl px-4 py-3.5 text-lg font-bold tracking-widest placeholder:font-semibold placeholder:tracking-normal outline-none accent-focus"
               />
               <button
                 onClick={() => setSquadCode(generateSquadCode())}
                 className="w-full min-h-[48px] rounded-2xl bg-[#1C1C21] text-zinc-100 text-sm font-semibold flex items-center justify-center gap-2 forge-tap"
               >
-                <Users className="w-4 h-4 accent-text" /> Create a new Squad code
+                <Users className="w-4 h-4 accent-text" /> Start a new squad
               </button>
               {squadCode && (
                 <p className="text-sm text-zinc-400 text-center">
-                  You&apos;ll join Squad <span className="accent-text font-mono font-bold">{squadCode}</span>
+                  Your squad code: <span className="accent-text font-bold tracking-wider">{squadCode}</span>
                 </p>
               )}
             </div>
             <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-1.5">
               <p className="text-[13px] font-semibold text-zinc-400">Ready to go</p>
               <p className="text-base font-bold text-zinc-100">
-                {(displayName.trim() || 'Athlete')} · {weeklyTarget} days/wk · {unit.toUpperCase()}
+                {displayName.trim() || 'Athlete'}, {weeklyTarget} days a week, in {unit}
               </p>
               <p className="text-[13px] text-zinc-400">
-                {imported ? `${imported.routines.length}-day split loaded` : 'Starting with a blank split'}
+                {imported ? `${imported.routines.length} day${imported.routines.length === 1 ? '' : 's'} ready to go` : 'No plan yet. You can grab one any time.'}
               </p>
             </div>
           </div>
@@ -538,10 +493,10 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
           className="flex-1 min-h-[54px] rounded-2xl accent-bg font-bold text-base flex items-center justify-center gap-2 forge-tap shadow-lg disabled:opacity-60"
         >
           {stepId === 'welcome'
-            ? 'Get Started'
+            ? 'Let’s go'
             : isLast
-            ? 'Launch FORGE'
-            : (stepId === 'split' && !imported) || (stepId === 'avatar' && !clubLook)
+            ? 'Start training'
+            : (stepId === 'split' && !imported && !unread) || (stepId === 'avatar' && !clubLook)
             ? 'Skip for now'
             : 'Continue'}
           <ArrowRight className="w-5 h-5" />

@@ -5,8 +5,11 @@
 import { admin, APP_ID, paths, squadMembers } from './firebase.js';
 import { sendToUser, localParts } from './send.js';
 import { buildNotification } from '../../src/lib/notifyContent.js';
-import { autoFinishDue, autoFinishId, autoFeedId, buildAutoFinish, prMapOf, IDLE_MIN } from '../../src/lib/autoFinish.js';
+import { canResume, autoFinishDue, autoFinishId, autoFeedId, buildAutoFinish, IDLE_MIN } from '../../src/lib/autoFinish.js';
 import { LIBRARY_BY_ID } from '../../src/lib/exerciseLibrary.js';
+import { bestsOf } from '../../src/lib/records.js';
+import { convertBody, convertSession, viewWorkouts } from '../../src/lib/units.js';
+import { countsFull } from '../../src/lib/rules.js';
 
 // Midnight after the day you started (in your time zone), plus 2 hours
 function resumeByIn(tz, startedAt) {
@@ -42,17 +45,29 @@ export async function autoFinishPass() {
       });
       if (!claimed) continue;
 
-      const [profSnap, workSnap] = await Promise.all([db.doc(paths.profile(uid)).get(), db.collection(`artifacts/${APP_ID}/users/${uid}/workouts`).get()]);
+      const mine = `artifacts/${APP_ID}/users/${uid}`;
+      const [profSnap, workSnap, bodySnap] = await Promise.all([
+        db.doc(paths.profile(uid)).get(),
+        db.collection(`${mine}/workouts`).get(),
+        db.collection(`${mine}/bodyweight`).orderBy('date', 'desc').limit(1).get().catch(() => ({ docs: [] })),
+      ]);
       const profile = profSnap.exists ? profSnap.data() : {};
+      const unit = profile.unit === 'kg' ? 'kg' : 'lbs';
+      const base = profile.unitBase || unit;
       const customs = Array.isArray(profile.customExercises) ? profile.customExercises : [];
-      const nameOf = (id) => LIBRARY_BY_ID[id]?.name || customs.find((c) => c.id === id)?.name || id;
-      const history = workSnap.docs.map((w) => w.data());
-      const { doc: wdoc, newPRs, completedSets, totalVolume, durationSec } = buildAutoFinish(aw, {
-        prMap: prMapOf(history),
-        nameOf,
+      const metaOf = (id) => LIBRARY_BY_ID[id] || customs.find((c) => c.id === id) || { id, name: id, muscle: 'Other', equipment: 'Other' };
+      const history = viewWorkouts(workSnap.docs.map((w) => ({ ...w.data(), id: w.id })), unit, base);
+      const scale = bodySnap.docs[0]?.data();
+      const { doc: built, newPRs, completedSets, totalVolume, durationSec } = buildAutoFinish(convertSession(aw, unit, base), {
+        bests: bestsOf(history, metaOf),
+        metaOf,
+        bw: scale ? convertBody(scale.weight, scale.unit || base, unit) || 0 : 0,
+        unit,
         now: Date.now(),
         resumeBy: resumeByIn(aw.tz, Number(aw.startedAt)),
       });
+      const wdoc = JSON.parse(JSON.stringify({ ...built, feedId: autoFeedId(uid, aw) })); // (nothing undefined: Firestore refuses it)
+      const counts = countsFull(wdoc);
       const wid = autoFinishId(aw);
       const saved = await db
         .doc(`artifacts/${APP_ID}/users/${uid}/workouts/${wid}`)
@@ -64,14 +79,14 @@ export async function autoFinishPass() {
       // The squad: you're not training any more, your workout is in the feed, and they get the usual push
       const code = String(profile.squadCode || '');
       if (saved && code) {
-        const unit = profile.unit || 'lbs';
         const name = profile.displayName || 'Athlete';
         await db
           .doc(`${paths.members()}/${code}_${uid}`)
-          .set({ live: { active: false, updatedAt: Date.now() }, lastWorkoutAt: wdoc.date, lastActive: new Date().toISOString() }, { merge: true })
+          .set({ live: { active: false, updatedAt: Date.now() }, ...(counts ? { lastWorkoutAt: wdoc.date } : {}), lastActive: new Date().toISOString() }, { merge: true })
           .catch(() => {});
         const feedId = autoFeedId(uid, aw);
-        const posted = await db
+        // too short to count: nothing to tell the squad
+        const posted = counts && (await db
           .doc(`${paths.feed()}/${feedId}`)
           .create({
             squadCode: code,
@@ -82,12 +97,13 @@ export async function autoFinishPass() {
             title: `Finished ${aw.name}`,
             summary: `${minutes}m · ${completedSets} sets · ${Math.round(totalVolume).toLocaleString()} ${unit}`,
             prsCount: newPRs.length,
+            workoutId: wid,
             auto: true,
             createdAt: wdoc.date,
             reactions: { fire: [], fist: [], trophy: [] },
           })
           .then(() => true)
-          .catch(() => false);
+          .catch(() => false));
         if (posted) {
           const members = (await squadMembers(code)).filter((m) => m.uid && m.uid !== uid && !m.removed);
           // Big squads: only PRs are worth a buzz (same rule as the app)
@@ -101,7 +117,7 @@ export async function autoFinishPass() {
         }
       }
       // And you: a push saying it finished itself (and that you can resume it today)
-      const r = saved ? await sendToUser(uid, buildNotification('autoFinished', { workout: aw.name, minutes, idleMin: IDLE_MIN, id: wid })).catch((e) => ({ sent: false, why: e.message })) : { sent: false, why: 'already-saved' };
+      const r = saved ? await sendToUser(uid, buildNotification('autoFinished', { workout: aw.name, minutes, idleMin: IDLE_MIN, id: wid, counts, canResume: canResume(wdoc) })).catch((e) => ({ sent: false, why: e.message })) : { sent: false, why: 'already-saved' };
       log.push({ uid: uid.slice(0, 6), kind: 'autoFinished', saved, ...r });
     } catch (err) {
       log.push({ uid: uid.slice(0, 6), kind: 'autoFinished', error: err.message });

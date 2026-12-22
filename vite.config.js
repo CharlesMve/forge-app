@@ -12,7 +12,7 @@ export default defineConfig({
       injectRegister: 'auto',
       manifest: false, // the app manifest + icons live in public/ (manifest.webmanifest)
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,woff2}'],
         globIgnores: ['**/icon-512.png'], // only the Home Screen install needs the big icon
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: '/index.html',

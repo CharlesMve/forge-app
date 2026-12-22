@@ -11,19 +11,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { House } from 'lucide-react';
+import { tapPoint } from '../components/splash/Splash.jsx';
 import { TabHeader } from '../components/TabHeader.jsx';
-import { getClubView, DEMO_CAST, faceOf } from './ClubView.js';
+import { getClubView, RESIDENT, faceOf } from './ClubView.js';
+import { usePane } from '../app/pane.jsx';
 import { memberGains, avatarOf, myDefaultAvatar, avatarHex, fromLbs, toLbs, shortLift } from './clubData.js';
 import { isLive } from '../components/LiveTraining.jsx';
 import { ClubQuests, Plate } from './ClubQuests.jsx';
 import { ClubSplash } from './ClubSplash.jsx';
 import { triggerHaptic } from '../lib/feedback.js';
 
-export { faceOf, DEMO_CAST };
+export { faceOf };
 
-const first = (n) => String(n || 'Athlete').replace(' (Demo)', '').trim().split(/\s+/)[0].slice(0, 12);
-const DEMO_RACE = { 'demo-rival': 0.92, 'demo-maya': 0.78, 'demo-priya': 0.5, 'demo-jordan': 0.22 };
-const DEMO_PR = { 'demo-rival': 315, 'demo-maya': 275, 'demo-priya': 185, 'demo-jordan': 155 };
+const first = (n) => String(n || 'Athlete').trim().split(/\s+/)[0].slice(0, 12);
 const listNames = (names) => (names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 // Your Plates, counting up when they change
@@ -89,10 +89,6 @@ export default function ClubTab({
   members = [],
   weekKey,
   todayKey,
-  demo,
-  demoPeople = [],
-  demoLive,
-  demoDoneAt,
   feedItems = [],
   theme,
   onSaveAvatar,
@@ -105,12 +101,12 @@ export default function ClubTab({
   const viewRef = useRef(null);
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState('');
-  const [splash, setSplash] = useState(!splashSeen);
+  const [splash, setSplash] = useState(splashSeen ? null : { from: null }); // the ? (and the first visit)
   const unit = profile.unit || 'lbs';
   const myAvatar = useMemo(() => avatarOf(profile), [profile.avatar, profile.avatarV]); // eslint-disable-line react-hooks/exhaustive-deps
   const hasAvatar = Boolean(myAvatar);
   const inSquad = Boolean(profile.squadCode);
-  const mode = inSquad ? 'squad' : demo ? 'demo' : 'solo';
+  const pane = usePane();
 
   // ---- who's in the club, in the shape the clubhouse wants
   const data = useMemo(() => {
@@ -128,30 +124,22 @@ export default function ClubTab({
     const base = { me, hasAvatar, feed: feedItems, myUid, sound: profile.soundEnabled !== false };
     const myRace = Math.max(0.04, Math.min(1, myWeek / goal));
     const myPR = myBest ? [{ id: 'you', name: 'YOU', v: Math.round(myBest.v) }] : [];
-    // the demo squad (the same people as in the Squad tab), or the club regulars when you're on your own
-    if (mode !== 'squad') {
-      const ids = mode === 'demo' ? demoPeople.map((p) => p.uid) : DEMO_CAST.map((c) => c.id);
-      const cast = DEMO_CAST.filter((c) => ids.includes(c.id)).map((c) => ({
-        id: c.id,
-        name: c.name,
-        cfg: (({ build: _b, ...rest }) => rest)(c.cfg),
-        build: c.cfg.build,
-        color: c.color,
-        live: mode === 'demo' && c.id === 'demo-rival' && demoLive ? { active: true, name: demoLive.name, startedAt: demoLive.startedAt } : null,
-        lastWorkoutAt: mode === 'demo' && c.id === 'demo-rival' && demoDoneAt ? new Date(demoDoneAt).toISOString() : null,
-        lastPR: null,
-      }));
-      return {
-        ...base,
-        cast,
-        ambient: cast.map((c) => c.id).filter((id) => !(mode === 'demo' && id === 'demo-rival' && demoLive)),
-        demo: true,
-        pr: [...cast.map((c) => ({ id: c.id, name: c.name.toUpperCase(), v: board(DEMO_PR[c.id] || 135) })), ...myPR],
-        race: { ...Object.fromEntries(cast.map((c) => [c.id, DEMO_RACE[c.id] || 0.3])), you: myRace },
-        note: mode === 'solo' ? 'The club regulars hang out here until you’re in a squad.' : '',
-      };
-    }
-    // a real squad: you + the people who've made their avatar (most recently active first)
+    // Marcus lives here whatever happens (he's chill): he trains and talks on his own time, but he's not
+    // on your boards or in your squad
+    const marcus = {
+      id: RESIDENT.id,
+      name: RESIDENT.name,
+      cfg: (({ build: _b, ...rest }) => rest)(RESIDENT.cfg),
+      build: RESIDENT.cfg.build,
+      color: RESIDENT.color,
+      live: null,
+      lastWorkoutAt: null,
+      lastPR: null,
+      resident: true,
+    };
+    // on your own: just the two of you (and the cat)
+    if (!inSquad) return { ...base, cast: [marcus], ambient: [marcus.id], pr: myPR, race: { you: myRace }, note: 'Your friends move in here when you start a squad.' };
+    // a squad: you + the people who've made their avatar (most recently active first)
     const others = [...members].sort((a, b) => new Date(b.lastActive || 0) - new Date(a.lastActive || 0));
     const withAvatar = others.filter((m) => avatarOf(m));
     const without = others.filter((m) => !avatarOf(m));
@@ -183,24 +171,8 @@ export default function ClubTab({
     if (without.length) notes.push(`${listNames(without.map((m) => first(m.name)))} ${without.length === 1 ? 'hasn’t' : 'haven’t'} made ${without.length === 1 ? 'an avatar' : 'their avatars'} yet.`);
     if (hidden > 0) notes.push(`${hidden} more ${hidden === 1 ? 'member isn’t' : 'members aren’t'} in the clubhouse (it fits 5).`);
     if (!others.length) notes.push('Your squad moves in here once they join with your code.');
-    // Marcus lives here whatever happens (he's chill): he trains and talks on his own time, but he's not
-    // on your boards or in your squad
-    const marcus = DEMO_CAST.find((c) => c.id === 'demo-rival');
-    if (marcus && !cast.some((c) => c.id === marcus.id)) {
-      cast.push({
-        id: marcus.id,
-        name: marcus.name,
-        cfg: (({ build: _b, ...rest }) => rest)(marcus.cfg),
-        build: marcus.cfg.build,
-        color: marcus.color,
-        live: null,
-        lastWorkoutAt: null,
-        lastPR: null,
-        resident: true,
-      });
-    }
-    return { ...base, cast, ambient: marcus ? [marcus.id] : [], demo: false, pr, race, note: notes.join(' ') };
-  }, [mode, myAvatar, hasAvatar, profile.avatarColor, profile.weeklyTarget, profile.soundEnabled, unit, myGains, myLive, myLastWorkoutAt, myLastPR, myBest, myWeek, members, weekKey, todayKey, demoPeople, demoLive, demoDoneAt, feedItems, myUid]);
+    return { ...base, cast: [...cast, marcus], ambient: [marcus.id], pr, race, note: notes.join(' ') };
+  }, [inSquad, myAvatar, hasAvatar, profile.avatarColor, profile.weeklyTarget, profile.soundEnabled, unit, myGains, myLive, myLastWorkoutAt, myLastPR, myBest, myWeek, members, weekKey, todayKey, feedItems, myUid]);
 
   // ---- boot (after the first paint, so the tab appears at once) and attach
   const dataRef = useRef(data);
@@ -242,11 +214,16 @@ export default function ClubTab({
     if (ready) viewRef.current?.setData(data);
   }, [ready, data]);
 
+  useEffect(() => {
+    if (ready) viewRef.current?.setAsleep(!pane.active);
+  }, [ready, pane.active]);
+
   // the clubhouse is this tab's moving picture: the page's drifting background holds still meanwhile
   useEffect(() => {
+    if (!pane.active) return undefined;
     document.documentElement.classList.add('club-tab-on');
     return () => document.documentElement.classList.remove('club-tab-on');
-  }, []);
+  }, [pane.active]);
 
   useEffect(() => {
     if (ready) viewRef.current?.setTheme(theme);
@@ -268,7 +245,7 @@ export default function ClubTab({
 
   // coins fly to whichever balance is on screen (the big header, or the bar once you've scrolled)
   const coinTarget = () => {
-    const compact = window.scrollY > 74;
+    const compact = (pane.scroller()?.scrollTop || 0) > 74;
     return document.querySelector(`[data-plates-pill="${compact ? 'compact' : 'big'}"]`) || document.querySelector('[data-plates-pill]');
   };
   const openCustomize = () => {
@@ -276,7 +253,7 @@ export default function ClubTab({
     viewRef.current?.openSheet();
   };
   const closeSplash = () => {
-    setSplash(false);
+    setSplash(null);
     if (!splashSeen) onSplashSeen?.();
   };
 
@@ -287,16 +264,16 @@ export default function ClubTab({
     </>
   );
   const label =
-    mode === 'squad' ? (
+    inSquad ? (
       <>
         <span>
-          Squad <b className="font-mono tracking-wider">{profile.squadCode}</b>
+          Squad <b className="tracking-wider">{profile.squadCode}</b>
         </span>
         {statusBits(status)}
       </>
     ) : (
       <>
-        <span>{mode === 'demo' ? 'Demo squad' : 'Club regulars'}</span>
+        <span>You and Marcus</span>
         {statusBits(status)}
       </>
     );
@@ -306,7 +283,7 @@ export default function ClubTab({
     <div className="flex flex-col">
       <TabHeader
         onSettings={onOpenSettings}
-        onHelp={() => setSplash(true)}
+        onHelp={(e) => setSplash({ from: tapPoint(e) })}
         title="Club"
         icon={House}
         fx="club"
@@ -332,7 +309,7 @@ export default function ClubTab({
           viewRef.current?.qslot &&
           createPortal(<ClubQuests plates={plates} coinTarget={coinTarget} sound={profile.soundEnabled !== false} goTab={goTab} inSquad={inSquad} />, viewRef.current.qslot)}
       </div>
-      {splash && <ClubSplash look={look} hasAvatar={hasAvatar} theme={theme} onClose={closeSplash} onCreate={() => viewRef.current?.openSheet({ mode: 'create' })} />}
+      {splash && pane.active && <ClubSplash look={look} hasAvatar={hasAvatar} from={splash.from} onClose={closeSplash} onCreate={() => viewRef.current?.openSheet({ mode: 'create' })} />}
     </div>
   );
 }

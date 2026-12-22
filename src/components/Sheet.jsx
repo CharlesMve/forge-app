@@ -4,6 +4,7 @@
 // Children can be a function: (close) => ..., so buttons inside animate out too.
 // ============================================================================
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Layer } from '../app/pane.jsx';
 
 const DISMISS_PX = 110;
 const DISMISS_VELOCITY = 0.55; // px per ms
@@ -33,6 +34,9 @@ export function Sheet({
 }) {
   const [closing, setClosing] = useState(false);
   const panelRef = useRef(null);
+  // (the sheet is drawn in the app's top layer, which can be a beat later than this component)
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const drag = useRef(null);
   const closingRef = useRef(false);
 
@@ -126,9 +130,10 @@ export function Sheet({
       panel.removeEventListener('touchcancel', te);
       panel.removeEventListener('mousedown', md);
     };
-  }, [dismissible, onClose]);
+  }, [dismissible, onClose, mounted]);
 
   return (
+    <Layer>
     <div
       className={`fixed inset-0 flex items-end ${center ? 'sm:items-center' : ''} justify-center p-3`}
       style={{ zIndex: z }}
@@ -154,5 +159,6 @@ export function Sheet({
         {typeof children === 'function' ? children(close) : children}
       </div>
     </div>
+    </Layer>
   );
 }

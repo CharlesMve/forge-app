@@ -4,11 +4,13 @@
 // figures out the muscle + equipment for anything new.
 // ============================================================================
 import { useMemo, useRef, useState, useEffect } from 'react';
-import { X, Search, Plus, Sparkles, History, Check } from 'lucide-react';
+import { X, Search, Plus, Sparkles, Check } from 'lucide-react';
 import { Sheet } from '../Sheet.jsx';
+import { MuscleTags } from '../MuscleTags.jsx';
 import { triggerHaptic } from '../../lib/feedback.js';
 import { searchExercises, guessExercise, ALL_MUSCLES, ALL_EQUIPMENT, normalizeName, titleCase } from '../../lib/exerciseLibrary.js';
-import { normalizeMuscle, muscleSort } from '../../lib/muscles.js';
+import { musclesOf } from '../../lib/exerciseData.js';
+import { normalizeMuscle, muscleLabel, muscleSort } from '../../lib/muscleNames.js';
 
 const highlight = (text, query) => {
   const q = normalizeName(query).split(' ').filter((t) => t.length >= 2);
@@ -41,13 +43,19 @@ export function ExercisePickerModal({ title, exercises, onClose, onSelect, onAdd
   );
   const recentRank = useMemo(() => Object.fromEntries(recentIds.map((id, i) => [id, Math.max(2, 8 - i * 0.2)])), [recentIds]);
   const results = useMemo(() => searchExercises(pool, q, 80, (ex) => recentRank[ex.id] || 0), [pool, q, recentRank]);
+  // lifts filed under another muscle that still work this one
+  const alsoWork = useMemo(() => {
+    if (muscle === 'All') return [];
+    const help = exercises.filter((e) => musclesOf(e).some((x) => x.m === muscle && !x.main));
+    return searchExercises(help, q, 40, (ex) => recentRank[ex.id] || 0);
+  }, [exercises, muscle, q, recentRank]);
   const recent = useMemo(() => {
     if (q.trim()) return [];
     const byId = Object.fromEntries(pool.map((e) => [e.id, e]));
     return recentIds.map((id) => byId[id]).filter(Boolean).slice(0, 6);
   }, [recentIds, pool, q]);
   const recentSet = new Set(recent.map((e) => e.id));
-  const exact = results[0] && results[0].score >= 100;
+  const exact = [results[0], alsoWork[0]].some((r) => r && r.score >= 100);
   const guess = useMemo(() => guessExercise(q), [q]);
 
   const pick = (ex) => {
@@ -55,24 +63,19 @@ export function ExercisePickerModal({ title, exercises, onClose, onSelect, onAdd
     onSelect(ex);
   };
 
-  const renderRow = ({ ex, via, i, isRecent, key }) => (
+  const renderRow = ({ ex, via, i, key }) => (
     <button
       key={key}
       onClick={() => pick(ex)}
       className="w-full min-h-[56px] text-left px-3.5 py-2.5 rounded-2xl bg-[#1C1C21]/70 forge-tap forge-list-in flex items-center gap-3"
       style={{ animationDelay: `${Math.min(i, 12) * 22}ms` }}
     >
-      <span className={`w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center text-[11px] font-black forge-muscle-chip`} data-muscle={normalizeMuscle(ex.muscle)}>
-        {normalizeMuscle(ex.muscle).slice(0, 2).toUpperCase()}
-      </span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold text-[15px] text-zinc-100 truncate">{highlight(ex.name, q)}</span>
-        <span className="block text-[12.5px] text-zinc-400 truncate">
-          {via ? <>aka “{highlight(via, q)}” · </> : null}
-          {ex.muscle} · {ex.equipment}
-        </span>
+        {via && !ex.name.toLowerCase().includes(via.toLowerCase()) && <span className="block text-[13px] text-zinc-400 truncate">aka “{highlight(via, q)}”</span>}
+        <MuscleTags ex={ex} small className="mt-1" />
       </span>
-      {isRecent && <History className="w-4 h-4 text-zinc-500 flex-shrink-0" />}
+      <span className="mus-gear flex-shrink-0">{ex.equipment}</span>
     </button>
   );
 
@@ -120,24 +123,30 @@ export function ExercisePickerModal({ title, exercises, onClose, onSelect, onAdd
                 }}
                 className={`flex-shrink-0 min-h-[34px] px-3 rounded-full text-[12.5px] font-semibold forge-tap transition-colors ${muscle === m ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'}`}
               >
-                {m}
+                {muscleLabel(m)}
               </button>
             ))}
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-1.5 -mx-1 px-1 pb-1 overscroll-contain">
+          <div key={muscle} className="flex-1 overflow-y-auto space-y-1.5 -mx-1 px-1 pb-1 overscroll-contain">
             {recent.length > 0 && (
               <>
-                <p className="text-[11.5px] font-bold uppercase tracking-wider text-zinc-500 px-1 pt-1">Your lifts</p>
-                {recent.map((ex, i) => renderRow({ key: `r-${ex.id}`, ex, i, isRecent: true }))}
-                <p className="text-[11.5px] font-bold uppercase tracking-wider text-zinc-500 px-1 pt-2">Everything</p>
+                <p className="text-[14px] font-semibold text-zinc-500 px-1 pt-1">Your lifts</p>
+                {recent.map((ex, i) => renderRow({ key: `r-${ex.id}`, ex, i }))}
+                <p className="text-[14px] font-semibold text-zinc-500 px-1 pt-2">Everything</p>
               </>
             )}
             {results
               .filter((r) => !recentSet.has(r.ex.id))
               .map((r, i) => renderRow({ key: r.ex.id, ex: r.ex, via: r.via, i }))}
+            {alsoWork.length > 0 && (
+              <>
+                <p className="text-[14px] font-semibold text-zinc-500 px-1 pt-3">Also works {muscleLabel(muscle).toLowerCase()}</p>
+                {alsoWork.map((r, i) => renderRow({ key: `h-${r.ex.id}`, ex: r.ex, via: r.via, i }))}
+              </>
+            )}
 
-            {q.trim().length > 1 && results.length === 0 && (
+            {q.trim().length > 1 && results.length === 0 && alsoWork.length === 0 && (
               <p className="text-[14px] text-zinc-400 text-center py-4">Nothing like that in the library yet.</p>
             )}
 
@@ -153,7 +162,7 @@ export function ExercisePickerModal({ title, exercises, onClose, onSelect, onAdd
                     className="w-full min-h-[52px] rounded-2xl border border-dashed border-white/15 text-[14px] font-bold flex items-center justify-center gap-2 forge-tap"
                   >
                     <Plus className="w-4 h-4 accent-text" /> Create “{titleCase(q)}”
-                    {guess.muscle !== 'Other' && <span className="text-[12px] font-semibold text-zinc-400">· {guess.muscle}</span>}
+                    {guess.muscle !== 'Other' && <span className="text-[12px] font-semibold text-zinc-400">· {muscleLabel(guess.muscle)}</span>}
                   </button>
                 ) : (
                   <div className="rounded-2xl bg-[#1C1C21] p-3.5 space-y-3 forge-pop-in">
@@ -161,7 +170,7 @@ export function ExercisePickerModal({ title, exercises, onClose, onSelect, onAdd
                       <Sparkles className="w-4 h-4 accent-text" /> New lift: {creating.name}
                     </p>
                     <div>
-                      <p className="text-[11.5px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">Muscle {guess.muscle !== 'Other' && '· guessed for you'}</p>
+                      <p className="text-[14px] font-semibold text-zinc-500 mb-1.5">Muscle {guess.muscle !== 'Other' && '· guessed for you'}</p>
                       <div className="flex flex-wrap gap-1.5">
                         {ALL_MUSCLES.map((m) => (
                           <button
@@ -169,13 +178,13 @@ export function ExercisePickerModal({ title, exercises, onClose, onSelect, onAdd
                             onClick={() => setCreating((c) => ({ ...c, muscle: m }))}
                             className={`px-2.5 py-1.5 rounded-xl text-[12.5px] font-semibold forge-tap ${creating.muscle === m ? 'accent-bg' : 'bg-[#131316] text-zinc-300'}`}
                           >
-                            {m}
+                            {muscleLabel(m)}
                           </button>
                         ))}
                       </div>
                     </div>
                     <div>
-                      <p className="text-[11.5px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">Equipment</p>
+                      <p className="text-[14px] font-semibold text-zinc-500 mb-1.5">Equipment</p>
                       <div className="flex flex-wrap gap-1.5">
                         {ALL_EQUIPMENT.map((m) => (
                           <button
