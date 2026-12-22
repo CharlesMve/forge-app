@@ -32,6 +32,41 @@ export const playChime = () => {
   playTone(587.33, 0.12, 'triangle', 0.15);
   setTimeout(() => playTone(880, 0.24, 'triangle', 0.16), 130);
 };
+// Plates landing in your wallet: a bright two-step coin blip (spending: down instead of up)
+export const playCoin = (spend = false) => {
+  playTone(spend ? 1318.5 : 987.77, 0.07, 'square', 0.05);
+  setTimeout(() => playTone(spend ? 987.77 : 1318.5, 0.16, 'square', 0.05), 75);
+};
+// Kitkat purring: a slow buzz (about 26 pulses a second), breathing in and out, pitched where a phone speaker can play it
+export const playPurr = () => {
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const band = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(26, t);
+    osc.frequency.linearRampToValueAtTime(23, t + 1.2);
+    osc.frequency.linearRampToValueAtTime(27, t + 2.4);
+    band.type = 'bandpass';
+    band.frequency.setValueAtTime(330, t);
+    band.Q.setValueAtTime(0.9, t);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.16, t + 0.35);
+    gain.gain.linearRampToValueAtTime(0.05, t + 1.15);
+    gain.gain.linearRampToValueAtTime(0.15, t + 1.6);
+    gain.gain.linearRampToValueAtTime(0.0001, t + 2.6);
+    osc.connect(band);
+    band.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 2.65);
+  } catch {
+    // Gracefully ignore audio restrictions
+  }
+};
 export const playCelebrationChord = () => {
   playTone(523.25, 0.14, 'triangle', 0.12);
   setTimeout(() => playTone(659.25, 0.14, 'triangle', 0.12), 90);

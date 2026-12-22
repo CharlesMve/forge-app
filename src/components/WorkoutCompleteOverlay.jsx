@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Trophy, Flame, Check, Timer, Dumbbell, TrendingUp, ArrowRight } from 'lucide-react';
-import { playPRFanfare } from '../lib/feedback.js';
+import { playPRFanfare, playCoin, playTone } from '../lib/feedback.js';
+import { PLATE_SVG } from '../club/plateIcon.js';
 import { formatDuration } from '../lib/utils.js';
 import { useCountUp } from '../hooks/useCountUp.js';
 
@@ -18,7 +19,7 @@ function StatTile({ icon: Icon, label, value, delay }) {
   );
 }
 
-export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, onClose }) {
+export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, onClose, questsDone = [] }) {
   const hasPR = data.prs.length > 0;
   const secs = useCountUp(data.durationSec, { duration: 1100, delay: 350 });
   const sets = useCountUp(data.sets, { duration: 900, delay: 450 });
@@ -26,6 +27,22 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, onClo
   const prs = useCountUp(data.prs.length, { duration: 700, delay: 650 });
   // Ticks up from the streak you had before this workout
   const streakNow = useCountUp(streak, { duration: 700, delay: 1000, from: Math.max(0, streak - 1) });
+  // Plates this workout earned (null: the wallet isn't set up yet, so say nothing)
+  const hasPlates = typeof data.plates === 'number';
+  const platesNow = useCountUp(hasPlates ? data.plates : 0, { duration: 900, delay: 1150 });
+
+  // a streak paid extra: say so (not how much), with some fire
+  const fire = hasPlates && data.plates > 0 && data.streakBonus > 0;
+  useEffect(() => {
+    if (!hasPlates || data.plates <= 0 || !soundEnabled) return undefined;
+    const t = setTimeout(() => playCoin(), 1250);
+    // the bonus: a quick rising whoosh
+    const t2 = fire ? setTimeout(() => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => playTone(f, 0.09, 'sawtooth', 0.035), i * 55)), 1950) : 0;
+    return () => {
+      clearTimeout(t);
+      clearTimeout(t2);
+    };
+  }, [hasPlates, data.plates, soundEnabled, fire]);
 
   useEffect(() => {
     if (!hasPR || !soundEnabled) return undefined;
@@ -95,7 +112,7 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, onClo
 
         <div className="mt-4 flex items-center justify-center gap-2 flex-wrap forge-pop-in" style={{ animationDelay: '820ms' }}>
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full accent-muted-bg text-sm font-bold">
-            <Flame className={`w-4 h-4 ${streak > 0 ? 'forge-flame' : ''}`} /> {Math.round(streakNow)}-workout streak
+            <Flame className={`w-4 h-4 ${streak > 0 ? 'forge-flame' : ''}`} /> {Math.round(streakNow)}-day streak
           </span>
           {data.warmupDone && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-bold">
@@ -108,6 +125,68 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, onClo
             </span>
           )}
         </div>
+
+        {hasPlates && (
+          <div className="mt-3 flex justify-center forge-pop-in" style={{ animationDelay: '1000ms' }}>
+            {data.plates > 0 ? (
+              <span className="forge-plates-fire">
+                <span className={`forge-plates-earned${fire ? ' fire' : ''}`} aria-label={`Plus ${data.plates} Plates`}>
+                  <span className="ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PLATE_SVG }} />+{Math.round(platesNow)} Plates
+                </span>
+                {fire && (
+                  <span className="forge-plates-flames" aria-hidden="true">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <i key={i} style={{ left: `${12 + i * 19}%`, animationDelay: `${1900 + i * 90}ms, ${2300 + i * 130}ms` }} />
+                    ))}
+                  </span>
+                )}
+              </span>
+            ) : (
+              <span className="forge-plates-earned zero">
+                <span className="ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PLATE_SVG }} />
+                Today’s Plates are already in
+              </span>
+            )}
+          </div>
+        )}
+        {fire && (
+          <div className="mt-2 flex justify-center">
+            <span className="forge-streak-bonus" style={{ animationDelay: '1850ms' }}>
+              <Flame className="w-4 h-4" strokeWidth={2.6} />
+              {data.streakBonus >= 15
+                ? 'Max streak bonus! You’re on fire'
+                : data.streakBonus >= 11
+                  ? 'Streak bonus! Almost max heat'
+                  : data.streakBonus >= 7
+                    ? 'Streak bonus! You’re on a roll'
+                    : 'Streak bonus! It’s heating up'}
+              <Flame className="w-4 h-4" strokeWidth={2.6} />
+            </span>
+          </div>
+        )}
+
+        {questsDone.length > 0 && (
+          <div className="mt-3 space-y-1.5 text-left">
+            {questsDone.slice(0, 3).map((q, i) => (
+              <div key={q.key} className="forge-quest-done forge-slide-in-left" style={{ animationDelay: `${1250 + i * 150}ms` }}>
+                <span className="forge-quest-done-ic" aria-hidden="true">
+                  <Trophy className="w-4 h-4" strokeWidth={2.4} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11px] font-extrabold uppercase tracking-wider text-amber-400">{q.kind ? 'Quest done' : 'Milestone'}</span>
+                  <span className="block text-[14px] font-bold text-zinc-100 truncate">{q.title}</span>
+                </span>
+                <span className="forge-quest-done-r">
+                  +{q.reward}
+                  <span className="ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PLATE_SVG }} />
+                </span>
+              </div>
+            ))}
+            <p className="text-[12px] text-zinc-400 text-center pt-0.5 forge-pop-in" style={{ animationDelay: `${1400 + Math.min(3, questsDone.length) * 150}ms` }}>
+              Claim {questsDone.length === 1 ? 'it' : 'them'} in the Club
+            </p>
+          </div>
+        )}
 
         <button
           onClick={onClose}

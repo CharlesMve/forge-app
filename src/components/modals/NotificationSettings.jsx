@@ -126,24 +126,27 @@ export function NotificationSettings({ user, profile, updateProfile, showToast, 
           <p className="text-[11.5px] font-bold uppercase tracking-wider text-zinc-500 px-0.5 pt-1">{group === 'squad' ? 'From your squad' : 'For you'}</p>
           <div className="rounded-2xl bg-[#131316] divide-y divide-white/[0.05]">
             {NOTIFY_CATEGORIES.filter((c) => c.group === group).map((c) => (
-              <div key={c.id} className="flex items-center gap-3 px-3.5 py-2.5">
-                <span className="text-[20px] w-7 text-center flex-shrink-0" aria-hidden="true">{c.emoji}</span>
-                <span className="flex-1 min-w-0 text-[14.5px] font-semibold text-zinc-100">{c.label}</span>
-                <Toggle on={prefs[c.id] !== false} onChange={(v) => savePrefs({ [c.id]: v })} label={c.label} />
+              <div key={c.id}>
+                <div className="flex items-center gap-3 px-3.5 py-2.5">
+                  <span className="text-[20px] w-7 text-center flex-shrink-0" aria-hidden="true">{c.emoji}</span>
+                  <span className="flex-1 min-w-0 text-[14.5px] font-semibold text-zinc-100">{c.label}</span>
+                  <Toggle on={prefs[c.id] !== false} onChange={(v) => savePrefs({ [c.id]: v })} label={c.label} />
+                </div>
+                {/* its time, right under the daily reminder */}
+                {c.id === 'reminder' && prefs.reminder !== false && (
+                  <label className="flex items-center gap-3 px-3.5 pb-3">
+                    <span className="w-7 flex-shrink-0" />
+                    <span className="flex-1 text-[14px] text-zinc-300">Remind me at</span>
+                    <input
+                      type="time"
+                      value={prefs.reminderTime}
+                      onChange={(e) => savePrefs({ reminderTime: e.target.value || '17:30' })}
+                      className="bg-[#1C1C21] rounded-xl px-3 py-2 text-[15px] font-semibold outline-none accent-focus"
+                    />
+                  </label>
+                )}
               </div>
             ))}
-            {group === 'you' && prefs.reminder !== false && (
-              <label className="flex items-center gap-3 px-3.5 py-2.5">
-                <span className="w-7 flex-shrink-0" />
-                <span className="flex-1 text-[14px] text-zinc-300">Remind me at</span>
-                <input
-                  type="time"
-                  value={prefs.reminderTime}
-                  onChange={(e) => savePrefs({ reminderTime: e.target.value || '17:30' })}
-                  className="bg-[#1C1C21] rounded-xl px-3 py-2 text-[15px] font-semibold outline-none accent-focus"
-                />
-              </label>
-            )}
           </div>
         </div>
       ))}

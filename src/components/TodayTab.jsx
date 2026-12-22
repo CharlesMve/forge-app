@@ -65,6 +65,12 @@ export function TodayTab({
   const streakCount = useCountUp(stats.streak, { duration: 1000, delay: 250 });
 
   const next = stats.nextRoutine;
+  // The hero card: what you're doing right now (with how far you are), or the next day up
+  const card = activeWorkout || next;
+  const setsLeft = (ex) => {
+    const working = (ex.sets || []).filter((s) => s.type !== 'W');
+    return { done: working.filter((s) => s.completed).length, total: working.length };
+  };
   const lastWorkout = workouts[0] || null;
 
   return (
@@ -156,10 +162,14 @@ export function TodayTab({
                 onClick={onOpenStreakInfo}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold accent-muted-bg forge-tap"
               >
-                {stats.restDaysRemaining > 0
+                {workouts.length === 0
+                  ? `${stats.allowedRest} rest ${stats.allowedRest === 1 ? 'day' : 'days'} a week`
+                  : stats.restDaysRemaining > 0
                   ? `${stats.restDaysRemaining} of ${stats.allowedRest} rest ${stats.restDaysRemaining === 1 ? 'day' : 'days'} left`
                   : stats.streakAliveThisWeek
                   ? '0 rest days left this week'
+                  : stats.streak > 0
+                  ? 'No rest days left · don’t skip'
                   : 'Streak reset — start fresh'}
               </button>
             </div>
@@ -217,7 +227,7 @@ export function TodayTab({
               <span className="text-xs font-bold uppercase tracking-widest accent-text">
                 {activeWorkout ? 'In Progress' : 'Up Next'}
               </span>
-              {next && (
+              {next && !activeWorkout && (
                 <button
                   onClick={() => onPreviewRoutine(next.id)}
                   className="min-h-[36px] text-sm font-semibold text-zinc-300 hover:text-white flex items-center gap-1 forge-tap"
@@ -231,30 +241,30 @@ export function TodayTab({
               <h2 className="text-[22px] font-extrabold tracking-tight text-zinc-50 leading-snug">
                 {activeWorkout ? activeWorkout.name : `${next.name}${next.subtitle ? ` — ${next.subtitle}` : ''}`}
               </h2>
-              {next && (
+              {card && (
                 <div className="flex flex-wrap gap-2 mt-2.5">
-                  {next.warmup.length > 0 && (
+                  {card.warmup.length > 0 && (
                     <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-black/35 text-zinc-300 border border-white/[0.07]">
-                      {next.warmup.length} Warm-Up
+                      {card.warmup.length} Warm-Up
                     </span>
                   )}
                   <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-black/35 text-zinc-300 border border-white/[0.07]">
-                    {next.exercises.length} Lifts
+                    {card.exercises.length} {card.exercises.length === 1 ? 'Lift' : 'Lifts'}
                   </span>
-                  {next.cooldown.length > 0 && (
+                  {card.cooldown.length > 0 && (
                     <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-black/35 text-zinc-300 border border-white/[0.07]">
-                      {next.cooldown.length} Cool-Down
+                      {card.cooldown.length} Cool-Down
                     </span>
                   )}
                 </div>
               )}
             </div>
 
-            {next && next.exercises.length > 0 && (
+            {card && card.exercises.length > 0 && (
               <div className="pt-1">
                 {(() => {
-                  const layout = supersetLayout(next.exercises);
-                  return next.exercises.map((ex, i) => {
+                  const layout = supersetLayout(card.exercises);
+                  return card.exercises.map((ex, i) => {
                     const meta = getExerciseMeta(ex.id);
                     const ss = layout[i];
                     return (
@@ -278,9 +288,15 @@ export function TodayTab({
                           )}
                           <span className="truncate">{meta.name}</span>
                         </span>
-                        <span className="text-[13px] font-mono text-zinc-400 flex-shrink-0">
-                          {ex.targetSets}×{ex.targetReps}
-                        </span>
+                        {activeWorkout ? (
+                          <span className={`text-[13px] font-mono flex-shrink-0 ${setsLeft(ex).total > 0 && setsLeft(ex).done === setsLeft(ex).total ? 'text-emerald-500 font-bold' : 'text-zinc-400'}`}>
+                            {setsLeft(ex).done}/{setsLeft(ex).total} sets
+                          </span>
+                        ) : (
+                          <span className="text-[13px] font-mono text-zinc-400 flex-shrink-0">
+                            {ex.targetSets}×{ex.targetReps}
+                          </span>
+                        )}
                       </div>
                     );
                   });

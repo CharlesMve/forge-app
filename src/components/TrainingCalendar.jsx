@@ -4,8 +4,9 @@
 // view; every day opens into the sessions you logged; past months play their
 // recap. Replaces the old 12-week heatmap, calendar and Recent History list.
 // ============================================================================
-import { useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Trophy, Play, CalendarDays, Grid3x3, Trash2, Clock, Dumbbell } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Trophy, Play, CalendarDays, Grid3x3, Trash2, Clock, Dumbbell, Timer, RotateCcw } from 'lucide-react';
+import { canResume, IDLE_MIN } from '../lib/autoFinish.js';
 import { triggerHaptic } from '../lib/feedback.js';
 import { getDateKey, getStartOfWeek, addDays } from '../lib/utils.js';
 import { monthKeyOf } from '../lib/recap.js';
@@ -26,7 +27,13 @@ const setsOf = (w) =>
   Number(w.completedSets) ||
   (w.exercises || []).reduce((a, ex) => a + (ex.sets || []).filter((s) => s.completed && s.type !== 'W').length, 0);
 
-function SessionCard({ w, unit, getExerciseMeta, onDelete, defaultOpen = false, index = 0 }) {
+// "until 2 AM" / "until midnight": how long an auto-completed workout can still be resumed
+const resumeUntil = (w) => {
+  const d = new Date(Number(w.autoFinished?.resumeBy) || 0);
+  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: d.getMinutes() ? '2-digit' : undefined });
+};
+
+function SessionCard({ w, unit, getExerciseMeta, onDelete, onResume, defaultOpen = false, index = 0 }) {
   const [open, setOpen] = useState(defaultOpen);
   const muscles = useMemo(() => {
     const set = new Set();
@@ -37,6 +44,8 @@ function SessionCard({ w, unit, getExerciseMeta, onDelete, defaultOpen = false, 
   }, [w, getExerciseMeta]);
   const prs = Array.isArray(w.prs) ? w.prs : [];
   const time = new Date(w.date).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const auto = Boolean(w.autoFinished);
+  const resumable = auto && onResume && canResume(w);
 
   return (
     <div className="rounded-2xl bg-[#1C1C21] p-3.5 space-y-2.5 forge-pop-in" style={{ animationDelay: `${index * 60}ms` }}>
@@ -48,6 +57,7 @@ function SessionCard({ w, unit, getExerciseMeta, onDelete, defaultOpen = false, 
             {prs.length > 0 && <span className="text-[12px] font-bold text-amber-400 flex items-center gap-0.5"><Trophy className="w-3.5 h-3.5" />{prs.length}</span>}
           </p>
           <p className="text-[12.5px] text-zinc-400 mt-0.5 flex items-center gap-2 flex-wrap">
+            {auto && <span className="flex items-center gap-1 text-amber-400 font-semibold"><Timer className="w-3 h-3" />Auto-completed</span>}
             <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{time} · {Math.round((w.durationSec || 0) / 60)}m</span>
             <span className="flex items-center gap-1"><Dumbbell className="w-3 h-3" />{setsOf(w)} sets</span>
             {Number(w.totalVolume) > 0 && <span>{fmtVol(Number(w.totalVolume))} {unit}</span>}
@@ -55,6 +65,15 @@ function SessionCard({ w, unit, getExerciseMeta, onDelete, defaultOpen = false, 
         </div>
         {open ? <ChevronUp className="w-5 h-5 text-zinc-400 flex-shrink-0" /> : <ChevronDown className="w-5 h-5 text-zinc-400 flex-shrink-0" />}
       </button>
+      {resumable && (
+        <button
+          onClick={() => onResume(w)}
+          className="w-full min-h-[46px] rounded-xl accent-bg font-bold text-[14.5px] flex items-center justify-center gap-2 forge-tap forge-shine"
+        >
+          <RotateCcw className="w-4 h-4" /> Resume workout
+          <span className="font-semibold opacity-80 text-[12.5px]">· until {resumeUntil(w)}</span>
+        </button>
+      )}
       {muscles.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {muscles.map((m) => (
@@ -105,6 +124,8 @@ export function TrainingCalendar({
   onOpenRecap,
   nextRoutineName,
   onStartNext,
+  onResumeWorkout,
+  focus = null,
 }) {
   const today = new Date();
   const todayKey = getDateKey(today);
@@ -123,6 +144,17 @@ export function TrainingCalendar({
   const [selectedKey, setSelectedKey] = useSticky('cal-day', null, { ttl: HOUR });
   const [showAll, setShowAll] = useState(false);
   const touch = useRef(null);
+  // Asked to open a day (an auto-completed workout's notification): month view, that month, that day
+  useEffect(() => {
+    if (!focus?.key) return;
+    const d = new Date(`${focus.key}T12:00:00`);
+    setView('month');
+    setCursor(firstOfMonth(d));
+    setSelectedKey(focus.key);
+    setAnim((a) => ({ cls: 'forge-pop-in', origin: '50% 50%', n: a.n + 1 }));
+  }, [focus?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Auto-completed today and still resumable: say so right at the top
+  const resumeNow = useMemo(() => (onResumeWorkout ? workouts.filter((w) => canResume(w)).slice(0, 1) : []), [workouts, onResumeWorkout]);
 
   const data = useMemo(() => {
     const byDay = {};
@@ -282,7 +314,7 @@ export function TrainingCalendar({
   const sessionsShown = showAll ? sessionsSorted : sessionsSorted.slice(0, 4);
 
   return (
-    <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4 overflow-hidden">
+    <section id="training-calendar" className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4 overflow-hidden" style={{ scrollMarginTop: 'calc(env(safe-area-inset-top, 0px) + 78px)' }}>
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <button
@@ -311,6 +343,22 @@ export function TrainingCalendar({
           </div>
         </div>
       </div>
+
+      {resumeNow.map((w) => (
+        <div key={w.id} className="rounded-2xl forge-resume-banner p-3.5 flex items-center gap-3 forge-pop-in">
+          <span className="w-10 h-10 rounded-xl bg-amber-400/15 text-amber-400 flex items-center justify-center flex-shrink-0">
+            <Timer className="w-5 h-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">Auto-completed</p>
+            <p className="text-[15px] font-extrabold text-zinc-50 truncate leading-tight">{w.name}</p>
+            <p className="text-[12.5px] text-zinc-400 leading-snug mt-0.5">No progress for {IDLE_MIN} min, saved at {Math.round((w.durationSec || 0) / 60)} min. Resume until {resumeUntil(w)}.</p>
+          </div>
+          <button onClick={() => onResumeWorkout(w)} className="min-h-[40px] px-3.5 rounded-xl accent-bg font-bold text-[13.5px] flex items-center gap-1.5 flex-shrink-0 forge-tap">
+            <RotateCcw className="w-4 h-4" /> Resume
+          </button>
+        </div>
+      ))}
 
       <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {view === 'month' ? (
@@ -522,7 +570,7 @@ export function TrainingCalendar({
           </div>
           {selList.length > 0 ? (
             selList.map((w, i) => (
-              <SessionCard key={w.id} w={w} index={i} unit={profile.unit} getExerciseMeta={getExerciseMeta} onDelete={onDeleteWorkout} defaultOpen={selList.length === 1} />
+              <SessionCard key={w.id} w={w} index={i} unit={profile.unit} getExerciseMeta={getExerciseMeta} onDelete={onDeleteWorkout} onResume={onResumeWorkout} defaultOpen={selList.length === 1} />
             ))
           ) : selFuture ? (
             <p className="text-[14px] text-zinc-400 flex items-center gap-2"><span className="text-xl">🔮</span> Hasn’t happened yet.</p>
@@ -554,7 +602,7 @@ export function TrainingCalendar({
           ) : (
             <>
               {sessionsShown.map((w, i) => (
-                <SessionCard key={`${w.id}-${anim.n}`} w={w} index={i} unit={profile.unit} getExerciseMeta={getExerciseMeta} onDelete={onDeleteWorkout} />
+                <SessionCard key={`${w.id}-${anim.n}`} w={w} index={i} unit={profile.unit} getExerciseMeta={getExerciseMeta} onDelete={onDeleteWorkout} onResume={onResumeWorkout} />
               ))}
               {sessionsSorted.length > 4 && (
                 <button onClick={() => { triggerHaptic(6); setShowAll(!showAll); }} className="w-full min-h-[44px] rounded-2xl bg-[#1C1C21] text-[14px] font-semibold accent-text forge-tap">

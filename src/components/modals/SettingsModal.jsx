@@ -4,6 +4,7 @@ import { triggerHaptic, playChime } from '../../lib/feedback.js';
 import { Sheet } from '../Sheet.jsx';
 import { Segmented, Toggle } from '../ui.jsx';
 import { NotificationSettings } from './NotificationSettings.jsx';
+import { faceOfDoc } from '../../club/clubData.js';
 
 function Group({ icon: Icon, title, children, delay = 0 }) {
   return (
@@ -44,8 +45,14 @@ export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBa
           {/* You */}
           <Group icon={User} title="You">
             <div className="flex items-center gap-3">
-              <div key={`${initial}-${profile.avatarColor}`} className={`w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-black flex-shrink-0 forge-avatar-pop ${profile.avatarColor || AVATAR_COLORS[0]}`}>
-                {initial}
+              <div key={`${initial}-${profile.avatarColor}`} className={`relative w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-black flex-shrink-0 forge-avatar-pop ${profile.avatarColor || AVATAR_COLORS[0]}`}>
+                {faceOfDoc(profile) ? (
+                  <span className="forge-face rounded-2xl" aria-hidden="true">
+                    <img src={faceOfDoc(profile)} alt="" draggable={false} />
+                  </span>
+                ) : (
+                  initial
+                )}
               </div>
               <input
                 value={profile.displayName}

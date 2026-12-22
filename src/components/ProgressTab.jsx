@@ -20,6 +20,8 @@ import { MuscleMap } from './MuscleMap.jsx';
 // TAB 3: PROGRESS (LARGE IOS METRICS, 44PX CALENDAR, 256PX CHARTS)
 // ============================================================================
 export function ProgressTab({
+  onResumeWorkout,
+  calFocus,
   onOpenSettings,
   profile,
   activeTheme,
@@ -38,7 +40,13 @@ export function ProgressTab({
   nextRoutineName,
   onStartNext,
 }) {
-  const [selectedExId, setSelectedExId] = useSticky('progress-lift', 'bb-bench', { ttl: FOREVER }); // a preference
+  // Starts on the lift you've logged most (then remembers what you pick)
+  const topLift = useMemo(() => {
+    const n = {};
+    workouts.forEach((w) => (w.exercises || []).forEach((e) => (n[e.id] = (n[e.id] || 0) + 1)));
+    return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || 'bb-bench';
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [selectedExId, setSelectedExId] = useSticky('progress-lift', topLift, { ttl: FOREVER }); // a preference
   const totalCount = useCountUp(workouts.length, { duration: 900, delay: 100 });
   const streakCount = useCountUp(stats.streak, { duration: 900, delay: 180 });
   const volCount = useCountUp(stats.weekVolume, { duration: 1100, delay: 260 });
@@ -107,12 +115,12 @@ export function ProgressTab({
               value={bwInput}
               onChange={(e) => setBwInput(e.target.value)}
               placeholder={`Enter weight (${profile.unit})`}
-              className="flex-1 bg-[#1C1C21] rounded-xl px-3.5 py-2.5 text-base outline-none"
+              className="flex-1 min-w-0 bg-[#1C1C21] rounded-xl px-3.5 py-2.5 text-base outline-none"
             />
             <button
               onClick={() => {
                 if (!bwInput) return;
-                onLogBodyweight(bwInput);
+                if (onLogBodyweight(bwInput) === false) return; // (a typo stays there to fix)
                 setBwInput('');
                 setShowBwPrompt(false);
               }}
@@ -159,6 +167,8 @@ export function ProgressTab({
           onOpenRecap={onOpenRecap}
           nextRoutineName={nextRoutineName}
           onStartNext={onStartNext}
+          onResumeWorkout={onResumeWorkout}
+          focus={calFocus}
         />
 
         {/* Muscle Map: flexible weekly goals */}

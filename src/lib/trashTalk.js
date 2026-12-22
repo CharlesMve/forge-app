@@ -284,7 +284,7 @@ const LINES = {
     ['wk1', 'theyGoalHit', '{tw} sessions this week?? {them} is either a machine or has a clone'],
     ['live1', 'theyLive', '{them} is training right now and the gym has never been more blessed'],
     ['pr1', 'theirPR', '{them} hit {tlift} {twt}. frame it. put it in the louvre'],
-    ['streak1', 'theirStreak', '{tstreak}-session streak. {them} hasn\'t heard of rest days and frankly neither should anyone'],
+    ['streak1', 'theirStreak', '{tstreak}-day streak. {them} hasn\'t heard of rest days and frankly neither should anyone'],
     ['duel1', 'behind', '{them} is up {d} and earned every point. I hate it here'],
     ['less1', 'lessThanThem', '{them} is out-training me {tw} to {mw} and I\'m not even mad. I\'m a little mad'],
     ['off1', 'off2', '{them} hasn\'t trained in {offWord} and is still the most dangerous person in this squad. the comeback will be historic'],
@@ -381,7 +381,7 @@ const LINES = {
     ['duel4', 'ahead', 'one session and you\'re back in this. right now you\'re a spectator'],
     ['me1', 'iTrained', 'I already trained today. your turn'],
     ['me2', 'meLive', 'I\'m at the gym right now. where are you'],
-    ['streak1', 'streakRisk', 'your {tstreak}-session streak is on the line. don\'t let it die like this'],
+    ['streak1', 'streakRisk', 'your {tstreak}-day streak is on the line. don\'t let it die like this'],
     ['tt1', 'theyTrained', 'already trained today? respect. go again'],
   ],
 };

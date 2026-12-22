@@ -59,129 +59,84 @@ export const addDays = (date, delta) => {
   d.setHours(0, 0, 0, 0);
   return d;
 };
-export const computeRestAwareStreak = (workouts, weeklyTarget = 5) => {
+// A streak only grows two ways: training on back-to-back days, or skipping a
+// day while that week (Mon–Sun) still has a rest day left. Your weekly goal
+// sets the rest days (goal 5 → 2 rest days a week). Every day of the week
+// without a workout uses one, and the first skip past them resets the streak
+// to 0. Today never counts against you: the day isn't over yet.
+// The streak is the number of days trained since it last reset.
+export const computeRestAwareStreak = (workouts, weeklyTarget = 5, now = new Date()) => {
   const goal = clampNumber(weeklyTarget, 1, 7);
   const allowedRest = Math.max(0, 7 - goal);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const weekStart = getStartOfWeek(today);
 
-  if (!Array.isArray(workouts) || workouts.length === 0) {
-    return {
-      streak: 0,
-      allowedRest,
-      missedDaysBeforeToday: 0,
-      restDaysRemaining: allowedRest,
-      streakAliveThisWeek: true,
-    };
-  }
-
-  const loggedSet = new Set();
-  let firstWorkoutDate = null;
-
-  workouts.forEach((w) => {
+  const logged = new Set();
+  let first = null;
+  (Array.isArray(workouts) ? workouts : []).forEach((w) => {
     if (!w?.date) return;
     const d = new Date(w.date);
     if (Number.isNaN(d.getTime())) return;
-    const norm = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    loggedSet.add(getDateKey(norm));
-    if (!firstWorkoutDate || norm < firstWorkoutDate) {
-      firstWorkoutDate = norm;
-    }
+    const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    if (day > today) return;
+    logged.add(getDateKey(day));
+    if (!first || day < first) first = day;
   });
 
-  if (!firstWorkoutDate) {
-    return {
-      streak: 0,
-      allowedRest,
-      missedDaysBeforeToday: 0,
-      restDaysRemaining: allowedRest,
-      streakAliveThisWeek: true,
-    };
-  }
+  // This week's rest days used so far (Monday to yesterday)
+  let usedThisWeek = 0;
+  for (let d = new Date(weekStart); d < today; d = addDays(d, 1)) if (!logged.has(getDateKey(d))) usedThisWeek++;
+  const restDaysRemaining = Math.max(0, allowedRest - usedThisWeek);
+  const streakAliveThisWeek = usedThisWeek <= allowedRest;
 
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterday = addDays(today, -1);
-  const currentWeekMonday = getStartOfWeek();
-
-  // 1. Evaluate the current week, Monday through yesterday.
-  // Every day without a workout uses one of this week's rest days, including days
-  // before your very first workout (so a first workout on Tuesday still leaves
-  // Monday counted as a rest day). Only days from your first workout on can
-  // break the streak, so starting mid-week never costs you a streak.
-  const curStart = firstWorkoutDate > currentWeekMonday ? firstWorkoutDate : currentWeekMonday;
-  let missedDaysBeforeToday = 0; // rest days used this week (shown on Today)
-  let missedSinceStart = 0; // the ones that count against the streak
-  let lastMissedInCurrentWeek = null;
-
-  for (let d = new Date(currentWeekMonday); d <= yesterday; d = addDays(d, 1)) {
-    if (loggedSet.has(getDateKey(d))) continue;
-    missedDaysBeforeToday++;
-    if (d >= curStart) {
-      missedSinceStart++;
-      lastMissedInCurrentWeek = new Date(d);
-    }
-  }
-
-  const restDaysRemaining = Math.max(0, allowedRest - missedDaysBeforeToday);
   let streak = 0;
-
-  // Count workouts in current week (including today if logged)
-  if (missedSinceStart > allowedRest) {
-    for (let d = addDays(lastMissedInCurrentWeek, 1); d <= today; d = addDays(d, 1)) {
-      if (loggedSet.has(getDateKey(d))) streak++;
-    }
-    return {
-      streak,
-      allowedRest,
-      missedDaysBeforeToday,
-      restDaysRemaining: 0,
-      streakAliveThisWeek: false,
-    };
-  }
-
-  for (let d = new Date(curStart); d <= today; d = addDays(d, 1)) {
-    if (loggedSet.has(getDateKey(d))) streak++;
-  }
-
-  // 2. Walk backward through completed prior weeks (Monday–Sunday)
-  let weekMonday = addDays(currentWeekMonday, -7);
-  for (let w = 0; w < 104; w++) {
-    const weekSunday = addDays(weekMonday, 6);
-    if (weekSunday < firstWorkoutDate) break;
-
-    const evalStart = firstWorkoutDate > weekMonday ? firstWorkoutDate : weekMonday;
-    let missed = 0;
-    let lastMissed = null;
-    let loggedInWeek = 0;
-
-    for (let d = new Date(evalStart); d <= weekSunday; d = addDays(d, 1)) {
-      if (loggedSet.has(getDateKey(d))) {
-        loggedInWeek++;
-      } else {
-        missed++;
-        lastMissed = new Date(d);
+  if (first) {
+    let skips = 0;
+    let week = null;
+    for (let d = getStartOfWeek(first); d <= today; d = addDays(d, 1)) {
+      const wk = getStartOfWeek(d).getTime();
+      if (wk !== week) {
+        week = wk;
+        skips = 0;
       }
-    }
-
-    if (missed <= allowedRest) {
-      streak += loggedInWeek;
-      weekMonday = addDays(weekMonday, -7);
-    } else {
-      if (lastMissed) {
-        for (let d = addDays(lastMissed, 1); d <= weekSunday; d = addDays(d, 1)) {
-          if (loggedSet.has(getDateKey(d))) streak++;
-        }
+      if (logged.has(getDateKey(d))) {
+        streak++;
+        continue;
       }
-      break;
+      if (d.getTime() === today.getTime()) continue; // still time to train today
+      skips++;
+      if (skips > allowedRest) streak = 0; // out of rest days this week: the streak resets
     }
   }
 
   return {
     streak,
     allowedRest,
-    missedDaysBeforeToday,
+    missedDaysBeforeToday: usedThisWeek,
     restDaysRemaining,
-    streakAliveThisWeek: true,
+    streakAliveThisWeek,
   };
+};
+// A squadmate's streak is only updated when they open the app. If they've skipped past their rest days since
+// their last workout, it's over, whatever their last sync says.
+export const streakNow = (streak, lastWorkoutAt, weeklyTarget = 5, now = new Date()) => {
+  const n = Number(streak) || 0;
+  const last = lastWorkoutAt ? new Date(lastWorkoutAt) : null;
+  if (!n || !last || Number.isNaN(last.getTime())) return n;
+  const allowed = Math.max(0, 7 - clampNumber(weeklyTarget, 1, 7));
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let week = null;
+  let skips = 0;
+  for (let d = addDays(last, 1); d < today; d = addDays(d, 1)) {
+    const wk = getStartOfWeek(d).getTime();
+    if (wk !== week) {
+      week = wk;
+      skips = 0;
+    }
+    skips++;
+    if (skips > allowed) return 0;
+  }
+  return n;
 };
 export const calculatePlates = (targetWeight, barWeight, unit = 'lbs') => {
   const plateSizes =

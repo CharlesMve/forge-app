@@ -11,22 +11,63 @@ import {
   Moon,
   ArrowRight,
   CheckCircle2,
+  Shirt,
+  House,
 } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { clampNumber, generateSquadCode, readFileAsText } from '../lib/utils.js';
 import { ACCENT_THEMES, AVATAR_COLORS } from '../constants.js';
 import { SAMPLE_WORKOUT_JSON, parseWorkoutJSONImport } from '../lib/routines.js';
 import { useSticky, clearSticky, HOUR } from '../hooks/useSticky.js';
+import { myDefaultAvatar } from '../club/clubData.js';
 
 // Setup answers survive iOS reloading the app halfway through (for an hour)
 const ONB = { ttl: HOUR };
-export const ONBOARDING_STICKY_KEYS = ['onb-step', 'onb-name', 'onb-avatar', 'onb-unit', 'onb-target', 'onb-squad', 'onb-import-text', 'onb-imported', 'onb-look'];
+export const ONBOARDING_STICKY_KEYS = ['onb-step', 'onb-name', 'onb-avatar', 'onb-unit', 'onb-target', 'onb-squad', 'onb-import-text', 'onb-imported', 'onb-look', 'onb-club'];
 export const clearOnboardingDraft = () => ONBOARDING_STICKY_KEYS.forEach(clearSticky);
+
+// The Club's code (avatar editor) is loaded the first time it's needed
+const loadClubView = () => import('../club/ClubView.js');
+
+// Your Club avatar, drawn by the clubhouse's own renderer
+function ClubAvatarPreview({ look, ghost }) {
+  const ref = useRef(null);
+  const [eng, setEng] = useState(null);
+  useEffect(() => {
+    let live = true;
+    loadClubView()
+      .then((m) => live && setEng(m))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  const key = JSON.stringify(look);
+  useEffect(() => {
+    if (!eng || !ref.current) return undefined;
+    const { CLUB, AV } = eng.clubEngine();
+    const c = ref.current;
+    c.width = AV.W;
+    c.height = AV.H;
+    let live = true;
+    CLUB.when(eng.canonLook({ ...look, build: 0.6 }), 'idle', 0, { face: 'normal', yaw: 0 }, (img) => {
+      if (!live) return;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, c.width, c.height);
+      g.imageSmoothingEnabled = false;
+      g.drawImage(img, 0, 0);
+    });
+    return () => {
+      live = false;
+    };
+  }, [eng, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <canvas key={key} ref={ref} className={ghost ? 'ghost' : 'pop'} aria-hidden="true" />;
+}
 
 // ============================================================================
 // FIRST-TIME ONBOARDING WIZARD
 // ============================================================================
-export const ONBOARDING_STEPS = ['welcome', 'profile', 'look', 'training', 'split', 'squad'];
+export const ONBOARDING_STEPS = ['welcome', 'profile', 'avatar', 'look', 'training', 'split', 'squad'];
 export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, onPreviewTheme, onComplete, onExploreDemo, onRestore, showToast }) {
   const [step, setStep] = useSticky('onb-step', 0, ONB);
   const [dir, setDir] = useState('right');
@@ -38,6 +79,24 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
   const [importText, setImportText] = useSticky('onb-import-text', '', ONB);
   const [imported, setImported] = useSticky('onb-imported', null, ONB);
   const [look, setLook] = useSticky('onb-look', null, ONB);
+  const [clubLook, setClubLook] = useSticky('onb-club', null, ONB); // { look, face } once you've made your avatar
+  const draftLook = myDefaultAvatar(avatarColor);
+  const openAvatarEditor = async () => {
+    triggerHaptic(8);
+    try {
+      const m = await loadClubView();
+      const v = m.getClubView();
+      v.setTheme({ accent: activeTheme.accent, soft: activeTheme.soft, muted: activeTheme.muted, fg: activeTheme.fg, light: isLight });
+      v.openSheet({ mode: 'onboard', look: clubLook?.look || draftLook, onDone: (cfg, face) => setClubLook({ look: cfg, face: face || null }) });
+    } catch {
+      showToast('Couldn’t open the avatar maker. You can make it later in the Club tab.');
+    }
+  };
+  // fetch the avatar maker while you type your name
+  useEffect(() => {
+    const t = setTimeout(() => loadClubView().catch(() => {}), 1200);
+    return () => clearTimeout(t);
+  }, []);
   // Re-apply the colors picked before a reload
   useEffect(() => {
     if (look) onPreviewTheme(look);
@@ -98,6 +157,8 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
         squadCode,
         routines: imported?.routines || [],
         customExercises: [...(profile.customExercises || []), ...(imported?.newCustomExercises || [])],
+        avatar: clubLook?.look || null,
+        face: clubLook?.face || null,
       });
     } finally {
       setLaunching(false);
@@ -229,6 +290,32 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                 ))}
               </div>
             </div>
+          </div>
+        )}
+
+        {stepId === 'avatar' && (
+          <div className="space-y-5">
+            <div className="space-y-1.5">
+              <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Make your Club avatar</h2>
+              <p className="text-[15px] text-zinc-400 leading-relaxed">Your squad&apos;s pixel clubhouse. Train to bulk it up, earn Plates to dress it up.</p>
+            </div>
+            <div className="forge-onb-stage">
+              <span className="forge-onb-badge">
+                <House /> The Club
+              </span>
+              <ClubAvatarPreview look={clubLook?.look || draftLook} ghost={!clubLook} />
+            </div>
+            <button
+              onClick={openAvatarEditor}
+              className={`w-full min-h-[54px] rounded-2xl font-bold text-base flex items-center justify-center gap-2 forge-tap ${clubLook ? 'bg-[#1C1C21] text-zinc-100' : 'accent-bg shadow-lg forge-shine'}`}
+            >
+              <Shirt className={`w-5 h-5 ${clubLook ? 'accent-text' : ''}`} /> {clubLook ? 'Edit my avatar' : 'Create my avatar'}
+            </button>
+            {clubLook && (
+              <p className="text-sm text-zinc-400 text-center flex items-center justify-center gap-1.5 forge-pop-in">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Looking good. You can change it any time in the Club.
+              </p>
+            )}
           </div>
         )}
 
@@ -454,7 +541,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
             ? 'Get Started'
             : isLast
             ? 'Launch FORGE'
-            : stepId === 'split' && !imported
+            : (stepId === 'split' && !imported) || (stepId === 'avatar' && !clubLook)
             ? 'Skip for now'
             : 'Continue'}
           <ArrowRight className="w-5 h-5" />

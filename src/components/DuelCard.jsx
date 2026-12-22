@@ -5,15 +5,14 @@ import { weekEndsIn, duelRecord, pointsPerWorkout } from '../lib/duel.js';
 import { useCountUp, useMounted } from '../hooks/useCountUp.js';
 import { Sheet } from './Sheet.jsx';
 import { triggerHaptic } from '../lib/feedback.js';
+import { FaceIcon } from './FaceIcon.jsx';
 
-const initials = (n) => (n || 'A').slice(0, 2).toUpperCase();
 
 function Avatar({ person, crowned, size = 'w-14 h-14 text-lg' }) {
   return (
-    <div className={`relative ${size} rounded-full font-extrabold flex items-center justify-center ${person.avatarColor || AVATAR_COLORS[0]}`}>
+    <FaceIcon uid={person.uid} name={person.name} color={person.avatarColor || AVATAR_COLORS[0]} className={`${size} font-extrabold`}>
       {crowned && <Crown className="forge-crown absolute -top-4 left-1/2 w-6 h-6 text-amber-400 fill-amber-400 drop-shadow" aria-label="Leading" />}
-      {initials(person.name)}
-    </div>
+    </FaceIcon>
   );
 }
 

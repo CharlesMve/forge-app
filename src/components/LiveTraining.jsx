@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AVATAR_COLORS } from '../constants.js';
 import { triggerHaptic } from '../lib/feedback.js';
 import { SparkBurst } from './fx.jsx';
+import { FaceIcon } from './FaceIcon.jsx';
 
 export const CHEERS = [
   { emoji: '🔥', text: 'is fired up for you' },
@@ -38,10 +38,9 @@ export function LiveTrainingCard({ people, onCheer, compact = false }) {
         return (
           <section key={p.uid} className="forge-live-card rounded-[24px] p-4 space-y-3 forge-pop-in">
             <div className="flex items-center gap-3">
-              <div className={`relative w-11 h-11 rounded-full font-bold text-sm flex items-center justify-center flex-shrink-0 ${p.avatarColor || AVATAR_COLORS[0]}`}>
-                {(p.name || 'A').slice(0, 2).toUpperCase()}
+              <FaceIcon uid={p.uid} name={p.name} color={p.avatarColor} className="w-11 h-11 text-sm">
                 <span className="forge-live-badge">LIVE</span>
-              </div>
+              </FaceIcon>
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-bold text-zinc-100 truncate">
                   {p.name} is training{compact ? '' : ' right now'}

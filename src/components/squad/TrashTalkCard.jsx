@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
-import { AVATAR_COLORS } from '../../constants.js';
 import { triggerHaptic } from '../../lib/feedback.js';
 import { useSticky, FOREVER } from '../../hooks/useSticky.js';
 import { TALK_MODES, TALK_LIMIT, generateLine, talkMode, talkAction, talkDone, limitGroup, formatCountdown } from '../../lib/trashTalk.js';
+import { FaceIcon } from '../FaceIcon.jsx';
 
-const initials = (n) => String(n || 'A').replace(' (Demo)', '').slice(0, 2).toUpperCase();
 const firstName = (n) => String(n || '').replace(' (Demo)', '').split(' ')[0];
 
 // Ticks so the "back in" countdown stays honest
@@ -85,9 +84,7 @@ export function TrashTalkCard({ rivals, buildContext, recentTids, limits, onSend
               }}
               className={`forge-talk-target ${r.uid === target.uid ? 'on' : ''}`}
             >
-              <span className={`w-6 h-6 rounded-full text-[10px] font-extrabold flex items-center justify-center ${r.avatarColor || AVATAR_COLORS[0]}`}>
-                {initials(r.name)}
-              </span>
+              <FaceIcon uid={r.uid} name={r.name} color={r.avatarColor} className="w-6 h-6 text-[10px] font-extrabold" />
               {firstName(r.name)}
             </button>
           ))}

@@ -1,0 +1,674 @@
+/* FORGE figure builder: pose -> 3D primitives -> pixels, for AV (av3.js). */
+const FIG = (() => {
+  const A = (typeof AV !== 'undefined') ? AV : require('./av3.js');
+  const { W, H, AX, AY, R, P } = A;
+  const HAIRS = {};
+  const HOOK = {}; // HOOK.wear: the wardrobe (wear.js) plugs in here
+  const TN = ['spec', 'hi', 'base', 'sh', 'deep'];
+  const FRAMES = { idle: 1, breath: 1, walk: 6, run: 6, curl: 2, squat: 2, flex: 6, wave: 2, clap: 2, eat: 2, sit: 4, cheer: 2, five: 1, stretch: 2, slouch: 1, reach: 2 };
+  const V = { add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], len: (a) => Math.hypot(a[0], a[1], a[2]), norm: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], lerp: (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t] };
+  const bump = (t, c, w) => Math.exp(-(((t - c) / w) ** 2));
+
+  // ================================================================== POSES (model space: x right, y down, z toward viewer; ground y = 0)
+  function pose(s, name, f) {
+    const sx = s.sh - 0.9, lat = s.lat * 0.45;
+    const ho = Math.max(2.4, s.hips - s.thigh + 0.65);
+    // elbows clear the waist and wrists clear the hips (gives girls their natural carrying angle)
+    const ex = Math.max(sx + 0.4 + lat, (s.waist + (s.sh + s.waist) / 2) / 2 + s.fore + 0.15);
+    const wx = Math.max(sx + 0.6 + lat, s.hips + s.wrist + 0.3);
+    const kin = s.m ? -0.1 : 0.45, ain = s.m ? -0.15 : 0.2;
+    const J = {
+      by: 0, hy: 0, lean: 0, hipY: -17.2, hipZ: 0, headTilt: 0,
+      armL: { s: [-sx, -31.2, -0.3], e: [-ex, -23.6, -0.7], w: [-wx, -16.8, -0.1], hand: 'fist' },
+      armR: { s: [sx, -31.2, -0.3], e: [ex, -23.6, -0.7], w: [wx, -16.8, -0.1], hand: 'fist' },
+      legL: { h: [-ho, -17.2, 0.2], k: [-ho + kin, -10.2, 0.75], a: [-ho + ain, -4.4, 0.6], pitch: 0 },
+      legR: { h: [ho, -17.2, -0.2], k: [ho - kin, -10.2, 0.05], a: [ho - ain, -4.4, -1.1], pitch: 0 },
+      prop: null, flex: 0, squeeze: 0, latFlare: 0,
+    };
+    const each = (fn) => { fn(J.armL, -1); fn(J.armR, 1); };
+    const up = (arm, k) => { arm.s = [arm.s[0], arm.s[1] + k, arm.s[2]]; arm.e = [arm.e[0], arm.e[1] + k, arm.e[2]]; arm.w = [arm.w[0], arm.w[1] + k, arm.w[2]]; };
+    if (name === 'breath') { J.by = 0.6; J.hy = 0.6; each((a) => up(a, 0.6)); }
+    if (name === 'walk' || name === 'run') {
+      const run = name === 'run', ph = f % 6, k = ph % 3, side = ph < 3 ? 1 : -1;
+      const fwd = side > 0 ? J.legL : J.legR, back = side > 0 ? J.legR : J.legL;
+      const st = run ? 6.4 : 5.0;
+      J.by = run ? [0, 0.8, -1.6][k] : [0, 0.8, -0.7][k];
+      J.hy = J.by; J.lean = run ? 1.1 : 0.2;
+      const hipY = -17.2 + J.by;
+      fwd.h = [fwd.h[0], hipY, J.lean * 0.3]; back.h = [back.h[0], hipY, J.lean * 0.3];
+      if (k === 0) {
+        fwd.a = [fwd.h[0], -4.4, st]; fwd.k = [fwd.h[0], -10.4 + J.by * 0.5, st * 0.62]; fwd.pitch = -0.25;
+        back.a = [back.h[0], run ? -6.4 : -5.6, -st]; back.k = [back.h[0], -10.4 + J.by * 0.5, -st * 0.3]; back.pitch = 0.6;
+      } else if (k === 1) {
+        fwd.a = [fwd.h[0], -4.4, st * 0.45]; fwd.k = [fwd.h[0], -10.0, st * 0.55]; fwd.pitch = 0;
+        back.a = [back.h[0], run ? -7.4 : -6.4, -st * 0.75]; back.k = [back.h[0], -10.6, -st * 0.15]; back.pitch = 0.9;
+      } else {
+        fwd.a = [fwd.h[0], -4.4, -0.6]; fwd.k = [fwd.h[0], -10.4 + J.by, 0.2]; fwd.pitch = 0;
+        back.a = [back.h[0], run ? -9.2 : -6.6, run ? -2.4 : -1.4]; back.k = [back.h[0], run ? -12.8 : -11.0, run ? 3.0 : 2.0]; back.pitch = 0.5;
+      }
+      const armF = side > 0 ? J.armR : J.armL, armB = side > 0 ? J.armL : J.armR, sw = [1, 0.6, 0.05][k];
+      each((a) => up(a, J.by));
+      if (!run) {
+        armF.e = [armF.e[0], armF.e[1] + 0.1, armF.e[2] + 1.9 * sw]; armF.w = [armF.w[0], armF.w[1] - 1.5 * sw, armF.w[2] + 4.8 * sw];
+        armB.e = [armB.e[0], armB.e[1] - 0.1, armB.e[2] - 1.7 * sw]; armB.w = [armB.w[0], armB.w[1] - 0.9 * sw, armB.w[2] - 4.2 * sw];
+      } else {
+        armF.e = [armF.e[0], armF.s[1] + 6.2, armF.s[2] + 0.6 + 1.2 * sw]; armF.w = [armF.w[0], armF.s[1] + 4.2 - 1.6 * sw, armF.s[2] + 4.6 + 1.6 * sw];
+        armB.e = [armB.e[0], armB.s[1] + 6.0, armB.s[2] - 2.4 - 1.4 * sw]; armB.w = [armB.w[0], armB.s[1] + 9.6, armB.s[2] - 0.6 - 1.2 * sw];
+      }
+    }
+    if (name === 'curl') {
+      J.prop = 'dumbbells';
+      each((a, d) => { a.e = [a.s[0] + d * 0.3, -23.6, -0.2]; a.w = f % 2 === 0 ? [a.s[0] + d * 0.7, -16.6, 0.6] : [a.s[0] - d * 0.4, -27.6, 4.0]; a.hand = 'grip'; });
+      J.flex = f % 2 ? 1 : 0;
+    }
+    if (name === 'squat') {
+      const down = f % 2 === 1; J.prop = 'barbell';
+      each((a, d) => { a.e = [a.s[0] + d * 3.0, -26.4, -1.6]; a.w = [a.s[0] + d * 2.6, -32.0, -1.6]; a.hand = 'grip'; });
+      if (down) {
+        J.by = 5; J.hy = 5; each((a) => up(a, 5)); J.hipZ = -2.2;
+        for (const [leg, d] of [[J.legL, -1], [J.legR, 1]]) { leg.h = [leg.h[0], -12.6, -2.4]; leg.k = [leg.h[0] + d * 2.2, -9.2, 3.2]; leg.a = [leg.h[0] + d * 0.6, -4.4, -0.2]; }
+      }
+    }
+    if (name === 'flex') {
+      const ph = f % 6;
+      if (ph === 0) each((a, d) => { a.e = [a.s[0] + d * 4.2, -28.6, -0.6]; a.w = [a.s[0] + d * 5.0, -34.6, 0.2]; a.hand = 'fistUp'; });
+      if (ph === 1 || ph === 3) { each((a, d) => { a.e = [a.s[0] + d * 5.8, -31.4, -0.4]; a.w = [a.s[0] + d * 5.6, -38.6, 0.4]; a.hand = 'fistUp'; }); J.flex = 1; }
+      if (ph === 2) { each((a, d) => { a.e = [a.s[0] + d * 6.1, -31.8, -0.4]; a.w = [a.s[0] + d * 5.2, -39.2, 0.6]; a.hand = 'fistUp'; }); J.flex = 1.5; J.squeeze = 1; J.by = 0.6; J.hy = 0.6; }
+      if (ph === 4 || ph === 5) { each((a, d) => { a.e = [a.s[0] + d * (3.2 + (ph === 5 ? 0.6 : 0)), -24.6, -1.4]; a.w = [d * (s.waist + 0.6), -20.4, 0.4]; a.hand = 'fist'; }); J.flex = 0.4; J.latFlare = ph === 5 ? 1.7 : 1.0; J.squeeze = ph === 5 ? 1 : 0; }
+    }
+    if (name === 'wave') { const a = J.armR; a.e = [a.s[0] + 3.4, -29.6, 0.6]; a.w = [a.s[0] + (f % 2 ? 5.4 : 3.2), -37.6, 1.0]; a.hand = 'open'; }
+    // reaching into the fridge: right arm out at chest height, leaning in a little, hand moving between shelves
+    if (name === 'reach') { const a = J.armR; J.lean = 0.7; a.e = [a.s[0] + 0.9, -28.4, 3.6]; a.w = [a.s[0] + 0.2, f % 2 ? -29.6 : -27.2, 8.4]; a.hand = 'open'; }
+    if (name === 'five') { const a = J.armR; a.e = [a.s[0] + 2.2, -32.6, 3.2]; a.w = [a.s[0] + 2.6, -40.2, 6.6]; a.hand = 'open'; }
+    if (name === 'clap') each((a, d) => { a.e = [a.s[0] + d * 0.4, -24.8, 2.4]; a.w = [d * (f % 2 ? 0.9 : 2.8), -27.4, 6.2]; a.hand = 'open'; });
+    if (name === 'eat') { const a = J.armR; a.e = [a.s[0] + 0.8, -24.6, 2.2]; a.w = f % 2 ? [2.2, -37.4, 7.6] : [3.6, -31.6, 6.2]; a.hand = 'fistUp'; J.prop = 'food'; }
+    if (name === 'slouch') { J.by = 0.8; J.hy = 1.6; J.headTilt = 1; each((a) => up(a, 0.8)); J.armL.w = [J.armL.w[0] + 0.5, J.armL.w[1] + 0.8, 0.6]; J.armR.w = [J.armR.w[0] - 0.5, J.armR.w[1] + 0.8, 0.6]; }
+    if (name === 'stretch') { J.by = f % 2 ? -0.8 : 0; J.hy = J.by; each((a, d) => { up(a, J.by); a.e = [a.s[0] + d * 1.8, -40.8 + J.by, -0.6]; a.w = [d * 2.0, -50.2 + J.by, -0.4]; a.hand = 'fistUp'; }); }
+    if (name === 'cheer') { const b = f % 2 ? 0.7 : 0; J.by = b; J.hy = b; each((a, d) => { up(a, b); a.e = [a.s[0] + d * 4.4, -37.6 + b, -1.2]; a.w = [a.s[0] + d * 6.4, -44.8 + b * 2, -1.6]; a.hand = 'fistUp'; }); }
+    if (name === 'sit') {
+      J.by = 3.2; J.hy = 3.2 + (f % 4 === 3 ? 0.6 : 0); each((a) => up(a, 3.2));
+      for (const leg of [J.legL, J.legR]) { leg.h = [leg.h[0], -14.0, -0.4]; leg.k = [leg.h[0] * 1.05, -14.4, 6.4]; leg.a = [leg.h[0] * 1.05, -4.4, 6.0]; }
+      each((a, d) => { a.e = [a.s[0] + d * 0.4, -21.4, 1.6]; a.w = [a.s[0] - d * 1.2, -16.6, 5.0]; });
+    }
+    return J;
+  }
+
+  // ================================================================== GEOMETRY
+  function build(cfg, J, s, rctx) {
+    const prims = [];
+    const by = J.by, bottom = cfg.bottom || 'shorts';
+    const BK = 4.0 + s.b * 0.55 + s.lat * 0.4, BKu = 3.8 + s.b * 0.45 + s.trap * 0.4;
+    const WR = HOOK.wear;
+    // ---------------- torso loft
+    const lean = (y) => J.lean * Math.max(0, (-y - 17)) / 15;
+    const K = [
+        [-33.6, s.neck + 0.6, 2.6, 2.6], [-32.8, s.neck + 1.6 + s.trap * 0.6, s.m ? 3.9 + s.b * 0.25 : 3.3, BKu * 0.85], [-31.9, s.sh - 1.4, s.m ? s.chestD * 0.93 : 3.75, BKu], [-31.0, s.sh - 0.4, s.chestD * (s.m ? 0.98 : 0.88), BKu],
+        [-29.6, s.sh + s.lat * 0.2, s.chestD, BK], [-28, s.sh + s.lat * 0.55 + J.latFlare * 0.9, s.chestD * (s.m ? 0.99 : 1), BK], [-26.4, s.sh - 0.5 + s.lat * 0.6 + J.latFlare * 1.2, s.chestD * (s.m ? 0.965 : 0.93), BK * 0.95],
+        [-24.6, (s.sh + s.waist) / 2 + s.lat * 0.3 + J.latFlare * 0.6, (s.chestD + s.waistD) / 2, (BK + s.waistD) / 2], [-22.4, s.waist, s.waistD, s.waistD], [-20.4, (s.waist + s.hips) / 2, s.waistD, s.hipD],
+        [-18.4, s.hips, s.hipD * 0.95, s.hipD + s.glute * 0.4], [-16.4, s.hips - 0.2, s.hipD * 0.9, s.hipD + s.glute * 0.5], [-15.2, s.hips - 1.0, s.hipD * 0.7, s.hipD * 0.9], [-14.6, s.hips - 2.6, 1.0, 1.0],
+      ];
+    const sl = (y) => {
+      const yy = y - by;
+      if (yy < -33.6 || yy > -14.6) return null;
+      const k = K;
+      let i = 1; while (i < k.length - 1 && yy > k[i][0]) i++;
+      const [y0, rx0, rf0, rb0] = k[i - 1], [y1, rx1, rf1, rb1] = k[i];
+      const t = Math.max(0, Math.min(1, (yy - y0) / (y1 - y0))), e = t * t * (3 - 2 * t);
+      const rx = rx0 + (rx1 - rx0) * e, rf = rf0 + (rf1 - rf0) * e, rb = rb0 + (rb1 - rb0) * e;
+      return { cx: 0, cz: lean(yy) + (yy > -17 ? J.hipZ * (yy + 17) / -2.4 * -1 : 0), R: Math.max(rx, rf, rb) + 0.5, r: (phi) => A.ell2(phi, rx, rf, rb) };
+    };
+    prims.push(A.loft(-34 + by, -14.4 + by, sl, P.BODY, 'torso'));
+    // muscle forms
+    if (s.pec > 0.3) {
+      // pecs are plates laid on the curve of the chest: each one follows the surface (turned with it), so its
+      // outer edge sinks back into the side of the chest instead of sticking out past the outline at 3/4
+      const py = -29.4 + by, cs = sl(py), th = 0.36, ct = Math.cos(th), st = Math.sin(th);
+      const rz = 0.85 + s.pec * 0.25, out = 0.28 + s.pec * 0.28, hw = 2.9 + s.pec * 0.3;
+      for (const d of [-1, 1]) {
+        const ph = d * 0.63, e = 1e-3, r = cs.r(ph), r2 = cs.r(ph + e), dr = (r2 - r) / e;
+        const P0 = [r * Math.sin(ph), cs.cz + r * Math.cos(ph)];
+        const T = [dr * Math.sin(ph) + r * Math.cos(ph), dr * Math.cos(ph) - r * Math.sin(ph)], tl = Math.hypot(T[0], T[1]);
+        const n = [-T[1] / tl, T[0] / tl];
+        const xa = [d * T[0] / tl, 0, d * T[1] / tl], za = [n[0] * ct, -st, n[1] * ct], ya = [st * n[0], ct, st * n[1]];
+        const c = [P0[0] + n[0] * (out - rz), py, P0[1] + n[1] * (out - rz)];
+        prims.push(A.ell(c, [hw, 1.75 + s.pec * 0.15, rz], [xa, ya, za], P.BODY, 'torso', { pec: d, muscle: 'pec' }));
+      }
+    }
+    if (s.bust > 0.05) for (const d of [-1, 1]) prims.push(A.ell([d * 2.5, -28.0 + by, s.chestD - 1.2 + s.bust * 0.7], [2.1, 1.9, 1.5], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], P.BODY, 'torso', { bust: d }));
+    if (s.trap > 0.2) for (const d of [-1, 1]) prims.push(A.ell([d * (s.neck + 1.2), -32.8 + by, -0.6], [2.2, 1.0 + s.trap * 0.45, 2.0], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], P.BODY, 'torso'));
+    if (s.abs > 0.05) for (const ay of [-25.4, -23.6, -21.8]) for (const d of [-1, 1]) prims.push(A.ell([d * 1.45, ay + by, s.waistD - 0.75 + s.abs * 0.55], [1.25, 0.82, 0.8], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], P.BODY, 'torso', { abs: 1, muscle: 'abs' }));
+    // ---------------- wardrobe plan: garment layers around this body (and arms nudged out of bulky clothes)
+    const Wk = WR ? WR.plan(cfg, J, s, { sl, by, BK, BKu, lean }) : null;
+    if (rctx) rctx.wear = Wk;
+    // ---------------- neck + head
+    const hy = J.hy, hz = J.lean * 1.2;
+    prims.push(A.limb([0, -36.6 + hy, -1.0 + hz], [0, -31.6 + by, -0.7 + lean(-31.6)], () => s.neck, P.NECK, 'skin'));
+    if (s.m) prims.push(A.sph([0, -34.5 + (hy + by) / 2, -0.85 + s.neck - 0.28 + hz * 0.6], 0.6, P.NECK, 'skin'));
+    const headOff = [0, hy, hz];
+    // under a covering hat the very top of the skull (always hidden by the hat) is left off, so it can never peek
+    // through a shallow crown like the fisherman's
+    const GE0 = HOOK.gear, hatOn0 = GE0 ? GE0.covers(GE0.norm(cfg.acc).hat) : false;
+    prims.push(A.loft(-52 + hy, -35.3 + hy, (y) => { const yl = y - hy; if (A.headRX(yl) <= 0.01 || (hatOn0 && yl < -51.2)) return null; return { cx: 0, cz: hz, R: 10.4, r: (phi) => A.headR(phi, yl) }; }, P.HEAD, 'skin', { headLoft: true }));
+    for (const d of [-1, 1]) prims.push(A.ell([d * 9.45, -41.4 + hy, -0.9 + hz], [0.95, 2.0, 1.45], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], P.HEAD, 'skin', { ear: d }));
+    prims.push(A.sph([0, -40.6 + hy, 8.75 + hz], 0.95, P.HEAD, 'skin', { nose: true }));
+    // ---------------- hair
+    const hair = HAIRS[cfg.hair] || HAIRS.crop;
+    const GE = HOOK.gear, gacc = GE ? GE.norm(cfg.acc) : (cfg.acc || {});
+    const hatOn = GE ? GE.covers(gacc.hat) : !!gacc.cap;
+    if (hair) hair.build(prims, { hy, hz, cfg, s, cap: hatOn, capRim: hatOn && GE ? GE.rimOf(gacc.hat) : null, hat: gacc.hat || null, P, A });
+    // ---------------- worn accessories (hats, jewellery, headphones, bag): gear.js
+    if (GE) GE.build(prims, { cfg, J, s, hy, hz, by, hair, lean, Wk, BKu });
+    // ---------------- arms
+    const arms = [[J.armL, -1, P.ARML], [J.armR, 1, P.ARMR]];
+    for (const [arm, d, part] of arms) buildArm(prims, arm, d, part, s, J, cfg, Wk);
+    // ---------------- legs + shoes
+    for (const [leg, d, part] of [[J.legL, -1, P.LEGL], [J.legR, 1, P.LEGR]]) buildLeg(prims, leg, d, part, s, bottom, Wk, cfg);
+    // ---------------- garment shells (pants seat, top, jacket, hoods, collars, drawstrings)
+    if (Wk) Wk.shells(prims);
+    // ---------------- props
+    if (J.prop === 'barbell') {
+      const yb = -32.2 + by, zb = -2.4;
+      prims.push(A.limb([-21, yb, zb], [21, yb, zb], () => 0.55, P.PROP, 'steel'));
+      for (const x of [-19.2, -17.2, 17.2, 19.2]) prims.push(A.ell([x, yb, zb], [0.85, 5.4, 5.4], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], P.PROP, 'plate'));
+    }
+    if (J.prop === 'dumbbells') for (const [arm, d] of [[J.armL, -1], [J.armR, 1]]) {
+      const c = arm._fist; prims.push(A.limb([c[0] - 3.6, c[1], c[2]], [c[0] + 3.6, c[1], c[2]], () => 0.45, P.PROP, 'steel'));
+      for (const x of [-3.4, 3.4]) prims.push(A.ell([c[0] + x, c[1], c[2]], [0.9, 2.3, 2.3], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], P.PROP, 'plate'));
+      void d;
+    }
+    return prims;
+  }
+
+  function buildArm(prims, arm, d, part, s, J, cfg, Wk) {
+    const S0 = arm.s, E = arm.e, Wr = arm.w;
+    const ua = V.norm(V.sub(E, S0)), fa = V.norm(V.sub(Wr, E));
+    // biceps face the way the forearm folds (forward when the arm hangs)
+    let fold = V.sub(fa, V.mul(ua, V.dot(fa, ua)));
+    const bend = V.len(fold);
+    fold = bend > 0.3 ? V.norm(fold) : V.norm(V.sub([0, 0, 1], V.mul(ua, ua[2])));
+    const outward = V.norm(V.cross(ua, fold)); const outSign = Math.sign(outward[0] * d || 1);
+    const outv = V.mul(outward, outSign);
+    const flexK = (J.flex || 0) + bend * 0.8;
+    const bb = (t) => s.bicep * (1 + flexK * 0.85) * bump(t, bend > 0.3 ? 0.6 : 0.55, 0.21);
+    const tb = (t) => s.tricep * bump(t, 0.42, 0.24);
+    const upR = (t) => s.upper * (1 - 0.22 * t ** 1.4) + 0.6 * bb(t) + 0.45 * tb(t);
+    const upOff = (t) => V.add(V.mul(fold, 0.55 * bb(t) - 0.45 * tb(t)), V.mul(outv, 0.12 * tb(t)));
+    prims.push(A.limb(S0, E, upR, part, 'arm', { arm: d, seg: 'up', muscle: 'up' }, upOff));
+    // deltoid cap
+    const dC = V.add(S0, [d * (0.3 + s.b * 0.15), 0.55, -0.1]), dR = s.delt * 0.97;
+    prims.push(A.sph(dC, dR, part, 'arm', { arm: d, seg: 'delt', tt: 0, muscle: 'delt' }));
+    // forearm
+    const br = (t) => s.brachio * bump(t, 0.24, 0.18);
+    const foreR = (t) => s.fore * (0.92 + 0.1 * bump(t, 0.2, 0.3)) + (s.wrist - s.fore) * t ** 1.2 + 0.5 * br(t);
+    prims.push(A.limb(E, Wr, foreR, part, 'arm', { arm: d, seg: 'fore', muscle: 'fore' }, (t) => V.add(V.mul(outv, 0.4 * br(t)), V.mul(fold, 0.15 * br(t)))));
+    // sleeves (every layer that has them), wrapped round the shoulder cap so no skin pokes through
+    if (Wk) Wk.sleeves(prims, { arm, d, part, S0, E, Wr, ua, fa, fold, outv, upR, upOff, dC, dR, foreR, br });
+    // hand
+    const k = arm.hand || 'fist', fc = V.add(Wr, V.mul(fa, s.fist * 0.75));
+    arm._fist = fc; arm._fa = fa;
+    if (k === 'open') {
+      prims.push(A.ell(V.add(Wr, V.mul(fa, s.fist * 0.85)), [s.fist * 0.95, s.fist * 1.05, s.fist * 0.55], basis(fa, [0, 0, 1]), part, 'hand', { arm: d, seg: 'hand' }));
+      const side = V.norm(V.cross(fa, [0, 0, 1]));
+      for (let i = -1; i <= 2; i++) prims.push(A.sph(V.add(V.add(Wr, V.mul(fa, s.fist * 2.0)), V.mul(side, i * 0.75 - 0.3)), 0.62, part, 'hand', { arm: d, seg: 'hand' }));
+      prims.push(A.sph(V.add(V.add(Wr, V.mul(fa, s.fist * 0.6)), V.mul(side, -d * s.fist * 1.15)), 0.62, part, 'hand', { arm: d, seg: 'hand' }));
+    } else {
+      prims.push(A.ell(fc, [s.fist * 1.0, s.fist * 1.08, s.fist * 0.95], basis(fa, [0, 0, 1]), part, 'hand', { arm: d, seg: 'hand' }));
+      prims.push(A.sph(V.add(V.add(fc, V.mul(fa, -0.3)), [-d * s.fist * 0.55, 0, s.fist * 0.6]), s.fist * 0.42, part, 'hand', { arm: d, seg: 'thumb' }));
+    }
+    if (HOOK.gear) HOOK.gear.arm(prims, { d, part, E, Wr, fa, outv, fist: arm._fist }, { cfg, s, Wk });
+  }
+  // orthonormal basis with first axis along a (x), second roughly along up (y)
+  function basis(a, hint) { const y = V.norm(a), x = V.norm(V.cross(y, hint)), z = V.cross(x, y); return [x, y, z]; }
+
+  function buildLeg(prims, leg, d, part, s, bottom, Wk, ctxCfg) {
+    const Hp = leg.h, K = leg.k, Ak = leg.a;
+    const fwd = [0, 0, 1], outv = [d, 0, 0];
+    const q = (t) => s.quad * bump(t, 0.4, 0.26);
+    const thR = (t) => s.thigh * (1 - 0.3 * t) + 0.1 + 0.5 * q(t);
+    prims.push(A.limb(Hp, K, thR, part, 'leg', { leg: d, seg: 'thigh' }, (t) => V.add(V.mul(fwd, 0.35 * q(t)), V.mul(outv, 0.2 * q(t)))));
+    prims.push(A.sph(V.add(K, [0, -0.2, 0.35]), s.knee * 0.95, part, 'leg', { leg: d, seg: 'knee' }));
+    const cb = (t) => s.calfB * bump(t, 0.3, 0.22);
+    const calfR = (t) => s.knee + (s.ankle - s.knee) * t ** 1.05 + 0.55 * cb(t);
+    prims.push(A.limb(K, Ak, calfR, part, 'leg', { leg: d, seg: 'calf' }, (t) => V.mul(fwd, -0.5 * cb(t))));
+    if (Wk) Wk.legs(prims, { leg, d, part, Hp, K, Ak, thR, calfR, q });
+    if (bottom === 'shorts') {
+      const cut = s.b < 0.6 ? 0.58 : 0.52, extra = s.b < 0.6 ? 0.75 : 0.5;
+      prims.push(A.limb(V.add(Hp, [0, -0.4, 0]), V.lerp(Hp, K, cut), (t) => thR(t * cut) + extra + (t < 0.2 ? 0.3 : 0), part, 'shorts', { leg: d, seg: 'shorts' }, (t) => V.mul(fwd, 0.35 * q(t * cut))));
+    }
+    // shoes (kicks.js): built in the foot's frame; high-top shafts clear the calf
+    if (HOOK.kicks) { HOOK.kicks.build(prims, { cfg: ctxCfg, s, leg, d, part, Ak, calfAt: (y) => calfR(Math.max(0, Math.min(1, (y - K[1]) / ((Ak[1] - K[1]) || 1)))) }); return; }
+    // sneaker: heel->toe upper, then a sole slab; pitch tips the toe down when the heel lifts
+    const p = leg.pitch || 0, cp = Math.cos(p), sp = Math.sin(p);
+    const fdir = [0, sp, cp], updir = [0, -cp, sp];
+    const base = V.add(Ak, V.mul(updir, -2.9));
+    const at = (u, v, w) => V.add(base, V.add(V.mul(fdir, u), V.add(V.mul(updir, v), [w, 0, 0])));
+    const sw = (2.55 + s.b * 0.08) * (s.m ? 1 : 0.92), fs = s.m ? 1 : 0.92;
+    prims.push(A.limb(at(-1.2, 1.95, 0), at(3.7 * fs, 1.45, 0), (t) => (2.05 - 0.25 * t) * fs, part + 10, 'shoe', { leg: d, seg: 'upper' }));
+    prims.push(A.sph(at(-0.4, 2.8, 0), 1.75 * fs, part + 10, 'shoe', { leg: d, seg: 'collar' }));
+    prims.push(A.ell(at(1.3 * fs, 0.6, 0), [sw, 0.9, 3.9 * fs], [[1, 0, 0], updir.map((v) => -v), fdir], part + 10, 'sole', { leg: d }));
+    leg._base = base; leg._fdir = fdir; leg._up = updir;
+  }
+
+  // ================================================================== MATERIALS
+  const RS = { STUB: 19, FADE: 20, COIL: 21 };
+  const isHairR = (r) => r === R.HAIR || r === RS.COIL;
+  function palette(cfg) {
+    const pal = {};
+    const skin = A.SKINS[cfg.skin] || A.SKINS.brown;
+    pal[R.SKIN] = skin;
+    const hr = A.ramp(cfg.hairColor || '#2c1f1f');
+    pal[R.HAIR] = hr;
+    // coily hair: very dark colours get a lifted ramp so the clumps still read in shadow
+    { const [h0, s0, l0] = A.rgb2hsl(A.hex2(cfg.hairColor || '#2c1f1f')); pal[RS.COIL] = l0 < 0.13 ? A.ramp(hslHex(h0, s0, 0.13)) : hr; }
+    pal[RS.STUB] = { hi: A.mix(skin.hi, hr.base, 0.35), base: A.mix(skin.base, hr.base, 0.6), sh: A.mix(skin.sh, hr.sh, 0.66), deep: A.mix(skin.deep, hr.deep, 0.7), line: A.mix(skin.line, hr.line, 0.5) };
+    if (cfg.hair === 'fade') pal[RS.STUB] = { hi: A.mix(skin.hi, hr.base, 0.5), base: A.mix(skin.base, hr.base, 0.72), sh: A.mix(skin.sh, hr.sh, 0.76), deep: A.mix(skin.deep, hr.deep, 0.8), line: A.mix(skin.line, hr.line, 0.6) };
+    pal[RS.FADE] = { hi: A.mix(skin.hi, hr.base, 0.22), base: A.mix(skin.base, hr.base, 0.38), sh: A.mix(skin.sh, hr.sh, 0.44), deep: A.mix(skin.deep, hr.deep, 0.5), line: A.mix(skin.line, hr.line, 0.34) };
+    const topC = cfg.topColor || '#dde0e8';
+    pal[R.TOP] = A.ramp(topC);
+    pal[R.TRIM] = A.ramp(cfg.trimColor || shade(topC, -0.12));
+    pal[R.BOT] = A.ramp(cfg.bottomColor || '#30364a');
+    pal[R.WAIST] = A.ramp(shade(cfg.bottomColor || '#30364a', -0.07));
+    pal[R.STRIPE] = A.ramp(cfg.accent || '#3b82f6');
+    pal[R.SHOE] = A.ramp(cfg.shoeColor || '#3b82f6');
+    pal[R.BAND] = A.ramp(cfg.accent || '#3b82f6');
+    pal[R.CAP] = A.ramp((cfg.acc && cfg.acc.capColor) || '#1f2430');
+    Object.assign(pal, A.FIXED);
+    if (HOOK.wear) HOOK.wear.palette(cfg, pal);
+    if (HOOK.gear) HOOK.gear.palette(cfg, pal);
+    if (HOOK.kicks) HOOK.kicks.palette(cfg, pal);
+    return pal;
+  }
+  // lighten/darken by dl, holding chroma roughly steady: darkening a pastel at full HSL saturation turns baby pink into neon pink, so the saturation is capped to ~1.3x the original chroma
+  function shade(hex, dl) { const [h, s, l] = A.rgb2hsl(A.hex2(hex)); const H2 = (h % 360 + 360) % 360, l2 = Math.max(0, Math.min(1, l + dl)); const C = (1 - Math.abs(2 * l - 1)) * s, room = 1 - Math.abs(2 * l2 - 1); return hslHex(H2, room > 0.02 ? Math.min(s, (C * 1.3) / room) : s, l2); }
+  function hslHex(h, s, l) { s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l)); const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2; const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]; return '#' + [r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join(''); }
+
+  // position along a limb's axis, and the axis point + radius there
+  const axisT = (pr, m) => { const ab = V.sub(pr.b, pr.a); return Math.max(0, Math.min(1, V.dot(V.sub(m, pr.a), ab) / (V.dot(ab, ab) || 1))); };
+  const axisAt = (pr, m) => { const t = axisT(pr, m); return [V.lerp(pr.a, pr.b, t), pr.rf(t)]; };
+  // region + texture shift for a hit
+  function material(pr, m, ctx) {
+    const { cfg, s, J } = ctx, top = cfg.top || 'tee', bottom = cfg.bottom || 'shorts';
+    const yy = m[1] - J.by;
+    // garments, and whatever body surface they cover (so a muscle poking through a shell reads as cloth, never skin)
+    const Wk = ctx.wear;
+    if (pr.mat === 'g' && HOOK.gear) return HOOK.gear.material(pr, m, ctx);
+    if (pr.mat === 'k' && HOOK.kicks) return HOOK.kicks.material(pr, m, ctx);
+    if (Wk) { if (pr.mat === 'w') return Wk.material(pr, m, ctx); const cov = Wk.covered(pr, m, ctx); if (cov) return cov; }
+    switch (pr.mat) {
+      case 'skin': {
+        const acc = HOOK.gear ? HOOK.gear.norm(cfg.acc) : {};
+        if (acc.hat === 'headband' && pr.headLoft) { const hb = ctx.hairDef && ctx.hairDef.band != null ? ctx.hairDef.band : -46.6; if (Math.abs(m[1] - J.hy - hb) < 0.75) return [HOOK.gear.GR.WB, 0]; }
+        return [R.SKIN, 0];
+      }
+      case 'torso': {
+        // bottoms
+        if (bottom === 'shorts' || bottom === 'leggings') { if (yy > -19.7) return [R.BOT, 0]; if (yy > -21.0) return [R.WAIST, 0]; }
+        const ax = Math.abs(m[0]);
+        if (top !== 'tank' && top !== 'crop') return [R.SKIN, 0];
+        const strap = ax > s.neck + 0.1 && ax < s.neck + (s.m ? 2.3 : 1.9);
+        const neckline = s.m ? -29.2 : -28.6;
+        const armpit = ax > s.sh - (s.m ? 2.4 : 2.0) ? -26.8 : neckline;
+        let covered = yy > armpit || (strap && yy > -33.4 && ax < s.sh - 1.2);
+        if (top === 'crop') { const cut = s.b > 1.4 ? -24.8 : -24.2; if (yy > cut) covered = false; if (covered && yy > cut - 0.8) return [R.TRIM, 0]; }
+        if (covered) return [R.TOP, 0];
+        return [R.SKIN, 0];
+      }
+      case 'arm': case 'hand': return [R.SKIN, 0];
+      case 'sleeve': { if (pr.seg === 'cap') return [R.TOP, 0]; const tt = axisT(pr, m); if (pr.seg === 'sleeve' && top === 'tee' && tt > 0.8) return [R.TRIM, 0]; if (pr.seg === 'sleeve2' && tt > 0.84) return [R.TRIM, 0]; return [R.TOP, 0]; }
+      case 'band': return [R.BAND, 0];
+      case 'hood': return [R.TOP, 1];
+      case 'leg': {
+        if (bottom === 'leggings') { if (m[1] < -5.0) { if (pr.t !== 'limb') return [R.BOT, 0]; const [c, r] = axisAt(pr, m); const dx = (m[0] - c[0]) * pr.leg; return [dx > r * 0.76 && Math.abs(m[2] - c[2]) < r * 0.45 ? R.STRIPE : R.BOT, 0]; } return [R.SKIN, 0]; }
+        const sk = Wk ? Wk.sockTop : -7.2;
+        if (m[1] > sk) return [m[1] < sk + 1.0 ? R.STRIPE : R.SOCK, 0];
+        return [R.SKIN, 0];
+      }
+      case 'shorts': { const [c, r] = axisAt(pr, m); const dx = (m[0] - c[0]) * pr.leg; return [dx > r * 0.74 && Math.abs(m[2] - c[2]) < r * 0.45 ? R.STRIPE : R.BOT, 0]; }
+      case 'shoe': {
+        const leg = pr.leg < 0 ? J.legL : J.legR; const rel = V.sub(m, leg._base);
+        const u = V.dot(rel, leg._fdir), v = V.dot(rel, leg._up), w = rel[0] * pr.leg;
+        if (v > 2.2 && u > 0.2 && u < 3.0 && Math.abs(rel[0]) < 0.9) return [Math.round(u * 1.25) % 2 === 0 ? R.LACE : R.SHOE, 0];
+        if (w > 1.15 && v > 0.9 && v < 2.3 && u > -1.0 && u < 2.4 && v < 1.0 + (u + 1.0) * 0.5) return [R.STRIPE, 0];
+        return [R.SHOE, 0];
+      }
+      case 'sole': return [R.SOLE, 0];
+      case 'cap': return [R.CAP, pr.brim ? 1 : 0];
+      case 'steel': return [R.STEEL, 0];
+      case 'plate': return [R.PLATE, 0];
+      case 'gold': return [R.GOLD, 0];
+      case 'tie': return [R.BAND, 0];
+      case 'hair': { const sh = pr.tex ? pr.tex(m, ctx) : 0; if (sh === 'stub') return [RS.STUB, 0]; if (sh === 'fade') return [RS.FADE, 0]; if (sh === 'skin') return [R.SKIN, 0]; if (typeof sh === 'object') return sh; return [R.HAIR, sh]; }
+      case 'stub': return [RS.STUB, pr.tex ? pr.tex(m, ctx) : 0];
+      default: return [R.SKIN, 0];
+    }
+  }
+
+  // which muscle group a primitive belongs to, and which neighbours get a crease line (lower|upper)
+  const grp = (p) => (p.muscle === 'delt' ? 'delt' : p.seg === 'up' ? 'up' : p.seg === 'fore' ? 'fore' : p.seg === 'thigh' ? 'thigh' : p.seg === 'knee' ? 'knee' : p.seg === 'calf' ? 'calf' : p.muscle === 'pec' ? 'pec' : p.muscle === 'abs' ? 'abs' : p.mat === 'torso' ? 'torso' : 'x');
+  const CREASE = { 'up|delt': 1, 'fore|up': 1, 'torso|pec': 1, 'torso|abs': 1 };
+  // ================================================================== RENDER
+  const cache = { last: null };
+  function render(cfg, poseName = 'idle', frame = 0, opts = {}) {
+    const s = A.spec(cfg.gender, cfg.build);
+    A.setHead(cfg.gender);
+    const J = pose(s, poseName, frame);
+    let yaw = opts.yaw != null ? opts.yaw : opts.facing ? opts.facing * 90 : 0;
+    const view = A.makeView(yaw);
+    const rctx = {};
+    const prims = build(cfg, J, s, rctx);
+    const B = A.raster(prims, view);
+    const hairDef = HAIRS[cfg.hair] || HAIRS.crop;
+    const ctx = { cfg, s, J, view, hairDef, yaw, wear: rctx.wear };
+    const N = W * H, pal = palette(cfg);
+    // light from the upper left of the camera, swinging toward whichever way the face points so faces stay lit
+    const sy = Math.sin((yaw * Math.PI) / 180), cy0 = Math.cos((yaw * Math.PI) / 180);
+    // opts.light: where the room's key light comes from, in the sprite's view space (x right, y down, z toward us);
+    // by default the light sits up-left of the camera, swinging toward whichever way the face points so faces stay lit
+    const LL = opts.light ? (() => { const v = opts.light, n = Math.hypot(...v) || 1; return v.map((a) => a / n); })()
+      : (() => { const v = [-0.5 + 0.95 * Math.max(0, sy), -0.64, 0.6 + 0.15 * Math.abs(sy) - 0.2 * Math.max(0, -cy0)]; const n = Math.hypot(...v); return v.map((a) => a / n); })();
+    const reg = new Int8Array(N), shift = new Int8Array(N), part = new Int8Array(N), soft = new Uint8Array(N);
+    // a texture may also hand back a strand id (+ the shade of the gap): wherever two strands meet on screen we
+    // draw exactly one pixel of gap, so braids get crisp partings at any angle instead of patchy painted stripes
+    // garments use up to three id fields (seams/zips, pockets/flaps, piping/stripes), each with its own line colour;
+    // gapR -1 = an invisible boundary, -2 = same colour one tone darker. Pieces of one garment (sleeve vs body, hood
+    // vs back) also get a seam where they meet on screen.
+    const NF = 3, sid = new Int16Array(N * NF).fill(-1), gapR = new Int8Array(N * NF), gapSh = new Int8Array(N * NF);
+    for (let i = 0; i < N; i++) { const k = B.prim[i]; if (k < 0) continue; const pr = prims[k]; part[i] = pr.part; soft[i] = pr.soft === 2 ? 2 : pr.soft ? 1 : 0; const res = material(pr, [B.mx[i], B.my[i], B.mz[i]], ctx); reg[i] = res[0]; shift[i] = res[1]; for (let f = 0; f < NF && res.length > 2 + f * 3; f++) { sid[i * NF + f] = res[2 + f * 3]; gapR[i * NF + f] = res[3 + f * 3]; gapSh[i * NF + f] = res[4 + f * 3] || 0; } }
+    const r0 = reg.slice(), s0 = shift.slice(), minT = new Int8Array(N);
+    // gap -2: keep the cloth colour but sink the pixel into shadow (tone 2+gs at least), so seams read on any colour
+    const paint = (i, gr, gs) => { if (gr === -1) return false; if (gr === -2) { reg[i] = r0[i]; shift[i] = s0[i]; minT[i] = 2 + gs; } else { reg[i] = gr; shift[i] = gs; } return true; };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, ki = B.prim[i]; if (ki < 0) continue; const pi = prims[ki];
+      let done = false;
+      for (let q = 0; q < 2 && !done; q++) {
+        const j = q === 0 ? (x + 1 < W ? i + 1 : -1) : (y + 1 < H ? i + W : -1);
+        if (j < 0) continue; const kj = B.prim[j]; if (kj < 0) continue;
+        if (kj === ki) { for (let f = 0; f < NF; f++) { const a = sid[i * NF + f], b = sid[j * NF + f]; if (a >= 0 && b >= 0 && a !== b && paint(i, gapR[i * NF + f], gapSh[i * NF + f])) { done = true; break; } } }
+        else { const pj = prims[kj]; if (pi.cloth && pi.cloth === pj.cloth && pi.piece !== pj.piece && pi.seam && Math.abs(B.z[j] - B.z[i]) < 1.6 && paint(i, pi.seam[0], pi.seam[1])) done = true; }
+      }
+    }
+    // smooth normals inside each surface group so bands stay clean
+    const nx = new Float32Array(N), ny = new Float32Array(N), nz = new Float32Array(N);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x; if (B.prim[i] < 0) continue;
+      if (prims[B.prim[i]].sharp) { nx[i] = B.nx[i]; ny[i] = B.ny[i]; nz[i] = B.nz[i]; continue; }
+      let ax = 0, ay = 0, az = 0;
+      const rad = reg[i] === R.SKIN && part[i] !== P.HEAD ? 2 : 1;
+      for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (B.prim[j] < 0 || part[j] !== part[i] || reg[j] !== reg[i] || Math.abs(B.z[j] - B.z[i]) > 1.2) continue; if (B.prim[j] !== B.prim[i] && (prims[B.prim[j]].curl || prims[B.prim[i]].curl)) continue; const wgt = dx === 0 && dy === 0 ? 3 : Math.abs(dx) + Math.abs(dy) > 2 ? 0.5 : 1; ax += B.nx[j] * wgt; ay += B.ny[j] * wgt; az += B.nz[j] * wgt; }
+      const l = Math.hypot(ax, ay, az) || 1; nx[i] = ax / l; ny[i] = ay / l; nz[i] = az / l;
+    }
+    // cel tones
+    const tone = new Int8Array(N).fill(-1);
+    for (let i = 0; i < N; i++) {
+      if (B.prim[i] < 0) continue;
+      const I = nx[i] * LL[0] + ny[i] * LL[1] + nz[i] * LL[2], r = reg[i], pr = prims[B.prim[i]];
+      // nylon (windbreakers, bombers) catches a bright sheen; everything else tops out at the highlight tone
+      const th = r === R.SKIN ? [2, 0.72, 0.25, -0.22] : isHairR(r) ? [0.8, 0.6, 0.2, -0.22] : r === R.SOLE || r === R.LACE || r === R.SOCK ? [2, 0.55, 0.0, -0.5] : pr.sheen ? [0.84, 0.6, 0.2, -0.22] : [2, 0.66, 0.22, -0.2];
+      let t = I > th[0] ? 0 : I > th[1] ? 1 : I > th[2] ? 2 : I > th[3] ? 3 : 4;
+      const fl = pr.flatten; if (fl != null) t = 2 + Math.round((t - 2) * fl); // patterned surfaces: their own pattern carries the light
+      if (r === R.SKIN && t === 0) t = 1;
+      // coily hair: in shadow only the light clumps show, so the dark side never turns into a black hole
+      const sft = soft[i] === 1 && t >= 3 && shift[i] > 0 ? 0 : shift[i];
+      t = Math.max(isHairR(r) || (pr.sheen && t + sft === 0) ? 0 : 1, Math.min(4, t + sft));
+      if (soft[i] === 2 && t > 3) t = 3;
+      if (minT[i] && t < minT[i]) t = Math.min(4, minT[i]);
+      tone[i] = t;
+    }
+    // remove lonely pixels
+    for (let pass = 0; pass < 2; pass++) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x; if (tone[i] < 0 || prims[B.prim[i]].crisp) continue; // crisp surfaces (braids) keep every pixel of their pattern
+      const cnt = {}; let same = 0, n = 0;
+      for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (tone[j] < 0 || reg[j] !== reg[i] || part[j] !== part[i]) continue; n++; if (tone[j] === tone[i]) same++; else cnt[tone[j]] = (cnt[tone[j]] || 0) + 1; }
+      if (same === 0 && n >= 3) { const best = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (cnt[best] >= 2) tone[i] = best; }
+    }
+    for (let y = 0; y < H; y++) for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x, l = i - 1, r2 = i + 1; if (tone[i] < 0 || tone[l] < 0 || tone[r2] < 0) continue;
+      if (tone[l] === tone[r2] && tone[i] !== tone[l] && reg[l] === reg[i] && reg[r2] === reg[i] && part[l] === part[i] && part[r2] === part[i] && reg[i] === R.SKIN) tone[i] = tone[l];
+    }
+    // each curl is its own little ball: shade the edge where one tucks behind another
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x; if (tone[i] < 0 || !prims[B.prim[i]].curl) continue;
+      for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (tone[j] < 0 || B.prim[j] === B.prim[i] || !prims[B.prim[j]].curl) continue; if (B.z[j] > B.z[i] + 0.35) { tone[i] = Math.min(4, Math.max(tone[i] + 1, 3)); break; } }
+    }
+    // creases between muscle forms (delt/biceps, pecs, abs, elbow) for anyone with some size
+    if (s.b > 0.55) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x; if (tone[i] < 0 || reg[i] !== R.SKIN) continue;
+      const pi = prims[B.prim[i]];
+      for (const [X, Y] of [[x, y - 1], [x - 1, y], [x + 1, y]]) {
+        if (X < 0 || Y < 0 || X >= W) continue; const j = Y * W + X; if (tone[j] < 0 || part[j] !== part[i] || reg[j] !== R.SKIN) continue;
+        const pj = prims[B.prim[j]];
+        const gi = grp(pi), gj = grp(pj); if (gi === gj) continue;
+        const pair = gi + '|' + gj;
+        if (!CREASE[pair]) continue;
+        const dot = B.nx[i] * B.nx[j] + B.ny[i] * B.ny[j] + B.nz[i] * B.nz[j];
+        if (dot < 0.86 && B.z[i] < B.z[j] + 0.2) { tone[i] = Math.max(tone[i], 3); break; }
+      }
+    }
+    // hems cast a one-pixel shadow on whatever layer they hang over (tee over jeans, jacket over hoodie, sleeve over arm)
+    for (let y = H - 1; y > 0; y--) for (let x = 0; x < W; x++) {
+      const i = y * W + x, j = i - W; if (tone[i] < 0 || tone[j] < 0) continue;
+      const li = prims[B.prim[i]].lay || 0, lj = prims[B.prim[j]].lay || 0;
+      if (lj > li && B.z[j] > B.z[i] + 0.12 && !prims[B.prim[i]].nohem) tone[i] = Math.min(4, Math.max(tone[i] + 1, 3));
+    }
+    const out = new Array(N).fill(null);
+    for (let i = 0; i < N; i++) if (tone[i] >= 0) out[i] = (pal[reg[i]] || pal[R.SKIN])[TN[tone[i]]] || pal[reg[i]].base;
+    // contour lines where one part passes in front of another
+    const isLimbish = (p) => p !== P.HEAD && p !== P.NECK && p !== P.HAIR;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x; if (tone[i] < 0) continue;
+      for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (tone[j] < 0) continue;
+        const dz = B.z[j] - B.z[i];
+        // the two trouser legs: a crease runs between them even where they touch side by side
+        if (((part[i] === P.LGL && part[j] === P.LGR) || (part[i] === P.LGR && part[j] === P.LGL)) && (dz > 0.35 || (dz > -0.35 && (X > x || Y > y)))) { const rp = pal[reg[i]] || pal[R.SKIN]; out[i] = A.mix(rp.deep, rp.line, 0.45); break; }
+        if (part[j] !== part[i] && dz > 1.1) {
+          const a = part[i], b = part[j];
+          if ((a === P.HEAD && b === P.NECK) || (a === P.NECK && b === P.HEAD)) continue;
+          if (a === P.HEAD && b === P.HAIR) { out[i] = pal[reg[i]].sh; break; }
+          if (a === P.NECK && b === P.HAIR) { out[i] = pal[reg[i]].sh; break; }
+          if (a === P.BODY && b === P.NECK) continue;
+          const rp = pal[reg[i]] || pal[R.SKIN];
+          out[i] = isHairR(reg[i]) || reg[i] === R.BOT || reg[i] === R.PLATE || reg[i] === R.SHOE || (reg[i] >= 70 && reg[i] <= 75) || reg[i] === RS.STUB || reg[i] === RS.FADE ? rp.line : rp.deep;
+          break;
+        }
+        if (part[j] === part[i] && reg[i] === R.SKIN && (reg[j] === R.TOP || reg[j] === R.TRIM || reg[j] === R.BOT) && dz > 0.25 && Y < y + 1) { out[i] = pal[R.SKIN].sh; break; }
+      }
+    }
+    // silhouette outline (soft on the lit side)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x; if (tone[i] >= 0) continue;
+      let best = -1, bz = -1e9, lit = false;
+      // the outline softens on whichever side faces the light
+      for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (tone[j] >= 0 && B.z[j] > bz) { bz = B.z[j]; best = j; lit = (x - X) * LL[0] + (y - Y) * LL[1] > 0.15; } }
+      if (best >= 0) { const rp = pal[reg[best]] || pal[R.SKIN]; out[i] = lit && !isHairR(reg[best]) && reg[best] !== RS.STUB && reg[best] !== RS.FADE ? A.mix(rp.line, rp.deep, 0.32) : rp.line; }
+    }
+    face(out, B, prims, ctx, pal, opts);
+    overlays(out, B, prims, ctx, pal, opts);
+    if (typeof EXTRA !== 'undefined') EXTRA(out, B, prims, ctx, pal, opts);
+    if (opts.debug) { out.part = part; out.reg = reg; out.prim = B.prim; out.prims = prims; out.B = B; }
+    out.tone = tone; // light band per pixel (0 brightest .. 4 deepest, -1 outline) so the world can colour light by band
+    return out;
+  }
+
+  // ================================================================== OVERLAYS (logo, drawstrings, shades)
+  function overlays(out, B, prims, ctx, pal, opts) {
+    const { J, view, cfg, s } = ctx;
+    const proj = (p) => { const v = view.to(p); return [Math.round(v[0] + AX - 0.5), Math.round(v[1] + AY - 0.5), v[2]]; };
+    const regAt = (X, Y) => { if (X < 0 || Y < 0 || X >= W || Y >= H) return -1; const k = B.prim[Y * W + X]; return k; };
+    const facing = (n) => view.to(n)[2];
+    // chest logo on tees and hoodies
+    if (!HOOK.wear && (cfg.top === 'tee' || cfg.top === 'hoodie') && cfg.logo !== false && facing([0.35, 0, 0.94]) > 0.55) {
+      const [X, Y] = proj([3.2, -28.6 + J.by, s.chestD + 0.1]); const A2 = pal[R.STRIPE];
+      const ok = (x, y) => { const k = regAt(x, y); return k >= 0 && prims[k].mat === 'torso'; };
+      for (const [dy, dx] of [[0, 0], [0, 1], [0, 2], [1, 0], [2, 0], [2, 1], [3, 0]]) if (ok(X + dx, Y + dy)) out[(Y + dy) * W + X + dx] = A2.base;
+    }
+    // shorts drawstrings
+    if (cfg.bottom === 'shorts' && facing([0, 0, 1]) > 0.5) for (const d of [-1, 1]) { const [X, Y] = proj([d * 1.1, -20.6 + J.by, s.waistD + 0.15]); const k = regAt(X, Y); if (k >= 0 && prims[k].mat === 'torso') out[Y * W + X] = '#dfe2e8'; }
+    // food in the right hand
+    if (J.prop === 'food' && J.armR._fist) {
+      const [X, Y] = proj(V.add(J.armR._fist, [0, -1.2, 1.6]));
+      const FOODS = { banana: ['..y.', '.yY.', 'yYo.', 'yY..', '.yY.', '..k.'], shake: ['.ww.', 'wppw', 'wPPw', 'wPPw', 'wPPw', '.ww.'], apple: ['..g.', '.rr.', 'rRrr', 'rrrr', 'rrrr', '.rr.'], drum: ['.bBb', 'bBbb', 'bbbb', '.bb.', '..w.', '..w.'] };
+      const FC = { y: '#f7d44c', Y: '#d6a72a', o: '#fff3a6', k: '#5c3d12', w: '#eef0f4', p: '#c98fd8', P: '#a56cb8', g: '#3f8f3a', r: '#e0414b', R: '#ff8a8f', b: '#b86a2e', B: '#e09a52' };
+      const map = FOODS[opts.food || 'banana'] || FOODS.banana;
+      const ox = X - 2, oy = Y - 5;
+      map.forEach((line, yy) => [...line].forEach((ch, xx) => { if (ch !== '.') { const x = ox + xx, y = oy + yy; if (x >= 0 && y >= 0 && x < W && y < H) out[y * W + x] = FC[ch]; } }));
+      map.forEach((line, yy) => [...line].forEach((ch, xx) => { if (ch !== '.') return; const nb = [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, c]) => (map[yy + a] || '')[xx + c] && (map[yy + a] || '')[xx + c] !== '.'); const x = ox + xx, y = oy + yy; if (nb && x >= 0 && y >= 0 && x < W && y < H && B.prim[y * W + x] < 0) out[y * W + x] = '#1b1310'; }));
+    }
+  }
+
+  // ================================================================== FACE (glyphs placed at projected anchors)
+  // resting expressions (cfg.expr) -> the face code that draws them
+  const EXPR = { neutral: 'normal', smile: 'smile', grin: 'grin', smirk: 'smug', chill: 'chill', mean: 'mean', wink: 'wink', pout: 'pout', tongue: 'tongue' };
+  const EXPR_NAMES = { neutral: 'Neutral', smile: 'Smile', grin: 'Grin', smirk: 'Smirk', chill: 'Chill', mean: 'Mean mug', wink: 'Wink', pout: 'Pout', tongue: 'Silly' };
+  function face(out, B, prims, ctx, pal, opts) {
+    const { J, view, cfg } = ctx;
+    // the resting face is the avatar's own expression; the sim's moments (talk, laugh, sleep...) play over it
+    const raw = opts.face || 'normal', fem = cfg.gender === 'f';
+    const f = raw === 'normal' ? (EXPR[cfg.expr] || 'normal') : raw;
+    const S = pal[R.SKIN], Hh = pal[R.HAIR];
+    const IRIS = '#3a2418', PUP = '#140b08', GL = '#ffffff', IR2 = '#7a5a48';
+    // lip and blush colours come from the skin, so they sit naturally on every tone (no pink dots on deep skin)
+    const sl = A.rgb2hsl(A.hex2(S.base))[2], darkSkin = sl < 0.5;
+    const MOUTH = fem ? (darkSkin ? A.mix(S.deep, '#6e2430', 0.5) : '#a8464a') : darkSkin ? A.mix(S.deep, S.line, 0.5) : A.mix(S.deep, '#9a4a40', 0.5);
+    // lower lip: on light skin a soft pink; on deeper skin a touch darker and warmer than the skin (lighter/pinker reads as a spot)
+    const LIPL = fem ? (darkSkin ? A.mix(S.sh, '#6f3036', 0.32) : A.mix(S.base, '#c76f6a', 0.75)) : null;
+    const lipRow = (cols, w, y) => { if (!LIPL) return; if (w >= 4) { put(cols[1], y, LIPL); put(cols[2], y, LIPL); } else if (w >= 3) put(cols[1], y, LIPL); };
+    const BLUSH = A.mix(S.base, '#e9907f', darkSkin ? 0.3 : 0.62);
+    const TONGUE = '#d9606c', TEETH = '#f6f4ef', DARKM = '#3b1612';
+    const isFace = (X, Y) => { if (!(X >= 0 && Y >= 0 && X < W && Y < H)) return false; const k = B.prim[(Y | 0) * W + (X | 0)]; if (!(k >= 0)) return false; const pr = prims[k]; return !!(pr && (pr.headLoft || pr.nose)); };
+    const put = (X, Y, c) => { if (isFace(X, Y)) out[(Y | 0) * W + (X | 0)] = c; };
+    const hy = J.hy, hz = J.lean * 1.2;
+    // anchor at head angle phi (deg), model height y; returns screen px + facing amount
+    const anchor = (phiDeg, y, inset = 0) => {
+      const ph = (phiDeg * Math.PI) / 180, r = A.headR(ph, y) - inset;
+      const p = [Math.sin(ph) * r, y + hy, Math.cos(ph) * r + hz];
+      const v = view.to(p), nrm = view.to([Math.sin(ph), 0, Math.cos(ph)]);
+      return { x: v[0] + AX, y: v[1] + AY, nz: nrm[2], nx: nrm[0] };
+    };
+    const yaw = ((view.yaw % 360) + 360) % 360;
+    // ---- eyes
+    for (const side of [-1, 1]) {
+      const a = anchor(side * 29, -41.6);
+      if (a.nz < 0.1) continue;
+      const ew = HOOK.gear ? HOOK.gear.norm(cfg.acc).eyes : null;
+      if (ew === 'shades' || ew === 'slim') { drawBrow(side); continue; }
+      const wide = a.nz > 0.6;
+      const back = !wide && a.nz < 0.62 ? (a.nx > 0 ? -1 : 1) * (a.nz < 0.5 ? 1 : 0) : 0;
+      const cx = wide ? Math.round(a.x - 1) : Math.round(a.x - 0.5) + back, cy = Math.round(a.y - 1.5);
+      const look = Math.sign(Math.sin((yaw * Math.PI) / 180)) || 0; // turned eyes look where the head points
+      const winkHere = f === 'wink' && side === (yaw > 180 ? 1 : -1);
+      if (f === 'blink' || f === 'sleep' || f === 'strain') {
+        const w = wide ? 2 : 1; for (let k = 0; k < w; k++) put(cx + k, cy + 1, PUP);
+        if (f === 'strain') for (let k = 0; k < w; k++) put(cx + k, cy, S.deep);
+        if (f === 'sleep' && wide) put(cx + (side < 0 ? 0 : 1), cy + 2, S.sh);
+      } else if (f === 'happy' || f === 'laugh' || winkHere) {
+        if (wide) { put(cx, cy + 1, PUP); put(cx + 1, cy + 1, PUP); put(cx - 1, cy + 2, PUP); put(cx + 2, cy + 2, PUP); }
+        else { put(cx, cy + 1, PUP); put(cx - look, cy + 2, PUP); put(cx + look, cy + 2, PUP); }
+      } else if (f === 'chill') {
+        // heavy, relaxed lids: the lid line sits across the top of the eye, only the lower half of the eye shows
+        const pc = look > 0 ? 1 : look < 0 ? 0 : 1, lid = A.mix(S.deep, PUP, 0.55);
+        if (wide) {
+          const yl = fem ? cy + 1 : cy + 1;
+          put(cx - (side < 0 ? 1 : 0), yl, lid); put(cx, yl, lid); put(cx + 1, yl, lid); if (fem) put(side < 0 ? cx - 1 : cx + 2, yl, lid);
+          put(cx + pc, yl + 1, PUP); put(cx + 1 - pc, yl + 1, fem ? IRIS : IRIS);
+          if (!fem) put(cx + 1 - pc, yl, lid);
+        } else { put(cx, cy + 1, lid); put(cx, cy + 2, PUP); if (fem) put(cx + (look || side), cy + 1, lid); }
+      } else {
+        if (wide) {
+          const pc = look > 0 ? 1 : look < 0 ? 0 : 1; // pupil column
+          if (fem) {
+            // bigger eye with a dark lash line and a flick at the outer corner
+            for (let r = 0; r < 3; r++) { put(cx, cy + r, IRIS); put(cx + 1, cy + r, IRIS); }
+            put(cx + pc, cy + 1, PUP); put(cx + pc, cy + 2, PUP); put(cx + 1 - pc, cy, GL); put(cx + 1 - pc, cy + 1, IR2);
+            const ox = side < 0 ? cx - 1 : cx + 2;
+            if (f === 'shock') { put(cx, cy - 1, IRIS); put(cx + 1, cy - 1, IRIS); put(cx, cy - 2, PUP); put(cx + 1, cy - 2, PUP); put(ox, cy - 2, PUP); }
+            else { put(cx, cy - 1, PUP); put(cx + 1, cy - 1, PUP); put(ox, cy - 1, PUP); put(ox, cy, PUP); }
+          } else {
+            // narrower eye under a lower, heavier brow
+            put(cx + pc, cy + 1, PUP); put(cx + pc, cy + 2, PUP); put(cx + 1 - pc, cy + 1, GL); put(cx + 1 - pc, cy + 2, IRIS);
+            if (f === 'shock') { put(cx, cy, IRIS); put(cx + 1, cy, IRIS); }
+          }
+        } else {
+          if (fem) {
+            put(cx, cy, PUP); put(cx, cy + 1, PUP); put(cx, cy + 2, IRIS);
+            put(cx + (look || side), cy - 1, PUP); put(cx + (look || side), cy, PUP);
+            if (f === 'shock') put(cx, cy - 1, PUP);
+          } else {
+            put(cx, cy + 1, PUP); put(cx, cy + 2, PUP);
+            if (f === 'shock') put(cx, cy, PUP);
+          }
+        }
+      }
+      drawBrow(side);
+      // blush
+      const c = anchor(side * 46, -39.4);
+      if (fem && c.nz > 0.3 && f !== 'mean') { const bx = Math.round(c.x - 0.5), byy = Math.round(c.y - 0.5); put(bx, byy, BLUSH); if (c.nz > 0.6) put(bx + side, byy, BLUSH); }
+    }
+    function drawBrow(side) {
+      const b = anchor(side * 29, fem ? -45.1 : -43.75);
+      if (b.nz > 0.18) {
+        const light = cfg.hairColor && A.rgb2hsl(A.hex2(cfg.hairColor))[2] > 0.5;
+        const bc = fem ? A.mix(light ? Hh.sh : Hh.base, S.sh, 0.22) : light ? Hh.deep : A.mix(Hh.base, Hh.line, 0.35);
+        const bw = b.nz > 0.6 ? (fem ? 3 : 4) : 2, bx = Math.round(b.x - bw / 2), byy = Math.round(b.y - 0.5);
+        for (let k = 0; k < bw; k++) {
+          let dy = 0; const inner = side < 0 ? k >= bw - 1 : k === 0, outer = side < 0 ? k === 0 : k >= bw - 1;
+          const smirkSide = side === (Math.sin((yaw * Math.PI) / 180) >= 0 ? -1 : 1);
+          if (f === 'angry') dy = inner ? 1 : 0;
+          else if (f === 'mean') dy = inner ? 1 : outer && bw === 4 ? 0 : 0;
+          else if (f === 'sad') dy = inner ? -1 : outer ? 1 : 0;
+          else if (f === 'smug' && smirkSide) dy = outer || bw < 4 ? -1 : 0;
+          else if (f === 'chill') dy = outer && (fem || bw === 4) ? 1 : 0;
+          else if (outer && (fem || bw === 4)) dy = 1;
+          if (f === 'mean' && !inner) dy = 0;
+          put(bx + k, byy + dy, bc);
+        }
+      }
+    }
+    // ---- mouth: find the face pixels on the mouth row, sit it near the front edge when turned
+    const m = anchor(0, -37.9), myr = Math.round(m.y - 0.5);
+    const s9 = Math.sin((yaw * Math.PI) / 180), c9 = Math.cos((yaw * Math.PI) / 180);
+    const facing = c9 > -0.2;
+    if (facing) {
+      let mx = Math.round(m.x - 0.5);
+      // keep inside the face silhouette
+      let guard = 0; while (!isFace(mx, myr) && guard++ < 6) mx += s9 > 0 ? -1 : 1;
+      const w = Math.abs(s9) > 0.85 ? 2 : Math.abs(s9) > 0.4 ? 3 : 4;
+      const x0 = s9 > 0.4 ? mx - w + 1 : s9 < -0.4 ? mx : mx - Math.floor(w / 2);
+      const lineM = (y, cols, col) => cols.forEach((x) => put(x, y, col));
+      const cols = Array.from({ length: w }, (_, k) => x0 + k);
+      if (f === 'talk' || f === 'laugh' || f === 'shock') {
+        const ow = Math.max(2, w - (f === 'laugh' ? 0 : 1)), ox = s9 > 0.4 ? mx - ow + 1 : s9 < -0.4 ? mx : mx - Math.floor(ow / 2);
+        for (let k = 0; k < ow; k++) { put(ox + k, myr - 1, '#3b1612'); put(ox + k, myr, '#3b1612'); }
+        if (f === 'laugh') { for (let k = 0; k < ow; k++) put(ox + k, myr - 1, '#ffffff'); for (let k = 1; k < ow - 1; k++) put(ox + k, myr + 1, '#3b1612'); }
+        else if (f === 'talk') put(ox + Math.floor(ow / 2), myr, '#c9605a');
+      } else if (f === 'strain') { lineM(myr - 1, cols, '#3b1612'); lineM(myr, cols, '#ffffff'); }
+      else if (f === 'sad') { lineM(myr, cols, MOUTH); put(cols[0], myr + 1, MOUTH); put(cols[cols.length - 1], myr + 1, MOUTH); }
+      else if (f === 'smug') { const c2 = w >= 3 ? cols.slice(s9 >= 0 ? 1 : 0, s9 >= 0 ? w : w - 1) : cols; lineM(myr, c2, MOUTH); put(s9 >= 0 ? cols[w - 1] + (w >= 3 ? 0 : 1) : cols[0] - (w >= 3 ? 0 : 1), myr - 1, MOUTH); }
+      else if (f === 'smile' || f === 'wink' || f === 'tongue') {
+        // closed smile: the line with both corners turned up (one when turned)
+        const mid = w >= 4 ? cols.slice(1, w - 1) : w === 3 ? (s9 >= 0 ? cols.slice(1) : cols.slice(0, 2)) : cols;
+        lineM(myr, mid, MOUTH);
+        if (w >= 4) { put(cols[0], myr - 1, MOUTH); put(cols[w - 1], myr - 1, MOUTH); } else if (w === 3) put(s9 >= 0 ? cols[0] : cols[2], myr - 1, MOUTH); else put(s9 >= 0 ? cols[0] - 1 : cols[1] + 1, myr - 1, MOUTH);
+        if (f === 'tongue') put(w >= 4 ? cols[1 + (s9 >= 0 ? 1 : 0)] : mid[0], myr + 1, TONGUE);
+        else if (LIPL && w >= 4) lipRow(cols, w, myr + 1);
+      } else if (f === 'grin') {
+        // big open smile: a row of teeth, dark corners, the dark of the mouth beneath
+        if (w >= 4) { put(cols[0], myr - 1, DARKM); put(cols[1], myr - 1, TEETH); put(cols[2], myr - 1, TEETH); put(cols[3], myr - 1, DARKM); put(cols[1], myr, DARKM); put(cols[2], myr, DARKM); }
+        else if (w === 3) { const o = s9 >= 0 ? 0 : 1; put(cols[o], myr - 1, DARKM); put(cols[o + 1], myr - 1, TEETH); put(cols[o + 2] !== undefined ? cols[o + 2] : cols[o + 1], myr - 1, TEETH); put(cols[o + 1], myr, DARKM); }
+        else { put(cols[0], myr - 1, TEETH); put(cols[1], myr - 1, DARKM); put(cols[0], myr, DARKM); }
+      } else if (f === 'chill') { lineM(myr, w >= 4 ? cols.slice(1, 3) : cols.slice(0, Math.max(1, w - 1)), MOUTH); if (w >= 4) put(cols[3], myr - 1, MOUTH); }
+      else if (f === 'mean') { lineM(myr, w >= 4 ? cols.slice(0, 4) : cols, MOUTH); }
+      else if (f === 'pout') {
+        // pursed lips, a little round mouth
+        const pc = w >= 4 ? [cols[1], cols[2]] : w === 3 ? [cols[s9 >= 0 ? 1 : 0], cols[s9 >= 0 ? 2 : 1]] : [cols[0]];
+        const lipD = MOUTH, lipH = fem ? LIPL : A.mix(S.base, S.deep, 0.5);
+        pc.forEach((x) => { put(x, myr - 1, lipD); put(x, myr, lipH); });
+      }
+      else { lineM(myr, cols, MOUTH); if (w >= 3) put(s9 >= 0 ? cols[0] : cols[cols.length - 1], myr - 1, MOUTH); lipRow(cols, w, myr + 1); }
+    }
+    // eyewear and the nose stud sit on top of the features
+    if (HOOK.gear) HOOK.gear.face(out, B, prims, ctx, pal, put, anchor, opts);
+  }
+  return { HAIRS, TN, FRAMES, pose, build, V, bump, basis, render, palette, RS, isHairR, R, HOOK, shade, hslHex, EXPR, EXPR_NAMES };
+})();
+if (typeof module !== 'undefined') module.exports = FIG;

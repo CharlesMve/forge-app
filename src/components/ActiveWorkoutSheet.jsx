@@ -26,6 +26,9 @@ import { useSticky, readSticky, writeSticky, HOUR } from '../hooks/useSticky.js'
 // ============================================================================
 // ACTIVE WORKOUT SHEET (SAFE-AREA AWARE + 44PX TOUCH TARGETS)
 // ============================================================================
+// a circuit always has moves (one with its list cleared uses the standard ones)
+const movesOf = (w) => (w?.moves?.length ? w.moves : DEFAULT_ABS_MOVES);
+
 export function ActiveWorkoutSheet({
   activeWorkout,
   setActiveWorkout,
@@ -125,7 +128,7 @@ export function ActiveWorkoutSheet({
       if (absState.running && absState.endTime && now >= absState.endTime) {
         if (profile.soundEnabled) playChime();
         const circuitItem = activeWorkout.warmup.find((w) => w.type === 'Circuit Timer');
-        const moves = circuitItem?.moves?.length ? circuitItem.moves : DEFAULT_ABS_MOVES;
+        const moves = movesOf(circuitItem);
         const workSec = circuitItem?.workSec || 45;
         const restSec = circuitItem?.restSec || 15;
 
@@ -134,8 +137,11 @@ export function ActiveWorkoutSheet({
         } else if (absState.moveIdx + 1 < moves.length) {
           setAbsState((s) => ({ ...s, moveIdx: s.moveIdx + 1, phase: 'work', endTime: now + workSec * 1000 }));
         } else {
-          setAbsState({ running: false, moveIdx: 0, phase: 'work', endTime: null });
-          showToast('7-Min Abs Complete!');
+          setAbsState({ running: false, moveIdx: 0, phase: 'work', endTime: null, left: null });
+          if (circuitItem) {
+            setActiveWorkout((prev) => ({ ...prev, warmup: prev.warmup.map((w) => (w.id === circuitItem.id ? { ...w, completed: true } : w)) }));
+          }
+          showToast(`${circuitItem?.name || 'Circuit'} complete!`);
         }
       }
 
@@ -279,17 +285,29 @@ export function ActiveWorkoutSheet({
   const insertAutoRamp = (exIdx) => {
     const next = [...activeWorkout.exercises];
     const workingW = clampNumber(next[exIdx].sets.find((s) => s.type !== 'W')?.weight, 0, 2000) || 135;
-    const bar = profile.barWeight || 45;
-    const r5 = (n) => Math.max(bar, Math.round(n / 5) * 5);
+    // a barbell can't be lighter than the bar; dumbbells and machines just start light
+    const kg = profile.unit === 'kg';
+    const step = kg ? 2.5 : 5;
+    const onBar = /bar(bell)?|smith/i.test(getExerciseMeta(next[exIdx].id).equipment || '');
+    const bar = onBar ? profile.barWeight || (kg ? 20 : 45) : Math.max(step, Math.round((workingW * 0.35) / step) * step);
+    const near = (n) => Math.max(bar, Math.round(n / step) * step);
+    const stamp = Date.now();
     const ramps = [
-      { id: `w1-${Date.now()}`, type: 'W', weight: bar, reps: 10, rir: '', completed: false },
-      { id: `w2-${Date.now()}`, type: 'W', weight: r5(workingW * 0.5), reps: 5, rir: '', completed: false },
-      { id: `w3-${Date.now()}`, type: 'W', weight: r5(workingW * 0.75), reps: 3, rir: '', completed: false },
-      { id: `w4-${Date.now()}`, type: 'W', weight: r5(workingW * 0.9), reps: 1, rir: '', completed: false },
-    ];
+      [bar, 10],
+      [near(workingW * 0.5), 5],
+      [near(workingW * 0.75), 3],
+      [near(workingW * 0.9), 1],
+    ]
+      // lighter than the working weight, each one heavier than the last
+      .filter(([w], i, all) => w < workingW && (i === 0 || w > all[i - 1][0]))
+      .map(([weight, reps], i) => ({ id: `w${i + 1}-${stamp}`, type: 'W', weight, reps, rir: '', completed: false }));
+    if (!ramps.length) {
+      showToast('Too light to need ramp-up sets');
+      return;
+    }
     next[exIdx] = { ...next[exIdx], sets: [...ramps, ...next[exIdx].sets.filter((s) => s.type !== 'W')] };
     setActiveWorkout({ ...activeWorkout, exercises: next });
-    showToast('Inserted 4 ramp-up sets');
+    showToast(`Added ${ramps.length} ramp-up ${ramps.length === 1 ? 'set' : 'sets'}`);
   };
 
   const runElapsedSec =
@@ -394,42 +412,46 @@ export function ActiveWorkoutSheet({
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="text-xs font-bold uppercase tracking-wider accent-text">
-                            Move {absState.moveIdx + 1}/{(w.moves || DEFAULT_ABS_MOVES).length} · {absState.phase}
+                            Move {absState.moveIdx + 1}/{movesOf(w).length} · {absState.phase}
                           </p>
                           <p className="text-base font-bold mt-0.5">
-                            {(w.moves || DEFAULT_ABS_MOVES)[absState.moveIdx]}
+                            {movesOf(w)[absState.moveIdx]}
                           </p>
                         </div>
                         <span className="text-[28px] font-extrabold font-mono text-zinc-100 tabular-nums">
                           {absState.running && absState.endTime
                             ? `${Math.max(0, Math.ceil((absState.endTime - tick) / 1000))}s`
-                            : `${w.workSec || 45}s`}
+                            : `${absState.left || w.workSec || 45}s`}
                         </span>
                       </div>
                       <div className="flex gap-2">
                         <button
                           onClick={() => {
                             if (absState.running) {
-                              setAbsState((s) => ({ ...s, running: false, endTime: null }));
+                              // hold the time that was left on this move
+                              setAbsState((s) => ({ ...s, running: false, endTime: null, left: Math.max(1, Math.ceil((s.endTime - Date.now()) / 1000)) }));
                             } else {
+                              setTick(Date.now());
                               setAbsState((s) => ({
                                 ...s,
                                 running: true,
-                                endTime: Date.now() + (w.workSec || 45) * 1000,
+                                endTime: Date.now() + (s.left || w.workSec || 45) * 1000,
+                                left: null,
                               }));
                             }
                           }}
                           className="flex-1 min-h-[46px] rounded-xl accent-bg font-bold text-sm"
                         >
-                          {absState.running ? 'Pause' : 'Start Circuit'}
+                          {absState.running ? 'Pause' : absState.left ? 'Keep Going' : 'Start Circuit'}
                         </button>
                         <button
                           onClick={() =>
                             setAbsState({
                               running: false,
-                              moveIdx: (absState.moveIdx + 1) % (w.moves || DEFAULT_ABS_MOVES).length,
+                              moveIdx: (absState.moveIdx + 1) % movesOf(w).length,
                               phase: 'work',
                               endTime: null,
+                              left: null,
                             })
                           }
                           className="min-w-[46px] min-h-[46px] rounded-xl bg-[#1C1C21] text-zinc-300 flex items-center justify-center"
@@ -454,6 +476,7 @@ export function ActiveWorkoutSheet({
                                 setRunState({ running: false, startTime: null, accumulatedSec: runElapsedSec });
                                 setActiveWorkout({ ...activeWorkout, runTime: formatDuration(runElapsedSec) });
                               } else {
+                                setTick(Date.now());
                                 setRunState((s) => ({ ...s, running: true, startTime: Date.now() }));
                               }
                             }}
@@ -472,7 +495,7 @@ export function ActiveWorkoutSheet({
                       <input
                         value={activeWorkout.runTime}
                         onChange={(e) => setActiveWorkout({ ...activeWorkout, runTime: e.target.value })}
-                        placeholder="Or enter time manually (e.g. 8:15)"
+                        placeholder="Or type it (8:15)"
                         className="w-full bg-[#1C1C21] rounded-xl px-3.5 py-2.5 text-base font-mono outline-none"
                       />
                     </div>
@@ -730,6 +753,7 @@ export function ActiveWorkoutSheet({
                             setStretchTimer({ idx: null, endTime: null, halfAlerted: false, perSide: false, totalSec: 45 });
                           } else {
                             const total = cd.perSide ? cd.durationSec * 2 : cd.durationSec;
+                            setTick(Date.now());
                             setStretchTimer({
                               idx,
                               endTime: Date.now() + total * 1000,
@@ -950,8 +974,8 @@ export function ActiveWorkoutSheet({
                   sets: Array.from({ length: 3 }, (_, i) => ({
                     id: `${ex.id}-${Date.now()}-${i}`,
                     type: 'N',
-                    weight: '',
-                    reps: 8,
+                    weight: stats.lastExerciseMap[ex.id]?.sets?.[i]?.weight ?? stats.lastExerciseMap[ex.id]?.sets?.[0]?.weight ?? '',
+                    reps: stats.lastExerciseMap[ex.id]?.sets?.[i]?.reps ?? 8,
                     rir: '',
                     completed: false,
                   })),
@@ -1017,7 +1041,7 @@ export function ExerciseActionSheet({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Pin #4, 1.25 lb plates..."
-              className="flex-1 bg-[#1C1C21] rounded-xl px-3.5 py-2.5 text-base outline-none"
+              className="flex-1 min-w-0 bg-[#1C1C21] rounded-xl px-3.5 py-2.5 text-base outline-none"
             />
             <button
               onClick={() => {

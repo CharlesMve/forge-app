@@ -6,6 +6,7 @@ import { admin, APP_ID, squadMembers, squadOf } from './_lib/firebase.js';
 import { sendToUser, sendJson, localParts, toMinutes } from './_lib/send.js';
 import { buildNotification, DEFAULT_NOTIFY_PREFS } from '../src/lib/notifyContent.js';
 import { pointsPerWorkoutFor, weekKeyFor, shiftDate, record } from './_lib/dates.js';
+import { autoFinishPass } from './_lib/autofinish.js';
 
 export default async function handler(req, res) {
   const secret = process.env.CRON_SECRET;
@@ -15,6 +16,8 @@ export default async function handler(req, res) {
 
   try {
     const { db } = admin();
+    // Workouts left running with the app closed: finish them first (so today's reminder knows)
+    const autoLog = await autoFinishPass().catch((e) => [{ kind: 'autoFinished', error: e.message }]);
     const snap = await db.collectionGroup('push').get();
     const docs = snap.docs.filter((d) => d.ref.path.startsWith(`artifacts/${APP_ID}/users/`) && d.id === 'main');
     const squadCache = {};
@@ -48,9 +51,9 @@ export default async function handler(req, res) {
       };
 
       const members = await membersOf(data.squadCode || (await squadOf(uid)));
-      const me = members.find((m) => m.uid === uid);
-      // People who left or have been gone 45+ days don't count
-      const rivals = members.filter((m) => m.uid !== uid && (!m.lastActive || Date.now() - new Date(m.lastActive).getTime() < 45 * 86400000));
+      const me = members.find((m) => m.uid === uid && !m.removed);
+      // People who left, were removed, or have been gone 45+ days don't count
+      const rivals = members.filter((m) => m.uid && m.uid !== uid && !m.removed && (!m.lastActive || Date.now() - new Date(m.lastActive).getTime() < 45 * 86400000));
       const rival = rivals.length === 1 ? rivals[0] : null;
       const scoreOf = (m, wk) => (m ? (m.duelWeek === wk ? Math.round(m.duel?.score || 0) : m.duelHistory?.[wk]) : undefined);
       // In a bigger squad, the person to beat: the leader, or the runner-up if that's you
@@ -93,9 +96,13 @@ export default async function handler(req, res) {
         const trainedToday2 = (m) => m.lastWorkoutAt && localParts(data.tz, new Date(m.lastWorkoutAt)).date === local.date;
         const target = toBeat(weekKey);
         const trainedRival = rival ? (trainedToday2(rival) ? rival : null) : rivals.find(trainedToday2) || null;
-        const daysLeft = 7 - local.weekday;
         const need = goal - thisWeek;
         const streak = Number(s.streak) || 0;
+        // Streak on the line: this week's rest days are all used up, so skipping today resets it
+        const weekDays = s.weekKey === weekKey && Array.isArray(s.weekDays) ? s.weekDays : [];
+        let restUsed = 0;
+        for (let i = 0; i < local.weekday; i++) if (!weekDays.includes(shiftDate(weekKey, i))) restUsed++;
+        const restLeft = 7 - Math.min(7, Math.max(1, goal)) - restUsed;
         await fire(
           'reminder',
           {
@@ -109,7 +116,7 @@ export default async function handler(req, res) {
             goal,
             streak,
             need,
-            streakRisk: local.weekday >= 5 && streak >= 3 && need > 0 && need <= daysLeft,
+            streakRisk: streak >= 2 && restLeft === 0,
             lastDuelDay: local.weekday === 6 && Boolean(target),
           },
           'reminder',
@@ -124,7 +131,7 @@ export default async function handler(req, res) {
 
       if (Object.keys(marks).length) await d.ref.set({ sent: { ...sent, ...marks } }, { merge: true });
     }
-    return sendJson(res, 200, { users: docs.length, log });
+    return sendJson(res, 200, { users: docs.length, log: [...autoLog, ...log] });
   } catch (err) {
     return sendJson(res, err.status || 500, { error: err.message });
   }

@@ -135,7 +135,8 @@ export const makeDemoDuel = (score, goal = 5, workouts = null) => {
 };
 
 // Demo squadmates beyond Marcus (Squad tab demo / Test Lab), up to a full squad
-const DEMO_NAMES = ['Jordan', 'Priya', 'Sam', 'Leo', 'Maya', 'Theo', 'Ines', 'Kai', 'Zoe', 'Omar', 'Nina', 'Eli', 'Ruby'];
+// (the first three are the Club's demo cast, so the Squad and Club demos show the same people)
+const DEMO_NAMES = ['Priya', 'Jordan', 'Maya', 'Sam', 'Leo', 'Theo', 'Ines', 'Kai', 'Zoe', 'Omar', 'Nina', 'Eli', 'Ruby'];
 const DEMO_COLORS = [
   'bg-emerald-400 text-zinc-950',
   'bg-fuchsia-400 text-zinc-950',
@@ -147,8 +148,9 @@ const DEMO_COLORS = [
   'bg-teal-400 text-zinc-950',
 ];
 export const makeDemoSquad = (size) =>
-  DEMO_NAMES.slice(0, Math.max(0, Math.min(13, size - 2))).map((name, i) => {
-    const workouts = [4, 2, 3, 1, 5, 0, 3, 2, 4, 1, 2, 3, 0][i];
+  DEMO_NAMES.slice(0, Math.max(0, Math.min(3, size - 2))).map((name, i) => {
+    // (no more workouts than there have been days this week)
+    const workouts = Math.min(((new Date().getDay() + 6) % 7) + 1, [4, 2, 3, 1, 5, 0, 3, 2, 4, 1, 2, 3, 0][i]);
     const score = Math.round(workouts * 17 + ((i * 7) % 13));
     return {
       uid: `demo-${name.toLowerCase()}`,

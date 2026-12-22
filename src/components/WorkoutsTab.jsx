@@ -286,6 +286,23 @@ export function WorkoutsTab({
     </div>
   );
 }
+// The circuit's moves as one line of text. It keeps exactly what you're typing (commas and spaces included);
+// the list is worked out from it as you go
+function MovesInput({ moves, onChange }) {
+  const [text, setText] = useState(moves.join(', '));
+  return (
+    <input
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(e.target.value.split(',').map((x) => x.trim()).filter(Boolean));
+      }}
+      onBlur={() => setText(moves.join(', '))}
+      aria-label="Circuit moves"
+      className="w-full bg-[#1C1C21] text-base text-zinc-200 rounded-xl px-3 py-2.5 outline-none"
+    />
+  );
+}
 export function DayDetailEditor({
   routine,
   allExercises,
@@ -350,16 +367,20 @@ export function DayDetailEditor({
   const removeItem = (field, idx, key, label) => {
     triggerHaptic([10, 30, 10]);
     setLeaving(`${field}:${key}`);
+    const target = draftRef.current[field][idx];
     setTimeout(() => {
       setLeaving(null);
       const cur = draftRef.current;
-      const removed = cur[field][idx];
-      const remaining = cur[field].filter((_, i) => i !== idx);
+      // by the item itself: another one may have gone in the meantime
+      const at = cur[field].indexOf(target) >= 0 ? cur[field].indexOf(target) : idx;
+      const removed = cur[field][at];
+      if (!removed) return;
+      const remaining = cur[field].filter((_, i) => i !== at);
       commit({ ...cur, [field]: field === 'exercises' ? tidySupersets(remaining) : remaining });
       showToast(`Removed ${label}`, () => {
         const now = draftRef.current;
         const list = [...now[field]];
-        list.splice(Math.min(idx, list.length), 0, removed);
+        list.splice(Math.min(at, list.length), 0, removed);
         commit({ ...now, [field]: list });
       });
     }, 260);
@@ -607,11 +628,7 @@ export function DayDetailEditor({
                   {item.type === 'Circuit Timer' && (
                     <div className="space-y-1.5 forge-fade">
                       <p className="text-[12px] text-zinc-400 font-semibold">Circuit moves (comma-separated)</p>
-                      <input
-                        value={(item.moves || DEFAULT_ABS_MOVES).join(', ')}
-                        onChange={(e) => patchItem('warmup', idx, { moves: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })}
-                        className="w-full bg-[#1C1C21] text-base text-zinc-200 rounded-xl px-3 py-2.5 outline-none"
-                      />
+                      <MovesInput key={item.id} moves={item.moves || DEFAULT_ABS_MOVES} onChange={(moves) => patchItem('warmup', idx, { moves })} />
                     </div>
                   )}
                 </div>

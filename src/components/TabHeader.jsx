@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Settings } from 'lucide-react';
+import { Settings, CircleHelp } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 
 // ============================================================================
@@ -26,10 +26,11 @@ function HeaderAction({ action, small, hidden = false }) {
   );
 }
 
-export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [], synced = null, compactExtra = null, onSettings = null }) {
-  // Settings lives in the same spot on every tab (and in the collapsed bar)
+export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [], synced = null, compactExtra = null, onSettings = null, onHelp = null, aside = null }) {
+  // Settings lives in the same spot on every tab (and in the collapsed bar); a tab can add "how it works" next to it
   const gear = onSettings ? { icon: Settings, label: 'Settings', onClick: onSettings } : null;
-  const compactActions = gear ? [...actions, gear] : actions;
+  const help = onHelp ? { icon: CircleHelp, label: 'How it works', onClick: onHelp } : null;
+  const compactActions = [...actions, ...(help ? [help] : []), ...(gear ? [gear] : [])];
   const [compact, setCompact] = useState(false);
 
   useEffect(() => {
@@ -76,20 +77,36 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
 
       {/* Big title */}
       <header className="forge-head px-4" style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 14px), 20px)' }}>
-        {(eyebrow || gear) && (
+        {(eyebrow || gear || help) && (
           <div className="forge-head-top">
             <p className="forge-head-eyebrow">{eyebrow}</p>
-            {gear && (
-              <button
-                onClick={() => {
-                  triggerHaptic(6);
-                  gear.onClick();
-                }}
-                aria-label="Settings"
-                className="forge-head-gear glass forge-tap"
-              >
-                <Settings className="w-[18px] h-[18px]" strokeWidth={2.1} />
-              </button>
+            {(help || gear) && (
+              <div className="forge-head-tools">
+                {help && (
+                  <button
+                    onClick={() => {
+                      triggerHaptic(6);
+                      help.onClick();
+                    }}
+                    aria-label={help.label}
+                    className="forge-head-gear glass forge-tap"
+                  >
+                    <CircleHelp className="w-[18px] h-[18px]" strokeWidth={2.1} />
+                  </button>
+                )}
+                {gear && (
+                  <button
+                    onClick={() => {
+                      triggerHaptic(6);
+                      gear.onClick();
+                    }}
+                    aria-label="Settings"
+                    className="forge-head-gear glass forge-tap"
+                  >
+                    <Settings className="w-[18px] h-[18px]" strokeWidth={2.1} />
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}
@@ -115,8 +132,9 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
               </span>
             </h1>
           </div>
-          {actions.length > 0 && (
+          {(actions.length > 0 || aside) && (
             <div className="flex items-center gap-2 flex-shrink-0">
+              {aside}
               {actions.map((a) => (
                 <HeaderAction key={a.label} action={a} />
               ))}

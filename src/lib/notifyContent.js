@@ -29,6 +29,7 @@ export const NOTIFY_CATEGORIES = [
   { id: 'rest', label: 'Rest timer', emoji: '⏱️', group: 'you' },
   { id: 'reminder', label: 'Daily reminder', emoji: '🗓️', group: 'you' },
   { id: 'recap', label: 'Monthly recap', emoji: '🎞️', group: 'you' },
+  { id: 'auto', label: 'Auto-completed workouts', emoji: '⏱️', group: 'you' },
 ];
 
 // Which setting a notification kind belongs to
@@ -37,17 +38,17 @@ export const categoryOf = (kind) =>
     nudge: 'talk', flex: 'talk', taunt: 'talk', mock: 'talk', glaze: 'talk',
     finished: 'finished', pr: 'finished',
     duelWin: 'duel', duelLoss: 'duel', duelTie: 'duel', stakesPicked: 'duel',
-    rest: 'rest', reminder: 'reminder', recap: 'recap',
+    rest: 'rest', reminder: 'reminder', recap: 'recap', autoFinished: 'auto',
   })[kind] || 'talk';
 
 export const DEFAULT_NOTIFY_PREFS = {
-  talk: true, finished: true, duel: true, rest: true, reminder: true, recap: true,
+  talk: true, finished: true, duel: true, rest: true, reminder: true, recap: true, auto: true,
   reminderTime: '17:30',
   quiet: true, quietFrom: '22:30', quietTo: '07:30',
 };
 
 // Social pings wait out quiet hours; the rest timer never does (you asked for it)
-export const respectsQuietHours = (kind) => !['rest'].includes(kind);
+export const respectsQuietHours = (kind) => !['rest', 'autoFinished'].includes(kind);
 
 const TALK_TITLES = {
   nudge: ['nudged you', 'wants you at the gym', 'is poking you'],
@@ -121,8 +122,8 @@ export function buildNotification(kind, d = {}, rnd = Math.random) {
       const lines = [];
       let title;
       if (d.streakRisk) {
-        title = `🔥 ${d.streak}-session streak on the line`;
-        lines.push(`${d.need} more ${d.need === 1 ? 'session' : 'sessions'} by Sunday or it ${vary('[resets|goes up in smoke|dies]', rnd)}. ${day} is next.`);
+        title = `🔥 ${d.streak}-day streak on the line`;
+        lines.push(`No rest days left this week. Skip today and it ${vary('[resets|goes up in smoke|dies]', rnd)}. ${day} is next.`);
       } else if (d.lastDuelDay && d.duel) {
         title = vary('⏳ [Last day of the duel|Duel ends tonight]', rnd);
         lines.push(`You ${d.duel.mine} ${scoreBar(d.duel.mine, d.duel.theirs)} ${d.duel.theirs} ${rival}`);
@@ -172,6 +173,16 @@ export function buildNotification(kind, d = {}, rnd = Math.random) {
         : `You ${d.mine} – ${d.theirs} ${rival}${d.record ? ` · record ${d.record}` : ''}`;
       return { kind, title, body: [line1, owed || 'New week starts now.'].join('\n'), tag: 'duel', url: '/?tab=squad' };
     }
+
+    // A workout that finished itself after 90 idle minutes
+    case 'autoFinished':
+      return {
+        kind,
+        title: `⏱️ ${d.workout || 'Your workout'} auto-completed`,
+        body: `No progress for ${d.idleMin || 90} min, so it ended when you last logged a set${d.minutes ? ` (${d.minutes} min)` : ''}.\n${vary('[Forgot to finish? You can resume it today.|Still going? Resume it today in the calendar.]', rnd)}`,
+        tag: d.id ? String(d.id) : 'auto-finished',
+        url: '/?tab=progress&resume=1',
+      };
 
     case 'recap':
       return {

@@ -8,6 +8,9 @@
     },
     "api/notify.js": {
       "maxDuration": 30
+    },
+    "api/autofinish.js": {
+      "maxDuration": 120
     }
   },
   "crons": [
@@ -106,6 +109,294 @@
     {
       "path": "/api/cron",
       "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 0 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 0 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 0 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 1 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 1 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 1 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 2 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 2 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 2 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 3 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 3 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 4 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 4 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 5 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 5 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 5 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 6 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 6 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 6 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 7 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 7 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 7 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 8 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 8 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 8 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 9 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 9 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 9 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 10 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 10 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 10 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 11 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 11 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 11 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 12 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 12 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 12 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 13 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 13 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 13 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 14 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 14 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 14 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 15 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 15 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 15 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 16 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 16 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 16 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 17 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 17 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 17 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 18 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 18 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 18 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 19 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 19 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 19 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 20 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 20 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 20 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 21 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 21 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 21 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 22 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 22 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 22 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "15 23 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "30 23 * * *"
+    },
+    {
+      "path": "/api/autofinish",
+      "schedule": "45 23 * * *"
     }
   ]
 }

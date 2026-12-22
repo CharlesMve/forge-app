@@ -1,10 +1,11 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import { signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'firebase/auth';
 import {
   doc,
   setDoc,
   addDoc,
   deleteDoc,
+  getDoc,
   onSnapshot,
   collection,
   query,
@@ -18,6 +19,7 @@ import {
   X,
   TrendingUp,
   Undo2,
+  House,
 } from 'lucide-react';
 import { auth, db, appId } from './lib/firebase.js';
 import { playChime, playCelebrationChord, playExerciseComplete, triggerHaptic } from './lib/feedback.js';
@@ -40,6 +42,7 @@ import {
   safe1RM,
   formatDuration,
   computeRestAwareStreak,
+  streakNow,
   hashText,
 } from './lib/utils.js';
 import { getAccentTheme, EXERCISE_LIBRARY, MUSCLE_TARGETS, AVATAR_COLORS } from './constants.js';
@@ -52,6 +55,7 @@ import { WorkoutsTab, DayDetailEditor } from './components/WorkoutsTab.jsx';
 import { ActiveWorkoutSheet } from './components/ActiveWorkoutSheet.jsx';
 import { ProgressTab } from './components/ProgressTab.jsx';
 import { SquadTab } from './components/SquadTab.jsx';
+import { SwitchWorkoutSheet } from './components/modals/SwitchWorkoutSheet.jsx';
 import { FinishWorkoutModal } from './components/modals/FinishWorkoutModal.jsx';
 import { PlateCalculatorModal } from './components/modals/PlateCalculatorModal.jsx';
 import { RoutineTransferModal } from './components/modals/RoutineTransferModal.jsx';
@@ -63,7 +67,8 @@ import { Aurora } from './components/fx.jsx';
 import { CheerOverlay, CHEERS, isLive } from './components/LiveTraining.jsx';
 import { MonthlyRecap } from './components/MonthlyRecap.jsx';
 import { buildDuelInfo, DEMO_DUEL, DEMO_SQUAD_MARCUS, demoRivalHistory, duelRecord, pointsPerWorkout, makeDemoDuel, makeDemoSquad } from './lib/duel.js';
-import { isActiveMember, removeMembership, squadHasRoom, SQUAD_MAX } from './lib/squad.js';
+import { isActiveMember, isRemoved, removeMembership, squadCheck, squadOwnerOf, kickMember, readmitMember, claimOwner, transferOwner, dropOwnerClaim, SQUAD_MAX } from './lib/squad.js';
+import { generateSquadCode } from './lib/utils.js';
 import { buildMonthlyRecap, recapMonths, monthKeyOf } from './lib/recap.js';
 import { useSticky, clearSticky, pruneSticky, HOUR } from './hooks/useSticky.js';
 import { useSquadComms } from './hooks/useSquadComms.js';
@@ -73,6 +78,20 @@ import { BackupSheet } from './components/modals/BackupSheet.jsx';
 import { buildBackup, cloudBackup, restoreIntoAccount, generateRecoveryCode } from './lib/backup.js';
 import { DEFAULT_NOTIFY_PREFS, buildNotification } from './lib/notifyContent.js';
 import { heartbeat, syncPushProfile, scheduleRestAlarm, cancelRestAlarm, notifyServer, setBadge } from './lib/push.js';
+import { gainsFromWorkouts, bestLift, cleanAvatar, toLbs, avatarOf, faceOfDoc, AVATAR_V } from './club/clubData.js';
+import { usePlates } from './club/usePlates.js';
+import { earnedBy, streakWith, streakBoosted, PLATES_V } from './club/plates.js';
+import { FaceContext } from './components/FaceIcon.jsx';
+import { ClubIntro } from './components/ClubIntro.jsx';
+import { useDayKey } from './hooks/useDayKey.js';
+import { autoFinishDue, autoFinishId, autoFeedId, buildAutoFinish, buildWorkoutDoc, canResume, IDLE_MIN } from './lib/autoFinish.js';
+import { writeSticky } from './hooks/useSticky.js';
+import { TabHeader } from './components/TabHeader.jsx';
+
+// The Club (pixel clubhouse) is the heaviest screen: its code loads on demand, and is
+// fetched quietly in the background a few seconds after launch so the first visit is quick
+const loadClub = () => import('./club/ClubTab.jsx');
+const ClubTab = lazy(loadClub);
 
 // Remembered per workout; cleared when it's saved or discarded
 const WORKOUT_STICKY_KEYS = ['wk-minimized', 'wk-abs', 'wk-run', 'wk-stretch', 'wk-scroll', 'finish-note', 'finish-template', 'finish-feel'];
@@ -89,6 +108,7 @@ const TAB_ITEMS = [
   { id: 'workouts', label: 'Workouts', icon: Dumbbell },
   { id: 'progress', label: 'Progress', icon: TrendingUp },
   { id: 'squad', label: 'Squad', icon: Users },
+  { id: 'club', label: 'Club', icon: House },
 ];
 const TAB_ORDER = TAB_ITEMS.map((t) => t.id);
 
@@ -96,6 +116,9 @@ export function ForgeAppInner() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [profileLoaded, setProfileLoaded] = useState(false);
+  // The cloud copies of the profile and workouts have arrived (not just the phone's cache): the Plates
+  // wallet only starts on solid ground
+  const [cloudReady, setCloudReady] = useState({ profile: false, workouts: false });
 
   const [profile, setProfile] = useState(() => {
     const saved = readLocalJSON(LOCAL_PROFILE_KEY, null);
@@ -117,6 +140,11 @@ export function ForgeAppInner() {
         muscleGoal: saved.muscleGoal && saved.muscleGoal.mode ? saved.muscleGoal : null,
         stakesIdeas: saved.stakesIdeas && typeof saved.stakesIdeas === 'object' ? saved.stakesIdeas : {},
         stakesPicks: saved.stakesPicks && typeof saved.stakesPicks === 'object' ? saved.stakesPicks : {},
+        // the Club: your avatar (and its face), your Plates, what you've seen
+        ...(saved.avatar && typeof saved.avatar === 'object' ? { avatar: saved.avatar, avatarV: saved.avatarV } : {}),
+        ...(typeof saved.face === 'string' ? { face: saved.face } : {}),
+        ...(saved.plates && typeof saved.plates === 'object' ? { plates: saved.plates } : {}),
+        ...(saved.clubSeen && typeof saved.clubSeen === 'object' ? { clubSeen: saved.clubSeen } : {}),
       };
     }
     return {
@@ -141,21 +169,28 @@ export function ForgeAppInner() {
 
   const [workouts, setWorkouts] = useState(() => readLocalJSON(LOCAL_WORKOUTS_KEY, []) || []);
   const [bodyweightLogs, setBodyweightLogs] = useState(() => readLocalJSON(LOCAL_BW_KEY, []) || []);
-  const [squadMembers, setSquadMembers] = useState([]);
+  const [squadMembersRaw, setSquadMembers] = useState([]);
+  // Everyone's member docs as they are (incl. removed people and stale ones): owner + removals
+  const [squadDocs, setSquadDocs] = useState({ code: '', list: [], fromServer: false });
+  const squadDocsRef = useRef(squadDocs);
+  squadDocsRef.current = squadDocs;
+  const removedUidsRef = useRef(new Set());
   const [demoRivalEnabled, setDemoRivalEnabled] = useState(true);
 
   // Duel / live / cheers / recap
   // The demo rival's week (before you link a squad): about one workout every other day so far
-  const [demoDuel, setDemoDuel] = useState(() => {
+  const freshDemoDuel = () => {
     const dayIdx = (new Date().getDay() + 6) % 7; // Mon = 0
     return makeDemoDuel(Math.round(((dayIdx + 1) / 7) * 82), 5, Math.max(1, Math.round((dayIdx + 1) * 0.55)));
-  });
+  };
+  const [demoDuel, setDemoDuel] = useState(freshDemoDuel);
   // Preview lab: force last week's duel result to try the punishment pick
   const [demoSettle] = useState(null);
   // Demo squad size (Test Lab): Marcus plus up to 13 more, for trying big squads
   const [demoSquadSize] = useState(2);
   const demoExtraRivals = useMemo(() => makeDemoSquad(demoSquadSize), [demoSquadSize]);
   const [demoLive, setDemoLive] = useState(null); // the demo rival "training right now"
+  const [demoDoneAt, setDemoDoneAt] = useState(null); // when the demo rival last finished (the Club shows the +gains)
   const [cheerQueue, setCheerQueue] = useState([]);
   const [recapMonth, setRecapMonth] = useState(null);
   const [recapSeenTick, setRecapSeenTick] = useState(0);
@@ -239,6 +274,9 @@ export function ForgeAppInner() {
     }, 240);
   }, []);
 
+  // the squad's live connection: tries again when it's refused, and whether Activity is out meanwhile
+  const [squadRetry, setSquadRetry] = useState({ n: 0, wait: 2000 });
+  const [feedDown, setFeedDown] = useState(false);
   const showToast = useCallback((msg, undoFn = null) => {
     clearTimeout(toastLeaveTimerRef.current);
     clearTimeout(toastClearTimerRef.current);
@@ -353,9 +391,17 @@ export function ForgeAppInner() {
     const loadFallbackTimer = setTimeout(() => setProfileLoaded(true), 5000);
 
     const profileRef = doc(db, 'artifacts', appId, 'users', user.uid, 'profile', 'main');
+    // Metadata changes too, so we hear when the cloud has answered even if nothing changed;
+    // a repeat of the same data is skipped
+    let lastProfileSig = null;
     const unsubProfile = onSnapshot(
       profileRef,
+      { includeMetadataChanges: true },
       (snap) => {
+        if (!snap.metadata.fromCache) setCloudReady((r) => (r.profile ? r : { ...r, profile: true }));
+        const sig = snap.exists() ? JSON.stringify(snap.data()) : `none:${snap.metadata.fromCache}`;
+        if (sig === lastProfileSig) return;
+        lastProfileSig = sig;
         if (!snap.exists() && snap.metadata.fromCache) {
           // Empty on-device cache (first launch of this version, or offline): keep the profile
           // saved on the phone instead of treating this as a brand-new user.
@@ -394,10 +440,16 @@ export function ForgeAppInner() {
     );
 
     const workoutsRef = collection(db, 'artifacts', appId, 'users', user.uid, 'workouts');
+    let workoutsSeen = false;
     const unsubWorkouts = onSnapshot(
       workoutsRef,
+      { includeMetadataChanges: true },
       (snap) => {
+        if (!snap.metadata.fromCache) setCloudReady((r) => (r.workouts ? r : { ...r, workouts: true }));
         if (snap.empty && snap.metadata.fromCache) return; // keep phone copy until the server answers
+        // only the sync state changed (a save was confirmed, the cloud answered): nothing to redo
+        if (workoutsSeen && snap.docChanges().length === 0) return;
+        workoutsSeen = true;
         const list = snap.docs
           .map((d) => ({ id: d.id, ...d.data() }))
           .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
@@ -506,10 +558,21 @@ export function ForgeAppInner() {
   // ============================================================================
   useEffect(() => {
     if (!user || !db || !profile.squadCode) {
+      // No database (the preview): a squad set up on this phone stays as it is
+      if (!db && squadDocsRef.current.local && squadDocsRef.current.code === profile.squadCode) return;
       setSquadMembers([]);
+      setSquadDocs({ code: '', list: [], fromServer: false });
+      removedUidsRef.current = new Set();
       return;
     }
 
+    // Firestore ends a listener for good when it's refused once (a hiccup while signing in is enough), and the
+    // squad would stay frozen until the app is reopened. So: listen again, a little later each time.
+    let retryTimer = 0;
+    const retry = () => {
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => setSquadRetry((q) => ({ n: q.n + 1, wait: Math.min(60000, q.wait * 2) })), squadRetry.wait);
+    };
     // Filtered on the server: only this squad's members and feed are downloaded
     const membersRef = query(
       collection(db, 'artifacts', appId, 'public', 'data', 'squad_members'),
@@ -518,13 +581,17 @@ export function ForgeAppInner() {
     const unsubMembers = onSnapshot(
       membersRef,
       (snap) => {
-        // People who left or have been gone 45+ days don't count
-        const list = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((m) => m.squadCode === profile.squadCode && isActiveMember(m, user.uid));
+        const all = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => m.squadCode === profile.squadCode);
+        removedUidsRef.current = new Set(all.filter(isRemoved).map((m) => m.uid));
+        setSquadDocs({ code: profile.squadCode, list: all, fromServer: !snap.metadata.fromCache });
+        // People who left, were removed, or have been gone 45+ days don't count
+        const list = all.filter((m) => !isRemoved(m) && isActiveMember(m, user.uid));
         setSquadMembers(list);
       },
-      (err) => console.error('Squad members error:', err)
+      (err) => {
+        console.error('Squad members error:', err);
+        retry();
+      }
     );
 
     const feedRef = query(
@@ -534,9 +601,11 @@ export function ForgeAppInner() {
     const unsubFeed = onSnapshot(
       feedRef,
       (snap) => {
+        setFeedDown(false);
+        // Nothing from people the owner removed (an old app version could still post)
         const all = snap.docs
           .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((f) => f.squadCode === profile.squadCode);
+          .filter((f) => f.squadCode === profile.squadCode && !removedUidsRef.current.has(f.uid));
         // Trash talk, nudges, workouts, stakes, reactions → feed + in-app notifications
         // (cheers are delivered as a pop-up to the person they're for, never shown in the feed)
         handleFeedRef.current(all);
@@ -562,14 +631,19 @@ export function ForgeAppInner() {
           .filter((f) => f.type === 'cheer' && f.toUid === user.uid && (seen.has(f.id) || fresh.some((x) => x.id === f.id) || Date.now() - new Date(f.createdAt || 0).getTime() >= 2 * 3600 * 1000))
           .forEach((f) => deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'squad_feed', f.id)).catch(() => {}));
       },
-      (err) => console.error('Squad feed error:', err)
+      (err) => {
+        console.error('Squad feed error:', err);
+        setFeedDown(true);
+        retry();
+      }
     );
 
     return () => {
+      clearTimeout(retryTimer);
       unsubMembers();
       unsubFeed();
     };
-  }, [user, profile.squadCode]);
+  }, [user, profile.squadCode, squadRetry.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const updateProfile = useCallback(
     async (patch) => {
@@ -602,18 +676,32 @@ export function ForgeAppInner() {
         pinnedNotes: {},
         customExercises: Array.isArray(setup.customExercises) ? setup.customExercises : [],
         onboarded: true,
+        // the Club: the avatar made during setup (and its face); no "what's new" for a new account
+        ...(cleanAvatar(setup.avatar) ? { avatar: cleanAvatar(setup.avatar), avatarV: AVATAR_V } : {}),
+        ...(cleanAvatar(setup.avatar) && typeof setup.face === 'string' && setup.face.startsWith('data:image/') ? { face: setup.face } : {}),
+        clubSeen: { intro: true },
       };
       let squadFull = false;
-      if (nextProfile.squadCode && !(await squadHasRoom(nextProfile.squadCode, user?.uid))) {
-        squadFull = nextProfile.squadCode;
-        nextProfile.squadCode = '';
+      let squadRemoved = false;
+      let startsSquad = false;
+      if (nextProfile.squadCode) {
+        const chk = await squadCheck(nextProfile.squadCode, user?.uid);
+        if (!chk.ok) {
+          if (chk.why === 'removed') squadRemoved = nextProfile.squadCode;
+          else squadFull = nextProfile.squadCode;
+          nextProfile.squadCode = '';
+        } else startsSquad = chk.empty;
       }
       await updateProfile(nextProfile);
+      // A brand-new code: you started this squad, so it's yours to run
+      if (startsSquad && user) claimOwner(nextProfile.squadCode, user.uid).catch(() => {});
       clearOnboardingDraft();
       triggerCelebration(true);
       showToast(
         squadFull
           ? `Squad ${squadFull} is full (${SQUAD_MAX} max). Join another one in the Squad tab.`
+          : squadRemoved
+          ? `You were removed from Squad ${squadRemoved}. Join another one in the Squad tab.`
           : nextProfile.routines.length > 0
           ? `Welcome, ${nextProfile.displayName}! Loaded ${nextProfile.routines.length} workout days`
           : `Welcome to FORGE, ${nextProfile.displayName}!`
@@ -622,25 +710,133 @@ export function ForgeAppInner() {
     [updateProfile, triggerCelebration, showToast, user]
   );
 
-  // Joining from the Squad tab: refuse a full squad
+  // Joining from the Squad tab: refuse a full squad, or one whose owner removed you
   const joinSquad = useCallback(
     async (code) => {
-      if (!(await squadHasRoom(code, user?.uid))) {
-        showToast(`Squad ${code} is full (${SQUAD_MAX} max)`);
+      const chk = await squadCheck(code, user?.uid);
+      if (!chk.ok) {
+        showToast(chk.why === 'removed' ? `The owner of Squad ${code} removed you` : `Squad ${code} is full (${SQUAD_MAX} max)`);
         return false;
       }
       updateProfile({ squadCode: code });
-      showToast(`Joined Squad ${code}`);
+      // Nobody in it yet: it's a new squad, and you started it
+      if (chk.empty && user) claimOwner(code, user.uid).catch(() => {});
+      showToast(chk.empty ? `Started Squad ${code}` : `Joined Squad ${code}`);
       return true;
     },
     [user, updateProfile, showToast]
   );
+  // Starting a squad: a fresh code that's yours to run
+  const createSquad = useCallback(() => {
+    const c = generateSquadCode();
+    if (!db) {
+      // the preview: you're the only one in it, and it's yours
+      setSquadDocs({ code: c, list: [{ uid: user?.uid || 'me', squadCode: c, name: profile.displayName || 'You', avatarColor: profile.avatarColor, ownerSince: Date.now() }], fromServer: true, local: true });
+    }
+    updateProfile({ squadCode: c });
+    if (user) claimOwner(c, user.uid).catch(() => {});
+    showToast(`Permanent Squad ${c} created`);
+  }, [user, updateProfile, showToast, profile.displayName, profile.avatarColor]);
   // Leaving takes you off that squad's board right away
   const leaveSquad = useCallback(() => {
     removeMembership(profile.squadCode, user?.uid);
     updateProfile({ squadCode: '' });
     showToast('Left Squad');
   }, [profile.squadCode, user, updateProfile, showToast]);
+
+  // ---- the squad's owner, and what the owner can do
+  const myUid = user?.uid || 'me';
+  const squadOwnerUid = useMemo(
+    () => (squadDocs.code === profile.squadCode ? squadOwnerOf(squadDocs.list.filter((m) => isActiveMember(m, myUid))) : null),
+    [squadDocs, profile.squadCode, myUid]
+  );
+  const removedMembers = useMemo(() => (squadDocs.code === profile.squadCode ? squadDocs.list.filter(isRemoved) : []), [squadDocs, profile.squadCode]);
+  const iAmOwner = squadOwnerUid === myUid;
+  // No database (the preview): the same changes, kept on this phone
+  const localSquadEdit = useCallback((fn) => {
+    setSquadDocs((d) => {
+      const list = fn(d.list);
+      removedUidsRef.current = new Set(list.filter(isRemoved).map((m) => m.uid));
+      return { ...d, list };
+    });
+  }, []);
+  useEffect(() => {
+    if (!db && squadDocs.local) setSquadMembers(squadDocs.list.filter((m) => !isRemoved(m)));
+  }, [squadDocs]);
+  const firstName = (m) => String(m?.name || 'They').replace(' (Demo)', '').split(' ')[0];
+  const removeFromSquad = useCallback(
+    (m) => {
+      if (!iAmOwner || !m?.uid || m.uid === myUid) return;
+      const done = () => showToast(`Removed ${firstName(m)} from the squad`);
+      if (!db) {
+        localSquadEdit((list) => list.map((x) => (x.uid === m.uid ? { ...x, removed: true, removedAt: Date.now(), removedBy: myUid, ownerSince: undefined } : x)));
+        done();
+        return;
+      }
+      kickMember(profile.squadCode, m.uid, myUid)
+        .then(done)
+        .catch(() => showToast('Could not remove them. Check your connection'));
+    },
+    [iAmOwner, myUid, profile.squadCode, showToast, localSquadEdit]
+  );
+  const letBackIn = useCallback(
+    (m) => {
+      if (!iAmOwner || !m?.uid) return;
+      const done = () => showToast(`${firstName(m)} can rejoin with the code`);
+      if (!db) {
+        localSquadEdit((list) => list.filter((x) => x.uid !== m.uid));
+        done();
+        return;
+      }
+      readmitMember(profile.squadCode, m.uid)
+        .then(done)
+        .catch(() => showToast('Could not do that. Check your connection'));
+    },
+    [iAmOwner, profile.squadCode, showToast, localSquadEdit]
+  );
+  const claimSquad = useCallback(() => {
+    if (!profile.squadCode || squadOwnerUid) return;
+    const done = () => showToast(`Squad ${profile.squadCode} is yours to run`);
+    if (!db) {
+      localSquadEdit((list) => (list.some((x) => x.uid === myUid) ? list : [...list, { uid: myUid, squadCode: profile.squadCode, name: profile.displayName }]).map((x) => (x.uid === myUid ? { ...x, ownerSince: Date.now() } : x)));
+      setSquadDocs((d) => ({ ...d, code: profile.squadCode, local: true }));
+      done();
+      return;
+    }
+    claimOwner(profile.squadCode, myUid)
+      .then(done)
+      .catch(() => showToast('Could not claim it. Check your connection'));
+  }, [myUid, profile.squadCode, profile.displayName, squadOwnerUid, showToast, localSquadEdit]);
+  const handOver = useCallback(
+    (m) => {
+      if (!iAmOwner || !m?.uid) return;
+      const done = () => showToast(`${firstName(m)} runs the squad now`);
+      if (!db) {
+        localSquadEdit((list) => list.map((x) => (x.uid === m.uid ? { ...x, ownerSince: Date.now() } : x.uid === myUid ? { ...x, ownerSince: undefined } : x)));
+        done();
+        return;
+      }
+      transferOwner(profile.squadCode, myUid, m.uid)
+        .then(done)
+        .catch(() => showToast('Could not hand it over. Check your connection'));
+    },
+    [iAmOwner, myUid, profile.squadCode, showToast, localSquadEdit]
+  );
+  // Someone else's claim won: drop my own stale one so the docs stay tidy
+  useEffect(() => {
+    if (!user || !squadDocs.fromServer || squadDocs.code !== profile.squadCode || !squadOwnerUid || squadOwnerUid === user.uid) return;
+    const mine = squadDocs.list.find((m) => m.uid === user.uid);
+    if (mine && Number(mine.ownerSince) > 0) dropOwnerClaim(profile.squadCode, user.uid);
+  }, [squadDocs, squadOwnerUid, user, profile.squadCode]);
+  // The owner removed me: out of the squad on this phone too
+  useEffect(() => {
+    if (!user || squadDocs.code !== profile.squadCode || !profile.squadCode) return;
+    const mine = squadDocs.list.find((m) => m.uid === user.uid);
+    if (!mine || !isRemoved(mine)) return;
+    const code = profile.squadCode;
+    updateProfile({ squadCode: '' });
+    pushNoticeRef.current({ id: `removed-${code}`, kind: 'removed', title: `You were removed from Squad ${code}`, body: 'The squad’s owner took you out. You can start your own squad or join another one.' });
+  }, [squadDocs, user, profile.squadCode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ============================================================================
   // WALL-CLOCK HEARTBEAT
@@ -666,6 +862,9 @@ export function ForgeAppInner() {
   // ============================================================================
   // DERIVED ANALYTICS & STATS
   // ============================================================================
+  // (and everything below follows the calendar: iPhones keep the app asleep in the background for days, so a new
+  // day or week has to land the moment it wakes, not only after the next workout)
+  const todayKey = useDayKey();
   const stats = useMemo(() => {
     const startWeek = getStartOfWeek();
     const startMonth = getStartOfMonth();
@@ -768,14 +967,26 @@ export function ForgeAppInner() {
       lastByRoutine,
       prsWeek,
     };
-  }, [workouts, profile.routines, profile.weeklyTarget, getExerciseMeta]);
+  }, [workouts, profile.routines, profile.weeklyTarget, getExerciseMeta, todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ============================================================================
   // WEEKLY DUEL · LIVE TRAINING · CHEERS · MONTHLY RECAP
   // ============================================================================
-  const duelInfo = useMemo(() => buildDuelInfo(workouts, profile.weeklyTarget), [workouts, profile.weeklyTarget]);
+  const duelInfo = useMemo(() => buildDuelInfo(workouts, profile.weeklyTarget), [workouts, profile.weeklyTarget, todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const squadOthers = useMemo(() => squadMembers.filter((m) => m.uid !== user?.uid), [squadMembers, user]);
+  // everyone's streak as of today (theirs only syncs when they open the app)
+  const squadMembers = useMemo(
+    () => squadMembersRaw.map((m) => (m.streak ? { ...m, streak: streakNow(m.streak, m.lastWorkoutAt, m.weeklyTarget || 5) } : m)),
+    [squadMembersRaw, todayKey] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  // a new week: the demo rival starts over too
+  const demoWeekRef = useRef(duelInfo.current.weekKey);
+  useEffect(() => {
+    if (demoWeekRef.current === duelInfo.current.weekKey) return;
+    demoWeekRef.current = duelInfo.current.weekKey;
+    setDemoDuel(freshDemoDuel());
+  }, [duelInfo.current.weekKey]);
+  const squadOthers = useMemo(() => squadMembers.filter((m) => m.uid !== (user?.uid || 'me')), [squadMembers, user]);
 
   const duelMe = useMemo(
     () => ({
@@ -815,6 +1026,84 @@ export function ForgeAppInner() {
       ? [{ uid: DEMO_DUEL.uid, name: DEMO_DUEL.name, avatarColor: DEMO_DUEL.avatarColor, live: demoLive }]
       : [];
   }, [squadOthers, demoRivalEnabled, demoLive]);
+
+  // ============================================================================
+  // THE CLUB: your avatar's gains (from your training), your best lift for the
+  // PR board, and the look you saved. All of it is shared with the squad.
+  // ============================================================================
+  // gains count from the day the Club started for you (everyone at 25%); until then, from today
+  const gainsSince = profile.plates?.v === PLATES_V && profile.plates.since ? getDateKey(profile.plates.since) : todayKey;
+  const clubGains = useMemo(() => gainsFromWorkouts(workouts, profile.weeklyTarget || 5, new Date(), gainsSince), [workouts, profile.weeklyTarget, todayKey, gainsSince]); // eslint-disable-line react-hooks/exhaustive-deps
+  const myBestLift = useMemo(() => bestLift(stats.prMap, (id) => getExerciseMeta(id).name), [stats.prMap, getExerciseMeta]);
+  const clubLive = useMemo(() => (activeWorkout ? { active: true, name: activeWorkout.name || '', startedAt: activeWorkout.startedAt } : null), [activeWorkout?.startedAt, activeWorkout?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  const clubLastPR = useMemo(() => {
+    const p = stats.recentPRs[0];
+    return p ? { at: p.date, weight: p.bestWeight || 0, name: p.name } : null;
+  }, [stats.recentPRs]);
+  // Your look (and its face, your icon around the squad). `first`: you just made it in the Club
+  const saveAvatar = useCallback(
+    (cfg, face = null, first = false) => {
+      const clean = cleanAvatar(cfg);
+      if (!clean) return;
+      const patch = { avatar: clean, avatarV: AVATAR_V, ...(typeof face === 'string' && face.startsWith('data:image/') ? { face } : {}) };
+      setProfile((prev) => {
+        const next = { ...prev, ...patch };
+        writeLocalJSON(LOCAL_PROFILE_KEY, next);
+        return next;
+      });
+      if (first) {
+        triggerCelebration(true);
+        setTimeout(() => showToast('Welcome to the Club! 🏠'), 700);
+      }
+      if (!user || !db) return;
+      // the whole look is replaced (a plain merge would keep a hat you just took off)
+      setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'profile', 'main'), patch, { mergeFields: Object.keys(patch) }).catch((err) =>
+        console.error('Save avatar error:', err)
+      );
+    },
+    [user, triggerCelebration] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  // Faces: everyone's avatar face is their icon around the squad (the demo squad's are drawn here)
+  const [demoFaces, setDemoFaces] = useState({});
+  const profileNowRef = useRef(profile);
+  profileNowRef.current = profile;
+  const faces = useMemo(() => {
+    const m = {};
+    // a real squad's own docs decide (someone without an avatar keeps their initials)
+    const inList = new Set((squadDocs.list || []).map((x) => x.uid));
+    for (const [k, v] of Object.entries(demoFaces)) if (!inList.has(k)) m[k] = v;
+    for (const x of squadDocs.list || []) if (x.uid && faceOfDoc(x)) m[x.uid] = faceOfDoc(x);
+    const mine = faceOfDoc(profile);
+    if (mine) {
+      m[myUid] = mine;
+      m.me = mine;
+    }
+    return m;
+  }, [demoFaces, squadDocs.list, profile.face, profile.avatarV, myUid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Fetch the Club's code in the background once the app has settled (and draw the faces it's needed for)
+  useEffect(() => {
+    if (!profileLoaded) return undefined;
+    const t = setTimeout(() => {
+      const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1));
+      idle(() =>
+        loadClub()
+          .then((m) => {
+            const p = profileNowRef.current;
+            // an avatar made before faces existed: draw its face once
+            if (avatarOf(p) && !faceOfDoc(p)) m.faceOf(avatarOf(p)).then((f) => f && saveAvatar(avatarOf(p), f));
+            // the demo squad / club regulars (shown until you're in a real squad)
+            if (!squadDocsRef.current.list.length) {
+              Promise.all(m.DEMO_CAST.map((c) => m.faceOf(c.cfg).then((f) => [c.id, f])))
+                .then((list) => setDemoFaces(Object.fromEntries(list.filter(([, f]) => f))))
+                .catch(() => {});
+            }
+          })
+          .catch(() => {})
+      );
+    }, 3500);
+    return () => clearTimeout(t);
+  }, [profileLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ============================================================================
   // SQUAD COMMS: trash talk, nudges, reactions, stakes, in-app notifications
@@ -914,6 +1203,44 @@ export function ForgeAppInner() {
     enabled: true,
   });
   handleFeedRef.current = comms.handleFeed;
+
+  // ============================================================================
+  // PLATES: the Club's currency (first workout each day, quests, milestones)
+  // ============================================================================
+  const walletReady = db ? profileLoaded && cloudReady.profile && cloudReady.workouts : profileLoaded;
+  const plates = usePlates({
+    user,
+    db,
+    appId,
+    profile,
+    setProfile,
+    localProfileKey: LOCAL_PROFILE_KEY,
+    ready: walletReady,
+    workouts,
+    todayKey,
+    squadOthers,
+    feedItems: comms.feedItems,
+    activeWorkout,
+    showToast,
+    quiet: Boolean(completion),
+  });
+
+  // "New: the Club", once, the first time the app opens after the update
+  const [showClubIntro, setShowClubIntro] = useState(false);
+  const markClubSeen = useCallback(
+    (k) => updateProfile({ clubSeen: { ...(profileNowRef.current.clubSeen || {}), [k]: true } }),
+    [updateProfile]
+  );
+  useEffect(() => {
+    if (!profileLoaded || !profile.onboarded || profile.clubSeen?.intro) return undefined;
+    // already on the Club tab: its own welcome covers it
+    if (activeTab === 'club') {
+      markClubSeen('intro');
+      return undefined;
+    }
+    const t = setTimeout(() => setShowClubIntro(true), 1400);
+    return () => clearTimeout(t);
+  }, [profileLoaded, profile.onboarded, profile.clubSeen?.intro]); // eslint-disable-line react-hooks/exhaustive-deps
   const pushNoticeRef = useRef(() => {});
   pushNoticeRef.current = comms.pushNotice;
 
@@ -956,9 +1283,11 @@ export function ForgeAppInner() {
           profile.unit,
           profile.muscleGoal,
           profile.squadCode,
+          profile.avatar,
+          profile.plates,
         ])
       ),
-    [workouts, bodyweightLogs, profile.routines, profile.customExercises, profile.pinnedNotes, profile.displayName, profile.weeklyTarget, profile.unit, profile.muscleGoal, profile.squadCode]
+    [workouts, bodyweightLogs, profile.routines, profile.customExercises, profile.pinnedNotes, profile.displayName, profile.weeklyTarget, profile.unit, profile.muscleGoal, profile.squadCode, profile.avatar, profile.plates]
   );
   useEffect(() => {
     const b = profile.backup;
@@ -1058,7 +1387,7 @@ export function ForgeAppInner() {
       sessions: new Set(list.map((w) => getDateKey(w.date))).size,
       prs: list.reduce((n, w) => n + (Number(w.prsCount) || 0), 0),
     };
-  }, [workouts]);
+  }, [workouts, todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const rivalForPush = duelOpponents.length === 1 && !String(duelOpponents[0].uid).startsWith('demo') ? duelOpponents[0] : null;
   useEffect(() => {
     if (!notifyOn || !user) return undefined;
@@ -1075,6 +1404,9 @@ export function ForgeAppInner() {
             week: stats.uniqueWeekDays,
             goal: profile.weeklyTarget,
             streak: stats.streak,
+            restLeft: stats.restDaysRemaining,
+            restDay: getDateKey(new Date()),
+            weekDays: stats.weekStrip.filter((d) => d.done).map((d) => d.key),
             lastWorkoutAt: workouts[0]?.date || null,
             unit: profile.unit,
             duel: rivalForPush
@@ -1086,7 +1418,7 @@ export function ForgeAppInner() {
     );
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notifyOn, user, notifyPrefs, profile.displayName, profile.squadCode, profile.weeklyTarget, stats.nextRoutine?.name, stats.uniqueWeekDays, stats.streak, workouts[0]?.date, duelInfo.current.score, rivalForPush?.duel?.score, lastMonthSummary]);
+  }, [notifyOn, user, notifyPrefs, profile.displayName, profile.squadCode, profile.weeklyTarget, stats.nextRoutine?.name, stats.uniqueWeekDays, stats.streak, stats.restDaysRemaining, workouts[0]?.date, duelInfo.current.score, rivalForPush?.duel?.score, lastMonthSummary]);
 
   // Rest timer push for when the phone is locked or you're in another app
   const restAlarmRef = useRef(null);
@@ -1222,9 +1554,10 @@ export function ForgeAppInner() {
       }
       const pts = pointsPerWorkout(5);
       setDemoLive(null);
+      setDemoDoneAt(Date.now());
       setDemoDuel((d) => makeDemoDuel(d.score + pts, d.goal || 5, (d.workouts || 0) + 1));
       const fin = buildNotification('finished', { fromName: 'Marcus', workout: cur.name, minutes: Math.round((Date.now() - cur.startedAt) / 60000), sets: cur.setsTotal, prs: Math.random() < 0.4 ? 1 : 0 });
-      pushNoticeRef.current({ id: `demo-fin-${Date.now()}`, kind: fin.kind, title: fin.title, body: `${fin.body}${fin.body ? '\n' : ''}+${pts} duel pts`, fromName: DEMO_DUEL.name, avatarColor: DEMO_DUEL.avatarColor });
+      pushNoticeRef.current({ id: `demo-fin-${Date.now()}`, kind: fin.kind, title: fin.title, body: `${fin.body}${fin.body ? '\n' : ''}+${pts} duel pts`, fromName: DEMO_DUEL.name, fromUid: DEMO_DUEL.uid, avatarColor: DEMO_DUEL.avatarColor });
     }, 20000);
     return () => clearInterval(iv);
   }, [Boolean(demoLive), showToast]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1254,7 +1587,7 @@ export function ForgeAppInner() {
     if (readLocalJSON(recapSeenKey(prev), false)) return null;
     return recapList.some((d) => monthKeyOf(d) === monthKeyOf(prev)) ? prev : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recapList, recapSeenTick]);
+  }, [recapList, recapSeenTick, todayKey]);
 
   const openRecap = useCallback((month) => {
     triggerHaptic(10);
@@ -1263,6 +1596,7 @@ export function ForgeAppInner() {
     setRecapMonth(month);
   }, []);
 
+  const resumableRef = useRef(null);
   // Taps on a notification (or links like /?tab=squad) land on the right screen
   const openFromUrl = useCallback(
     (href) => {
@@ -1272,6 +1606,10 @@ export function ForgeAppInner() {
         if (tab && TAB_ORDER.includes(tab)) goTab(tab);
         if (u.searchParams.get('backup')) setBackupSheet('home');
         if (u.searchParams.get('recap') && recapList[0]) openRecap(recapList[0]);
+        if (u.searchParams.get('resume')) {
+          const w = resumableRef.current;
+          openCalendarDay(w ? getDateKey(w.date) : getDateKey(new Date()));
+        }
       } catch {
         // ignore
       }
@@ -1279,13 +1617,15 @@ export function ForgeAppInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [goTab, recapList, openRecap]
   );
+  const openFromUrlRef = useRef(openFromUrl);
+  openFromUrlRef.current = openFromUrl;
   useEffect(() => {
     if (window.location.search) {
       openFromUrl(window.location.href);
       window.history.replaceState(null, '', window.location.pathname);
     }
     const onMsg = (e) => {
-      if (e.data?.type === 'forge-open') openFromUrl(e.data.url || '/');
+      if (e.data?.type === 'forge-open') openFromUrlRef.current(e.data.url || '/');
     };
     navigator.serviceWorker?.addEventListener?.('message', onMsg);
     return () => navigator.serviceWorker?.removeEventListener?.('message', onMsg);
@@ -1304,9 +1644,7 @@ export function ForgeAppInner() {
       'squad_members',
       `${profile.squadCode}_${user.uid}`
     );
-    setDoc(
-      memberRef,
-      {
+    const memberData = {
         squadCode: profile.squadCode,
         uid: user.uid,
         name: profile.displayName || 'Athlete',
@@ -1328,11 +1666,32 @@ export function ForgeAppInner() {
         lastPR: stats.recentPRs[0]
           ? { name: stats.recentPRs[0].name, weight: stats.recentPRs[0].bestWeight || 0, at: stats.recentPRs[0].date }
           : null,
+        // The Club: your look and face, your gains today (the squad carries them forward on days you
+        // don't open the app) and your best lift (in lbs)
+        // (club.av marks a look made since the Club launched; anything older is ignored)
+        ...(avatarOf(profile) ? { avatar: avatarOf(profile) } : {}),
+        ...(faceOfDoc(profile) ? { face: faceOfDoc(profile) } : {}),
+        club: {
+          ...clubGains.snap,
+          ...(avatarOf(profile) ? { av: AVATAR_V } : {}),
+          unit: profile.unit || 'lbs',
+          best: myBestLift ? { v: Math.round(toLbs(myBestLift.v, profile.unit)), lift: myBestLift.lift } : null,
+        },
         lastActive: new Date().toISOString(),
-      },
-      { merge: true }
-    ).catch(() => {});
+    };
+    // Each field is replaced as a whole: a removed hat, an old week's score or idea doesn't linger
+    setDoc(memberRef, memberData, { mergeFields: Object.keys(memberData) }).catch(() => {});
   }, [
+    profile.avatar,
+    profile.avatarV,
+    profile.face,
+    profile.unit,
+    clubGains.snap.g,
+    clubGains.snap.day,
+    clubGains.snap.trained,
+    clubGains.snap.used,
+    myBestLift?.v,
+    myBestLift?.lift,
     user,
     profile.squadCode,
     profile.displayName,
@@ -1353,7 +1712,24 @@ export function ForgeAppInner() {
   // ============================================================================
   // START & FINISH WORKOUT
   // ============================================================================
-  const startWorkout = (routine = null) => {
+  // Already in a workout? Starting another one would wipe the sets you've logged, so ask first (the same day just opens)
+  const [switchTo, setSwitchTo] = useState(null); // { routine, current, setsDone }
+  const startWorkout = (routine = null, force = false) => {
+    if (activeWorkout && !force) {
+      const touched =
+        liveSets.done > 0 ||
+        (activeWorkout.exercises || []).some((ex) => (ex.sets || []).some((st) => st.completed)) ||
+        [...(activeWorkout.warmup || []), ...(activeWorkout.cooldown || [])].some((x) => x.completed);
+      if (routine && routine.id === activeWorkout.routineId && !routine.express) {
+        setWorkoutMinimized(false);
+        return;
+      }
+      if (touched) {
+        triggerHaptic(10);
+        setSwitchTo({ routine, current: activeWorkout.name, setsDone: liveSets.done });
+        return;
+      }
+    }
     const isCustom = !routine;
     const base = isCustom
       ? { id: 'custom', name: 'Freestyle Session', subtitle: 'Custom Workout', category: 'Custom', warmup: [], exercises: [], cooldown: [] }
@@ -1389,6 +1765,15 @@ export function ForgeAppInner() {
       cooldown: base.cooldown.map((c) => ({ ...c, completed: false })),
       runTime: '',
       sessionNote: '',
+      // for auto-finish: when you last touched it, and your time zone (the server's check needs it)
+      lastProgressAt: Date.now(),
+      tz: (() => {
+        try {
+          return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+        } catch {
+          return '';
+        }
+      })(),
     });
     setWorkoutMinimized(false);
     setNowTick(Date.now());
@@ -1399,60 +1784,29 @@ export function ForgeAppInner() {
     setIsSubmitting(true);
 
     try {
-      const durationSec = Math.max(60, Math.floor((Date.now() - activeWorkout.startedAt) / 1000));
-      let totalVolume = 0;
-      let completedSets = 0;
-      const newPRs = [];
-
-      activeWorkout.exercises.forEach((ex) => {
-        const prevPR = stats.prMap[ex.id]; // undefined = first time logging this lift
-        let exBest1RM = 0;
-        let exBestWeight = 0;
-
-        ex.sets.forEach((s) => {
-          if (s.completed && s.type !== 'W') {
-            const w = clampNumber(s.weight, 0, 2500);
-            const r = clampNumber(s.reps, 0, 100);
-            totalVolume += w * r;
-            completedSets++;
-            const e1rm = safe1RM(w, r);
-            if (e1rm > exBest1RM) exBest1RM = e1rm;
-            if (w > exBestWeight) exBestWeight = w;
-          }
-        });
-
-        if (prevPR && exBest1RM > 0 && (exBest1RM > prevPR.best1RM || exBestWeight > prevPR.bestWeight)) {
-          newPRs.push({
-            exerciseId: ex.id,
-            name: getExerciseMeta(ex.id).name,
-            best1RM: exBest1RM,
-            bestWeight: exBestWeight,
-          });
-        }
+      const { doc: workoutDoc, newPRs, completedSets, totalVolume, durationSec } = buildWorkoutDoc(activeWorkout, {
+        prMap: stats.prMap,
+        nameOf: (id) => getExerciseMeta(id).name,
+        endAt: Date.now(),
+        sessionNote,
+        feel,
       });
 
-      const workoutDoc = {
-        routineId: activeWorkout.routineId,
-        name: activeWorkout.name,
-        category: activeWorkout.category,
-        date: new Date().toISOString(),
-        durationSec,
-        totalVolume: Math.round(totalVolume),
-        completedSets,
-        prsCount: newPRs.length,
-        prs: newPRs,
-        warmupDone: activeWorkout.warmup.some((w) => w.completed),
-        cooldownDone: activeWorkout.cooldown.some((c) => c.completed),
-        runTime: activeWorkout.runTime || '',
-        sessionNote: String(sessionNote || '').slice(0, 300),
-        ...(feel ? { feel } : {}),
-        exercises: activeWorkout.exercises.map((ex) => ({
-          id: ex.id,
-          supersetGroup: ex.supersetGroup || null,
-          sets: ex.sets.filter((s) => s.completed),
-        })),
-      };
-
+      if (shareToSquad && !(user && db && profile.squadCode)) {
+        // no cloud squad to share it with: it still shows in this phone's Activity
+        comms.addLocal({
+          id: `demo-w-${Date.now()}`,
+          uid: user?.uid || 'me',
+          userName: profile.displayName || 'Athlete',
+          avatarColor: profile.avatarColor || AVATAR_COLORS[0],
+          type: 'workout',
+          title: `Finished ${activeWorkout.name}`,
+          summary: `${Math.round(durationSec / 60)}m · ${completedSets} sets · ${Math.round(totalVolume).toLocaleString()} ${profile.unit}`,
+          prsCount: newPRs.length,
+          createdAt: new Date().toISOString(),
+          reactions: { fire: [], fist: [], trophy: [] },
+        });
+      }
       if (user && db) {
         // Not awaited: saved to the on-device cache instantly, synced when there's signal
         addDoc(collection(db, 'artifacts', appId, 'users', user.uid, 'workouts'), workoutDoc).catch((err) =>
@@ -1513,7 +1867,12 @@ export function ForgeAppInner() {
       setRestEndTime(null);
       setFinishModalOpen(false);
       triggerCelebration(newPRs.length > 0);
+      const dayStreak = streakWith(workoutDoc, workouts, plates.goal);
+      const earned = plates.started ? earnedBy(workoutDoc, workouts, plates.ledger, plates.goal) : null;
       setCompletion({
+        plates: earned,
+        streakBonus: Boolean(earned) && streakBoosted(workoutDoc, dayStreak) ? dayStreak : 0,
+        readyBefore: plates.readyList.map((q) => q.key),
         name: activeWorkout.name,
         durationSec,
         sets: completedSets,
@@ -1530,12 +1889,188 @@ export function ForgeAppInner() {
     }
   };
 
+  // ============================================================================
+  // AUTO-FINISH: forgot to tap Finish? Halfway or more through and untouched
+  // for 90 minutes, the workout saves itself, ending when you last did
+  // something (the idle time doesn't count). You get a pop-up here, a push
+  // when the app is closed (the server runs the same check), and you can
+  // resume it from the calendar the same day (until 2 AM for night sessions).
+  // ============================================================================
+  // Every change you make in the workout counts as progress
+  const editActiveWorkout = useCallback((u) => {
+    setActiveWorkout((prev) => {
+      const next = typeof u === 'function' ? u(prev) : u;
+      if (!next || !prev || next === prev) return next;
+      return { ...next, lastProgressAt: Date.now() };
+    });
+  }, []);
+  const activeWorkoutRef = useRef(activeWorkout);
+  activeWorkoutRef.current = activeWorkout;
+  const statsRef = useRef(stats);
+  statsRef.current = stats;
+  const autoFinishingRef = useRef(0);
+  const [calFocus, setCalFocus] = useState(null); // { key, n }: open the calendar on a day
+
+  const openCalendarDay = useCallback(
+    (dayKey) => {
+      writeSticky('cal-view', 'month');
+      writeSticky('cal-month', null);
+      writeSticky('cal-day', dayKey);
+      setCalFocus((f) => ({ key: dayKey, n: (f?.n || 0) + 1 }));
+      goTab('progress');
+      setTimeout(() => document.getElementById('training-calendar')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 480);
+    },
+    [goTab]
+  );
+
+  const autoFinishWorkout = useCallback(
+    async (aw) => {
+      if (!aw || autoFinishingRef.current === aw.startedAt) return;
+      autoFinishingRef.current = aw.startedAt;
+      const id = autoFinishId(aw);
+      const built = buildAutoFinish(aw, { prMap: statsRef.current.prMap, nameOf: (eid) => getExerciseMeta(eid).name, now: Date.now() });
+      const { doc: wdoc, newPRs, completedSets, totalVolume, durationSec } = built;
+      try {
+        if (user && db) {
+          const ref = doc(db, 'artifacts', appId, 'users', user.uid, 'workouts', id);
+          // Already saved (by the server's check, or another phone)? Then just catch up here.
+          let already = false;
+          try {
+            already = (await getDoc(ref)).exists();
+          } catch {
+            already = false;
+          }
+          if (!already) {
+            setDoc(ref, wdoc).catch((err) => console.error('Auto-finish save error:', err));
+            if (profile.squadCode) {
+              setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'squad_feed', autoFeedId(user.uid, aw)), {
+                squadCode: profile.squadCode,
+                uid: user.uid,
+                userName: profile.displayName || 'Athlete',
+                avatarColor: profile.avatarColor || AVATAR_COLORS[0],
+                type: 'workout',
+                title: `Finished ${aw.name}`,
+                summary: `${Math.round(durationSec / 60)}m · ${completedSets} sets · ${Math.round(totalVolume).toLocaleString()} ${profile.unit}`,
+                prsCount: newPRs.length,
+                auto: true,
+                createdAt: new Date(wdoc.date).toISOString(),
+                reactions: { fire: [], fist: [], trophy: [] },
+              })
+                .then(() =>
+                  notifyServer(user, {
+                    kind: 'finished',
+                    to: squadOthers.map((m) => m.uid),
+                    itemId: autoFeedId(user.uid, aw),
+                    workout: aw.name,
+                    minutes: Math.round(durationSec / 60),
+                    sets: completedSets,
+                    prs: newPRs.length,
+                  })
+                )
+                .catch(() => {});
+            }
+            // Out of the app right now (it can happen on some phones): a push too
+            if (document.visibilityState === 'hidden') notifyServer(user, { kind: 'autoFinished', workout: aw.name, minutes: Math.round(durationSec / 60) });
+          }
+        } else {
+          setWorkouts((prev) => {
+            if (prev.some((w) => w.id === id)) return prev;
+            const next = [{ id, ...wdoc }, ...prev].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+            writeLocalJSON(LOCAL_WORKOUTS_KEY, next);
+            return next;
+          });
+        }
+      } finally {
+        setActiveWorkout((cur) => (cur && cur.startedAt === aw.startedAt ? null : cur));
+        setRestEndTime(null);
+        setFinishModalOpen(false);
+        triggerHaptic([16, 60, 16]);
+        const m = Math.round(durationSec / 60);
+        pushNoticeRef.current({
+          id: `auto-${aw.startedAt}`,
+          kind: 'autoFinished',
+          title: `${aw.name} auto-completed`,
+          body: `No progress for ${IDLE_MIN} min, so it ended when you last logged a set: ${m} min, ${completedSets} sets. Tap to resume it today.`,
+          dayKey: getDateKey(wdoc.date),
+        });
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user, profile.squadCode, profile.displayName, profile.avatarColor, profile.unit, squadOthers, getExerciseMeta]
+  );
+
+  // A workout that was already going before auto-finish existed: count now as its last progress
+  useEffect(() => {
+    if (activeWorkout && !activeWorkout.lastProgressAt) setActiveWorkout((aw) => (aw && !aw.lastProgressAt ? { ...aw, lastProgressAt: Date.now() } : aw));
+  }, [activeWorkout?.startedAt, activeWorkout?.lastProgressAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Check while a workout is going (and the moment you come back to the app)
+  useEffect(() => {
+    if (!activeWorkout?.startedAt) return undefined;
+    const check = () => {
+      const aw = activeWorkoutRef.current;
+      if (aw && autoFinishDue(aw)) autoFinishWorkout(aw);
+    };
+    const t = setTimeout(check, 1200); // after a launch, let the saved session settle first
+    const iv = setInterval(check, 15000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') check();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearTimeout(t);
+      clearInterval(iv);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [activeWorkout?.startedAt, autoFinishWorkout]);
+
+  // Pick an auto-completed workout back up (same day, until 2 AM)
+  const resumeWorkout = useCallback(
+    (w) => {
+      if (!canResume(w)) {
+        showToast('That one can only be resumed the same day');
+        return;
+      }
+      if (activeWorkoutRef.current) {
+        showToast('Finish the workout you have going first');
+        return;
+      }
+      const s = w.autoFinished.session;
+      const worked = Math.max(0, Number(w.durationSec) || 0);
+      triggerHaptic(12);
+      // the clock carries on from the time you'd actually trained
+      setActiveWorkout({ ...s, startedAt: Date.now() - worked * 1000, lastProgressAt: Date.now(), resumedFrom: w.id });
+      setWorkoutMinimized(false);
+      setNowTick(Date.now());
+      if (user && db) {
+        deleteDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'workouts', w.id)).catch(() => {});
+        deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'squad_feed', autoFeedId(user.uid, s))).catch(() => {});
+      } else {
+        setWorkouts((prev) => {
+          const next = prev.filter((x) => x.id !== w.id);
+          writeLocalJSON(LOCAL_WORKOUTS_KEY, next);
+          return next;
+        });
+      }
+      showToast(`Back in ${s.name}. The clock picks up where you left off`);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user, showToast]
+  );
+  // The newest workout you can still resume (for the push's "open" link)
+  const resumable = useMemo(() => workouts.find((w) => canResume(w)) || null, [workouts, nowTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  resumableRef.current = resumable;
+
   const isLight = profile.colorMode === 'light';
   const activeTheme = useMemo(
     () => getAccentTheme(profile.accentColor, profile.colorMode),
     [profile.accentColor, profile.colorMode]
   );
   const isCloudSynced = Boolean(user && db);
+  const clubTheme = useMemo(
+    () => ({ accent: activeTheme.accent, soft: activeTheme.soft, muted: activeTheme.muted, fg: activeTheme.fg, light: isLight }),
+    [activeTheme, isLight]
+  );
 
   if (!authReady || !profileLoaded) {
     return (
@@ -1562,6 +2097,7 @@ export function ForgeAppInner() {
       : 'calc(max(env(safe-area-inset-bottom, 0px), 14px) + 88px)';
 
   return (
+    <FaceContext.Provider value={faces}>
     <div
       className={`min-h-[100dvh] bg-[#09090B] text-zinc-100 font-sans antialiased transition-colors duration-300 ${
         isLight ? 'forge-light' : ''
@@ -1594,7 +2130,10 @@ export function ForgeAppInner() {
           showToast={showToast}
         />
       ) : (
-        <div className="w-full max-w-[480px] mx-auto min-h-[100dvh] relative z-[1] flex flex-col pb-32">
+        <div className="w-full max-w-[480px] mx-auto min-h-[100dvh] relative z-[1] flex flex-col"
+          // room under the last card for the tab bar, and the workout dock when it's up
+          style={{ paddingBottom: `calc(max(env(safe-area-inset-bottom, 0px), 14px) + ${activeWorkout && workoutMinimized ? 176 : 114}px)` }}
+        >
           {/* MAIN TAB CONTENT (slides in from the side you tapped toward) */}
           <main
             key={activeTab}
@@ -1730,6 +2269,8 @@ export function ForgeAppInner() {
 
             {activeTab === 'progress' && (
               <ProgressTab
+                onResumeWorkout={resumeWorkout}
+                calFocus={calFocus}
                 onOpenSettings={openSettings}
                 profile={profile}
                 activeTheme={activeTheme}
@@ -1748,22 +2289,31 @@ export function ForgeAppInner() {
                   triggerHaptic(12);
                   if (stats.nextRoutine) startWorkout(stats.nextRoutine);
                 }}
-                onLogBodyweight={async (w) => {
-                  const val = clampNumber(w, 20, 800);
-                  if (!val) return;
-                  if (user && db) {
-                    addDoc(collection(db, 'artifacts', appId, 'users', user.uid, 'bodyweight'), {
-                      weight: val,
-                      date: new Date().toISOString(),
-                    }).catch((err) => console.error('Bodyweight sync error:', err));
-                  } else {
-                    setBodyweightLogs((prev) => {
-                      const next = [...prev, { id: `bw-${Date.now()}`, weight: val, date: new Date().toISOString() }];
-                      writeLocalJSON(LOCAL_BW_KEY, next);
-                      return next;
-                    });
+                onLogBodyweight={(w) => {
+                  const val = Math.round((Number(w) || 0) * 10) / 10;
+                  if (val < 20 || val > 800) {
+                    showToast('That doesn’t look like a bodyweight');
+                    return false;
                   }
-                  showToast(`Logged ${val} ${profile.unit}`);
+                  const entry = { weight: val, date: new Date().toISOString() };
+                  let undo;
+                  if (user && db) {
+                    const ref = doc(collection(db, 'artifacts', appId, 'users', user.uid, 'bodyweight'));
+                    setDoc(ref, entry).catch((err) => console.error('Bodyweight sync error:', err));
+                    undo = () => deleteDoc(ref).catch(() => {});
+                  } else {
+                    const id = `bw-${Date.now()}`;
+                    const put = (fn) =>
+                      setBodyweightLogs((prev) => {
+                        const next = fn(prev);
+                        writeLocalJSON(LOCAL_BW_KEY, next);
+                        return next;
+                      });
+                    put((prev) => [...prev, { id, ...entry }]);
+                    undo = () => put((prev) => prev.filter((x) => x.id !== id));
+                  }
+                  showToast(`Logged ${val} ${profile.unit}`, undo);
+                  return true;
                 }}
                 onDeleteWorkout={(id) => {
                   const removed = workouts.find((w) => w.id === id);
@@ -1804,8 +2354,15 @@ export function ForgeAppInner() {
               <SquadTab
                 onOpenSettings={openSettings}
                 onJoinSquad={joinSquad}
+                onCreateSquad={createSquad}
                 onLeaveSquad={leaveSquad}
-                demoMembers={demoRivalEnabled && squadOthers.length === 0 ? [DEMO_SQUAD_MARCUS, ...demoExtraRivals] : []}
+                ownerUid={squadOwnerUid}
+                removedMembers={removedMembers}
+                onRemoveMember={removeFromSquad}
+                onReadmitMember={letBackIn}
+                onClaimOwner={claimSquad}
+                onHandOver={handOver}
+                demoMembers={demoRivalEnabled && squadOthers.length === 0 ? [{ ...DEMO_SQUAD_MARCUS, workoutsCountWeek: demoDuel.workouts || 0, workoutsCountMonth: 8 + (demoDuel.workouts || 0), prsWeek: demoDuel.prCount || 0 }, ...demoExtraRivals] : []}
                 user={user}
                 profile={profile}
                 stats={stats}
@@ -1836,8 +2393,49 @@ export function ForgeAppInner() {
                   people: comms.people,
                   onReact: comms.react,
                   highlightId: comms.highlightId,
+                  down: Boolean(profile.squadCode) && feedDown,
                 }}
               />
+            )}
+
+            {activeTab === 'club' && (
+              <Suspense
+                fallback={
+                  <div className="flex flex-col">
+                    <TabHeader title="Club" icon={House} fx="club" synced={isCloudSynced} onSettings={openSettings} eyebrow={<span>Opening the clubhouse…</span>} />
+                    <div className="px-4 pt-2">
+                      <div className="w-full rounded-[26px] bg-black border border-white/[0.07]" style={{ aspectRatio: '180 / 216' }} />
+                    </div>
+                  </div>
+                }
+              >
+                <ClubTab
+                  onOpenSettings={openSettings}
+                  isCloudSynced={isCloudSynced}
+                  profile={profile}
+                  myUid={user?.uid || 'me'}
+                  myGains={clubGains.current}
+                  myLive={clubLive}
+                  myLastWorkoutAt={workouts[0]?.date || null}
+                  myLastPR={clubLastPR}
+                  myBest={myBestLift}
+                  myWeek={stats.uniqueWeekDays}
+                  members={squadOthers}
+                  weekKey={duelInfo.current.weekKey}
+                  todayKey={todayKey}
+                  demo={squadOthers.length === 0 && demoRivalEnabled}
+                  demoPeople={demoPeople}
+                  demoLive={demoLive}
+                  demoDoneAt={demoDoneAt}
+                  feedItems={comms.feedItems}
+                  theme={clubTheme}
+                  onSaveAvatar={saveAvatar}
+                  plates={plates}
+                  splashSeen={Boolean(profile.clubSeen?.splash)}
+                  onSplashSeen={() => markClubSeen('splash')}
+                  goTab={goTab}
+                />
+              </Suspense>
             )}
           </main>
 
@@ -1875,7 +2473,7 @@ export function ForgeAppInner() {
             style={{ bottom: 'max(env(safe-area-inset-bottom, 0px), 14px)' }}
           >
             <div className="glass forge-tabbar rounded-[30px] p-1.5">
-              <div className="relative grid grid-cols-4">
+              <div className="relative grid grid-cols-5">
                 <span
                   className="forge-lens"
                   style={{ transform: `translateX(${TAB_ORDER.indexOf(activeTab) * 100}%)` }}
@@ -1905,8 +2503,13 @@ export function ForgeAppInner() {
                       }`}
                       aria-current={active ? 'page' : undefined}
                     >
-                      <span key={active ? `${tab.id}-on` : tab.id} className={active ? 'forge-icon-bounce' : ''}>
+                      <span key={active ? `${tab.id}-on` : tab.id} className={`relative ${active ? 'forge-icon-bounce' : ''}`}>
                         <Icon className={`w-[22px] h-[22px] ${active ? 'stroke-[2.4]' : 'stroke-[1.8]'}`} />
+                        {tab.id === 'club' && plates.readyCount > 0 && (
+                          <span key={plates.readyCount} className="forge-tab-badge" aria-label={`${plates.readyCount} to collect`}>
+                            {plates.readyCount > 9 ? '9+' : plates.readyCount}
+                          </span>
+                        )}
                       </span>
                       <span className={`text-[11px] mt-0.5 ${active ? 'font-bold' : 'font-semibold'}`}>{tab.label}</span>
                     </button>
@@ -1920,11 +2523,13 @@ export function ForgeAppInner() {
           {activeWorkout && !workoutMinimized && (
             <ActiveWorkoutSheet
               activeWorkout={activeWorkout}
-              setActiveWorkout={setActiveWorkout}
+              setActiveWorkout={editActiveWorkout}
               elapsedSec={workoutElapsedSec}
               restRemainingSec={restRemainingSec}
               restTotalSec={restTotalSec}
               onStartRest={(sec) => {
+                // (the clock too: it only ticks twice a second, and a stale one would flash an extra second)
+                setNowTick(Date.now());
                 setRestTotalSec(sec);
                 setRestEndTime(Date.now() + sec * 1000);
               }}
@@ -2026,6 +2631,22 @@ export function ForgeAppInner() {
             />
           )}
 
+          {/* ALREADY IN A WORKOUT */}
+          {switchTo && activeWorkout && (
+            <SwitchWorkoutSheet
+              current={switchTo.current}
+              setsDone={switchTo.setsDone}
+              next={switchTo.routine?.name || 'Freestyle Session'}
+              onResume={() => setWorkoutMinimized(false)}
+              onSwitch={() => {
+                const { routine } = switchTo;
+                setRestEndTime(null);
+                startWorkout(routine, true);
+              }}
+              onClose={() => setSwitchTo(null)}
+            />
+          )}
+
           {/* STREAK RULES INFO MODAL */}
           {showStreakInfo && (
             <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
@@ -2046,15 +2667,19 @@ export function ForgeAppInner() {
                 </div>
                 <div className="space-y-3 text-sm text-zinc-400 leading-relaxed">
                   <p>
-                    Your streak counts <strong className="text-zinc-100">actual logged workouts</strong> across consecutive qualifying weeks (Mon–Sun).
+                    Your streak counts the <strong className="text-zinc-100">days you train in a row</strong>. Two things keep it going:
+                    training <strong className="text-zinc-100">back to back</strong>, or skipping a day while that week still has a{' '}
+                    <strong className="text-zinc-100">rest day</strong> left.
                   </p>
                   <p>
-                    With a goal of <strong className="text-zinc-100">{profile.weeklyTarget} days/week</strong>, you automatically get{' '}
-                    <strong className="text-zinc-100">{stats.allowedRest} unlogged rest {stats.allowedRest === 1 ? 'day' : 'days'}</strong> per week on{' '}
-                    <strong className="text-zinc-100">any days</strong>—no need to log rest days.
+                    With a goal of <strong className="text-zinc-100">{profile.weeklyTarget} days/week</strong> you get{' '}
+                    <strong className="text-zinc-100">{stats.allowedRest} rest {stats.allowedRest === 1 ? 'day' : 'days'}</strong> each week (Mon–Sun).
+                    Every day of the week you don&apos;t train uses one. Skip once more after they&apos;re gone and the streak resets to 0.
                   </p>
                   <p>
-                    Example: 5 workouts in Week 1 + 5 workouts in Week 2 (with 2 rest days each week) = a <strong className="text-zinc-100">10-workout streak</strong>. Missing more than {stats.allowedRest} days in a week resets the streak.
+                    Today never breaks it: you have until midnight. Example: train {profile.weeklyTarget} days, rest{' '}
+                    {stats.allowedRest > 0 ? `the other ${stats.allowedRest}` : 'none'}, train again on Monday = a{' '}
+                    <strong className="text-zinc-100">{Number(profile.weeklyTarget) + 1}-day streak</strong>.
                   </p>
                 </div>
                 <button
@@ -2070,10 +2695,27 @@ export function ForgeAppInner() {
         </div>
       )}
 
+      {/* NEW: THE CLUB (once, after the update) */}
+      {showClubIntro && profile.onboarded && !profile.clubSeen?.intro && !completion && !recapData && !(activeWorkout && !workoutMinimized) && (
+        <ClubIntro
+          onGo={() => {
+            setShowClubIntro(false);
+            markClubSeen('intro');
+            goTab('club');
+            window.scrollTo(0, 0);
+          }}
+          onLater={() => {
+            setShowClubIntro(false);
+            markClubSeen('intro');
+          }}
+        />
+      )}
+
       {/* WORKOUT COMPLETE CELEBRATION */}
       {completion && (
         <WorkoutCompleteOverlay
           data={completion}
+          questsDone={plates.readyList.filter((q) => !(completion.readyBefore || []).includes(q.key))}
           streak={stats.streak}
           unit={profile.unit}
           soundEnabled={profile.soundEnabled}
@@ -2123,7 +2765,8 @@ export function ForgeAppInner() {
           onDone={comms.dismissNotice}
           onOpen={(n) => {
             if (activeWorkout && !workoutMinimized) setWorkoutMinimized(true);
-            comms.openNotice(n);
+            if (n.kind === 'autoFinished') openCalendarDay(n.dayKey || getDateKey(new Date()));
+            else comms.openNotice(n);
           }}
         />
       )}
@@ -2166,6 +2809,7 @@ export function ForgeAppInner() {
         </div>
       )}
     </div>
+    </FaceContext.Provider>
   );
 }
 

@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
-import { Copy, Crown, LogOut, Users } from 'lucide-react';
-import { generateSquadCode } from '../lib/utils.js';
+import { Copy, Crown, LogOut, Users, MoreHorizontal, UserMinus, Undo2 } from 'lucide-react';
+import { triggerHaptic } from '../lib/feedback.js';
 import { AVATAR_COLORS } from '../constants.js';
 import { useMounted } from '../hooks/useCountUp.js';
 import { useSticky, HOUR, FOREVER } from '../hooks/useSticky.js';
@@ -8,18 +8,142 @@ import { DuelCard } from './DuelCard.jsx';
 import { LiveTrainingCard } from './LiveTraining.jsx';
 import { TabHeader } from './TabHeader.jsx';
 import { TrashTalkCard } from './squad/TrashTalkCard.jsx';
-import { monthKeyOf } from '../lib/squad.js';
+import { monthKeyOf, SQUAD_MAX } from '../lib/squad.js';
 import { SquadFeed } from './squad/SquadFeed.jsx';
+import { FaceIcon } from './FaceIcon.jsx';
 
 // ============================================================================
 // TAB 4: SQUAD (PERMANENT CLOUD-SYNCED FRIEND COMPETITION)
 // ============================================================================
 const RACE_PREVIEW = 5;
 
+// Who's in the squad, and (for its owner) removing people / handing it over
+function SquadMembers({ me, members, ownerUid, removed = [], profile, onRemove, onReadmit, onClaim, onHandOver }) {
+  const [open, setOpen] = useState(null); // uid whose actions are showing
+  const [confirm, setConfirm] = useState(null); // { uid, what: 'remove' | 'owner' }
+  const iOwn = Boolean(ownerUid && ownerUid === me);
+  const rows = [
+    ...members.filter((m) => m.uid === me),
+    ...members.filter((m) => m.uid !== me).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))),
+  ];
+  if (!rows.some((m) => m.uid === me)) rows.unshift({ uid: me, name: profile.displayName || 'You', avatarColor: profile.avatarColor });
+  const count = rows.length;
+  const first = (n) => String(n || 'them').split(' ')[0];
+  return (
+    <div className="pt-3 border-t border-white/[0.06] space-y-2.5">
+      <div className="flex items-center justify-between px-0.5">
+        <p className="text-[13px] font-bold uppercase tracking-wider text-zinc-400">Members</p>
+        <span className={`text-[12.5px] font-bold px-2.5 py-1 rounded-full ${count >= SQUAD_MAX ? 'bg-amber-400/15 text-amber-400' : 'bg-[#1C1C21] text-zinc-400'}`}>
+          {count >= SQUAD_MAX ? `Full · ${count}/${SQUAD_MAX}` : `${count}/${SQUAD_MAX}`}
+        </span>
+      </div>
+      {!ownerUid && (
+        <div className="rounded-2xl bg-[#1C1C21] p-3.5 flex items-center gap-3 forge-pop-in">
+          <Crown className="w-5 h-5 text-amber-400 flex-shrink-0" />
+          <p className="text-[13px] text-zinc-300 leading-snug flex-1">Nobody runs this squad yet. Claim it to manage who&apos;s in.</p>
+          <button onClick={() => { triggerHaptic(10); onClaim(); }} className="min-h-[38px] px-3.5 rounded-xl accent-bg text-sm font-bold flex-shrink-0 forge-tap">
+            Claim
+          </button>
+        </div>
+      )}
+      <div className="space-y-1.5">
+        {rows.map((m) => {
+          const isMe = m.uid === me;
+          const owner = m.uid === ownerUid;
+          const showing = open === m.uid;
+          const asking = confirm && confirm.uid === m.uid ? confirm.what : null;
+          return (
+            <div key={m.uid} className="rounded-2xl bg-[#1C1C21] forge-pop-in">
+              <div className="flex items-center gap-3 px-3 py-2.5">
+                <FaceIcon uid={m.uid} name={m.name} color={m.avatarColor || 'bg-blue-500 text-white'} className="w-9 h-9 text-[12px]">
+                  {owner && <Crown className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-4 h-4 text-amber-400 fill-amber-400" aria-label="Owner" />}
+                </FaceIcon>
+                <div className="min-w-0 flex-1">
+                  <p className={`text-[15px] font-bold truncate ${isMe ? 'accent-text' : 'text-zinc-100'}`}>{isMe ? 'You' : m.name || 'Athlete'}</p>
+                  <p className="text-[12.5px] text-zinc-400">{owner ? 'Owner' : 'Member'}</p>
+                </div>
+                {iOwn && !isMe && (
+                  <button
+                    onClick={() => {
+                      triggerHaptic(6);
+                      setConfirm(null);
+                      setOpen(showing ? null : m.uid);
+                    }}
+                    className="w-10 h-10 rounded-xl flex items-center justify-center text-zinc-400 forge-tap"
+                    aria-label={`Manage ${first(m.name)}`}
+                    aria-expanded={showing}
+                  >
+                    <MoreHorizontal className="w-5 h-5" />
+                  </button>
+                )}
+              </div>
+              {iOwn && !isMe && showing && (
+                <div className="px-3 pb-3 forge-fade">
+                  {!asking ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button onClick={() => setConfirm({ uid: m.uid, what: 'owner' })} className="min-h-[42px] rounded-xl bg-[#131316] text-[13.5px] font-semibold text-zinc-200 flex items-center justify-center gap-1.5 forge-tap">
+                        <Crown className="w-4 h-4 text-amber-400" /> Make owner
+                      </button>
+                      <button onClick={() => setConfirm({ uid: m.uid, what: 'remove' })} className="min-h-[42px] rounded-xl bg-rose-500/10 text-[13.5px] font-bold text-rose-400 flex items-center justify-center gap-1.5 forge-tap">
+                        <UserMinus className="w-4 h-4" /> Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <div className={`rounded-xl px-3 py-2.5 flex items-center gap-2 ${asking === 'remove' ? 'bg-rose-500/10 border border-rose-500/20' : 'bg-[#131316]'}`}>
+                      <span className={`text-[13px] font-semibold flex-1 leading-snug ${asking === 'remove' ? 'text-rose-400' : 'text-zinc-200'}`}>
+                        {asking === 'remove' ? `Remove ${first(m.name)}? They can't rejoin unless you let them back.` : `Make ${first(m.name)} the owner? You'll be a member.`}
+                      </span>
+                      <button
+                        onClick={() => {
+                          triggerHaptic(12);
+                          if (asking === 'remove') onRemove(m);
+                          else onHandOver(m);
+                          setConfirm(null);
+                          setOpen(null);
+                        }}
+                        className={`min-h-[36px] px-3 rounded-lg text-[13px] font-bold flex-shrink-0 ${asking === 'remove' ? 'bg-rose-500 text-white' : 'accent-bg'}`}
+                      >
+                        {asking === 'remove' ? 'Remove' : 'Confirm'}
+                      </button>
+                      <button onClick={() => setConfirm(null)} className="min-h-[36px] px-2.5 rounded-lg bg-[#1C1C21] text-zinc-300 text-[13px] flex-shrink-0">
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {iOwn && removed.length > 0 && (
+        <div className="space-y-1.5 pt-1">
+          <p className="text-[12px] font-bold uppercase tracking-wider text-zinc-500 px-0.5">Removed</p>
+          {removed.map((m) => (
+            <div key={m.uid} className="rounded-2xl border border-white/[0.06] px-3 py-2 flex items-center gap-3">
+              <p className="text-[14px] font-semibold text-zinc-400 truncate flex-1">{m.name || 'Athlete'}</p>
+              <button onClick={() => { triggerHaptic(8); onReadmit(m); }} className="min-h-[36px] px-3 rounded-xl bg-[#1C1C21] text-[13px] font-semibold accent-text flex items-center gap-1.5 forge-tap">
+                <Undo2 className="w-3.5 h-3.5" /> Let back in
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SquadTab({
   onOpenSettings,
   onJoinSquad,
+  onCreateSquad,
   onLeaveSquad,
+  ownerUid = null,
+  removedMembers = [],
+  onRemoveMember,
+  onReadmitMember,
+  onClaimOwner,
+  onHandOver,
   demoMembers = [],
   user,
   profile,
@@ -139,11 +263,7 @@ export function SquadTab({
               </button>
             </div>
             <button
-              onClick={() => {
-                const c = generateSquadCode();
-                updateProfile({ squadCode: c });
-                showToast(`Permanent Squad ${c} created`);
-              }}
+              onClick={() => onCreateSquad()}
               className="w-full min-h-[50px] rounded-2xl accent-bg font-bold text-base forge-tap"
             >
               Create Your Squad
@@ -153,7 +273,7 @@ export function SquadTab({
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value)}
                 placeholder="Enter 6-letter code"
-                className="flex-1 bg-[#1C1C21] rounded-2xl px-4 py-3 text-base font-mono uppercase outline-none"
+                className="flex-1 min-w-0 bg-[#1C1C21] rounded-2xl px-4 py-3 text-base font-mono uppercase outline-none"
               />
               <button
                 onClick={async () => {
@@ -228,15 +348,14 @@ export function SquadTab({
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       {big && <span className="w-5 text-center text-sm font-black text-zinc-500 tabular-nums flex-shrink-0">{m.rank}</span>}
-                      <div className={`relative ${big ? 'w-9 h-9 text-[12px]' : 'w-10 h-10 text-sm'} rounded-full font-bold flex items-center justify-center flex-shrink-0 ${m.avatarColor || AVATAR_COLORS[0]}`}>
+                      <FaceIcon uid={m.uid} name={m.name} color={m.avatarColor || AVATAR_COLORS[0]} className={big ? 'w-9 h-9 text-[12px]' : 'w-10 h-10 text-sm'}>
                         {m.val === topVal && m.val > 0 && (
                           <Crown
                             className="forge-crown absolute -top-3.5 left-1/2 w-5 h-5 text-amber-400 fill-amber-400 drop-shadow"
                             aria-label="Leader"
                           />
                         )}
-                        {(m.name || 'A').slice(0, 2).toUpperCase()}
-                      </div>
+                      </FaceIcon>
                       <div className="min-w-0">
                         <p className={`${big ? 'text-[15px]' : 'text-base'} font-bold truncate ${m.isMe ? 'accent-text' : 'text-zinc-100'}`}>{m.isMe ? 'You' : m.name}</p>
                         <p className="text-[13px] text-zinc-400">{m.streak || 0} streak · {m.prsWeek || 0} PR{(m.prsWeek || 0) === 1 ? '' : 's'}</p>
@@ -266,7 +385,7 @@ export function SquadTab({
           <h3 className="text-[17px] font-extrabold text-zinc-100 px-1 flex items-center gap-2">
             <span aria-hidden="true">📡</span> Activity
           </h3>
-          <SquadFeed items={feed.items} me={feed.me} people={feed.people} onReact={feed.onReact} highlightId={feed.highlightId} />
+          <SquadFeed items={feed.items} me={feed.me} people={feed.people} onReact={feed.onReact} highlightId={feed.highlightId} down={feed.down} />
         </section>
 
         {/* Permanent Squad Code Card */}
@@ -287,6 +406,17 @@ export function SquadTab({
                 <Copy className="w-4 h-4 accent-text" /> Copy
               </button>
             </div>
+            <SquadMembers
+              me={user?.uid || 'me'}
+              members={squadMembers}
+              ownerUid={ownerUid}
+              removed={removedMembers}
+              profile={profile}
+              onRemove={onRemoveMember}
+              onReadmit={onReadmitMember}
+              onClaim={onClaimOwner}
+              onHandOver={onHandOver}
+            />
             <div className="pt-2 border-t border-white/[0.06] text-center">
               {!confirmLeave ? (
                 <button

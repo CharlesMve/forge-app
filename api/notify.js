@@ -27,11 +27,16 @@ export default async function handler(req, res) {
       });
       return sendJson(res, 200, r);
     }
+    // My own workout finished itself while the app was in the background
+    if (kind === 'autoFinished') {
+      const r = await sendToUser(uid, buildNotification('autoFinished', { workout: clean(body.workout, 40), minutes: Number(body.minutes) || 0 }));
+      return sendJson(res, 200, r);
+    }
     if (!SOCIAL.includes(kind)) return sendJson(res, 400, { error: 'unknown kind' });
 
     const code = await squadOf(uid);
     if (!code) return sendJson(res, 200, { sent: 0, why: 'no-squad' });
-    const members = await squadMembers(code);
+    const members = (await squadMembers(code)).filter((m) => m.uid && !m.removed);
     const me = members.find((m) => m.uid === uid);
     if (!me) return sendJson(res, 200, { sent: 0, why: 'not-in-squad' });
     // Big squads (5+): only workouts with a PR are worth a buzz

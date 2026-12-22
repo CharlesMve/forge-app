@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AVATAR_COLORS } from '../constants.js';
 import { triggerHaptic } from '../lib/feedback.js';
+import { useFaces } from './FaceIcon.jsx';
 
 const initials = (n) => String(n || 'A').replace(' (Demo)', '').slice(0, 2).toUpperCase();
 
@@ -22,6 +23,8 @@ export const NOTICE_LOOKS = {
   duelLoss: { emoji: '🪦', a: '#A1A1AA', b: '#3F3F46', fx: 'none' },
   duelTie: { emoji: '🤝', a: '#93C5FD', b: '#6366F1', fx: 'none' },
   recap: { emoji: '🎞️', a: '#F0ABFC', b: '#6366F1', fx: 'sparkle' },
+  removed: { emoji: '🚪', a: '#A1A1AA', b: '#3F3F46', fx: 'none' },
+  autoFinished: { emoji: '⏱️', a: '#FBBF24', b: '#F97316', fx: 'ring' },
 };
 
 function Effects({ fx, a }) {
@@ -71,6 +74,7 @@ function Effects({ fx, a }) {
 // ============================================================================
 export function ForgeNotice({ notice, onDone, onOpen, duration = 5200, inline = false }) {
   const look = NOTICE_LOOKS[notice.kind] || NOTICE_LOOKS.flex;
+  const faces = useFaces();
   const [leaving, setLeaving] = useState(false);
   const [dragY, setDragY] = useState(0);
   const drag = useRef(null);
@@ -149,7 +153,13 @@ export function ForgeNotice({ notice, onDone, onOpen, duration = 5200, inline = 
             className={`forge-notice-avatar ${notice.avatarColor || AVATAR_COLORS[0]}`}
             aria-hidden="true"
           >
-            {initials(notice.fromName)}
+            {notice.fromUid && faces[notice.fromUid] ? (
+              <span className="forge-face rounded-full">
+                <img src={faces[notice.fromUid]} alt="" draggable={false} />
+              </span>
+            ) : (
+              initials(notice.fromName)
+            )}
           </span>
         ) : null}
         {!inline && <span className="forge-notice-timer" style={{ animationDuration: `${duration}ms` }} />}

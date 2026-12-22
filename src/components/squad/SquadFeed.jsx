@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { AVATAR_COLORS } from '../../constants.js';
 import { talkMode } from '../../lib/trashTalk.js';
 import { SparkBurst } from '../fx.jsx';
+import { FaceIcon } from '../FaceIcon.jsx';
 
-const initials = (n) => String(n || 'A').replace(' (Demo)', '').slice(0, 2).toUpperCase();
 const firstName = (n) => String(n || '').replace(' (Demo)', '').split(' ')[0];
 const PAGE = 8;
 
@@ -71,7 +71,7 @@ function Reactions({ item, me, people, onReact, list, invite }) {
 // ACTIVITY FEED: workouts, nudges, trash talk and stakes, with reactions.
 // Eight at a time; "Show more" reveals the next eight.
 // ============================================================================
-export function SquadFeed({ items, me, people, onReact, highlightId }) {
+export function SquadFeed({ items, me, people, onReact, highlightId, down = false }) {
   const [shown, setShown] = useState(PAGE);
   const now = Date.now();
 
@@ -85,8 +85,8 @@ export function SquadFeed({ items, me, people, onReact, highlightId }) {
   if (!items.length) {
     return (
       <div className="forge-feed-empty rounded-[24px] p-6 text-center">
-        <p className="text-[28px]" aria-hidden="true">🦗</p>
-        <p className="text-sm text-zinc-400 mt-1">Quiet in here.</p>
+        <p className="text-[28px]" aria-hidden="true">{down ? '📡' : '🦗'}</p>
+        <p className="text-sm text-zinc-400 mt-1">{down ? 'Can’t reach your squad’s activity. Trying again…' : 'Quiet in here.'}</p>
       </div>
     );
   }
@@ -136,14 +136,7 @@ export function SquadFeed({ items, me, people, onReact, highlightId }) {
           >
             <div className="flex items-center justify-between gap-3 text-[13px]">
               <span className="flex items-center gap-2 min-w-0">
-                <span
-                  className={`w-6 h-6 rounded-full text-[9.5px] font-extrabold flex items-center justify-center flex-shrink-0 ${
-                    sender.avatarColor || item.avatarColor || AVATAR_COLORS[0]
-                  }`}
-                  aria-hidden="true"
-                >
-                  {initials(sender.name || item.userName)}
-                </span>
+                <FaceIcon uid={item.uid} name={sender.name || item.userName} color={sender.avatarColor || item.avatarColor || AVATAR_COLORS[0]} className="w-6 h-6 text-[9.5px] font-extrabold" />
                 <span className="font-bold text-zinc-200 truncate">
                   {mine ? 'You' : firstName(sender.name || item.userName)}
                   {target && <span className="font-semibold text-zinc-500"> → {target}</span>}
