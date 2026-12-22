@@ -1,0 +1,11 @@
+Forge Neon was drawn for this app.
+
+Tilt Neon, Copyright 2019 The Tilt Project Authors (https://github.com/googlefonts/Tilt-Fonts)
+Jersey 10, Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey)
+Saira Stencil One, Copyright 2019 The Saira Stencil Project Authors (https://github.com/Omnibus-Type/Saira)
+Sedgwick Ave Display, by Pedro Vergani, Kevin Burke (https://fonts.google.com/specimen/Sedgwick+Ave+Display)
+Caveat Brush, by Impallari Type (https://fonts.google.com/specimen/Caveat+Brush)
+These are licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
+
+Permanent Marker, by Font Diner, and Special Elite, by Astigmatic, are licensed under the
+Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0

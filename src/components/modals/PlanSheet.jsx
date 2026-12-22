@@ -16,6 +16,7 @@ import { plantPlan } from '../../lib/starterPlans.js';
 import { dayIdentity, splitColors } from '../../lib/dayIdentity.js';
 import { triggerHaptic } from '../../lib/feedback.js';
 import { useSticky, HOUR } from '../../hooks/useSticky.js';
+import { DayIcon } from '../DayIcon.jsx';
 
 const EXAMPLE = `Push
 Bench 4x5-8, rest 3 min
@@ -49,7 +50,7 @@ export function PlanLoop({ days = SAMPLE_DAYS, on = true }) {
       {list.map((d, i) => (
         <span key={d.id} className={`loop-day ${i === now ? 'now' : ''} ${now === -1 || i < now ? 'done' : ''}`} style={{ '--day': d.color }}>
           <span className="loop-tile">
-            {d.emoji}
+            <DayIcon emoji={d.emoji} size={32} />
             <i>
               <Check strokeWidth={4} />
             </i>

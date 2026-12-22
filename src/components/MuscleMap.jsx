@@ -223,7 +223,7 @@ function Figure({ groups, label, values, targets, selected, onSelect, revealed, 
           <rect x="-6" y="-1.2" width="132" height="1.2" fill="#fff" opacity="0.9" />
         </g>
       </svg>
-      <span className="text-[11px] font-bold tracking-[0.2em] text-zinc-500 mt-1">{label}</span>
+      <span className="fig-name mt-0.5">{label}</span>
     </div>
   );
 }
@@ -513,7 +513,13 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
 
   return (
     <>
-    <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-4 forge-mm" onClick={() => setSelected(null)}>
+    <section className="roll-up forge-mm space-y-4" onClick={() => setSelected(null)}>
+      <svg className="cal-wire" viewBox="0 0 150 32" aria-hidden="true">
+        <path d="M10 30 L75 3 L140 30" />
+      </svg>
+      <i className="cal-nail" aria-hidden="true" />
+      <i className="rod top" aria-hidden="true" />
+      <i className="rod low" aria-hidden="true" />
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-[19px] font-extrabold tracking-tight">Muscle map</h2>
@@ -527,13 +533,13 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
             triggerHaptic(8);
             setShowGoals(true);
           }}
-          className="min-h-[40px] px-3 rounded-2xl bg-[#1C1C21] text-[13px] font-semibold text-zinc-200 flex items-center gap-1.5 forge-tap"
+          className="chip forge-tap"
         >
           <Target className="w-4 h-4 accent-text" /> Goals
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#1C1C21]" onClick={(e) => e.stopPropagation()}>
+      <div className="qb-seg grid grid-cols-3 gap-1 p-1" onClick={(e) => e.stopPropagation()}>
         {RANGES.map(([k, label]) => (
           <button
             key={k}
@@ -541,9 +547,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
               triggerHaptic(6);
               setRange(k);
             }}
-            className={`min-h-[36px] rounded-xl text-[13px] font-semibold transition forge-tap ${
-              range === k ? 'bg-[#131316] text-zinc-50 shadow-sm' : 'text-zinc-400'
-            }`}
+            className={`min-h-[38px] rounded-lg text-[14px] font-bold transition forge-tap ${range === k ? 'qb-seg-on text-zinc-50' : 'text-zinc-400'}`}
           >
             {label}
           </button>

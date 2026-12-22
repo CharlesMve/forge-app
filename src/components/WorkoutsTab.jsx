@@ -3,11 +3,13 @@
 // Then a quick session for days that don't go to plan.
 // ============================================================================
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Plus, ArrowUpDown, X, Dumbbell, Sparkles, ChevronRight } from 'lucide-react';
+import { Plus, ArrowUpDown, X, Dumbbell, Sparkles } from 'lucide-react';
 import { TabHeader } from './TabHeader.jsx';
 import { triggerHaptic } from '../lib/feedback.js';
 import { splitColors, dayIdentity } from '../lib/dayIdentity.js';
 import { usePane } from '../app/pane.jsx';
+import { OnWall } from '../app/Wall.jsx';
+import { DayIcon } from './DayIcon.jsx';
 import { SplitWheel } from './workouts/SplitWheel.jsx';
 import { DayPeek } from './workouts/DayPeek.jsx';
 import { DayEditor } from './workouts/DayEditor.jsx';
@@ -37,8 +39,8 @@ function OrderSheet({ routines, identities, onReorder, onClose }) {
               node: (
                 <>
                   <span className="w-5 text-center text-[15px] font-extrabold text-zinc-500 tabular-nums">{i + 1}</span>
-                  <span className="w-10 h-10 rounded-xl flex items-center justify-center text-xl forge-day-badge flex-shrink-0" style={{ '--day': identities[r.id].color }}>
-                    {identities[r.id].emoji}
+                  <span className="day-badge" style={{ '--day': identities[r.id].color }}>
+                    <DayIcon emoji={identities[r.id].emoji} size={28} />
                   </span>
                   <span className="min-w-0">
                     <span className="block font-bold text-[16px] truncate">{r.name}</span>
@@ -58,7 +60,7 @@ function OrderSheet({ routines, identities, onReorder, onClose }) {
   );
 }
 
-// Everything to do with whole plans lives behind this one card
+// Everything to do with whole plans lives behind this: a few day cards taped to the wall
 function PlansCard({ routines, colors, identities, onOpen }) {
   const deck = routines.slice(0, 3);
   return (
@@ -73,15 +75,19 @@ function PlansCard({ routines, colors, identities, onOpen }) {
       <span className="plans-deck" aria-hidden="true">
         {deck.map((r, i) => (
           <i key={r.id} style={{ '--day': colors[r.id], '--i': i - (deck.length - 1) / 2 }}>
-            {identities[r.id].emoji}
+            <DayIcon emoji={identities[r.id].emoji} size={27} />
           </i>
         ))}
       </span>
-      <span className="flex-1 min-w-0">
-        <b className="block text-[18px] font-extrabold tracking-tight">Plans</b>
-        <span className="block text-[14.5px] font-medium text-zinc-400 leading-snug mt-0.5">Get a new week, bring your own, or send yours</span>
-      </span>
-      <ChevronRight className="w-5 h-5 text-zinc-500 flex-shrink-0" />
+      <OnWall className="flex-1 min-w-0 block">
+        <b className="block w-head">Plans</b>
+        <span className="block w-note">Get a new week, bring your own, or send yours</span>
+      </OnWall>
+      <OnWall className="flex-shrink-0">
+        <svg viewBox="0 0 40 26" className="w-arrow" aria-hidden="true">
+          <path d="M3 15 C10 9 20 9 35 12 M26 4 L36 12.4 L25 21" />
+        </svg>
+      </OnWall>
     </button>
   );
 }
@@ -170,18 +176,18 @@ export function WorkoutsTab({
         ]}
       />
 
-      <div className="px-4 pt-2 space-y-4">
+      <div className="px-4 pt-2 space-y-5">
         {routines.length === 0 ? (
           <div>
-            <section className="rounded-[26px] bg-[#131316] border border-white/[0.07] p-5 space-y-2.5">
+            <section className="niche p-5 space-y-3">
               <h2 className="text-[23px] font-extrabold tracking-tight">Set up your week</h2>
-              <p className="text-[15px] text-zinc-400 leading-relaxed pb-1.5">Take a ready-made plan, paste the one from your notes, or build it day by day.</p>
-              <button onClick={onPlan} className="relative w-full min-h-[56px] rounded-[18px] accent-bg font-extrabold text-[17px] flex items-center justify-center gap-2 forge-tap">
+              <p className="text-[15px] text-zinc-400 leading-relaxed pb-1">Take a ready-made plan, paste the one from your notes, or build it day by day.</p>
+              <button onClick={onPlan} className="press w-full min-h-[54px] font-extrabold text-[17px] flex items-center justify-center gap-2">
                 <Sparkles className="w-5 h-5" /> Get a plan
                 <Haptic />
               </button>
-              <button onClick={onCreate} className="w-full min-h-[52px] rounded-[18px] bg-[#1C1C21] font-bold text-[16px] flex items-center justify-center gap-2 forge-tap">
-                <Plus className="w-5 h-5 accent-text" /> Build a day myself
+              <button onClick={onCreate} className="press steel w-full min-h-[50px] font-bold text-[16px] flex items-center justify-center gap-2">
+                <Plus className="w-5 h-5" /> Build a day myself
               </button>
             </section>
           </div>
@@ -202,7 +208,7 @@ export function WorkoutsTab({
                       triggerHaptic(8);
                       setOrdering(true);
                     }}
-                    className="wheel-corner left forge-tap"
+                    className="wheel-corner glass left forge-tap"
                     aria-label="Change the order of your days"
                   >
                     <ArrowUpDown className="w-5 h-5" />

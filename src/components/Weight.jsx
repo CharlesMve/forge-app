@@ -145,7 +145,7 @@ export function WeightCard({ weighIns, unit, goal, onOpen }) {
   const t = useMemo(() => weightTrend(weighIns, goal), [weighIns, goal]);
   if (!t) {
     return (
-      <section className="rounded-[26px] bg-[#131316] border border-white/[0.07] p-5 flex items-center gap-4">
+      <section className="niche p-5 flex items-center gap-4">
         <span className="w-12 h-12 rounded-2xl accent-muted-bg flex items-center justify-center flex-shrink-0">
           <Scale className="w-6 h-6" />
         </span>
@@ -153,7 +153,7 @@ export function WeightCard({ weighIns, unit, goal, onOpen }) {
           <h2 className="text-[17px] font-extrabold tracking-tight">Bodyweight</h2>
           <p className="text-[14px] text-zinc-400 leading-snug">It also makes pull-ups and dips count properly.</p>
         </div>
-        <button onClick={() => onOpen('log')} className="min-h-[46px] px-4 rounded-2xl accent-bg font-bold text-[15px] forge-tap">
+        <button onClick={() => onOpen('log')} className="press min-h-[46px] px-4 font-bold text-[15px]">
           Weigh in
         </button>
       </section>
@@ -161,14 +161,16 @@ export function WeightCard({ weighIns, unit, goal, onOpen }) {
   }
   const rate = t.perWeek === null ? null : Math.abs(t.perWeek) < 0.1 ? 'Holding steady' : `${t.perWeek > 0 ? '+' : '−'}${Math.abs(t.perWeek)} ${unit} a week`;
   return (
-    <section className="rounded-[26px] bg-[#131316] border border-white/[0.07] p-5 space-y-4">
+    <section className="niche p-5 space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-[19px] font-extrabold tracking-tight">Bodyweight</h2>
           <p className="text-[14px] font-semibold text-zinc-400 mt-0.5">{rate || 'Weekly average'}</p>
         </div>
-        <p className="text-right">
-          <b className="text-[27px] leading-7 font-black tabular-nums tracking-tight">{f1(t.now)}</b> <span className="text-[14px] font-bold text-zinc-400">{unit}</span>
+        <p className="text-right scale-read">
+          <span className="led">
+            <b>{f1(t.now)}</b> {unit}
+          </span>
           {goal ? <span className="block text-[13px] font-bold text-emerald-400 mt-1">{t.there ? 'Goal reached' : `${f1(Math.abs(t.toGo))} to go`}</span> : null}
         </p>
       </div>
@@ -183,11 +185,11 @@ export function WeightCard({ weighIns, unit, goal, onOpen }) {
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <button onClick={() => onOpen('log')} className="relative min-h-[48px] rounded-2xl accent-muted-bg font-bold text-[15px] forge-tap">
+        <button onClick={() => onOpen('log')} className="press min-h-[48px] font-bold text-[15.5px]">
           Weigh in
           <Haptic />
         </button>
-        <button onClick={() => onOpen(goal ? 'all' : 'goal')} className="min-h-[48px] rounded-2xl bg-[#1C1C21] font-bold text-[15px] forge-tap">
+        <button onClick={() => onOpen(goal ? 'all' : 'goal')} className="press steel min-h-[48px] font-bold text-[15.5px]">
           {goal ? 'Past ones' : 'Set a goal'}
         </button>
       </div>

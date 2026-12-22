@@ -5,10 +5,11 @@
 //  • Squeeze my day: fits your next planned day into the time you have
 // ============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Lock, Unlock, Play, Save, Zap, Target, Scissors } from 'lucide-react';
+import { Lock, Unlock, Play, Save, Target, Scissors, Timer, Dumbbell } from 'lucide-react';
 import { triggerHaptic, playTick, playSetPop, playCelebrationChord } from '../../lib/feedback.js';
-import { FOCUS, planSmartSession, squeezeRoutine, planToRoutine } from '../../lib/quickBuilder.js';
+import { FOCUS, planSmartSession, squeezeRoutine, planToRoutine, liftCount } from '../../lib/quickBuilder.js';
 import { SparkBurst } from '../fx.jsx';
+import { DayIcon } from '../DayIcon.jsx';
 import { useSticky, readSticky, HOUR } from '../../hooks/useSticky.js';
 import { MIN_MINUTES } from '../../lib/rules.js';
 import { muscleLabel, normalizeMuscle } from '../../lib/muscleNames.js';
@@ -102,10 +103,10 @@ function Lever({ onPull, disabled, soundEnabled }) {
 
   return (
     <div className="w-[52px] flex flex-col items-center select-none">
-      <div ref={trackRef} className="relative w-[18px] flex-1 min-h-[150px] rounded-full forge-lever-track">
-        <span className="absolute left-1/2 -translate-x-1/2 w-[26px] h-[3px] rounded-full forge-lever-notch" style={{ top: `calc(${72}% - 1px)` }} aria-hidden="true" />
+      <div ref={trackRef} className="relative w-[18px] flex-1 min-h-[150px] rounded-full lever-slot">
+        <span className="absolute left-1/2 -translate-x-1/2 w-[26px] h-[3px] rounded-full lever-notch" style={{ top: `calc(${72}% - 1px)` }} aria-hidden="true" />
         <div
-          className="absolute inset-x-0 top-0 rounded-full forge-lever-fill"
+          className="absolute inset-x-0 top-0 lever-arm"
           style={{ height: y + 22, transition: dragging ? 'none' : 'height 520ms cubic-bezier(0.34, 1.56, 0.64, 1)' }}
         />
         <button
@@ -123,7 +124,7 @@ function Lever({ onPull, disabled, soundEnabled }) {
           }}
           disabled={disabled}
           aria-label="Pull the lever down to build a workout"
-          className={`absolute left-1/2 w-[44px] h-[44px] -ml-[22px] rounded-full forge-lever-ball ${hint && !dragging ? 'forge-lever-hint' : ''} ${pct > 0.72 ? 'forge-lever-armed' : ''}`}
+          className={`absolute left-1/2 w-[44px] h-[44px] -ml-[22px] rounded-full lever-ball ${hint && !dragging ? 'forge-lever-hint' : ''} ${pct > 0.72 ? 'armed' : ''}`}
           style={{
             top: -2 + y,
             transition: dragging ? 'none' : 'top 520ms cubic-bezier(0.34, 1.56, 0.64, 1)',
@@ -132,7 +133,7 @@ function Lever({ onPull, disabled, soundEnabled }) {
         />
       </div>
       <span className={`text-[12.5px] font-bold mt-1.5 transition-colors ${pct > 0.72 ? 'accent-text' : 'text-zinc-500'}`}>
-        {hint && !dragging ? 'Drag ↓' : 'Pull'}
+        {hint && !dragging ? 'Drag it' : 'Pull'}
       </span>
     </div>
   );
@@ -271,22 +272,23 @@ export function QuickBuilder({
   }, [plan, nextRoutine, minutes, focus]);
 
   const totalSets = plan ? plan.items.reduce((a, it) => a + it.sets, 0) : 0;
-  const placeholderCount = mode === 'squeeze' ? 3 : Math.max(2, Math.min(6, Math.round(minutes / 8)));
+  const placeholderCount = liftCount(minutes);
   const rows = reels.length ? reels : Array.from({ length: placeholderCount }, () => null);
 
   return (
-    <section className="relative rounded-[24px] p-5 space-y-4 overflow-hidden forge-qb">
-      <div className="forge-qb-glow" aria-hidden="true" />
-      <div className="relative flex items-start justify-between gap-3">
+    <section className="qb relative px-5 pt-6 pb-6 space-y-4">
+      <span className="qb-case" aria-hidden="true">
+        <i /><i /><i /><i />
+      </span>
+      <div className="relative flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-zinc-50 flex items-center gap-2">
-            <Zap className="w-5 h-5 accent-text forge-qb-bolt" /> Quick session
+          <h2 className="text-[22px] font-extrabold tracking-tight">
+            Quick session
           </h2>
         </div>
-        <div className="text-right">
-          <p key={minutes} className="text-[30px] font-black tabular-nums leading-none text-zinc-50 forge-num-bump">{minutes}</p>
-          <p className="text-[13px] font-semibold text-zinc-400">minutes</p>
-        </div>
+        <p className="led" aria-label={`${minutes} minutes`}>
+          <b>{minutes}</b> min
+        </p>
       </div>
 
       {/* time */}
@@ -317,9 +319,9 @@ export function QuickBuilder({
       </div>
 
       {/* mode */}
-      <div className="relative grid grid-cols-2 p-1 rounded-2xl bg-black/25">
+      <div className="relative grid grid-cols-2 p-1 qb-seg">
         <span
-          className="absolute top-1 bottom-1 left-1 rounded-xl forge-qb-seg"
+          className="absolute top-1 bottom-1 left-1 qb-seg-on"
           style={{ width: 'calc(50% - 4px)', transform: `translateX(${mode === 'gaps' ? 0 : 100}%)` }}
           aria-hidden="true"
         />
@@ -329,7 +331,7 @@ export function QuickBuilder({
             setMode('gaps');
             setLocked({});
           }}
-          className={`relative z-[1] min-h-[40px] rounded-xl text-[13px] font-bold flex items-center justify-center gap-1.5 transition-colors ${mode === 'gaps' ? 'text-zinc-50' : 'text-zinc-400'}`}
+          className={`relative z-[1] min-h-[40px] text-[14px] font-bold flex items-center justify-center gap-1.5 transition-colors ${mode === 'gaps' ? 'text-zinc-50' : 'text-zinc-400'}`}
         >
           <Target className="w-4 h-4" /> Fill my gaps
         </button>
@@ -341,7 +343,7 @@ export function QuickBuilder({
             setLocked({});
           }}
           disabled={!canSqueeze}
-          className={`relative z-[1] min-h-[40px] rounded-xl text-[13px] font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 ${mode === 'squeeze' ? 'text-zinc-50' : 'text-zinc-400'}`}
+          className={`relative z-[1] min-h-[40px] text-[14px] font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 ${mode === 'squeeze' ? 'text-zinc-50' : 'text-zinc-400'}`}
         >
           <Scissors className="w-4 h-4" /> Squeeze my day
         </button>
@@ -356,9 +358,9 @@ export function QuickBuilder({
                 triggerHaptic(5);
                 setFocus(f.id);
               }}
-              className={`flex-shrink-0 min-h-[34px] px-3 rounded-full text-[12.5px] font-bold forge-tap transition-colors ${focus === f.id ? 'accent-bg' : 'bg-black/25 text-zinc-300'}`}
+              className={`qb-chip forge-tap ${focus === f.id ? 'on' : ''}`}
             >
-              {f.emoji} {f.label}
+              <DayIcon emoji={f.emoji} size={18} /> {f.label}
             </button>
           ))}
         </div>
@@ -370,9 +372,9 @@ export function QuickBuilder({
 
       {/* the machine */}
       <div className="relative flex gap-3 items-stretch">
-        <div className="flex-1 min-w-0 rounded-2xl forge-qb-window p-2 space-y-1.5">
+        <div className="flex-1 min-w-0 qb-window">
           {rows.map((r, i) => (
-            <div key={i} className={`relative flex items-center gap-1.5 rounded-xl forge-qb-reel ${landed[i] ? 'forge-reel-landed' : ''} ${locked[i] ? 'forge-reel-locked' : ''}`}>
+            <div key={i} className={`relative flex items-center gap-1.5 qb-reel ${landed[i] ? 'forge-reel-landed' : ''} ${locked[i] ? 'forge-reel-locked' : ''}`}>
               <div className="relative flex-1 min-w-0 overflow-hidden" style={{ height: ITEM_H }}>
                 {r ? (
                   <div
@@ -394,7 +396,7 @@ export function QuickBuilder({
                               <span className="text-[11px] text-zinc-400 tabular-nums flex-shrink-0">
                                 {r.item.sets}×{r.item.reps}
                               </span>
-                              <span className={`text-[10.5px] font-bold px-1.5 py-[1px] rounded-md truncate ${TONE[r.item.tone] || ''}`}>{r.item.reason}</span>
+                              <span className={`text-[10.5px] font-bold px-1.5 py-[1px] rounded-md truncate ${TONE[r.item.tone] || ''}`}>{r.item.reason.replace(/ this week|, kept light/, '')}</span>
                             </span>
                           ) : (
                             <span className="text-[11px] text-zinc-500 leading-tight">{muscleLabel(normalizeMuscle(e.muscle))}</span>
@@ -417,7 +419,7 @@ export function QuickBuilder({
                     setLocked((l) => ({ ...l, [i]: !l[i] }));
                   }}
                   disabled={spinning}
-                  className={`w-9 h-9 mr-1 rounded-xl flex items-center justify-center forge-tap flex-shrink-0 ${locked[i] ? 'accent-bg' : 'bg-white/[0.06] text-zinc-400'}`}
+                  className={`w-9 h-9 mr-1 rounded-[9px] flex items-center justify-center forge-tap flex-shrink-0 ${locked[i] ? 'accent-bg' : 'bg-white/[0.06] text-zinc-400'}`}
                   aria-label={locked[i] ? `Unlock ${r.item.ex.name}` : `Keep ${r.item.ex.name} on the next pull`}
                 >
                   {locked[i] ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
@@ -433,14 +435,14 @@ export function QuickBuilder({
       {plan && !spinning && (
         <div key={doneKey} className="relative space-y-3 forge-pop-in">
           <div className="flex flex-wrap gap-1.5 text-[12.5px] font-semibold">
-            <span className="px-2.5 py-1 rounded-full bg-black/25 text-zinc-100">⏱ ~{plan.minutes} min</span>
-            <span className="px-2.5 py-1 rounded-full bg-black/25 text-zinc-100">🏋️ {totalSets} sets</span>
+            <span className="qb-tag"><Timer /> ~{plan.minutes} min</span>
+            <span className="qb-tag"><Dumbbell /> {totalSets} sets</span>
             {plan.mode === 'squeeze' && plan.fullMin > plan.minutes && (
-              <span className="px-2.5 py-1 rounded-full bg-black/25 text-zinc-100">✂️ {plan.fullMin} → {plan.minutes} min</span>
+              <span className="qb-tag"><Scissors /> {plan.fullMin} to {plan.minutes} min</span>
             )}
             {plan.mode === 'smart' && plan.newlyOnTarget.length > 0 && (
-              <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 forge-pop-in" style={{ animationDelay: '200ms' }}>
-                🎯 Puts {plan.newlyOnTarget.slice(0, 3).map(muscleLabel).join(', ')} on target
+              <span className="qb-tag good forge-pop-in" style={{ animationDelay: '200ms' }}>
+                <Target /> Puts {plan.newlyOnTarget.slice(0, 3).map(muscleLabel).join(', ')} on target
               </span>
             )}
           </div>
@@ -453,14 +455,14 @@ export function QuickBuilder({
             {plan.mode === 'smart' && (
               <button
                 onClick={() => onSaveAsDay(routine)}
-                className="min-h-[50px] rounded-2xl bg-black/25 text-zinc-100 text-sm font-bold flex items-center justify-center gap-1.5 forge-tap"
+                className="press steel min-h-[50px] text-[15px] font-bold flex items-center justify-center gap-1.5"
               >
                 <Save className="w-4 h-4" /> Save it
               </button>
             )}
             <button
               onClick={() => onStart(routine)}
-              className="min-h-[50px] rounded-2xl accent-bg text-sm font-black flex items-center justify-center gap-1.5 forge-tap forge-shine"
+              className="press min-h-[50px] text-[15px] font-extrabold flex items-center justify-center gap-1.5"
             >
               <Play className="w-4 h-4 fill-current" /> Start it
             </button>

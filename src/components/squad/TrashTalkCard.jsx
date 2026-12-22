@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { MessageCircle } from 'lucide-react';
 import { triggerHaptic } from '../../lib/feedback.js';
 import { useSticky, FOREVER } from '../../hooks/useSticky.js';
 import { TALK_MODES, TALK_LIMIT, generateLine, talkMode, talkAction, talkDone, limitGroup, formatCountdown } from '../../lib/trashTalk.js';
@@ -18,7 +17,7 @@ const useNow = (ms = 20000) => {
 };
 
 // ============================================================================
-// TALK THAT TALK: pick what kind of message (nudge, flex, taunt, roast, hype).
+// TALK THAT TALK: the gym's old intercom. Pick who, push in what kind of message.
 // The actual line stays a surprise until it lands: no preview, no rerolls.
 // ============================================================================
 export function TrashTalkCard({ rivals, buildContext, recentTids, limits, onSend, hasSquad }) {
@@ -47,34 +46,28 @@ export function TrashTalkCard({ rivals, buildContext, recentTids, limits, onSend
     setTimeout(() => setSent(null), 1300);
   };
 
-  if (!hasSquad || !target) {
-    return (
-      <section className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-5 space-y-2">
-        <h2 className="text-lg font-bold flex items-center gap-2">
-          <MessageCircle className="w-5 h-5 accent-text" /> Talk that Talk
-        </h2>
-        <p className="text-sm text-zinc-400">Join a Squad first.</p>
-      </section>
-    );
-  }
+  if (!hasSquad || !target) return null;
 
   const name = firstName(target.name);
 
   return (
-    <section className={`forge-talk forge-talk-${mode} rounded-[24px] p-5 space-y-3.5`} aria-label="Talk that talk">
+    <section className={`plate talk talk-${mode} space-y-3.5`} aria-label="Talk that talk">
+      <i className="bolt tl" aria-hidden="true" />
+      <i className="bolt tr" aria-hidden="true" />
+      <i className="bolt bl" aria-hidden="true" />
+      <i className="bolt br" aria-hidden="true" />
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold flex items-center gap-2">
-          <MessageCircle className="w-5 h-5 accent-text" /> Talk that Talk
-        </h2>
-        <span className="flex items-center gap-1.5" aria-label={`${lim.left} of ${TALK_LIMIT} ${group === 'nudge' ? 'nudges' : 'trash talks'} left`}>
+        <h2 className="text-[19px] font-extrabold tracking-tight">Talk that Talk</h2>
+        <span className="talk-grille" aria-hidden="true" />
+        <span className="talk-pips" aria-label={`${lim.left} of ${TALK_LIMIT} ${group === 'nudge' ? 'nudges' : 'trash talks'} left`}>
           {Array.from({ length: TALK_LIMIT }, (_, i) => (
-            <span key={i} className={`forge-talk-pip ${i < lim.left ? 'on' : ''}`} />
+            <span key={i} className={`talk-pip ${i < lim.left ? 'on' : ''}`} />
           ))}
         </span>
       </div>
 
       {rivals.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-5 px-5 py-1">
           {rivals.map((r) => (
             <button
               key={r.uid}
@@ -82,9 +75,9 @@ export function TrashTalkCard({ rivals, buildContext, recentTids, limits, onSend
                 triggerHaptic(6);
                 setTargetUid(r.uid);
               }}
-              className={`forge-talk-target ${r.uid === target.uid ? 'on' : ''}`}
+              className={`chip ${r.uid === target.uid ? 'on' : ''}`}
             >
-              <FaceIcon uid={r.uid} name={r.name} color={r.avatarColor} className="w-6 h-6 text-[10px] font-extrabold" />
+              <FaceIcon uid={r.uid} name={r.name} color={r.avatarColor} className="w-[30px] h-[30px] text-[11px] font-extrabold" square />
               {firstName(r.name)}
             </button>
           ))}
@@ -92,7 +85,7 @@ export function TrashTalkCard({ rivals, buildContext, recentTids, limits, onSend
       )}
 
       {/* What kind (the words stay a surprise) */}
-      <div className="forge-talk-kinds" role="radiogroup" aria-label="What to send">
+      <div className="talk-kinds" role="radiogroup" aria-label="What to send">
         {TALK_MODES.map((m) => {
           const on = m.id === mode;
           const empty = limits[limitGroup(m.id)].left <= 0;
@@ -106,21 +99,19 @@ export function TrashTalkCard({ rivals, buildContext, recentTids, limits, onSend
                 setMode(m.id);
                 setSent(null);
               }}
-              className={`forge-talk-kind ${on ? 'on' : ''} ${empty ? 'empty' : ''}`}
+              className={`talk-kind ${on ? 'on' : ''} ${empty ? 'empty' : ''}`}
             >
-              <span key={on ? 'on' : 'off'} className="forge-talk-kind-emoji" aria-hidden="true">
-                {m.emoji}
-              </span>
+              <i aria-hidden="true">{m.emoji}</i>
               <span>{m.label}</span>
             </button>
           );
         })}
       </div>
 
-      <button onClick={send} disabled={out || Boolean(sent)} className={`forge-talk-btn ${out ? 'empty' : ''} ${sent ? 'landed' : ''} forge-tap`}>
+      <button onClick={send} disabled={out || Boolean(sent)} className={`press talk-btn ${out ? 'empty' : ''} ${sent ? 'landed' : ''}`} style={{ opacity: 1 }}>
         {out ? (
           <span>
-            Out of {group === 'nudge' ? 'nudges' : 'trash talk'} · back in {formatCountdown((lim.nextAt || Date.now()) - Math.max(now, Date.now()))}
+            Out of {group === 'nudge' ? 'nudges' : 'trash talk'}, back in {formatCountdown((lim.nextAt || Date.now()) - Math.max(now, Date.now()))}
           </span>
         ) : (
           <>

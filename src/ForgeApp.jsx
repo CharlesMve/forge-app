@@ -65,7 +65,6 @@ import { CheerOverlay, isLive } from './components/LiveTraining.jsx';
 import { ForgeNotice } from './components/ForgeNotice.jsx';
 import { MonthlyRecap } from './components/MonthlyRecap.jsx';
 import { FaceContext } from './components/FaceIcon.jsx';
-import { Aurora } from './components/fx.jsx';
 import { Layer } from './app/pane.jsx';
 import { SwitchWorkoutSheet } from './components/modals/SwitchWorkoutSheet.jsx';
 import { FinishWorkoutModal } from './components/modals/FinishWorkoutModal.jsx';
@@ -74,12 +73,14 @@ import { PlanSheet } from './components/modals/PlanSheet.jsx';
 import { SettingsModal } from './components/modals/SettingsModal.jsx';
 import { BackupSheet } from './components/modals/BackupSheet.jsx';
 import './styles/pager.css';
+import './styles/wall.css';
 import './styles/coach.css';
 import './styles/charts.css';
 import './styles/workout.css';
 import './styles/workouts.css';
+import './styles/progress.css';
 import './styles/today.css';
-import './styles/league.css';
+import './styles/squad.css';
 import './styles/muscles.css';
 import './styles/splash.css';
 import './styles/misc.css';
@@ -145,7 +146,7 @@ export function ForgeAppInner() {
     });
   }
   const pager = pagerRef.current;
-  useEffect(() => () => cancelAnimationFrame(pager.raf), [pager]);
+  useEffect(() => () => pager.destroy(), [pager]);
   const goTab = useCallback((id) => pager.go(IDX[id] ?? 0), [pager]);
   useEffect(() => {
     if (!profile.onboarded) return undefined;
@@ -432,7 +433,7 @@ export function ForgeAppInner() {
   const theme = useMemo(() => getAccentTheme(profile.accentColor, profile.colorMode), [profile.accentColor, profile.colorMode]);
   const clubTheme = useMemo(() => ({ accent: theme.accent, soft: theme.soft, muted: theme.muted, fg: theme.fg, light: isLight }), [theme, isLight]);
   useEffect(() => {
-    const bg = isLight ? '#F3F4F6' : '#09090B';
+    const bg = isLight ? '#E9E7E3' : '#151416'; // the wall, from far enough away
     const root = document.documentElement;
     root.style.backgroundColor = bg;
     root.style.colorScheme = isLight ? 'light' : 'dark';
@@ -495,7 +496,7 @@ export function ForgeAppInner() {
           profile={profile} plan={plan} stats={stats} lifts={lifts} workouts={workouts} weighIns={weighIns} allExercises={allExercises} getExerciseMeta={metaOf} updateProfile={updateProfile}
           onSettings={openSettings} onHelp={openHelp('progress')} onDelete={workout.deletePast} onEdit={(w) => setSheet({ kind: 'edit', workout: w })} onAdd={(dayKey) => setSheet({ kind: 'add', dayKey })} onResume={workout.resume}
           recapList={recap.list} onRecap={recap.open} onStartNext={aw ? null : startNext} onLogWeight={logWeight} onDeleteWeight={deleteWeight} onAddLift={days.addLift} onPlates={openPlates}
-          showToast={showToast} calFocus={calFocus}
+          showToast={showToast} calFocus={calFocus} build={club.gains.current}
         />
       ),
     },
@@ -504,7 +505,7 @@ export function ForgeAppInner() {
       node: (
         <SquadTab
           onOpenSettings={openSettings} onHelp={openHelp('squad')} squad={squad} profile={profile} isCloudSynced={synced} showToast={showToast}
-          stakes={comms.stakes} onSetIdea={comms.setIdea} onPickPunishment={comms.pickPunishment} onCheer={cheer}
+          build={club.gains.current} stakes={comms.stakes} onSetIdea={comms.setIdea} onPickPunishment={comms.pickPunishment} onCheer={cheer}
           talk={{ rivals, buildContext: talkCtx, recentTids: comms.recentTids, limits: comms.limits, onSend: comms.sendTalk }}
           feed={{ items: comms.feedItems, me: myUid, people: comms.people, onReact: comms.react, highlightId: comms.highlightId, down: Boolean(profile.squadCode) && squad.feedDown }}
         />
@@ -540,7 +541,6 @@ export function ForgeAppInner() {
   return (
     <FaceContext.Provider value={club.faces}>
       <div className={`forge-shell bg-[#09090B] text-zinc-100 font-sans antialiased ${isLight ? 'forge-light' : ''} ${docked ? 'has-dock' : ''}`} style={vars}>
-        <Aurora />
         {!profile.onboarded ? (
           <div className="forge-solo">
             <OnboardingFlow
@@ -642,7 +642,7 @@ export function ForgeAppInner() {
         {help && <HelpSplash tab={help.tab} from={help.from} onClose={() => setHelp(null)} />}
         {done && (
           <WorkoutCompleteOverlay
-            data={done} questsDone={plates.readyList.filter((q) => !done.readyBefore.includes(q.key))} streak={stats.streak} unit={profile.unit} soundEnabled={profile.soundEnabled}
+            data={done} questsDone={plates.readyList.filter((q) => !done.readyBefore.includes(q.key))} streak={stats.streak} week={stats.weekStrip} unit={profile.unit} soundEnabled={profile.soundEnabled}
             onClose={() => {
               triggerHaptic(8);
               setDone(null);

@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { Settings, CircleHelp } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { usePane } from '../app/pane.jsx';
+import { OnWall } from '../app/Wall.jsx';
 
 // ============================================================================
-// TAB HEADER: no flat bar. At the top of a tab you get a big bouncy title with
-// a glass glyph tile; scroll down and it collapses into a floating liquid-glass
-// pill (twin of the tab bar at the bottom) over a soft blur that fades out.
+// TAB HEADER: no flat bar. At the top of a tab the title is painted on the wall,
+// with its little moving glyph; scroll down and it collapses into a pill
+// of the same glass as the tab bar, over a soft blur that fades out.
 // ============================================================================
 function HeaderAction({ action, small, hidden = false }) {
   const Icon = action.icon;
@@ -18,7 +19,7 @@ function HeaderAction({ action, small, hidden = false }) {
       }}
       aria-label={action.label}
       tabIndex={hidden ? -1 : 0}
-      className={`forge-head-btn ${action.primary ? 'primary' : 'glass'} ${small ? 'small' : ''} ${action.text && !small ? 'with-text' : ''} forge-tap`}
+      className={`forge-head-btn ${action.primary ? 'primary glass tint' : 'glass'} ${small ? 'small' : ''} ${action.text && !small ? 'with-text' : ''} forge-tap`}
     >
       {Icon && <Icon className={small ? 'w-[18px] h-[18px]' : 'w-5 h-5'} strokeWidth={action.primary ? 2.6 : 2.1} />}
       {action.text && !small && <span>{action.text}</span>}
@@ -45,11 +46,15 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
     return () => el.removeEventListener('scroll', onScroll);
   }, [pane]);
 
-  const glyph = (
-    <span className={`forge-head-glyph-icon forge-glyph-${fx}`} aria-hidden="true">
-      {Icon ? <Icon className="w-full h-full" strokeWidth={2.3} /> : null}
-    </span>
-  );
+  // The paint goes inside what moves. The other way round, the browser redraws the page for every frame of it.
+  const glyph = (painted) => {
+    const pic = Icon ? <Icon className="w-full h-full" strokeWidth={2.3} /> : null;
+    return (
+      <span className={`forge-head-glyph-icon forge-glyph-${fx}`} aria-hidden="true">
+        {painted ? <OnWall className="block w-full h-full">{pic}</OnWall> : pic}
+      </span>
+    );
+  };
 
   return (
     <>
@@ -66,7 +71,7 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
             }}
             aria-label={`${title}, back to top`}
           >
-            <span className="forge-topbar-glyph">{glyph}</span>
+            <span className="forge-topbar-glyph">{glyph(false)}</span>
             <span className="text-[16px] font-extrabold tracking-tight">{title}</span>
             {compactExtra && <span className="forge-topbar-extra">{compactExtra}</span>}
           </button>
@@ -84,7 +89,7 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
       <header className="forge-head px-4" style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 14px), 20px)' }}>
         {(eyebrow || gear || help) && (
           <div className="forge-head-top">
-            <p className="forge-head-eyebrow">{eyebrow}</p>
+            <OnWall as="p" className="forge-head-eyebrow">{eyebrow}</OnWall>
             {(help || gear) && (
               <div className="forge-head-tools">
                 {help && (
@@ -118,23 +123,23 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="forge-head-title">
-              <span className="forge-head-glyph glass">
-                {glyph}
-                {synced !== null && (
-                  <span
-                    className={`forge-head-sync ${synced ? 'on' : ''}`}
-                    title={synced ? 'Synced live' : 'Saved on this phone'}
-                    aria-label={synced ? 'Synced live' : 'Saved on this phone'}
-                  />
-                )}
+              <span className="forge-head-glyph">
+                {glyph(true)}
               </span>
-              <span className="forge-head-word" aria-label={title}>
+              <OnWall className="forge-head-word" aria-label={title}>
                 {title.split('').map((ch, i) => (
                   <span key={i} aria-hidden="true" style={{ animationDelay: `${60 + i * 34}ms` }}>
                     {ch === ' ' ? ' ' : ch}
                   </span>
                 ))}
-              </span>
+              </OnWall>
+            {synced !== null && (
+              <span
+                className={`forge-head-sync ${synced ? 'on' : ''}`}
+                title={synced ? 'Synced live' : 'Saved on this phone'}
+                aria-label={synced ? 'Synced live' : 'Saved on this phone'}
+              />
+            )}
             </h1>
           </div>
           {(actions.length > 0 || aside) && (

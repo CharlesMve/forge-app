@@ -12,4 +12,4 @@
 .mus-row.small .mus i { width: 7px; height: 7px; }
 .mus-gear { font-size: 13px; font-weight: 600; color: #8B8B94; }
 .forge-light .mus-gear { color: #6B7280; }
-.forge-light .mus.half { color: color-mix(in srgb, var(--mc) 70%, #3F3F46); }
+.forge-light .mus.half { color: color-mix(in srgb, var(--mc) 70%, #4B4134); }

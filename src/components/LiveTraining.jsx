@@ -36,19 +36,20 @@ export function LiveTrainingCard({ people, onCheer, compact = false }) {
         const mins = Math.max(0, Math.round((Date.now() - (Number(live.startedAt) || Date.now())) / 60000));
         const pct = live.setsTotal > 0 ? Math.round((live.setsDone / live.setsTotal) * 100) : 0;
         return (
-          <section key={p.uid} className="forge-live-card rounded-[24px] p-4 space-y-3 forge-pop-in">
+          <section key={p.uid} className="plate live space-y-3.5 forge-pop-in">
+            <i className="bolt tl" aria-hidden="true" />
+            <i className="bolt tr" aria-hidden="true" />
             <div className="flex items-center gap-3">
-              <FaceIcon uid={p.uid} name={p.name} color={p.avatarColor} className="w-11 h-11 text-sm">
-                <span className="forge-live-badge">LIVE</span>
-              </FaceIcon>
+              <FaceIcon uid={p.uid} name={p.name} color={p.avatarColor} className="w-11 h-11 text-sm" />
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-bold text-zinc-100 truncate">
                   {p.name} is training{compact ? '' : ' right now'}
                 </p>
-                <p className="text-[13px] text-zinc-400 truncate">
-                  {live.name || 'Workout'} · set {live.setsDone || 0}/{live.setsTotal || 0} · {mins}m
+                <p className="text-[14px] font-medium text-zinc-400 truncate">
+                  {live.name || 'Workout'}, set {live.setsDone || 0} of {live.setsTotal || 0}, {mins} min
                 </p>
               </div>
+              <span className="live-lamp">LIVE</span>
             </div>
             <div className="forge-progress-track">
               <div className="forge-progress-fill" style={{ width: `${Math.max(pct, 3)}%` }} />
@@ -67,9 +68,7 @@ export function LiveTrainingCard({ people, onCheer, compact = false }) {
                       setTimeout(() => setSent((s) => ({ ...s })), 1250);
                       onCheer(p, c);
                     }}
-                    className={`relative min-h-[46px] rounded-2xl text-[22px] flex items-center justify-center forge-tap ${
-                      justSent ? 'accent-muted-bg' : 'bg-[#1C1C21]'
-                    }`}
+                    className="press steel min-h-[46px] text-[22px] flex items-center justify-center"
                     aria-label={`Send ${c.emoji}`}
                   >
                     <span key={justSent ? `on-${sent[key]}` : 'off'} className={justSent ? 'forge-icon-bounce' : ''}>

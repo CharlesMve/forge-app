@@ -1,12 +1,15 @@
 // ============================================================================
-// TODAY: what's next (with today's numbers), your streak and week.
+// TODAY: what's next on the neon sign (with today's numbers), your streak and week,
+// and the board from the Club.
 // ============================================================================
-import { Flame, Plus, Play, Check, ChevronRight, Trophy, Sparkles, Snowflake, Users, Dumbbell, Zap, Megaphone } from 'lucide-react';
+import { Flame, Plus, Play, Check, ChevronRight, Sparkles, Snowflake, Users, Dumbbell, Zap, Megaphone, Moon } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { useCountUp, useMounted } from '../hooks/useCountUp.js';
+import { Roll } from './Roll.jsx';
 import { LeagueMini } from './LeagueCard.jsx';
 import { LiveTrainingCard } from './LiveTraining.jsx';
 import { TabHeader } from './TabHeader.jsx';
+import { NeonSign } from './NeonSign.jsx';
 import { Haptic } from './Haptic.jsx';
 import { DayList } from './workouts/DayList.jsx';
 import { monthName } from '../lib/recap.js';
@@ -15,14 +18,13 @@ import { prFigure, prLabel } from '../lib/records.js';
 import { countsFull } from '../lib/rules.js';
 import { activePause, pauseDaysLeft } from '../lib/trainPlan.js';
 
-// The week: ring, streak, and seven days
+// The week: ring, streak, and seven lamps
 function WeekCard({ stats, pause, workouts, onStreak, onCalendar }) {
   const pct = Math.min(1, stats.uniqueWeekDays / Math.max(1, stats.goal));
   const r = 47;
   const circ = 2 * Math.PI * r;
   const mounted = useMounted(80);
   const week = useCountUp(stats.uniqueWeekDays, { duration: 800, delay: 150 });
-  const streak = useCountUp(stats.streak, { duration: 1000, delay: 250 });
   const done = pct >= 1;
   const note = pause
     ? `Frozen, ${pauseDaysLeft(pause)} day${pauseDaysLeft(pause) === 1 ? '' : 's'} left`
@@ -36,7 +38,7 @@ function WeekCard({ stats, pause, workouts, onStreak, onCalendar }) {
             ? 'No rest days left'
             : 'Starts with your next one';
   return (
-    <section className={`rounded-[26px] bg-[#131316] border border-white/[0.07] p-5 space-y-5 ${pause ? 'week-frozen' : ''}`}>
+    <section className={`niche p-5 space-y-5 ${pause ? 'week-frozen' : ''}`}>
       <div className="flex items-center gap-5">
         <div className="relative w-[112px] h-[112px] flex-shrink-0 flex items-center justify-center" aria-label={`${stats.uniqueWeekDays} of ${stats.goal} workouts this week`}>
           <svg className="w-full h-full -rotate-90" viewBox="0 0 116 116" aria-hidden="true">
@@ -63,11 +65,11 @@ function WeekCard({ stats, pause, workouts, onStreak, onCalendar }) {
           </div>
         </div>
         <button onClick={onStreak} className="flex-1 min-w-0 text-left forge-tap" aria-label={`${stats.streak} day streak. ${note}. Open streak details`}>
-          <span className="flex items-center gap-2">
+          <span className="flex items-center gap-2.5">
             {pause ? <Snowflake className="w-8 h-8 text-sky-400" /> : <Flame className={`w-8 h-8 accent-text ${stats.streak > 0 ? 'forge-flame' : 'opacity-50'}`} />}
-            <b className="text-[42px] font-black leading-none tabular-nums tracking-[-0.04em]">{Math.round(streak)}</b>
+            <Roll value={stats.streak} />
           </span>
-          <span className="block text-[15px] font-bold mt-1.5">day streak</span>
+          <span className="block text-[15px] font-bold mt-2">day streak</span>
           <span className={`flex items-center gap-0.5 text-[13.5px] font-semibold mt-0.5 ${pause ? 'text-sky-400' : !stats.restDaysRemaining && !stats.streakAliveThisWeek && stats.streak > 0 ? 'text-amber-400' : 'text-zinc-400'}`}>
             {note} <ChevronRight className="w-3.5 h-3.5 flex-shrink-0" />
           </span>
@@ -82,13 +84,13 @@ function WeekCard({ stats, pause, workouts, onStreak, onCalendar }) {
         aria-label="Open your training calendar"
       >
         {stats.weekStrip.map((d, i) => (
-          <span key={d.key} className="flex flex-col items-center gap-1.5">
+          <span key={d.key} className="flex flex-col items-center gap-2.5 pb-1">
             <span className={`text-[13px] font-bold ${d.isToday ? 'accent-text' : 'text-zinc-500'}`}>{d.label}</span>
             <span
               className={`week-day ${d.done ? 'done forge-day-done' : d.paused ? 'ice' : d.isToday ? 'today' : d.rest ? 'rest' : ''}`}
               style={d.done ? { animationDelay: `${200 + i * 60}ms` } : undefined}
             >
-              {d.done ? <Check className="w-4 h-4 stroke-[3.2]" /> : d.paused ? <Snowflake className="w-4 h-4" /> : d.rest ? <span aria-label="Rest day">💤</span> : null}
+              {d.done ? <Check className="w-4 h-4 stroke-[3.6]" /> : d.paused ? <Snowflake className="w-4 h-4" /> : d.rest ? <Moon className="w-[15px] h-[15px]" fill="currentColor" strokeWidth={0} aria-label="Rest day" /> : null}
             </span>
           </span>
         ))}
@@ -98,41 +100,41 @@ function WeekCard({ stats, pause, workouts, onStreak, onCalendar }) {
 }
 
 // The day: its lifts, and today's number on each
-function DayCard({ aw, next, targets, stats, theme, isLight, getExerciseMeta, onStart, onPreview, onShorter }) {
+function DaySign({ aw, next, targets, stats, sound, getExerciseMeta, onStart, onPreview, onShorter }) {
   const card = aw || next;
-  const color = `linear-gradient(160deg, ${theme.muted} 0%, ${isLight ? 'rgba(255,255,255,0.97)' : 'rgba(19,19,22,0.96)'} 58%)`;
   return (
-    <section className="rounded-[26px] bg-[#131316] border border-white/[0.08] p-5 space-y-4" style={{ backgroundImage: color }}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[14px] font-bold accent-text">{aw ? 'In progress' : stats.trainedToday ? 'Next time' : 'Up next'}</p>
-          <h2 className="text-[25px] font-extrabold tracking-tight leading-tight text-balance">{card.name}</h2>
-          {!aw && next.subtitle && <p className="text-[14.5px] text-zinc-400 font-medium mt-0.5">{next.subtitle}</p>}
-        </div>
-        {!aw && (
-          <button onClick={() => onPreview(next.id)} className="min-h-[44px] -mr-2 -mt-1.5 px-2 text-[14.5px] font-bold text-zinc-400 flex items-center gap-0.5 forge-tap flex-shrink-0">
+    <NeonSign
+      eyebrow={aw ? 'In progress' : stats.trainedToday ? 'Next time' : 'Up next'}
+      name={card.name}
+      sub={!aw && next.subtitle ? next.subtitle : null}
+      dim={!aw && stats.trainedToday}
+      sound={sound}
+      aside={
+        !aw && (
+          <button onClick={() => onPreview(next.id)} className="sign-edit forge-tap">
             Edit <ChevronRight className="w-4 h-4" />
           </button>
-        )}
-      </div>
+        )
+      }
+    >
       {card.exercises.length > 0 && <DayList exercises={card.exercises} targets={targets} live={Boolean(aw)} getExerciseMeta={getExerciseMeta} />}
-      <div className="flex gap-2">
-        <button onClick={onStart} className="relative flex-1 min-h-[56px] rounded-[18px] accent-bg font-extrabold text-[17px] flex items-center justify-center gap-2 forge-tap shadow-lg">
+      <div className="sign-go">
+        <button onClick={onStart} className="press flex-1 min-h-[54px] font-extrabold text-[17px] flex items-center justify-center gap-2">
           <Play className="w-5 h-5 fill-current" /> {aw ? 'Resume' : 'Start'}
           <Haptic />
         </button>
         {!aw && (
-          <button onClick={onShorter} className="min-h-[56px] px-4 rounded-[18px] bg-black/25 day-short font-bold text-[14.5px] flex items-center gap-1.5 forge-tap" aria-label="Build a quick workout instead">
-            <Zap className="w-[18px] h-[18px] accent-text" /> Quick
+          <button onClick={onShorter} className="press steel min-h-[54px] px-4 font-bold text-[15px] flex items-center gap-1.5" aria-label="Build a quick workout instead">
+            <Zap className="w-[18px] h-[18px]" /> Quick
           </button>
         )}
       </div>
-    </section>
+    </NeonSign>
   );
 }
 
 export function TodayTab({
-  profile, theme, isLight, stats, workouts, workout, people, weekKey, livePeople, inSquad, isCloudSynced, getExerciseMeta,
+  profile, stats, workouts, workout, people, weekKey, livePeople, inSquad, isCloudSynced, getExerciseMeta,
   onStart, onFreestyle, onQuick, onPreview, onCreateFirst, onStarter, onStreak, onSettings, onHelp, onNews, freshNews, onSquad, onHistory, onCheer, recapMonth, onRecap,
 }) {
   const now = new Date();
@@ -184,23 +186,24 @@ export function TodayTab({
 
         <div className="today-day">
           {next || aw ? (
-            <DayCard aw={aw} next={next} targets={targets} stats={stats} theme={theme} isLight={isLight} getExerciseMeta={getExerciseMeta} onStart={onStart} onPreview={onPreview} onShorter={onQuick} />
+            <DaySign aw={aw} next={next} targets={targets} stats={stats} sound={profile.soundEnabled} getExerciseMeta={getExerciseMeta} onStart={onStart} onPreview={onPreview} onShorter={onQuick} />
           ) : (
-            <section className="rounded-[26px] bg-[#131316] border border-white/[0.08] p-5 space-y-3">
-              <h2 className="text-[23px] font-extrabold tracking-tight">Set up your week</h2>
-              <button onClick={onStarter} className="relative w-full min-h-[56px] rounded-[18px] accent-bg font-extrabold text-[17px] flex items-center justify-center gap-2 forge-tap">
-                <Sparkles className="w-5 h-5" /> Pick a ready-made plan
-                <Haptic />
-              </button>
-              <div className="grid grid-cols-2 gap-2">
-                <button onClick={onCreateFirst} className="min-h-[52px] rounded-[18px] bg-[#1C1C21] font-bold text-[15px] flex items-center justify-center gap-1.5 forge-tap">
-                  <Plus className="w-4 h-4 accent-text stroke-[2.6]" /> Build my own
+            <NeonSign eyebrow="First things first" name="Set up your week" sound={profile.soundEnabled}>
+              <div className="space-y-3 mt-4">
+                <button onClick={onStarter} className="press w-full min-h-[54px] font-extrabold text-[17px] flex items-center justify-center gap-2">
+                  <Sparkles className="w-5 h-5" /> Pick a ready-made plan
+                  <Haptic />
                 </button>
-                <button onClick={onFreestyle} className="min-h-[52px] rounded-[18px] bg-[#1C1C21] font-bold text-[15px] flex items-center justify-center gap-1.5 forge-tap">
-                  <Dumbbell className="w-4 h-4 accent-text" /> Just lift
-                </button>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button onClick={onCreateFirst} className="press steel min-h-[50px] font-bold text-[15px] flex items-center justify-center gap-1.5">
+                    <Plus className="w-4 h-4 stroke-[2.6]" /> Build my own
+                  </button>
+                  <button onClick={onFreestyle} className="press steel min-h-[50px] font-bold text-[15px] flex items-center justify-center gap-1.5">
+                    <Dumbbell className="w-4 h-4" /> Just lift
+                  </button>
+                </div>
               </div>
-            </section>
+            </NeonSign>
           )}
         </div>
 
@@ -212,28 +215,29 @@ export function TodayTab({
               triggerHaptic(8);
               onHistory(last);
             }}
-            className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 text-left forge-tap flex flex-col"
+            className="paper last-log text-left forge-tap flex flex-col"
           >
-            <span className="text-[13.5px] font-semibold text-zinc-400 flex items-center justify-between">
-              Last workout
-              {last?.feel && FEEL_EMOJI[last.feel] && <span className="text-[16px]">{FEEL_EMOJI[last.feel]}</span>}
+            <i className="tape" aria-hidden="true" />
+            <span className="last-log-h">
+              Last one
+              {last?.feel && FEEL_EMOJI[last.feel] && <span className="text-[17px]">{FEEL_EMOJI[last.feel]}</span>}
             </span>
             {last ? (
               <>
-                <b className="text-[17px] font-bold leading-snug mt-1 line-clamp-2">{last.name}</b>
-                <span className="text-[13.5px] font-semibold text-zinc-400 mt-auto pt-1.5">
+                <b className="line-clamp-2">{last.name}</b>
+                <span className="last-log-n">
                   {last.completedSets} sets, {Math.round((last.durationSec || 0) / 60)} min
-                  {!countsFull(last) && <span className="block text-zinc-500">Too short to count</span>}
+                  {!countsFull(last) && <span className="block">Too short to count</span>}
                 </span>
               </>
             ) : (
-              <span className="text-[15px] font-semibold text-zinc-400 mt-1">Nothing yet. Your first one lands here.</span>
+              <span className="last-log-n">Nothing yet. Your first one lands here.</span>
             )}
           </button>
           {inSquad ? (
             <LeagueMini people={people} weekKey={weekKey} onOpen={onSquad} />
           ) : (
-            <button onClick={onSquad} className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 text-left forge-tap flex flex-col">
+            <button onClick={onSquad} className="niche p-4 text-left forge-tap flex flex-col">
               <Users className="w-6 h-6 accent-text" />
               <b className="text-[17px] font-bold leading-snug mt-2">Bring a friend</b>
               <span className="text-[13.5px] font-semibold text-zinc-400 mt-0.5">Race each other every week</span>
@@ -242,28 +246,21 @@ export function TodayTab({
         </div>
 
         {stats.recentPRs.length > 0 && (
-          <section className="space-y-2.5">
-            <h2 className="text-[19px] font-extrabold tracking-tight px-1">Latest PRs</h2>
-            <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] px-4 py-1.5 pr-rows">
-              {stats.recentPRs.map((pr, i) => {
-                const f = prFigure(pr, profile.unit);
-                return (
-                  <div key={`${pr.id || pr.name}-${pr.date}-${i}`} className="flex items-center gap-3 py-3">
-                    <Trophy className="w-5 h-5 text-amber-400 flex-shrink-0" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-bold truncate">{pr.name}</span>
-                      <span className="block text-[13px] font-medium text-zinc-400">
-                        {prLabel(pr)}, {new Date(pr.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                      </span>
-                    </span>
-                    <span className="text-right flex-shrink-0">
-                      <b className="block text-[18px] font-black text-amber-400 tabular-nums leading-tight">{f.big}</b>
-                      <span className="block text-[12.5px] font-semibold text-zinc-400">{f.small}</span>
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+          <section className="screen mx-[5px] mt-[21px] px-4 pt-3.5 pb-2" aria-label="Latest PRs">
+            <h2 className="screen-t mb-1">PR BOARD</h2>
+            {stats.recentPRs.map((pr, i) => {
+              const f = prFigure(pr, profile.unit);
+              return (
+                <div key={`${pr.id || pr.name}-${pr.date}-${i}`} className="pr-row">
+                  <b>{pr.name}</b>
+                  <em>{f.big}</em>
+                  <span>
+                    {prLabel(pr)}, {new Date(pr.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  </span>
+                  <span>{f.small}</span>
+                </div>
+              );
+            })}
           </section>
         )}
       </div>

@@ -4,13 +4,14 @@
 // left to delete.
 // ============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Minus, Plus, Trash2, Trophy, Play, Square, RotateCcw } from 'lucide-react';
+import { Check, Minus, Plus, Trash2, Play, Square, RotateCcw } from 'lucide-react';
 import { triggerHaptic, playTick, playChime, playTone } from '../../lib/feedback.js';
 import { clampNumber, calculatePlates } from '../../lib/utils.js';
 import { setText, secsOf, fmtW, fmtSecs, prLabel } from '../../lib/records.js';
 import { stepFor } from '../../lib/coach.js';
 import { SparkBurst } from '../fx.jsx';
 import { Haptic } from '../Haptic.jsx';
+import { PenStar, Tick } from '../ink.jsx';
 
 export const SET_TYPES = [
   { id: 'N', label: 'Working set', short: null, note: 'The normal kind. Counts for everything.', cls: '' },
@@ -378,13 +379,13 @@ export function SetRow({ meta, set, num, unit, fx, onOpen, onDelete, canDelete =
       >
         {fx && <span key={fx.stamp} className="forge-set-sweep" aria-hidden="true" />}
         <span className={`ws-row-n ${type.cls} ${set.completed ? 'on' : ''}`}>
-          {set.completed ? <Check key="on" className="w-4 h-4 forge-check-pop" strokeWidth={3.4} /> : type.short || num}
+          {set.completed ? <Tick key="on" /> : type.short || num}
           {fx && <SparkBurst key={`s${fx.stamp}`} color="#10B981" count={10} radius={30} />}
         </span>
         <span className="ws-row-v">{empty ? 'Tap to set it' : setText(meta, set)}</span>
         {set.pr ? (
           <span className={`ws-row-pr ${set.pr.scored === false ? 'minor' : ''}`}>
-            <Trophy className="w-3.5 h-3.5" /> {prLabel(set.pr)}
+            <PenStar /> {prLabel(set.pr)}
           </span>
         ) : set.completed && set.vs === 'beat' ? (
           <span className="ws-row-vs">beat it</span>

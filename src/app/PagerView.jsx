@@ -1,9 +1,11 @@
 // ============================================================================
-// THE PAGES: every tab in its own pane, side by side. Swipe anywhere (that isn't
-// already something you slide) and they follow your finger; see pager.js.
+// THE PAGES: every tab in its own pane, one showing at a time, each on its own
+// stretch of the same wall. Swipe anywhere (that isn't already something you slide)
+// and the page gives a little that way, then turns into the next; see pager.js.
 // ============================================================================
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { PaneContext, Frozen } from './pane.jsx';
+import { Wall } from './Wall.jsx';
 
 // Things you already slide or drag sideways keep their own gesture
 const OWN_GESTURE = '[data-no-swipe], input, textarea, select, .no-scrollbar, .club-stage, canvas, [role="slider"]';
@@ -21,20 +23,19 @@ const slidesItself = (el, stop, dx) => {
 function Pane({ index, id, active, fresh, pager, children, render, scrollers }) {
   const outer = useRef(null);
   const inner = useRef(null);
-  const setOuter = useCallback(
-    (el) => {
-      outer.current = el;
-      pager.setPane(index, el);
-    },
-    [pager, index]
-  );
-  const ctx = useMemo(() => ({ active, scroller: () => inner.current }), [active]);
+  const things = useRef(null);
+  const wall = useRef(null);
+  useLayoutEffect(() => {
+    pager.setPane(index, { outer: outer.current, inner: inner.current, things: things.current, lamps: wall.current.lamps });
+    return () => pager.setPane(index, null);
+  }, [pager, index]);
+  const ctx = useMemo(() => ({ active, scroller: () => inner.current, wall: () => wall.current?.wall || null, lamps: () => wall.current?.lamps || null }), [active]);
   useEffect(() => {
     scrollers.current[id] = inner.current;
   }, [id, scrollers]);
   // hidden pages aren't laid out or painted at all, but they keep their height so your place on them is kept
   useEffect(() => {
-    const el = inner.current?.firstElementChild;
+    const el = things.current;
     if (!el || typeof ResizeObserver !== 'function') return undefined;
     const ro = new ResizeObserver(() => {
       if (outer.current?.hasAttribute('data-off')) return;
@@ -45,14 +46,17 @@ function Pane({ index, id, active, fresh, pager, children, render, scrollers }) 
     return () => ro.disconnect();
   }, []);
   return (
-    <section ref={setOuter} className="forge-pane" data-tab={id} data-off="" aria-hidden={!active} inert={active ? undefined : ''}>
+    <section ref={outer} className="forge-pane" data-tab={id} data-off="" data-shut="" aria-hidden={!active} inert={active ? undefined : ''}>
       <div ref={inner} className="forge-pane-scroll">
-        <div className="forge-pane-body">
-          <PaneContext.Provider value={ctx}>
-            <Frozen active={active} fresh={fresh}>
-              {render ? children : null}
-            </Frozen>
-          </PaneContext.Provider>
+        <div className="forge-pane-in">
+          <Wall ref={wall} />
+          <div ref={things} className="forge-pane-body">
+            <PaneContext.Provider value={ctx}>
+              <Frozen active={active} fresh={fresh}>
+                {render ? children : null}
+              </Frozen>
+            </PaneContext.Provider>
+          </div>
         </div>
       </div>
     </section>
@@ -75,7 +79,7 @@ export function PagerView({ pages, active, fresh, pager, scrollers, canSwipe }) 
         return;
       }
       const t = e.touches[0];
-      g = { x0: t.clientX, y0: t.clientY, target: e.target, on: false, from: Math.round(pager.pos), pos0: pager.pos, w: el.clientWidth || 1, seen: [] };
+      g = { x0: t.clientX, y0: t.clientY, dx: 0, target: e.target, on: false, seen: [] };
     };
     const move = (e) => {
       if (!g) return;
@@ -93,15 +97,17 @@ export function PagerView({ pages, active, fresh, pager, scrollers, canSwipe }) 
           g = null;
           return;
         }
+        if (!pager.holdPage()) {
+          g = null;
+          return;
+        }
         g.on = true;
         g.x0 = t.clientX;
-        g.pos0 = pager.pos;
-        g.from = pager.mode === 'spring' ? pager.rest : Math.round(pager.pos);
-        pager.grab('page');
         el.classList.add('sliding');
       }
       if (e.cancelable) e.preventDefault();
-      pager.drag(Math.max(g.from - 1, Math.min(g.from + 1, g.pos0 - (t.clientX - g.x0) / g.w)));
+      g.dx = t.clientX - g.x0;
+      pager.pullTo(g.dx);
       g.seen.push({ x: t.clientX, t: performance.now() });
       if (g.seen.length > 5) g.seen.shift();
     };
@@ -113,7 +119,7 @@ export function PagerView({ pages, active, fresh, pager, scrollers, canSwipe }) 
       const a = was.seen[0];
       const b = was.seen[was.seen.length - 1];
       const v = a && b.t - a.t > 8 && performance.now() - b.t < 80 ? ((b.x - a.x) / (b.t - a.t)) * 1000 : 0;
-      pager.release(-v / was.w, { from: was.from });
+      pager.letGoPage(was.dx, v);
     };
     // a swipe never ends in a tap on whatever it started on
     const click = (e) => {

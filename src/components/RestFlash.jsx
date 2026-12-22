@@ -1,6 +1,6 @@
 // ============================================================================
-// REST IS OVER: the whole edge of the screen lights up. You see it from the
-// floor, with the phone on silent.
+// REST IS OVER: the gym clock says GO and the edge of the screen lights up. You
+// see it from the floor, with the phone on silent.
 // ============================================================================
 import { useEffect, useState } from 'react';
 
@@ -15,7 +15,7 @@ export function RestFlash({ n }) {
   if (!show) return null;
   return (
     <div key={show} className="forge-go" role="status">
-      <p className="forge-go-card glass">Go!</p>
+      <p className="forge-go-card">GO</p>
     </div>
   );
 }

@@ -47,7 +47,7 @@ export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResu
   const resumable = w.autoFinished && onResume && canResume(w);
   const tag = w.autoFinished ? { text: 'Auto-completed', cls: 'text-amber-400' } : w.late ? { text: 'Added later', cls: 'text-sky-400' } : !countsFull(w) ? { text: 'Too short to count', cls: 'text-zinc-500' } : w.light ? { text: 'Light day', cls: 'text-emerald-400' } : null;
   return (
-    <div className="rounded-[20px] bg-[#1C1C21] px-4 py-3 forge-pop-in" style={{ animationDelay: `${index * 50}ms` }}>
+    <div className="niche session forge-pop-in" style={{ animationDelay: `${index * 50}ms` }}>
       <button
         onClick={() => {
           triggerHaptic(6);

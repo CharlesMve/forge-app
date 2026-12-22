@@ -5,12 +5,13 @@
 // ============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Bell, Check, Dumbbell, Flame, Home, Pencil, Plus, Snowflake, TrendingUp, Trophy, Users,
-} from 'lucide-react';
+  ArrowDown, ArrowUp, Bell, Check, Dumbbell, Flame, Home, Pencil, Plus, Snowflake, TrendingUp, Trophy, Users, Moon } from 'lucide-react';
 import { TabBar } from '../TabBar.jsx';
 import { MuscleTags } from '../MuscleTags.jsx';
 import { MiniBody } from '../MuscleMap.jsx';
 import { Podium } from '../LeagueCard.jsx';
+import { Cross, PenStar, Tick } from '../ink.jsx';
+import { Tube } from '../NeonSign.jsx';
 import { creditsOf } from '../../lib/exerciseData.js';
 import { LIBRARY_BY_ID } from '../../lib/exerciseLibrary.js';
 import { PLATE_SVG } from '../../club/plateIcon.js';
@@ -288,7 +289,7 @@ export function StreakArt({ on }) {
           return (
             <span key={i}>
               <small>{l}</small>
-              <i className={`week-day ${done ? (rest.includes(i) ? 'rest' : 'done') : ''}`}>{done ? rest.includes(i) ? '💤' : <Check strokeWidth={3.4} /> : null}</i>
+              <i className={`week-day ${done ? (rest.includes(i) ? 'rest' : 'done') : ''}`}>{done ? rest.includes(i) ? <Moon fill="currentColor" strokeWidth={0} /> : <Check strokeWidth={3.4} /> : null}</i>
             </span>
           );
         })}
@@ -394,18 +395,41 @@ export function LeverArt() {
   );
 }
 
+// ---------------------------------------------------------------- the sign on the wall
+export function SignArt() {
+  return (
+    <div className="a-sign">
+      <span className="sign on" aria-hidden="true">
+        <span className="sign-board">
+          <i className="bolt tl" />
+          <i className="bolt tr" />
+          <i className="bolt bl" />
+          <i className="bolt br" />
+        </span>
+        <span className="sign-sheen" />
+        <Tube text="Leg day" className="line" />
+      </span>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- the calendar
 const HEAT = '0130012 3121300 2310210 1323100 2100000'.replace(/ /g, '').split('').map(Number);
 const STARS = [2, 9, 14, 22, 28];
 export function CalendarArt() {
   return (
-    <div className="a-cal">
-      <div className="a-cal-grid">
-        {HEAT.map((h, i) => (
-          <span key={i} className={`h${h} ${i === 23 ? 'pick' : ''}`} style={{ '--i': i }}>
-            {STARS.includes(i) && <em>★</em>}
-          </span>
-        ))}
+    <div className="a-cal inked">
+      <div className="paper a-cal-page">
+        <p className="a-cal-head">{new Date().toLocaleDateString('en-US', { month: 'long' })}</p>
+        <div className="a-cal-grid">
+          {HEAT.map((h, i) => (
+            <span key={i} className={i === 23 ? 'pick' : ''}>
+              {i < 31 ? i + 1 : ''}
+              {h > 0 && i < 27 && <Cross press={h} seed={i} i={i} />}
+              {STARS.includes(i) && i < 27 && <PenStar i={i + 2} />}
+            </span>
+          ))}
+        </div>
       </div>
       <div className="a-cal-card">
         <span>
@@ -527,13 +551,22 @@ export function SeasonArt({ on }) {
 }
 export function StakesArt() {
   return (
-    <div className="a-stakes">
-      {['buy smoothies', '50 burpees on camera', 'sing at the gym'].map((t, i) => (
-        <span key={t} style={{ '--i': i }}>
-          <small>{["Sam's idea", "Alex's idea", 'Your idea'][i]}</small>“{t}”
-        </span>
+    <div className="paper a-deal inked">
+      <i className="pin" />
+      <b>Last Place Pays</b>
+      {[
+        ['buy smoothies', 'Sam'],
+        ['50 burpees on camera', 'Alex'],
+        ['sing at the gym', 'You'],
+      ].map(([t, who], i) => (
+        <p key={who}>
+          <span className="deal-box">{i === 1 && <Tick i={24} />}</span>
+          <q>{t}</q>
+          <span className="sig" style={{ animationDelay: `${300 + i * 260}ms` }}>
+            {who}
+          </span>
+        </p>
       ))}
-      <i className="a-die">🎲</i>
     </div>
   );
 }

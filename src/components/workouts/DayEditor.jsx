@@ -3,11 +3,12 @@
 // Everything saves as you type.
 // ============================================================================
 import { useState, useEffect, useRef, useLayoutEffect } from 'react';
-import { Plus, Play, ChevronLeft, ChevronUp, ChevronDown, Trash2, Link2 } from 'lucide-react';
+import { Plus, Play, ChevronLeft, ChevronUp, ChevronDown, Trash2, Link2, Timer, Dumbbell, Palette } from 'lucide-react';
 import { triggerHaptic } from '../../lib/feedback.js';
 import { dayMuscles, DAY_COLORS, DAY_EMOJIS, estimateMinutes } from '../../lib/dayIdentity.js';
 import { isTimed, musclesOf, repsFor, swapReps } from '../../lib/exerciseData.js';
 import { MiniBody } from '../MuscleMap.jsx';
+import { DayIcon } from '../DayIcon.jsx';
 import { MuscleTag, MuscleTags } from '../MuscleTags.jsx';
 import { Stepper, Toggle } from '../ui.jsx';
 import { usePane } from '../../app/pane.jsx';
@@ -194,17 +195,17 @@ export function DayEditor({
       </div>
 
       <div className="px-4 space-y-5" style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 66px), 70px)' }}>
-        <div className="relative rounded-[24px] p-4 space-y-3 forge-editor-hero" style={{ '--day': draft.color || dayColor }}>
+        <div className="relative p-4 space-y-3 forge-editor-hero" style={{ '--day': draft.color || dayColor }}>
           <div className="flex items-center gap-3">
             <button
               onClick={() => {
                 triggerHaptic(8);
                 setShowLook(!showLook);
               }}
-              className="w-14 h-14 rounded-2xl flex items-center justify-center text-[28px] flex-shrink-0 forge-day-badge forge-tap"
+              className="day-badge big forge-tap"
               aria-label="Change this day's icon and colour"
             >
-              {draft.emoji || autoEmoji}
+              <DayIcon emoji={draft.emoji || autoEmoji} size={38} />
             </button>
             <div className="flex-1 min-w-0">
               <input
@@ -222,12 +223,12 @@ export function DayEditor({
             </div>
           </div>
           <div className="flex flex-wrap gap-1.5 text-[12.5px] font-semibold">
-            <span className="px-2.5 py-1 rounded-full bg-black/20 text-zinc-100">⏱ ~{estimateMinutes(draft)} min</span>
-            <span className="px-2.5 py-1 rounded-full bg-black/20 text-zinc-100">
-              🏋️ {draft.exercises.reduce((a, e) => a + (Number(e.targetSets) || 0), 0)} sets
+            <span className="qb-tag"><Timer /> ~{estimateMinutes(draft)} min</span>
+            <span className="qb-tag">
+              <Dumbbell /> {draft.exercises.reduce((a, e) => a + (Number(e.targetSets) || 0), 0)} sets
             </span>
-            <button onClick={() => setShowLook(!showLook)} className="px-2.5 py-1 rounded-full bg-black/20 text-zinc-100 forge-tap">
-              🎨 {showLook ? 'Close' : 'Look'}
+            <button onClick={() => setShowLook(!showLook)} className="qb-tag forge-tap">
+              <Palette /> {showLook ? 'Close' : 'Look'}
             </button>
           </div>
           {muscleList.length > 0 && !showLook && (
@@ -252,8 +253,8 @@ export function DayEditor({
                       triggerHaptic(6);
                       commit({ ...draft, color: c });
                     }}
-                    className={`w-8 h-8 rounded-full forge-tap ${(draft.color || dayColor) === c ? 'ring-2 ring-white ring-offset-2 ring-offset-[#09090B] scale-110' : ''}`}
-                    style={{ background: c }}
+                    className={`w-8 h-8 rounded-[9px] forge-tap ${(draft.color || dayColor) === c ? 'ring-2 ring-white ring-offset-2 ring-offset-[#09090B] scale-110' : ''}`}
+                    style={{ background: `color-mix(in srgb, ${c} 74%, #6B5E52)` }}
                     aria-label={`Colour ${c}`}
                   />
                 ))}
@@ -270,7 +271,7 @@ export function DayEditor({
                       (draft.emoji || autoEmoji) === em ? 'bg-white/25 scale-110' : 'bg-black/20'
                     }`}
                   >
-                    {em}
+                    <DayIcon emoji={em} size={26} />
                   </button>
                 ))}
               </div>

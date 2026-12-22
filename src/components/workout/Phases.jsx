@@ -3,23 +3,19 @@
 // belong to the workout, so they keep running if you put it away.
 // ============================================================================
 import { useEffect, useState } from 'react';
-import { Check, RotateCcw, SkipForward, ArrowRight } from 'lucide-react';
+import { RotateCcw, SkipForward, ArrowRight } from 'lucide-react';
 import { playTone, playChime, triggerHaptic, playSetPop } from '../../lib/feedback.js';
 import { formatDuration } from '../../lib/utils.js';
 import { DEFAULT_ABS_MOVES } from '../../constants.js';
 import { useSticky, HOUR } from '../../hooks/useSticky.js';
 import { Haptic } from '../Haptic.jsx';
+import { Tick } from '../ink.jsx';
+import { OnWall } from '../../app/Wall.jsx';
 
 const movesOf = (w) => (w?.moves?.length ? w.moves : DEFAULT_ABS_MOVES);
 const TickBox = ({ on, label, onClick }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    aria-pressed={on}
-    aria-label={`${label}${on ? ', done' : ''}`}
-    className={`relative min-w-[48px] min-h-[48px] rounded-2xl flex items-center justify-center flex-shrink-0 forge-tap ${on ? 'bg-emerald-500 text-zinc-950' : 'bg-[#1C1C21] text-zinc-400'}`}
-  >
-    <Check key={on ? 'on' : 'off'} className={`w-5 h-5 stroke-[3] ${on ? 'forge-check-pop' : ''}`} />
+  <button type="button" onClick={onClick} aria-pressed={on} aria-label={`${label}${on ? ', done' : ''}`} className="ph-box">
+    {on && <Tick />}
     <Haptic />
   </button>
 );
@@ -69,7 +65,7 @@ export function Phases({ aw, edit, sound, showToast, phase, onNext }) {
   }, [abs, run.running, stretch, aw.warmup, sound, edit, showToast, setAbs, setStretch]);
 
   const ran = run.accumulatedSec + (run.running && run.startTime ? Math.floor((now - run.startTime) / 1000) : 0);
-  const card = 'rounded-[24px] bg-[#131316] border border-white/[0.07] p-4';
+  const card = 'niche ph-card';
   const tick = (field, idx) => {
     const was = aw[field][idx].completed;
     edit((p) => ({ ...p, [field]: p[field].map((x, i) => (i === idx ? { ...x, completed: !x.completed } : x)) }));
@@ -80,26 +76,28 @@ export function Phases({ aw, edit, sound, showToast, phase, onNext }) {
   if (phase === 'warmup') {
     return (
       <div className="space-y-3 forge-fade">
-        {aw.warmup.length === 0 && <p className="text-[15px] text-zinc-400 text-center py-10">Nothing planned to warm up with. Do a few light sets first anyway.</p>}
+        {aw.warmup.length === 0 && <OnWall as="p" className="w-note text-center py-10 px-4">Nothing planned to warm up with. Do a few light sets first anyway.</OnWall>}
         {aw.warmup.map((w, i) => (
           <div key={w.id} className={`${card} space-y-3`}>
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-bold text-[16px]">{w.name}</p>
-                {w.detail && <p className="text-[14px] text-zinc-400">{w.detail}</p>}
+                {w.detail && <p className="text-[14.5px] text-zinc-400">{String(w.detail).replace(/ · /g, ', ')}</p>}
               </div>
               <TickBox on={w.completed} label={w.name} onClick={() => tick('warmup', i)} />
             </div>
             {w.type === 'Circuit Timer' && (
-              <div className="rounded-2xl bg-[#09090B] p-4 space-y-3 border border-white/[0.05]">
+              <div className="ph-timer space-y-3.5">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[13px] font-bold accent-text">
-                      Move {abs.moveIdx + 1} of {movesOf(w).length} · {abs.phase === 'work' ? 'work' : 'rest'}
+                      Move {abs.moveIdx + 1} of {movesOf(w).length}, {abs.phase === 'work' ? 'work' : 'rest'}
                     </p>
                     <p className="text-[16px] font-bold mt-0.5">{movesOf(w)[abs.moveIdx]}</p>
                   </div>
-                  <span className="text-[30px] font-extrabold tabular-nums tracking-tight">{abs.running && abs.endTime ? Math.max(0, Math.ceil((abs.endTime - now) / 1000)) : abs.left || w.workSec || 45}s</span>
+                  <span className="led">
+                    <b>{abs.running && abs.endTime ? Math.max(0, Math.ceil((abs.endTime - now) / 1000)) : abs.left || w.workSec || 45}</b> sec
+                  </span>
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -109,14 +107,14 @@ export function Phases({ aw, edit, sound, showToast, phase, onNext }) {
                       if (abs.running) setAbs((s) => ({ ...s, running: false, endTime: null, left: Math.max(1, Math.ceil((s.endTime - Date.now()) / 1000)) }));
                       else setAbs((s) => ({ ...s, running: true, endTime: Date.now() + (s.left || w.workSec || 45) * 1000, left: null }));
                     }}
-                    className="relative flex-1 min-h-[48px] rounded-2xl accent-bg font-bold text-[15px] forge-tap"
+                    className="press flex-1 min-h-[48px] font-bold text-[15.5px]"
                   >
                     {abs.running ? 'Pause' : abs.left ? 'Keep going' : 'Start circuit'}
                     <Haptic />
                   </button>
                   <button
                     onClick={() => setAbs({ running: false, moveIdx: (abs.moveIdx + 1) % movesOf(w).length, phase: 'work', endTime: null, left: null })}
-                    className="min-w-[48px] min-h-[48px] rounded-2xl bg-[#1C1C21] text-zinc-300 flex items-center justify-center forge-tap"
+                    className="press steel min-w-[48px] min-h-[48px] flex items-center justify-center"
                     aria-label="Next move"
                   >
                     <SkipForward className="w-5 h-5" />
@@ -125,11 +123,12 @@ export function Phases({ aw, edit, sound, showToast, phase, onNext }) {
               </div>
             )}
             {w.type === 'Run / Cardio' && (
-              <div className="rounded-2xl bg-[#09090B] p-4 space-y-3 border border-white/[0.05]">
+              <div className="ph-timer space-y-3.5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-[13px] font-bold text-zinc-400">Stopwatch</p>
-                    <p className="text-[30px] font-extrabold tabular-nums tracking-tight">{formatDuration(ran)}</p>
+                    <span className="led" aria-label="Stopwatch">
+                      <b>{formatDuration(ran)}</b>
+                    </span>
                   </div>
                   <div className="flex gap-2">
                     <button
@@ -143,12 +142,12 @@ export function Phases({ aw, edit, sound, showToast, phase, onNext }) {
                           setRun((s) => ({ ...s, running: true, startTime: Date.now() }));
                         }
                       }}
-                      className="relative min-h-[48px] px-5 rounded-2xl accent-bg font-bold text-[15px] forge-tap"
+                      className="press min-h-[48px] px-5 font-bold text-[15.5px]"
                     >
                       {run.running ? 'Stop' : ran > 0 ? 'Keep going' : 'Start'}
                       <Haptic />
                     </button>
-                    <button onClick={() => setRun({ running: false, startTime: null, accumulatedSec: 0 })} className="min-w-[48px] min-h-[48px] rounded-2xl bg-[#1C1C21] text-zinc-300 flex items-center justify-center forge-tap" aria-label="Reset the stopwatch">
+                    <button onClick={() => setRun({ running: false, startTime: null, accumulatedSec: 0 })} className="press steel min-w-[48px] min-h-[48px] flex items-center justify-center" aria-label="Reset the stopwatch">
                       <RotateCcw className="w-5 h-5" />
                     </button>
                   </div>
@@ -161,13 +160,13 @@ export function Phases({ aw, edit, sound, showToast, phase, onNext }) {
                   }}
                   placeholder="Or type your time"
                   aria-label="Your time"
-                  className="w-full bg-[#1C1C21] rounded-xl px-3.5 py-2.5 text-base outline-none"
+                  className="w-full field px-3.5 py-2.5 text-base outline-none"
                 />
               </div>
             )}
           </div>
         ))}
-        <button onClick={onNext} className="w-full min-h-[52px] rounded-2xl accent-bg font-bold text-[16px] flex items-center justify-center gap-2 forge-tap">
+        <button onClick={onNext} className="press w-full min-h-[54px] font-extrabold text-[17px] flex items-center justify-center gap-2">
           On to the lifts <ArrowRight className="w-5 h-5" />
         </button>
       </div>
@@ -175,7 +174,7 @@ export function Phases({ aw, edit, sound, showToast, phase, onNext }) {
   }
   return (
     <div className="space-y-3 forge-fade">
-      {aw.cooldown.length === 0 && <p className="text-[15px] text-zinc-400 text-center py-10">No stretches for this day. You can finish whenever you like.</p>}
+      {aw.cooldown.length === 0 && <OnWall as="p" className="w-note text-center py-10 px-4">No stretches for this day. You can finish whenever you like.</OnWall>}
       {aw.cooldown.map((cd, i) => {
         const on = stretch.idx === i;
         const left = on && stretch.endTime ? Math.max(0, Math.ceil((stretch.endTime - now) / 1000)) : cd.durationSec;
@@ -200,7 +199,7 @@ export function Phases({ aw, edit, sound, showToast, phase, onNext }) {
                   setNow(Date.now());
                   setStretch({ idx: i, endTime: Date.now() + total * 1000, halfAlerted: false, perSide: cd.perSide, totalSec: total });
                 }}
-                className={`min-h-[48px] px-4 rounded-2xl text-[14.5px] font-bold tabular-nums forge-tap ${on ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-200'}`}
+                className={`press min-h-[44px] px-4 text-[15px] font-bold tabular-nums ${on ? '' : 'steel'}`}
               >
                 {on ? `${left}s` : 'Time it'}
               </button>

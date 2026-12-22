@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Dumbbell, Users, ChevronLeft, Sun, Moon, ArrowRight, CheckCircle2, Shirt, House, ClipboardPaste, FileUp } from 'lucide-react';
+import { Users, ChevronLeft, Sun, Moon, ArrowRight, CheckCircle2, Shirt, House, ClipboardPaste, FileUp } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { clampNumber, generateSquadCode, readFileAsText } from '../lib/utils.js';
 import { ACCENT_THEMES, AVATAR_COLORS } from '../constants.js';
@@ -8,6 +8,8 @@ import { plantPlan } from '../lib/starterPlans.js';
 import { MIN_MINUTES, MIN_SETS } from '../lib/rules.js';
 import { StarterPlans } from './StarterPlans.jsx';
 import { Haptic } from './Haptic.jsx';
+import { Tube } from './NeonSign.jsx';
+import { OnWall } from '../app/Wall.jsx';
 import { Segmented } from './ui.jsx';
 import { useSticky, clearSticky, HOUR } from '../hooks/useSticky.js';
 import { myDefaultAvatar } from '../club/clubData.js';
@@ -163,9 +165,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
   };
 
   const optionBtn = (active) =>
-    `min-h-[52px] rounded-2xl font-bold text-base flex items-center justify-center gap-2 forge-tap ${
-      active ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'
-    }`;
+    `press min-h-[52px] font-bold text-base flex items-center justify-center gap-2 ${active ? '' : 'steel'}`;
 
   return (
     <div className="w-full max-w-[480px] mx-auto min-h-[100dvh] relative z-[1] flex flex-col px-5">
@@ -177,7 +177,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
         {ONBOARDING_STEPS.map((s, i) => (
           <div
             key={s}
-            className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${i <= step ? 'accent-bg' : 'bg-[#1C1C21]'}`}
+            className={`h-[7px] flex-1 rounded-[2px] transition-all duration-300 ${i <= step ? 'accent-bg' : 'step-off'}`}
           />
         ))}
       </div>
@@ -185,21 +185,22 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
       <div key={stepId} className={`flex-1 flex flex-col pt-8 pb-6 ${dir === 'left' ? 'forge-step-in-left' : 'forge-step-in-right'}`}>
         {stepId === 'welcome' && (
           <div className="flex-1 flex flex-col items-center justify-center text-center">
-            <div className="relative onb-hello">
-              <span className="forge-glow-ring" />
-              <div
-                className="relative w-[104px] h-[104px] rounded-[32px] flex items-center justify-center forge-badge-in"
-                style={{ background: `linear-gradient(145deg, ${activeTheme.soft}, ${activeTheme.accent})`, color: activeTheme.fg, boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.4), 0 22px 48px -16px rgba(0,0,0,0.6)' }}
-              >
-                <Dumbbell className="w-[52px] h-[52px]" />
-              </div>
-            </div>
-            <h1 className="text-[40px] leading-[44px] font-black tracking-[-0.035em] mt-9 forge-pop-in" style={{ animationDelay: '150ms' }}>
-              Welcome to FORGE
+            <OnWall as="p" className="w-head !text-[27px] mb-4">
+              Welcome to
+            </OnWall>
+            <h1 className="sign on onb-sign" aria-label="FORGE" style={{ '--accent': activeTheme.accent }}>
+              <span className="sign-board" aria-hidden="true">
+                <i className="bolt tl" />
+                <i className="bolt tr" />
+                <i className="bolt bl" />
+                <i className="bolt br" />
+              </span>
+              <span className="sign-sheen" aria-hidden="true" />
+              <Tube text="Forge" className="line" />
             </h1>
-            <p className="text-[17px] text-zinc-400 leading-relaxed max-w-[310px] mt-3 text-pretty forge-pop-in" style={{ animationDelay: '230ms' }}>
+            <OnWall as="p" className="w-note !text-[24px] mt-8">
               Log your lifts. Race your squad.
-            </p>
+            </OnWall>
             {onRestore && (
               <button
                 onClick={() => {
@@ -218,7 +219,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
         {stepId === 'profile' && (
           <div className="space-y-6">
             <div className="space-y-1.5">
-              <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">What should we call you?</h2>
+              <OnWall as="h2" className="w-head !text-[29px]">What should we call you?</OnWall>
             </div>
             <div className="flex items-center gap-3.5">
               <div className={`w-14 h-14 rounded-full font-bold text-lg flex items-center justify-center flex-shrink-0 ${avatarColor}`}>
@@ -229,18 +230,18 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value.slice(0, 24))}
                 placeholder="Your name"
-                className="flex-1 min-w-0 bg-[#131316] border border-white/[0.08] rounded-2xl px-4 py-3.5 text-lg font-semibold outline-none accent-focus"
+                className="flex-1 min-w-0 field px-4 py-3.5 text-lg font-semibold outline-none accent-focus"
               />
             </div>
             <div className="space-y-2.5">
-              <p className="text-[13px] font-semibold text-zinc-400">Your color</p>
+              <OnWall as="p" className="w-note">Your color</OnWall>
               <div className="flex gap-2.5">
                 {AVATAR_COLORS.map((c) => (
                   <button
                     key={c}
                     onClick={() => setAvatarColor(c)}
                     className={`w-10 h-10 rounded-full forge-tap ${c} ${
-                      avatarColor === c ? 'ring-2 ring-white ring-offset-2 ring-offset-[#09090B] scale-110' : 'opacity-80'
+                      avatarColor === c ? 'on-dot scale-110' : 'opacity-80'
                     }`}
                     aria-label="Avatar color"
                   />
@@ -253,8 +254,8 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
         {stepId === 'avatar' && (
           <div className="space-y-5">
             <div className="space-y-1.5">
-              <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Make your Club avatar</h2>
-              <p className="text-[15px] text-zinc-400 leading-relaxed">Your squad&apos;s pixel clubhouse. Train and it gets bigger. Earn Plates and it gets dressed.</p>
+              <OnWall as="h2" className="w-head !text-[29px]">Make your Club avatar</OnWall>
+              <OnWall as="p" className="w-note">Your squad&apos;s pixel clubhouse. Train and it gets bigger. Earn Plates and it gets dressed.</OnWall>
             </div>
             <div className="forge-onb-stage">
               <span className="forge-onb-badge">
@@ -264,7 +265,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
             </div>
             <button
               onClick={openAvatarEditor}
-              className={`w-full min-h-[54px] rounded-2xl font-bold text-base flex items-center justify-center gap-2 forge-tap ${clubLook ? 'bg-[#1C1C21] text-zinc-100' : 'accent-bg shadow-lg forge-shine'}`}
+              className={`press w-full min-h-[54px] font-bold text-base flex items-center justify-center gap-2 ${clubLook ? 'steel' : ''}`}
             >
               <Shirt className={`w-5 h-5 ${clubLook ? 'accent-text' : ''}`} /> {clubLook ? 'Edit my avatar' : 'Create my avatar'}
             </button>
@@ -279,7 +280,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
         {stepId === 'look' && (
           <div className="space-y-6">
             <div className="space-y-1.5">
-              <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Pick your look</h2>
+              <OnWall as="h2" className="w-head !text-[29px]">Pick your look</OnWall>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               {[
@@ -299,7 +300,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
               })}
             </div>
             <div className="space-y-2.5">
-              <p className="text-[13px] font-semibold text-zinc-400">Accent</p>
+              <OnWall as="p" className="w-note">Accent</OnWall>
               <div className="grid grid-cols-4 gap-2.5">
                 {ACCENT_THEMES.map((theme) => {
                   const active = (profile.accentColor || 'cobalt') === theme.id;
@@ -329,10 +330,10 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
         {stepId === 'training' && (
           <div className="space-y-6">
             <div className="space-y-1.5">
-              <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">How do you train?</h2>
+              <OnWall as="h2" className="w-head !text-[29px]">How do you train?</OnWall>
             </div>
             <div className="space-y-2.5">
-              <p className="text-[13px] font-semibold text-zinc-400">Weights in</p>
+              <OnWall as="p" className="w-note">Weights in</OnWall>
               <div className="grid grid-cols-2 gap-2.5">
                 {['lbs', 'kg'].map((u) => (
                   <button key={u} onClick={() => setUnit(u)} className={optionBtn(unit === u)}>
@@ -342,7 +343,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
               </div>
             </div>
             <div className="space-y-2.5">
-              <p className="text-[13px] font-semibold text-zinc-400">Days a week</p>
+              <OnWall as="p" className="w-note">Days a week</OnWall>
               <div className="grid grid-cols-5 gap-2">
                 {[3, 4, 5, 6, 7].map((n) => (
                   <button key={n} onClick={() => setWeeklyTarget(n)} className={`${optionBtn(weeklyTarget === n)} text-lg`}>
@@ -350,16 +351,16 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                   </button>
                 ))}
               </div>
-              <p className="text-[15px] text-zinc-400 pt-1.5 leading-relaxed">
+              <OnWall as="p" className="w-note">
                 {7 - weeklyTarget === 0 ? 'No rest days' : <>That&apos;s <b className="accent-text">{7 - weeklyTarget} rest day{7 - weeklyTarget === 1 ? '' : 's'}</b></>} a week before your streak starts over. A workout counts from {MIN_SETS} sets and {MIN_MINUTES} minutes.
-              </p>
+              </OnWall>
             </div>
           </div>
         )}
 
         {stepId === 'split' && (
           <div className="space-y-4">
-            <h2 className="text-[28px] leading-8 font-extrabold tracking-tight text-balance">{imported ? 'That’s your week' : 'What’s the plan?'}</h2>
+            <OnWall as="h2" className="w-head !text-[29px]">{imported ? 'That’s your week' : 'What’s the plan?'}</OnWall>
             {imported ? (
               <>
                 <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] px-5 py-3 pr-rows">
@@ -414,11 +415,11 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                                 showToast('Hold your finger in the box to paste');
                               }
                             }}
-                            className="min-h-[50px] rounded-2xl bg-[#1C1C21] text-[15px] font-bold flex items-center justify-center gap-2 forge-tap"
+                            className="press steel min-h-[50px] text-[15px] font-bold flex items-center justify-center gap-2"
                           >
                             <ClipboardPaste className="w-[18px] h-[18px] accent-text" /> Paste
                           </button>
-                          <button onClick={() => fileRef.current?.click()} className="min-h-[50px] rounded-2xl bg-[#1C1C21] text-[15px] font-bold flex items-center justify-center gap-2 forge-tap">
+                          <button onClick={() => fileRef.current?.click()} className="press steel min-h-[50px] text-[15px] font-bold flex items-center justify-center gap-2">
                             <FileUp className="w-[18px] h-[18px] accent-text" /> From a file
                           </button>
                         </>
@@ -435,18 +436,18 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
         {stepId === 'squad' && (
           <div className="space-y-6">
             <div className="space-y-1.5">
-              <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-50">Train with friends?</h2>
+              <OnWall as="h2" className="w-head !text-[29px]">Train with friends?</OnWall>
             </div>
             <div className="space-y-3">
               <input
                 value={squadCode}
                 onChange={(e) => setSquadCode(e.target.value.toUpperCase().slice(0, 8))}
                 placeholder="Squad code"
-                className="w-full bg-[#131316] border border-white/[0.08] rounded-2xl px-4 py-3.5 text-lg font-bold tracking-widest placeholder:font-semibold placeholder:tracking-normal outline-none accent-focus"
+                className="w-full field px-4 py-3.5 text-lg font-bold tracking-widest placeholder:font-semibold placeholder:tracking-normal outline-none accent-focus"
               />
               <button
                 onClick={() => setSquadCode(generateSquadCode())}
-                className="w-full min-h-[48px] rounded-2xl bg-[#1C1C21] text-zinc-100 text-sm font-semibold flex items-center justify-center gap-2 forge-tap"
+                className="press steel w-full min-h-[50px] text-[15px] font-bold flex items-center justify-center gap-2"
               >
                 <Users className="w-4 h-4 accent-text" /> Start a new squad
               </button>
@@ -457,7 +458,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
               )}
             </div>
             <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-1.5">
-              <p className="text-[13px] font-semibold text-zinc-400">Ready to go</p>
+              <p className="text-[14px] font-medium text-zinc-400">Ready to go</p>
               <p className="text-base font-bold text-zinc-100">
                 {displayName.trim() || 'Athlete'}, {weeklyTarget} days a week, in {unit}
               </p>

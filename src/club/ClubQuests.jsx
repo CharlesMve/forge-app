@@ -6,10 +6,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Target, Repeat2, Layers, Trophy, Sun, Dumbbell, Flame, Weight, Users, Radio, MessageCircle, Swords, Check, CalendarDays,
-  TrendingUp, Shirt, UserPlus, Medal, ChevronDown, Gift, Lock,
+  TrendingUp, Shirt, UserPlus, Medal, ChevronDown, Lock,
 } from 'lucide-react';
 import { PLATE_SVG } from './plateIcon.js';
 import { flyCoins, bump } from './coinFx.js';
+import { OnWall } from '../app/Wall.jsx';
 import { triggerHaptic, playCoin } from '../lib/feedback.js';
 
 const ICONS = {
@@ -75,6 +76,13 @@ const resetsIn = (now = new Date()) => {
   const h = Math.max(1, Math.round((next - now) / 3600000));
   return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : `${h}h`;
 };
+
+const Clipboard = () => (
+  <>
+    <i className="paper cq-sheet" aria-hidden="true" />
+    <i className="cq-clip" aria-hidden="true" />
+  </>
+);
 
 function QuestRow({ q, icon: Icon, onClaim, delay = 0, fmt = (v) => v }) {
   const ready = q.reached && !q.claimed;
@@ -164,10 +172,11 @@ export function ClubQuests({ plates, coinTarget, sound = true, goTab, inSquad })
   if (!plates.started) {
     return (
       <section className="cq">
-        <div className="sect">
-          <h3>Quests</h3>
-        </div>
+        <OnWall as="div" className="cq-head">
+          <h3 className="w-head">Quests</h3>
+        </OnWall>
         <div className="cq-card cq-wait">
+          <Clipboard />
           <span className="cq-spin" aria-hidden="true" />
           {typeof navigator !== 'undefined' && navigator.onLine === false ? 'Your Plates show up once you’re back online.' : 'Setting up your Plates…'}
         </div>
@@ -178,43 +187,44 @@ export function ClubQuests({ plates, coinTarget, sound = true, goTab, inSquad })
   return (
     <section className="cq">
       {(plates.welcome > 0 || paid) && (
-        <div className={`cq-bp${paid ? ' paid' : ''}`}>
-          <div className="cq-bp-glow" aria-hidden="true" />
-          <span className="cq-bp-ic">
-            <Gift strokeWidth={2.2} />
-          </span>
-          <div className="cq-bp-mid">
-            <p className="cq-bp-k">Welcome to the Club</p>
-            <p className="cq-bp-t">
-              {w.backPay > 0
-                ? `${w.gift} to start, plus back pay for ${w.backPayDays} ${w.backPayDays === 1 ? 'day' : 'days'} of training`
-                : `Your ${w.gift || 500} starting Plates. Go treat yourself`}
-            </p>
-          </div>
-          {paid ? (
-            <span className="cq-got big">
-              <Check strokeWidth={3} />
-              Collected
+        <div className={`paper cq-bp${paid ? ' paid' : ''}`}>
+          <i className="tape" aria-hidden="true" />
+          <p className="cq-bp-k">Welcome to the Club. Pay to you:</p>
+          <p className="cq-bp-t">
+            {w.backPay > 0
+              ? `${w.gift} Plates to start, plus back pay for ${w.backPayDays} ${w.backPayDays === 1 ? 'day' : 'days'} of training`
+              : `${w.gift || 500} Plates to start. Go treat yourself`}
+          </p>
+          <div className="cq-bp-r">
+            <span className="sig" aria-hidden="true">
+              the Club
             </span>
-          ) : (
-            <button ref={bpBtn} className="cq-claim big" onClick={collect}>
-              Collect
-              <span className="cq-amt">
-                <Plate />
-                {plates.welcome.toLocaleString('en-US')}
+            {paid ? (
+              <span className="cq-got big">
+                <Check strokeWidth={3} />
+                Collected
               </span>
-            </button>
-          )}
+            ) : (
+              <button ref={bpBtn} className="cq-claim big" onClick={collect}>
+                Cash it
+                <span className="cq-amt">
+                  <Plate />
+                  {plates.welcome.toLocaleString('en-US')}
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
-      <div className="sect">
-        <h3>
+      <OnWall as="div" className="cq-head">
+        <h3 className="w-head">
           Quests{ready > 0 && <span className="cq-badge">{ready}</span>}
         </h3>
-        <span>Resets in {resetsIn()}</span>
-      </div>
+        <span className="w-note">new ones in {resetsIn()}</span>
+      </OnWall>
       <div className="cq-card">
+        <Clipboard />
         <p className="cq-sub">
           <CalendarDays /> This week
         </p>
@@ -242,13 +252,14 @@ export function ClubQuests({ plates, coinTarget, sound = true, goTab, inSquad })
         {plates.countsToday >= 2 && <p className="cq-note">Today’s first 2 workouts are in. More today won’t move your quests.</p>}
       </div>
 
-      <div className="sect">
-        <h3>Milestones</h3>
-        <span>
-          {msDone}/{plates.milestones.length}
+      <OnWall as="div" className="cq-head">
+        <h3 className="w-head">Milestones</h3>
+        <span className="w-note">
+          {msDone} of {plates.milestones.length}
         </span>
-      </div>
+      </OnWall>
       <div className="cq-card">
+        <Clipboard />
         {msShown.map((m, i) => (
           <QuestRow key={m.key} q={m} icon={MS_ICONS[m.stat] || Medal} onClaim={claim} delay={i * 60} fmt={(v) => (m.stat === 'gains' ? `${v}%` : v)} />
         ))}

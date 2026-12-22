@@ -1,12 +1,16 @@
 // ============================================================================
-// SPLIT WHEEL: your rotation as a prize wheel. It spins in to "up next" when the
-// tab opens (at most once every 2 hours) and spins to any day you tap or flick.
-// Whatever it points at opens underneath (onPick).
+// SPLIT WHEEL: your rotation as an old prize wheel, bolted to the wall. It spins in
+// to "up next" when the tab opens (at most once every 2 hours) and spins to any day
+// you tap or flick. The bulbs only run while it turns, and they light the bricks;
+// the flapper ticks on every slice. Whatever it points at opens underneath (onPick).
 // ============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { triggerHaptic, playWheelClick, playWheelLand } from '../../lib/feedback.js';
 import { wheelAutoSpinDue, markWheelAutoSpin } from '../../lib/storage.js';
 import { usePane } from '../../app/pane.jsx';
+import { Lamp } from '../../app/Wall.jsx';
+import { pixelIcon } from '../../lib/pixelIcons.js';
+import { DayIcon, PixelPaths } from '../DayIcon.jsx';
 
 const VB = 340;
 const C = VB / 2;
@@ -53,6 +57,9 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
   const [settleKey, setSettleKey] = useState(0);
   const rotRef = useRef(rot);
   const timers = useRef([]);
+  const [cheer, setCheer] = useState(false); // it landed: the bulbs blink twice and go out
+  const flapper = useRef(null);
+  const tick = (dir = 1) => flapper.current?.animate?.([{ transform: `rotate(${-20 * dir}deg)` }, { transform: 'rotate(0deg)' }], { duration: 130, easing: 'ease-out' });
   rotRef.current = rot;
 
   const clearTimers = () => {
@@ -62,7 +69,8 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
 
   const spinTo = (targetRot, ms, idx) => {
     clearTimers();
-    const delta = Math.abs(targetRot - rotRef.current);
+    const fromRot = rotRef.current;
+    const delta = Math.abs(targetRot - fromRot);
     const crossings = Math.floor(delta / Math.min(seg, 45));
     for (let j = 1; j <= crossings; j++) {
       const p = (j * Math.min(seg, 45)) / delta;
@@ -71,18 +79,22 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
         setTimeout(() => {
           if (soundEnabled) playWheelClick(j % 2 === 0);
           triggerHaptic(4);
+          tick(targetRot >= fromRot ? 1 : -1);
         }, t * ms)
       );
     }
     timers.current.push(
       setTimeout(() => {
         setSpinning(false);
+        setCheer(true);
+        timers.current.push(setTimeout(() => setCheer(false), 900));
         setSettleKey((k) => k + 1);
         if (soundEnabled) playWheelLand();
         triggerHaptic([10, 40, 14]);
       }, ms + 40)
     );
     setSpinning(true);
+    setCheer(false);
     setAnimMs(ms);
     setRot(targetRot);
     setSelIdx(idx);
@@ -210,6 +222,7 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
       d.seg = segNow;
       if (soundEnabled) playWheelClick(false);
       triggerHaptic(4);
+      tick(delta >= 0 ? 1 : -1);
     }
   };
   const onPointerUp = (e) => {
@@ -245,7 +258,13 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
   useEffect(() => {
     if (!spinning) pickRef.current(sel.id);
   }, [sel.id, spinning]);
-  const labelSize = n <= 3 ? 13 : n <= 5 ? 11.5 : 10;
+  const labelSize = n <= 3 ? 14 : n <= 5 ? 12.5 : 10.5;
+  const moving = spinning || dragging;
+  const turn = (transformOrigin) => ({
+    transform: `rotate(${rot}deg)`,
+    transformOrigin,
+    transition: animMs ? `transform ${animMs}ms cubic-bezier(0.17, 0.89, 0.24, 1.03)` : 'none',
+  });
 
   const segments = useMemo(
     () =>
@@ -258,7 +277,7 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
   );
 
   return (
-    <section className="relative forge-wheel-card" data-no-swipe>
+    <section className="relative wheel-card" data-no-swipe>
       {corner}
       <div
         ref={wrapRef}
@@ -268,34 +287,33 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
         onPointerCancel={onPointerUp}
         className="relative mx-auto w-full max-w-[320px] aspect-square select-none forge-wheel-wrap"
       >
+        <Lamp color="#FFB347" w={620} h={620} power={moving ? 0.85 : cheer ? 0.6 : 0} className="ease" />
+        <span className="wheel-grease" aria-hidden="true" />
+        {[45, 135, 225, 315].map((a) => (
+          <span key={a} className="wheel-foot" style={{ '--a': `${a}deg` }} aria-hidden="true">
+            <i className="bolt" style={{ '--r': `${a * 1.7}deg` }} />
+          </span>
+        ))}
+        <span className="wheel-shadow" aria-hidden="true" />
         <svg viewBox={`0 0 ${VB} ${VB}`} className="absolute inset-0 w-full h-full overflow-visible">
-          <defs>
-            <radialGradient id="forge-wheel-shine" cx="50%" cy="30%" r="70%">
-              <stop offset="0" stopColor="#fff" stopOpacity="0.22" />
-              <stop offset="0.6" stopColor="#fff" stopOpacity="0.03" />
-              <stop offset="1" stopColor="#000" stopOpacity="0.18" />
-            </radialGradient>
-          </defs>
-
-          {/* marquee bulbs */}
+          {/* the rim the bulbs are screwed into */}
+          <circle cx={C} cy={C} r={R_OUT + 11.5} className="wheel-rim" />
+          <circle cx={C} cy={C} r={R_OUT + 20} className="wheel-rim-edge" />
+          <circle cx={C} cy={C} r={(R_OUT + R_IN) / 2} className="wheel-back" style={{ strokeWidth: R_OUT - R_IN + 8 }} />
           {Array.from({ length: BULBS }, (_, i) => {
-            const [x, y] = pt((360 / BULBS) * i, R_OUT + 11);
-            const moving = spinning || dragging;
-            return <circle key={i} cx={x} cy={y} r="3.2" className={`forge-bulb ${moving ? 'forge-bulb-fast' : ''} ${i % 2 ? 'dim' : ''}`} style={moving ? { animationDelay: `${(i % 4) * 70}ms` } : undefined} />;
+            const [x, y] = pt((360 / BULBS) * i, R_OUT + 12);
+            return <circle key={i} cx={x} cy={y} r="3.6" className={`wheel-bulb ${moving ? 'run' : cheer ? 'cheer' : ''}`} style={moving ? { animationDelay: `${(i % 4) * 75}ms` } : undefined} />;
           })}
 
-          <g
-            data-wheel-rot
-            style={{
-              transform: `rotate(${rot}deg)`,
-              transformOrigin: `${C}px ${C}px`,
-              transition: animMs ? `transform ${animMs}ms cubic-bezier(0.17, 0.89, 0.24, 1.03)` : 'none',
-            }}
-          >
+          <g data-wheel-rot style={turn(`${C}px ${C}px`)}>
             {segments.map(({ r, i, mid, d }) => {
               const active = i === shownIdx && !spinning;
-              const off = active && n > 1 ? 7 : 0;
+              const off = active && n > 1 ? 5 : 0;
               const a = (mid * Math.PI) / 180;
+              const art = pixelIcon(identities[r.id]?.emoji);
+              const px = n <= 4 ? 24 : n <= 6 ? 21 : 18;
+              // keep labels the right way up wherever the slice ends up
+              const under = (((mid + rot) % 360) + 360) % 360;
               return (
                 <g
                   key={r.id}
@@ -305,28 +323,18 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
                     cursor: 'pointer',
                   }}
                 >
-                  <path d={d} fill={colors[r.id]} fillRule="evenodd" style={{ opacity: active || spinning ? 1 : 'var(--wheel-dim, 0.62)' }} className="forge-wheel-seg" />
-                  <path d={d} fill="url(#forge-wheel-shine)" fillRule="evenodd" pointerEvents="none" />
-                  <g
-                    transform={`rotate(${mid} ${C} ${C})${
-                      // keep labels the right way up wherever the slice ends up
-                      (((mid + rot) % 360) + 360) % 360 > 90 && (((mid + rot) % 360) + 360) % 360 < 270 ? ` rotate(180 ${C} ${C - 113})` : ''
-                    }`}
-                    pointerEvents="none"
-                  >
-                    <text x={C} y={C - 125} textAnchor="middle" dominantBaseline="middle" fontSize={n <= 4 ? 22 : 17}>
-                      {identities[r.id]?.emoji}
-                    </text>
-                    <text
-                      x={C}
-                      y={C - 101}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fontSize={labelSize}
-                      fontWeight="800"
-                      fill="#fff"
-                      className="forge-wheel-label"
-                    >
+                  <path d={d} fillRule="evenodd" style={{ '--day': colors[r.id] }} className={`wheel-seg ${active || moving ? 'on' : ''}`} />
+                  <g transform={`rotate(${mid} ${C} ${C})${under > 90 && under < 270 ? ` rotate(180 ${C} ${C - 113})` : ''}`} pointerEvents="none" className={`wheel-paint ${active || moving ? 'on' : ''}`}>
+                    {art ? (
+                      <g transform={`translate(${C - px / 2} ${C - 124 - px / 2}) scale(${px / 16})`} shapeRendering="crispEdges">
+                        <PixelPaths art={art} />
+                      </g>
+                    ) : (
+                      <text x={C} y={C - 123} textAnchor="middle" dominantBaseline="middle" fontSize={px * 0.85}>
+                        {identities[r.id]?.emoji}
+                      </text>
+                    )}
+                    <text x={C} y={C - 100} textAnchor="middle" dominantBaseline="middle" fontSize={labelSize} fontWeight="800" className="wheel-label">
                       {shortName(r.name, n)}
                     </text>
                   </g>
@@ -334,23 +342,32 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
               );
             })}
           </g>
-
-          {/* pointer */}
-          <g key={settleKey} className="forge-wheel-pointer" style={{ transformOrigin: `${C}px 6px` }}>
-            <path d={`M${C - 13} -4 L${C + 13} -4 L${C} 24 Z`} fill="#fff" stroke="rgba(0,0,0,0.25)" strokeWidth="1" />
-            <circle cx={C} cy="-4" r="5" fill="var(--accent)" />
+        </svg>
+        {/* years of hands on it */}
+        <span className="wheel-wear" style={turn('50% 50%')} aria-hidden="true" />
+        <svg viewBox={`0 0 ${VB} ${VB}`} className="absolute inset-0 w-full h-full overflow-visible pointer-events-none">
+          <g key={settleKey} className="forge-wheel-pointer" style={{ transformOrigin: `${C}px 2px` }}>
+            <g ref={flapper} style={{ transformOrigin: `${C}px 2px` }}>
+              <path d={`M${C - 12} -7 Q${C} -13 ${C + 12} -7 L${C + 2.5} 24 Q${C} 28 ${C - 2.5} 24 Z`} className="wheel-flapper" />
+              <circle cx={C} cy="0" r="4.4" className="wheel-pin" />
+            </g>
           </g>
         </svg>
 
         {/* hub */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div key={`${sel.id}-${spinning}`} className={`wheel-hub ${spinning ? 'opacity-70' : 'forge-pop-in'}`} style={{ '--day': colors[sel.id] }}>
-            <span className={`text-[40px] leading-none ${spinning ? 'forge-spin-emoji' : ''}`}>{spinning ? '🎡' : identities[sel.id]?.emoji}</span>
-            {!spinning && (
-              <>
+          <div className="wheel-hub">
+            {spinning ? (
+              <svg viewBox="0 0 48 48" className="wheel-nut" style={turn('50% 50%')} aria-hidden="true">
+                <path d="M14 4h20l12 20-12 20H14L2 24z" />
+                <circle cx="24" cy="24" r="9" />
+              </svg>
+            ) : (
+              <div key={sel.id} className="flex flex-col items-center forge-pop-in">
+                <DayIcon emoji={identities[sel.id]?.emoji} size={48} />
                 <span className="text-[16.5px] font-extrabold leading-[1.15] line-clamp-2 mt-1.5 text-balance">{sel.name.split(/\s[—–-]\s/)[0]}</span>
                 <span className={`text-[13px] font-bold mt-0.5 ${isNext ? 'accent-text' : 'text-zinc-400'}`}>{isNext ? 'Up next' : `Day ${shownIdx + 1}`}</span>
-              </>
+              </div>
             )}
           </div>
         </div>

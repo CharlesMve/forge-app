@@ -24,6 +24,26 @@ export const exerciseSeconds = (sets, rest, supersetted = false) =>
   sets * (supersetted ? 40 : 45) + Math.max(0, sets - 1) * rest * (supersetted ? 0.5 : 1) + 60;
 const sumMin = (items) => Math.round(items.reduce((a, it) => a + exerciseSeconds(it.sets, it.rest, Boolean(it.superset)), 0) / 60);
 
+// Few lifts, done properly: 3 or 4 when you're short on time, 4 or 5 most days, never more than 6.
+// More time buys sets, heavier reps and rest, not another machine.
+export const MAX_LIFTS = 6;
+const HEAVY = /barbell|dumbbell|smith|machine|bodyweight/i; // what you can sensibly go heavy on
+export const liftCount = (minutes) => (minutes < 40 ? 3 : minutes < 60 ? 4 : minutes < 85 ? 5 : MAX_LIFTS);
+
+// How a lift is done depends on how long you've got. `lead` is the first big lift of the day.
+const styleOf = (ex, { minutes, lead, light }) => {
+  const long = minutes >= 75;
+  const brief = minutes < 50;
+  if (isTimed(ex)) return { reps: '30-60', rest: brief ? 45 : 60 };
+  if (normalizeMuscle(ex.muscle) === 'Core') return { reps: long ? '10-15' : '12-20', rest: brief ? 45 : 60 };
+  if (isCompound(ex)) {
+    if (light) return { reps: '10-12', rest: 90 };
+    if (lead) return brief ? { reps: '6-10', rest: 120 } : long ? { reps: '4-6', rest: 180 } : { reps: '5-8', rest: 150 };
+    return brief ? { reps: '8-12', rest: 90 } : long ? { reps: '6-8', rest: 150 } : { reps: '6-10', rest: 120 };
+  }
+  return brief ? { reps: '12-15', rest: 60 } : long ? { reps: '8-12', rest: 90 } : { reps: '10-15', rest: 75 };
+};
+
 const pickWeighted = (list, weight) => {
   const total = list.reduce((a, x) => a + weight(x), 0);
   let r = Math.random() * total;
@@ -52,6 +72,7 @@ export function planSmartSession({
   const weeks = muscleWeeks(workouts, getExerciseMeta, 2);
   const targets = resolveTargets(muscleGoal, routines, weeklyTarget, getExerciseMeta) || {};
   const thisWeek = weeks.byWeek[0] || {};
+  const want = Math.max(liftCount(minutes), Math.min(MAX_LIFTS, keep.length));
   const focusDef = FOCUS.find((f) => f.id === focus) || FOCUS[0];
   let pool = focusDef.pool;
   if (!pool) {
@@ -73,7 +94,7 @@ export function planSmartSession({
       const ago = daysAgo(weeks.lastTrained[m]);
       const age = ago === null ? 9 : ago;
       const recovering = age <= 1;
-      let score = deficit * 3 + Math.min(age, 9) * 1.6 + (t ? 3 : 0) + (BIG.has(m) ? 2 : 0) + Math.random() * 2.5;
+      let score = deficit * 3 + Math.min(age, 9) * 1.6 + (t ? 3 : 0) + (BIG.has(m) ? (want <= 4 ? 7 : 4) : 0) + Math.random() * 2.5;
       if (recovering) score -= focusDef.pool ? 8 : 30;
       if (t && done >= t.max) score -= 22;
       return { m, t, done, deficit, age, ago, recovering, score };
@@ -88,72 +109,72 @@ export function planSmartSession({
     return { text: 'Fresh and ready', tone: 'fresh' };
   };
 
-  const short = minutes <= 20;
   const budget = minutes * 60;
-  const items = keep.map((k) => ({ ...k }));
-  let used = items.reduce((a, it) => a + exerciseSeconds(it.sets, it.rest), 0);
+  const items = keep.slice(0, MAX_LIFTS).map((k) => ({ ...k, kept: true }));
   const usedIds = new Set(items.map((it) => it.ex.id));
   const usedPatterns = new Set(items.map((it) => `${normalizeMuscle(it.ex.muscle)}:${it.ex.pattern}`));
   const perMuscle = {};
   items.forEach((it) => (perMuscle[normalizeMuscle(it.ex.muscle)] = (perMuscle[normalizeMuscle(it.ex.muscle)] || 0) + 1));
 
-  // Visit muscles by need; the neediest can get a second lift if time allows
+  // Visit muscles by need; the neediest can get a second lift
   // (a focus on one or two muscles goes round them more than twice)
   const maxPer = pool.length <= 1 ? 6 : pool.length <= 3 ? 3 : 2;
   const order = [...needs, ...needs.filter((n) => n.deficit >= 6 || pool.length <= 3)];
   for (let k = 2; k < maxPer; k++) order.push(...needs);
   const loose = { on: false }; // once the varied lifts run out, a second lift of the same kind is fine
-  for (const n of [...order, ...(pool.length <= 4 ? [loose, ...order] : [])]) {
+  for (const n of [...order, loose, ...order]) {
+    if (items.length >= want) break;
     if (n === loose) {
       loose.on = true;
       continue;
     }
-    if (loose.on && used > budget * 0.75) break;
     if ((perMuscle[n.m] || 0) >= maxPer) continue;
     const wantCompound = BIG.has(n.m) && !perMuscle[n.m] && !n.recovering;
     const cands = (byMuscle[n.m] || []).filter((e) => !usedIds.has(e.id) && (loose.on || !usedPatterns.has(`${n.m}:${e.pattern}`)));
     if (!cands.length) continue;
-    const ex = pickWeighted(cands, (e) => {
+    // there's always one big lift in it, if there's anything big to train
+    const bigOnes = wantCompound && !items.some((it) => isCompound(it.ex)) ? cands.filter(isCompound) : [];
+    const ex = pickWeighted(bigOnes.length ? bigOnes : cands, (e) => {
       let w = 1;
       if (lastExerciseMap[e.id]) w *= 4; // you know your weights
       if (wantCompound && isCompound(e)) w *= 5;
       if (!wantCompound && !isCompound(e)) w *= 2.5;
-      if (short && isCompound(e) && !wantCompound) w *= 0.5;
       return w;
     });
-    const compound = isCompound(ex);
-    const sets = n.recovering ? 2 : short ? (compound ? 3 : 2) : compound && n.deficit >= 6 && minutes >= 45 ? 4 : 3;
-    const rest = compound ? (short ? 90 : 120) : short ? 45 : 60;
-    const cost = exerciseSeconds(sets, rest);
-    if (used + cost > budget * 1.08) {
-      if (items.length >= 2) break;
-      continue;
-    }
-    used += cost;
     usedIds.add(ex.id);
     usedPatterns.add(`${n.m}:${ex.pattern}`);
     perMuscle[n.m] = (perMuscle[n.m] || 0) + 1;
     const reason = reasonFor(n);
-    items.push({
-      ex,
-      sets,
-      rest,
-      reps: isTimed(ex) ? '30-60' : compound ? '6-10' : n.m === 'Core' ? '12-20' : '10-15',
-      muscle: n.m,
-      reason: reason.text,
-      tone: reason.tone,
-    });
+    items.push({ ex, sets: n.recovering ? 2 : 3, light: n.recovering, claim: n.recovering ? -3 : Math.min(2, n.deficit / 6), muscle: n.m, reason: reason.text, tone: reason.tone });
   }
 
-  // Time left over goes into another set here and there. Never hand out a session too short to count.
+  // Reps and rest: the first big lift leads, the others follow
+  const big = items.filter((it) => isCompound(it.ex) && !it.light);
+  const lead = big.find((it) => HEAVY.test(it.ex.equipment || '')) || null;
+  items.forEach((it) => {
+    if (!it.kept) Object.assign(it, styleOf(it.ex, { minutes, lead: it === lead, light: it.light }));
+  });
+
+  // Then the time goes into sets, wherever they're needed most. Never hand out a session too short to count.
   const seconds = () => items.reduce((x, it) => x + exerciseSeconds(it.sets, it.rest), 0);
   const setCount = () => items.reduce((x, it) => x + it.sets, 0);
-  for (let guard = 0; guard < 40; guard++) {
+  const most = (it) => (it.light ? 3 : isCompound(it.ex) ? (minutes >= 75 ? 6 : 5) : minutes >= 60 ? 5 : 4);
+  const owed = (it) => it.sets - (it.claim || 0) - (isCompound(it.ex) ? 1 : 0) - (it === lead ? 0.5 : 0);
+  for (let guard = 0; guard < 60; guard++) {
     const must = setCount() < MIN_SETS || seconds() < MIN_MINUTES * 60;
-    const next = items.filter((it) => it.sets < (must ? 5 : isCompound(it.ex) ? 5 : 4)).sort((x, y) => x.sets - y.sets || (isCompound(y.ex) ? 1 : 0) - (isCompound(x.ex) ? 1 : 0))[0];
-    if (!next || (!must && seconds() + 45 + next.rest > budget)) break;
+    const next = items
+      .filter((it) => it.sets < (must ? Math.max(5, most(it)) : most(it)) && (must || seconds() + 45 + it.rest <= budget * 1.03))
+      .sort((x, y) => owed(x) - owed(y))[0];
+    if (!next) break;
     next.sets += 1;
   }
+  // A focus with few lifts can run out of sets to add: then you simply rest longer
+  for (let guard = 0; guard < 8 && seconds() < budget * 0.93; guard++) items.forEach((it) => (it.rest = Math.min(isCompound(it.ex) ? 210 : 120, it.rest + 15)));
+  items.forEach((it) => {
+    delete it.kept;
+    delete it.light;
+    delete it.claim;
+  });
 
   // Big lifts first, then the rest
   const sorted = [...items].sort((a, b) => (isCompound(b.ex) ? 1 : 0) - (isCompound(a.ex) ? 1 : 0));
@@ -191,8 +212,15 @@ export function squeezeRoutine(routine, minutes, getExerciseMeta) {
   const cut = [];
   const fullMin = Math.round(total() / 60);
 
-  if (total() > budget) items.forEach((it) => (it.rest = Math.min(it.rest, it.compound ? 120 : 75)));
   const byPriority = () => [...items].sort((a, b) => a.priority - b.priority);
+  // Better four lifts done properly than seven rushed: the least important ones go first
+  const room = Math.max(liftCount(minutes), 3);
+  while (items.length > room && (total() > budget || items.length > MAX_LIFTS)) {
+    const drop = byPriority()[0];
+    cut.push(drop.ex.name);
+    items = items.filter((it) => it !== drop);
+  }
+  if (total() > budget) items.forEach((it) => (it.rest = Math.min(it.rest, it.compound ? 120 : 75)));
   // trim isolation sets, then compound sets
   for (const floor of [[false, 2], [true, 3], [true, 2]]) {
     for (const it of byPriority()) {
@@ -227,6 +255,11 @@ export function squeezeRoutine(routine, minutes, getExerciseMeta) {
     if (!it) break;
     it.sets += 1;
   }
+
+  // a superset whose partner went is just a lift
+  items.forEach((it) => {
+    if (it.supersetGroup && items.filter((x) => x.supersetGroup === it.supersetGroup).length < 2) it.supersetGroup = null;
+  });
 
   const out = items.map((it) => {
     const changes = [];

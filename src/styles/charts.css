@@ -13,11 +13,11 @@
 .forge-chart-tip { position: absolute; left: 0; top: -14px; pointer-events: none; padding: 6px 10px; border-radius: 12px; background: #26262D; border: 1px solid rgba(255,255,255,0.10); box-shadow: 0 10px 24px -8px rgba(0,0,0,0.7); text-align: center; will-change: transform; }
 .forge-chart-tip b { display: block; font-size: 14.5px; font-weight: 800; color: #FAFAFA; font-variant-numeric: tabular-nums; }
 .forge-chart-tip span { display: block; font-size: 11.5px; font-weight: 600; color: #A1A1AA; }
-.forge-light .forge-chart-grid { stroke: rgba(15,23,42,0.07); }
+.forge-light .forge-chart-grid { stroke: rgba(84,62,32,0.091); }
 .forge-light .forge-chart-tick { fill: #6B7280; }
-.forge-light .forge-chart-star { stroke: #fff; fill: #F59E0B; }
-.forge-light .forge-chart-now { stroke: #fff; }
-.forge-light .forge-chart-hair { stroke: rgba(15,23,42,0.3); }
-.forge-light .forge-chart-tip { background: #fff; border-color: rgba(15,23,42,0.10); box-shadow: 0 10px 24px -8px rgba(15,23,42,0.3); }
+.forge-light .forge-chart-star { stroke: #FBF6EA; fill: #F59E0B; }
+.forge-light .forge-chart-now { stroke: #FBF6EA; }
+.forge-light .forge-chart-hair { stroke: rgba(84,62,32,0.39); }
+.forge-light .forge-chart-tip { background: #FBF6EA; border-color: rgba(84,62,32,0.13); box-shadow: 0 10px 24px -8px rgba(84,62,32,0.39); }
 .forge-light .forge-chart-tip b { color: #111115; }
-.forge-light .forge-chart-tip span { color: #52525B; }
+.forge-light .forge-chart-tip span { color: #5E5344; }

@@ -96,7 +96,7 @@ export function FinishWorkoutModal({ activeWorkout, metaOf, profile, bw = 0, bus
                 </li>
               ))}
             </ul>
-            <button onClick={close} className="relative w-full min-h-[56px] rounded-2xl accent-bg font-extrabold text-[17px] forge-tap forge-shine">
+            <button onClick={close} className="relative w-full min-h-[56px] rounded-2xl accent-bg font-extrabold text-[17px] forge-tap">
               Keep going
               <Haptic />
             </button>

@@ -3,8 +3,10 @@
 // ============================================================================
 import { useMemo, useState } from 'react';
 import { Scale, TrendingUp } from 'lucide-react';
+import { OnWall } from '../app/Wall.jsx';
 import { TabHeader } from './TabHeader.jsx';
 import { convertBody } from '../lib/units.js';
+import { avatarOf, myDefaultAvatar } from '../club/clubData.js';
 import { useCountUp } from '../hooks/useCountUp.js';
 import { TrainingCalendar } from './TrainingCalendar.jsx';
 import { MuscleMap } from './MuscleMap.jsx';
@@ -15,11 +17,12 @@ const big = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.r
 
 export function ProgressTab({
   profile, plan, stats, lifts, workouts, weighIns, allExercises, getExerciseMeta, updateProfile,
-  onSettings, onHelp, onDelete, onEdit, onAdd, onResume, recapList, onRecap, onStartNext, onLogWeight, onDeleteWeight, onAddLift, onPlates, showToast, calFocus,
+  onSettings, onHelp, onDelete, onEdit, onAdd, onResume, recapList, onRecap, onStartNext, onLogWeight, onDeleteWeight, onAddLift, onPlates, showToast, calFocus, build,
 }) {
   const [weigh, setWeigh] = useState(null); // null | 'log' | 'goal' | 'all'
   const goalWeight = Number(profile.goalWeight) > 0 ? convertBody(profile.goalWeight, profile.goalWeightUnit || profile.unit, profile.unit) : null;
   const life = useMemo(() => workouts.reduce((a, w) => ({ hours: a.hours + (Number(w.durationSec) || 0) / 3600, volume: a.volume + (Number(w.totalVolume) || 0) }), { hours: 0, volume: 0 }), [workouts]);
+  const look = useMemo(() => avatarOf(profile) || myDefaultAvatar(profile.avatarColor), [profile.avatar, profile.avatarV, profile.avatarColor]); // eslint-disable-line react-hooks/exhaustive-deps
   const n = useCountUp(workouts.length, { duration: 900, delay: 80 });
   const h = useCountUp(life.hours, { duration: 1000, delay: 160 });
   const v = useCountUp(life.volume, { duration: 1100, delay: 240 });
@@ -37,18 +40,18 @@ export function ProgressTab({
       />
       <div className="px-4 pt-2 space-y-4">
         {workouts.length > 0 && (
-          <div className="grid grid-cols-3 px-1 pb-1">
+          <OnWall as="div" className="totals">
             {[
               [Math.round(n).toLocaleString(), workouts.length === 1 ? 'workout' : 'workouts'],
               [Math.round(h).toLocaleString(), 'hours'],
               [big(v), `${profile.unit} lifted`],
             ].map(([b, l]) => (
-              <p key={l}>
-                <b className="block text-[28px] leading-8 font-black tracking-[-0.03em] tabular-nums">{b}</b>
-                <span className="text-[14px] font-semibold text-zinc-400">{l}</span>
-              </p>
+              <span key={l}>
+                <b>{b}</b>
+                <span className="w-note">{l}</span>
+              </span>
             ))}
-          </div>
+          </OnWall>
         )}
         <TrainingCalendar
           workouts={workouts}
@@ -65,7 +68,7 @@ export function ProgressTab({
           onResumeWorkout={onResume}
           focus={calFocus}
         />
-        <Strength lifts={lifts} allExercises={allExercises} getExerciseMeta={getExerciseMeta} unit={profile.unit} onLoadBar={onPlates} />
+        <Strength lifts={lifts} allExercises={allExercises} getExerciseMeta={getExerciseMeta} unit={profile.unit} onLoadBar={onPlates} look={look} build={build} />
         <MuscleMap workouts={workouts} profile={profile} getExerciseMeta={getExerciseMeta} updateProfile={updateProfile} onAddLift={onAddLift} showToast={showToast} />
         <WeightCard weighIns={weighIns} unit={profile.unit} goal={goalWeight} onOpen={setWeigh} />
       </div>

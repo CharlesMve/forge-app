@@ -3,7 +3,7 @@
 // (the one you're on), Marcus is in it with his number and the sets to tap.
 // ============================================================================
 import { memo, useMemo } from 'react';
-import { Check, MoreHorizontal, Plus, TrendingUp } from 'lucide-react';
+import { MoreHorizontal, Plus, TrendingUp } from 'lucide-react';
 import { triggerHaptic } from '../../lib/feedback.js';
 import { targetText, targetTrend, EFFORTS } from '../../lib/coach.js';
 import { onTarget, say } from '../../lib/coachLines.js';
@@ -11,16 +11,8 @@ import { setText } from '../../lib/records.js';
 import { isTimed, measureOf } from '../../lib/exerciseData.js';
 import { CoachSays } from '../Marcus.jsx';
 import { Haptic } from '../Haptic.jsx';
+import { Tick } from '../ink.jsx';
 import { SetOpen, SetRow, targetSetFor } from './SetEditor.jsx';
-
-function Ring({ done, total }) {
-  const C = 2 * Math.PI * 20;
-  return (
-    <svg className="ws-ring" viewBox="0 0 44 44" aria-hidden="true">
-      <circle cx="22" cy="22" r="20" strokeDasharray={C} strokeDashoffset={C * (1 - done / Math.max(1, total))} />
-    </svg>
-  );
-}
 
 export const LiftCard = memo(function LiftCard({
   ex, meta, index, open, unit, barWeight, sound, seed, ss, nextSS, note, react, fx, focusId, glow, swapped, prev,
@@ -33,7 +25,7 @@ export const LiftCard = memo(function LiftCard({
   const measure = measureOf(meta);
   const talk = useMemo(() => onTarget(ex.coach, meta, unit, seed), [ex.coach, meta, unit, seed]);
   const active = ex.sets.find((s) => s.id === focusId) || (over ? null : ex.sets.find((s) => !s.completed));
-  const summary = over ? working.map((s) => setText(meta, s)).join(', ') : `${working.length} set${working.length === 1 ? '' : 's'} · ${ex.targetReps}${timed ? 's' : ' reps'}`;
+  const summary = over ? working.map((s) => setText(meta, s)).join(', ') : `${working.length} set${working.length === 1 ? '' : 's'} of ${ex.targetReps}${timed ? 's' : ' reps'}`;
   const effort = EFFORTS.find((e) => e.id === ex.effort);
   return (
     <div
@@ -43,9 +35,8 @@ export const LiftCard = memo(function LiftCard({
     >
       <div className="ws-head">
         <button type="button" className="flex-1 min-w-0 flex items-center gap-3 text-left" onClick={onOpen} aria-expanded={open}>
-          <span className="ws-badge" style={ss ? { background: ss.color, color: '#fff' } : undefined}>
-            {over ? <Check className="w-5 h-5 forge-check-pop" strokeWidth={3.2} /> : ss ? ss.label : index + 1}
-            {!over && done > 0 && <Ring done={done} total={working.length} />}
+          <span className={`ws-badge ${ss && !over ? 'pair' : ''}`} style={ss && !over ? { background: ss.color, color: '#fff' } : undefined}>
+            {over ? <Tick /> : ss ? ss.label : index + 1}
           </span>
           <span className="flex-1 min-w-0">
             <span className="ws-name block">{meta.name}</span>
@@ -100,11 +91,11 @@ export const LiftCard = memo(function LiftCard({
             <CoachSays className="flat" size={74} mood={react.mood} line={react.line} />
           ) : (
             talk && (quiet ? (
-              <p className="text-[14.5px] font-bold accent-text px-1">{talk.title} · {targetText(meta, ex.coach)}</p>
-            ) : <CoachSays className="flat" size={74} mood={{ up: 'grin', twice: 'smug', return: 'wave', new: 'smile', miss: 'chill', light: 'chill' }[talk.kind] || 'smile'} title={`${talk.title} · ${targetText(meta, ex.coach)}`} line={talk.line} why={talk.why} type={done === 0} />)
+              <p className="text-[15px] font-bold accent-text px-1">{talk.title}: {targetText(meta, ex.coach)}</p>
+            ) : <CoachSays className="flat" size={74} mood={{ up: 'grin', twice: 'smug', return: 'wave', new: 'smile', miss: 'chill', light: 'chill' }[talk.kind] || 'smile'} title={`${talk.title}: ${targetText(meta, ex.coach)}`} line={talk.line} why={talk.why} type={done === 0} />)
           )}
 
-          {note && <p className="text-[14px] leading-snug text-zinc-300 bg-[#1C1C21] px-3.5 py-2.5 rounded-2xl">📌 {note}</p>}
+          {note && <p className="ws-sticky">{note}</p>}
 
           {ex.sets.map((s, i) => {
             const num = ex.sets.slice(0, i + 1).filter((x) => x.type !== 'W').length;
@@ -148,7 +139,7 @@ export const LiftCard = memo(function LiftCard({
           })}
 
           <div className="flex items-center justify-between pt-0.5">
-            <button type="button" onClick={onAddSet} className="min-h-[42px] text-[14px] font-bold text-zinc-300 px-3.5 rounded-[14px] bg-[#1C1C21] flex items-center gap-1.5 forge-tap">
+            <button type="button" onClick={onAddSet} className="chip forge-tap">
               <Plus className="w-4 h-4" strokeWidth={2.6} /> Set
             </button>
             <span className="text-[13px] font-semibold text-zinc-500">{ss && !ss.last ? `No rest, straight into ${nextSS?.label}` : `${ex.restSec >= 60 ? `${Math.floor(ex.restSec / 60)}:${String(ex.restSec % 60).padStart(2, '0')}` : `${ex.restSec}s`} rest`}</span>

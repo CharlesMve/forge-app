@@ -3,6 +3,7 @@ import { AVATAR_COLORS } from '../../constants.js';
 import { talkMode } from '../../lib/trashTalk.js';
 import { SparkBurst } from '../fx.jsx';
 import { FaceIcon } from '../FaceIcon.jsx';
+import { OnWall } from '../../app/Wall.jsx';
 
 const firstName = (n) => String(n || '').split(' ')[0];
 const PAGE = 4;
@@ -51,9 +52,9 @@ function Reactions({ item, me, people, onReact, list, invite }) {
             onClick={() => onReact(item, key)}
             aria-pressed={active}
             aria-label={`${label}${who.length ? `, ${names.join(', ')}` : ''}`}
-            className={`forge-react ${active ? 'on' : ''} ${invite && !who.length ? 'invite' : ''}`}
+            className={`react ${active ? 'on' : ''} ${invite && !who.length ? 'invite' : ''}`}
           >
-            <span className="forge-react-emoji">{emoji}</span>
+            <i>{emoji}</i>
             {who.length > 0 && <span className="tabular-nums">{who.length}</span>}
             {active && (
               <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -68,7 +69,8 @@ function Reactions({ item, me, people, onReact, list, invite }) {
 }
 
 // ============================================================================
-// ACTIVITY FEED: workouts, nudges, trash talk and stakes, with reactions.
+// ACTIVITY: stuck to the wall. Workouts are receipts, talk is on sticky notes, and
+// stakes are torn off a legal pad, all with reactions.
 // Four at a time; "Show more" adds four until there's nothing older.
 // ============================================================================
 export function SquadFeed({ items, me, people, onReact, highlightId, down = false }) {
@@ -84,17 +86,16 @@ export function SquadFeed({ items, me, people, onReact, highlightId, down = fals
 
   if (!items.length) {
     return (
-      <div className="forge-feed-empty rounded-[24px] p-6 text-center">
-        <p className="text-[28px]" aria-hidden="true">{down ? '📡' : '🦗'}</p>
-        <p className="text-sm text-zinc-400 mt-1">{down ? 'Can’t reach your squad’s activity. Trying again…' : 'Quiet in here. Go give them something to talk about.'}</p>
-      </div>
+      <OnWall as="p" className="w-note px-1 pb-2">
+        {down ? 'Can’t reach your squad’s activity. Trying again…' : 'Quiet in here. Go give them something to talk about.'}
+      </OnWall>
     );
   }
 
   const nameOf = (uid, fallback) => (uid === me ? 'you' : firstName(people[uid]?.name || fallback || 'them'));
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-1">
       {items.slice(0, shown).map((item, idx) => {
         const kind = kindOf(item);
         const mine = item.uid === me;
@@ -114,10 +115,10 @@ export function SquadFeed({ items, me, people, onReact, highlightId, down = fals
         let title;
         let body;
         if (isWorkout) {
-          title = `🏁 ${item.title || 'Finished a workout'}`;
-          body = item.summary;
+          title = item.title || 'Finished a workout';
+          body = String(item.summary || '').replace(/ · /g, ', ');
         } else if (kind === 'stakes') {
-          title = isPick ? '🎲 Punishment picked' : '🎲 Stakes idea';
+          title = isPick ? 'It’s been decided' : 'New one on the contract';
           const who = pickedFor === 'you' ? 'You' : pickedFor.replace(/^you\b/, 'You');
           const verb = pickedFor === 'you' || / & | others$/.test(pickedFor) ? 'have' : 'has';
           body = isPick ? `${who} ${verb} to: “${item.text}”` : `Last place has to: “${item.text}”`;
@@ -131,25 +132,26 @@ export function SquadFeed({ items, me, people, onReact, highlightId, down = fals
           <article
             key={item.id}
             id={`feed-${item.id}`}
-            className={`forge-feed-item forge-tone-${kind} ${highlightId === item.id ? 'forge-feed-hl' : ''} ${idx >= shown - PAGE ? 'forge-list-in' : ''}`}
-            style={{ animationDelay: `${Math.min(idx % PAGE, 6) * 40}ms` }}
+            className={`paper slip ${kind} ${highlightId === item.id ? 'hl' : ''} ${idx >= shown - PAGE ? 'forge-fade' : ''}`}
           >
-            <div className="flex items-center justify-between gap-3 text-[13px]">
+            <i className="tape" aria-hidden="true" />
+            <div className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2 min-w-0">
-                <FaceIcon uid={item.uid} name={sender.name || item.userName} color={sender.avatarColor || item.avatarColor || AVATAR_COLORS[0]} className="w-6 h-6 text-[9.5px] font-extrabold" />
-                <span className="font-bold text-zinc-200 truncate">
+                <FaceIcon uid={item.uid} name={sender.name || item.userName} color={sender.avatarColor || item.avatarColor || AVATAR_COLORS[0]} className="w-7 h-7 text-[10.5px] font-extrabold" square />
+                <span className="slip-by truncate">
                   {mine ? 'You' : firstName(sender.name || item.userName)}
-                  {target && <span className="font-semibold text-zinc-500"> → {target}</span>}
+                  {target && <span> to {target}</span>}
                 </span>
               </span>
-              <span className="text-zinc-500 flex-shrink-0">{timeAgo(item.createdAt, now)}</span>
+              <span className="slip-when">{timeAgo(item.createdAt, now)}</span>
             </div>
-            <p className="text-base font-bold forge-feed-title">{title}</p>
-            <p className="text-[14.5px] text-zinc-300 leading-snug" style={{ overflowWrap: 'anywhere' }}>
+            <p className="slip-title">{title}</p>
+            <p className="slip-body">
               {body}
               {isWorkout && item.prsCount > 0 && (
-                <span className="ml-1.5 font-bold text-amber-400">
-                  · 🏆 {item.prsCount} PR{item.prsCount > 1 ? 's' : ''}
+                <span className="slip-pr">
+                  {' '}
+                  {item.prsCount} PR{item.prsCount > 1 ? 's' : ''}
                 </span>
               )}
             </p>
@@ -165,9 +167,8 @@ export function SquadFeed({ items, me, people, onReact, highlightId, down = fals
         );
       })}
       {items.length > shown && (
-        <button onClick={() => setShown((n) => n + PAGE)} className="forge-feed-more forge-tap">
-          Show more
-          <span className="opacity-60 font-semibold"> · {items.length - shown} older</span>
+        <button onClick={() => setShown((n) => n + PAGE)} className="press steel slip-more w-full min-h-[50px] font-bold text-[15.5px]">
+          {items.length - shown} older
         </button>
       )}
     </div>

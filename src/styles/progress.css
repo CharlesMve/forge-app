@@ -1,0 +1,163 @@
+/* ==========================================================================
+   PROGRESS: a calendar you cross days off on, how tall you've got, an old
+   muscle chart on its rods, and the scale.
+   ========================================================================== */
+/* ---------- ink (components/ink.jsx) ---------- */
+.ink { display: block; overflow: visible; }
+.ink path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.inked .ink path { animation: ink var(--dur, 190ms) ease-out calc(var(--i, 0) * var(--each, 34ms) + var(--late, 0ms)) forwards; }
+.inked .cross path:nth-child(2) { --late: 110ms; }
+.inked .cross path:nth-child(3) { --late: 220ms; }
+.inked .circled path { --dur: 420ms; }
+@keyframes ink { to { stroke-dashoffset: 0; } }
+/* a drawn line with no length still leaves a dot with round caps, so nothing shows until it starts */
+.ink path { opacity: 0; } .inked .ink path { animation-name: ink, inkOn; animation-duration: var(--dur, 190ms), 1ms; animation-fill-mode: forwards; }
+@keyframes inkOn { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ink path, .inked .ink path { animation: none; opacity: 1; stroke-dashoffset: 0; } }
+
+/* ---------- the totals, in paint ---------- */
+.totals { display: grid; grid-template-columns: auto auto auto; justify-content: space-between; padding: 2px 4px 0; }
+.totals b { display: block; font-family: 'Permanent Marker', var(--brush); font-weight: 400; font-size: 37px; line-height: 40px; letter-spacing: 0; }
+.totals span span { display: block; }
+.totals .w-note { margin-top: -3px; }
+.tally { display: block; overflow: visible; }
+.tally path { fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; }
+.tally .tally-left path { stroke-width: 2.4; opacity: 0.17; }
+.inked .tally .ink path { --each: 0ms; --dur: 170ms; }
+
+/* ---------- the wall calendar ---------- */
+.cal { position: relative; margin-top: 34px !important; perspective: 1100px; }
+/* it hangs off one nail, on a bit of wire */
+.cal-wire { position: absolute; left: 50%; top: -29px; width: 150px; height: 32px; margin-left: -75px; overflow: visible; }
+.cal-wire path { fill: none; stroke: #8E887E; stroke-width: 1.8; }
+.cal-nail { position: absolute; left: 50%; top: -34px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #C9C2B5, #5C574F 70%); box-shadow: 0 2px 2px rgba(var(--sh),0.7); }
+/* the months still under this one */
+.cal-under { position: absolute; inset: 6px 2px -5px 3px; border-radius: 2px; background: #B9AE98; box-shadow: var(--contact); transform: rotate(0.5deg); }
+.cal-under + .cal-under { inset: 6px 4px -2.5px 1px; background: #C6BCA7; transform: rotate(-0.25deg); box-shadow: 0 1px 1px rgba(var(--sh),0.5); }
+.forge-light .cal-under { background: #E7DCC4; } .forge-light .cal-under + .cal-under { background: #F2E9D6; }
+.cal-page { padding: 0 14px 15px; overflow: hidden; transform-origin: 50% 0; box-shadow: 0 1px 1px rgba(var(--sh),0.5); }
+.cal .paper { --pp: #CBC1AD; }
+.forge-light .cal .paper { --pp: #FFFDF5; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin: 0 -14px 12px; padding: 13px 6px 5px; color: #FFFBF0; background: var(--t-wear) 0 0 / 380px, color-mix(in srgb, var(--accent) 72%, #3A2E26); position: relative; }
+.forge-light .cal-head { background: var(--t-wear) 0 0 / 380px, color-mix(in srgb, var(--accent) 86%, #7A6A50); background-blend-mode: soft-light; }
+/* the coil it's bound with */
+.cal-head::before { content: ''; position: absolute; left: 10px; right: 10px; top: -7px; height: 17px; background: radial-gradient(ellipse 2.6px 8px at 50% 50%, transparent 0 1.2px, #A39C90 1.4px 2.4px, transparent 2.8px) 0 0 / 14px 17px; pointer-events: none; }
+.cal-head h2 { font-size: 21px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; text-align: center; }
+.cal-turn { width: 48px; height: 44px; display: flex; align-items: center; justify-content: center; color: inherit; }
+.cal-turn:disabled { opacity: 0.32; }
+.cal-in { animation: calIn 460ms cubic-bezier(0.3,1.2,0.5,1) backwards; }
+@keyframes calIn { 0% { transform: rotateX(-74deg); opacity: 0.5; } 60% { transform: rotateX(7deg); opacity: 1; } 100% { transform: none; } }
+.cal-dow, .cal-week { display: grid; grid-template-columns: repeat(7, 1fr) 34px; }
+.cal-dow { font-size: 12.5px; font-weight: 700; text-align: center; color: var(--pi2); padding-bottom: 5px; }
+.cal-dow span:nth-child(6), .cal-dow span:nth-child(7), .cal-week > div:nth-child(6) .cal-n, .cal-week > div:nth-child(7) .cal-n { color: #A8402F; }
+.cal-week { border-top: 1px solid rgba(74,56,30,0.24); }
+.cal-week > div { position: relative; border-right: 1px solid rgba(74,56,30,0.14); }
+.cal-week > div:nth-child(7), .cal-week > div:nth-child(8) { border-right: 0; }
+.cal-day { position: relative; width: 100%; aspect-ratio: 1 / 1.06; display: flex; align-items: center; justify-content: center; color: var(--pi); }
+.cal-n { position: relative; z-index: 1; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cal-day.off .cal-n { opacity: 0.74; }
+.cal-day.ice { background: repeating-linear-gradient(135deg, rgba(62,140,190,0.26) 0 2px, transparent 2px 6px); }
+.cal-day.sel { background: rgba(255,214,64,0.62); }
+.forge-light .cal-day.sel { background: rgba(255,224,94,0.75); }
+.cal .cross { position: absolute; inset: 9% 9%; width: 82%; height: 82%; color: color-mix(in srgb, var(--accent) 84%, #1D1A3A); }
+.cross.p1 path { stroke-width: 2.4; opacity: 0; } .cross.p2 path { stroke-width: 3.7; } .cross.p3 path { stroke-width: 4.4; }
+.cal .cross.p1 { opacity: 0.74; }
+.cal .circled { position: absolute; inset: 2%; width: 96%; height: 96%; color: #C23A26; }
+.cal .circled path { stroke-width: 2.6; }
+.cal .star { position: absolute; right: 0; top: 0; width: 15px; height: 15px; color: #B4371F; }
+.star path { stroke-width: 3; }
+.cal .star path { fill: #F6C445; --dur: 260ms; }
+.cal-goal { display: flex; align-items: center; justify-content: center; font-family: var(--brush); font-size: 17px; color: var(--pi2); }
+.cal-goal .tick { width: 24px; height: 24px; color: #1D7A4E; } .cal-goal .tick path { stroke-width: 4; }
+.cal-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid rgba(74,56,30,0.24); }
+.cal-note { font-family: var(--brush); font-size: 20px; line-height: 1.15; color: #2D3C74; transform: rotate(-0.8deg); }
+.cal-btn { flex-shrink: 0; min-height: 38px; padding: 0 11px; border-radius: 7px; border: 1.5px solid rgba(74,56,30,0.42); font-size: 13.5px; font-weight: 700; color: var(--pi); display: inline-flex; align-items: center; gap: 6px; }
+.cal-key { display: flex; align-items: center; justify-content: space-between; margin-top: 11px; font-size: 12.5px; font-weight: 600; color: var(--pi2); }
+.cal-key span { display: inline-flex; align-items: center; gap: 4px; }
+.cal-key .cross, .cal-key .star { position: static; inset: auto; width: 15px; height: 15px; } .cal-key .tick { width: 15px; height: 15px; color: #1D7A4E; }
+.cal-key .cross path { stroke-width: 5; } .cal-key .cross.p1 path { stroke-width: 3.4; } .cal-key .cross.p3 path { stroke-width: 6.6; }
+/* a whole year on one page */
+.cal-mini { padding: 6px 5px 7px; text-align: left; border: 1px solid rgba(74,56,30,0.2); border-radius: 3px; color: var(--pi); }
+.cal-mini.now { border-color: #C23A26; box-shadow: 0 0 0 1px #C23A26; }
+.cal-mini i { aspect-ratio: 1; border-radius: 1px; background: rgba(74,56,30,0.12); }
+.cal-mini i.later { background: rgba(74,56,30,0.05); }
+.cal-mini i.h1 { background: color-mix(in srgb, var(--accent) 45%, var(--pp)); } .cal-mini i.h2 { background: color-mix(in srgb, var(--accent) 75%, var(--pp)); } .cal-mini i.h3 { background: color-mix(in srgb, var(--accent) 90%, #000); }
+.cal-mini i.td { outline: 1.5px solid #C23A26; outline-offset: 0.5px; }
+
+/* ---------- one workout from your history: a slot in the wall ---------- */
+.session { padding: 11px 16px; border-radius: 12px; }
+
+/* ---------- height marks (components/HeightMarks.jsx) ---------- */
+.marks { position: relative; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.plank { position: absolute; top: 0; bottom: 0; border-radius: 2px; color: rgba(24,14,6,0.72);
+  background: var(--t-wear) 30px 0 / 300px,
+    repeating-linear-gradient(91deg, rgba(20,10,2,0.16) 0 1px, transparent 1px 5px, rgba(20,10,2,0.10) 5px 6.5px, transparent 6.5px 13px),
+    linear-gradient(90deg, #7D5C3C, #94704B 45%, #7A5838);
+  box-shadow: inset 0 1px 0 rgba(255,235,200,0.25), inset 0 0 0 1px rgba(20,10,2,0.5), var(--contact); }
+.forge-light .plank { color: rgba(66,38,12,0.78); background: var(--t-wear) 30px 0 / 300px, repeating-linear-gradient(91deg, rgba(120,72,24,0.16) 0 1px, transparent 1px 5px, rgba(120,72,24,0.10) 5px 6.5px, transparent 6.5px 13px), linear-gradient(90deg, #D6AE79, #E6C493 45%, #D2A871); background-blend-mode: soft-light, normal, normal; }
+.plank .bolt { left: 50%; margin-left: -5.5px; top: 7px; } .plank .bolt.low { top: auto; bottom: 8px; }
+.plank svg { position: absolute; inset: 0; overflow: hidden; }
+.plank line { stroke: currentColor; stroke-width: 1.6; } .plank line.s { stroke-width: 1; opacity: 0.7; }
+.plank text { fill: currentColor; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.marks-ink { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.marks .tries path { stroke-width: 1.4; color: rgba(20,10,4,0.62); --each: 14ms; }
+.marks .mark { color: #1C130B; } .marks .mark path { stroke-width: 2.6; --dur: 300ms; --each: 26ms; }
+/* on the brick the line needs to be chalk at night */
+.marks .mark { color: #F1E6CF; } .forge-light .marks .mark { color: #3A2C1C; }
+.marks .mark.on, .forge-light .marks .mark.on { color: var(--accent-soft); } .forge-light .marks .mark.on { color: var(--accent); }
+.marks .mark.on path { stroke-width: 4; }
+.marks-list { position: absolute; top: 0; right: 0; bottom: 0; margin: 0; padding: 0; list-style: none; --hold: 0.6; }
+.marks-list li { position: absolute; left: 0; right: 0; top: 0; transition: transform 380ms var(--spring-soft); }
+.marks-list button { width: 100%; text-align: left; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; height: 27px; }
+.marks-list b { font-family: 'Permanent Marker', var(--brush); font-weight: 400; font-size: 20px; line-height: 27px; }
+.marks-list span { font-family: var(--brush); font-size: 18px; color: color-mix(in srgb, var(--ink) 80%, var(--wall-c)); }
+.marks-list li.on button { flex-direction: column; gap: 0; height: 62px; }
+.marks-list li.on b { font-size: 36px; line-height: 38px; }
+.marks-list li.on small { font-size: 18px; font-family: var(--brush); }
+.marks-list em { font-style: normal; margin-left: 8px; color: var(--ink); }
+.marks-you { position: absolute; top: 0; --hold: 0.86; -webkit-tap-highlight-color: transparent; }
+.marks-you img { position: absolute; max-width: none; image-rendering: pixelated; transition: transform 460ms var(--spring); filter: drop-shadow(0 1px 1px rgba(var(--sh),0.6)); }
+@media (prefers-reduced-motion: reduce) { .marks-you img, .marks-list li { transition: none; } }
+
+/* ---------- or a plain graph, on a sheet of graph paper ---------- */
+.graph { padding: 14px 10px 8px 4px; border-radius: 2px; }
+.graph::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(70,120,160,0.20) 0 1px, transparent 1px 14px), repeating-linear-gradient(90deg, rgba(70,120,160,0.20) 0 1px, transparent 1px 14px); }
+.forge-shell .graph .forge-chart-grid { stroke: rgba(60,100,140,0.4); }
+.forge-shell .graph .forge-chart-tick { fill: #4C463C; font-family: var(--brush); font-size: 16px; font-weight: 400; }
+.graph .forge-chart-area { display: none; }
+.forge-shell .graph .forge-chart-star { fill: #F6C445; stroke: #7A3417; stroke-width: 1.8; }
+.forge-shell .graph .forge-chart-now { stroke: #FFFCF2; }
+.forge-shell .graph .forge-chart-hair { stroke: rgba(60,46,26,0.6); }
+.graph .forge-chart-line { stroke: color-mix(in srgb, var(--accent) 84%, #1D1A3A); }
+.tape.t1 { left: -14px; top: -6px; transform: rotate(-38deg); } .tape.t2 { right: -14px; top: -6px; transform: rotate(36deg); }
+
+/* marks or graph */
+.swap { display: flex; border-radius: 10px; padding: 3px; }
+.swap button { width: 42px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: var(--ink-2); }
+.swap button.on { background: #37343A; color: var(--ink); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 3px rgba(0,0,0,0.5); }
+.forge-light .swap button.on { background: #fff; box-shadow: 0 1px 3px rgba(var(--sh),0.4); }
+
+/* one lift from the collection */
+.lift-tile { position: relative; overflow: hidden; border-radius: 12px; background: var(--t-wear) 60px 20px / 360px, var(--plate); box-shadow: inset 0 0 0 1px var(--edge), inset 0 2px 0 var(--lip), var(--contact); }
+.forge-light .lift-tile { background-blend-mode: soft-light; }
+.sheet-in .lift-tile, .glass-sheet .lift-tile { box-shadow: inset 0 0 0 1px var(--edge); }
+
+/* ---------- the muscle chart: rolled out on two rods, hung off a nail ---------- */
+.roll-up { position: relative; margin: 44px 4px 22px !important; padding: 26px 16px 28px; --mm-line: var(--cv); --cv: #211D1A;
+  background: var(--t-wear) 0 40px / 400px, linear-gradient(90deg, rgba(0,0,0,0.28), transparent 5% 95%, rgba(0,0,0,0.28)), linear-gradient(180deg, rgba(0,0,0,0.42), transparent 34px calc(100% - 30px), rgba(0,0,0,0.42)), var(--cv); box-shadow: var(--contact); }
+.forge-light .roll-up { --cv: #FFFBF0; background: var(--t-wear) 0 40px / 400px, linear-gradient(90deg, rgba(120,88,40,0.10), transparent 5% 95%, rgba(120,88,40,0.10)), linear-gradient(180deg, rgba(120,88,40,0.20), transparent 34px calc(100% - 30px), rgba(120,88,40,0.20)), var(--cv); background-blend-mode: soft-light, normal, normal, normal; }
+.forge-shell .roll-up.forge-mm { --mm-base: #322C27; --mm-empty: #463E36; } .forge-shell.forge-light .roll-up.forge-mm { --mm-base: #EBDFC7; --mm-empty: #D9CAAC; }
+/* printed frame */
+.roll-up::before { content: ''; position: absolute; inset: 17px 7px; pointer-events: none; border: 1px solid color-mix(in srgb, var(--ink) 26%, transparent); box-shadow: inset 0 0 0 2.5px var(--cv), inset 0 0 0 3.5px color-mix(in srgb, var(--ink) 13%, transparent); }
+.roll-up > * { position: relative; }
+.roll-up > .rod { position: absolute; left: -7px; right: -7px; height: 13px; border-radius: 4px; background: linear-gradient(180deg, #8A6845, #5E4229 45%, #3B2817); box-shadow: 0 2px 3px rgba(var(--sh),0.65), 0 0 0 0.5px rgba(20,10,4,0.6); }
+.rod.top { top: -6px; } .rod.low { bottom: -6px; }
+.rod::before, .rod::after { content: ''; position: absolute; top: -2px; width: 8px; height: 17px; border-radius: 5px; background: linear-gradient(180deg, #6E5034, #3A2715); }
+.rod::before { left: -5px; } .rod::after { right: -5px; }
+.forge-light .rod { background: linear-gradient(180deg, #C99C68, #A87844 45%, #805527); }
+.forge-light .rod::before, .forge-light .rod::after { background: linear-gradient(180deg, #B08450, #7A5024); }
+.roll-up > .cal-wire { position: absolute; top: -34px; } .roll-up > .cal-nail { position: absolute; top: -40px; }
+.fig-name { font-family: var(--brush); font-size: 18px; color: var(--ink-2); }
+
+/* ---------- the scale ---------- */
+.scale-read { position: relative; flex-shrink: 0; }

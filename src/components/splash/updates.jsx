@@ -8,7 +8,7 @@
 //   cta    the last button; never asks for something they've already done
 // ============================================================================
 import { MIN_MINUTES, MIN_SETS } from '../../lib/rules.js';
-import { ClubArt, CountsArt, LeagueArt, NumbersArt, SlideArt } from './art.jsx';
+import { CalendarArt, ClubArt, CountsArt, LeagueArt, LeverArt, NumbersArt, SignArt, SlideArt, StakesArt } from './art.jsx';
 
 export const UPDATES = [
   {
@@ -51,6 +51,21 @@ export const UPDATES = [
         body: me.inSquad ? 'Your place each week earns points. Most in a month takes the trophy.' : 'Up to five of you. The most points in a month takes the trophy.',
         art: (on) => <LeagueArt on={on} people={me.people} />,
       },
+    ],
+  },
+  {
+    id: 'wall',
+    key: 'wall',
+    date: 'December 22',
+    name: 'The new look',
+    line: 'The app’s one big gym wall now. Everything on it is bolted, taped or painted there.',
+    also: 'Also new: height marks for your strength, a gym clock while you rest, tally marks for your sets, and a warmer light mode.',
+    art: () => <SignArt />,
+    pages: (me) => [
+      { k: 'sign', title: 'It’s all on the wall', body: 'What’s next is up in neon. Pull the chain to switch it off.', art: () => <SignArt /> },
+      { k: 'cal', tone: '#8B5CF6', title: 'Cross off your days', body: 'Every workout gets an X. A star means you hit a PR.', art: () => <CalendarArt /> },
+      { k: 'quick', tone: '#F59E0B', title: 'Shorter quick sessions', body: 'Usually four or five lifts. More time gets you more sets.', art: () => <LeverArt /> },
+      ...(me.inSquad ? [{ k: 'deal', tone: '#F43F5E', title: 'Sign the contract', body: 'Everyone signs one idea for last place. The week’s winner ticks it.', art: () => <StakesArt /> }] : []),
     ],
   },
 ];

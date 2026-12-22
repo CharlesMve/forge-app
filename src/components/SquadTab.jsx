@@ -1,7 +1,7 @@
 // ============================================================================
 // SQUAD: who's training, the league, trash talk, and what everyone's been up to
 // ============================================================================
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Copy, Crown, LogOut, Users, MoreHorizontal, UserMinus, Undo2, Share, User, X } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { useSticky, HOUR } from '../hooks/useSticky.js';
@@ -14,6 +14,8 @@ import { SquadFeed } from './squad/SquadFeed.jsx';
 import { FaceIcon } from './FaceIcon.jsx';
 import { Haptic } from './Haptic.jsx';
 import { Sheet } from './Sheet.jsx';
+import { OnWall } from '../app/Wall.jsx';
+import { avatarOf, memberGains } from '../club/clubData.js';
 
 // Who's in the squad, and (for its owner) removing people / handing it over
 function SquadMembers({ me, members, ownerUid, removed = [], profile, onRemove, onReadmit, onClaim, onHandOver }) {
@@ -160,7 +162,9 @@ function JoinSquad({ onCreate, onJoin }) {
     if (ok) setCode('');
   };
   return (
-    <section className="sq-join rounded-[26px] bg-[#131316] border border-white/[0.07] p-5 space-y-5 text-center">
+    <section className="paper flyer space-y-4 !pb-6">
+      <i className="tape t1" aria-hidden="true" />
+      <i className="tape t2" aria-hidden="true" />
       <div className="sq-faces" aria-hidden="true">
         {[0, 1, 2, 3, 4].map((i) => (
           <span key={i} className={i === 2 ? 'you' : ''} style={{ animationDelay: `${Math.abs(i - 2) * 90}ms` }}>
@@ -168,15 +172,15 @@ function JoinSquad({ onCreate, onJoin }) {
           </span>
         ))}
       </div>
-      <div className="space-y-1.5">
-        <h2 className="text-[24px] font-extrabold tracking-tight text-balance">Better with friends watching</h2>
-        <p className="text-[15px] text-zinc-400 leading-relaxed text-pretty">Up to {SQUAD_MAX} of you: a weekly league, trash talk, and a clubhouse where your avatars live.</p>
+      <div className="space-y-2">
+        <h2>Better with friends watching</h2>
+        <p>Up to {SQUAD_MAX} of you: a weekly league, trash talk, and a clubhouse where your avatars live.</p>
       </div>
-      <button onClick={() => { triggerHaptic(12); onCreate(); }} className="relative w-full min-h-[54px] rounded-2xl accent-bg font-extrabold text-[17px] forge-tap forge-shine">
+      <button onClick={() => { triggerHaptic(12); onCreate(); }} className="press w-full min-h-[54px] font-extrabold text-[17px]">
         Start a squad
         <Haptic />
       </button>
-      <div className="flex gap-2">
+      <div className="flex gap-2.5">
         <input
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 8))}
@@ -185,9 +189,9 @@ function JoinSquad({ onCreate, onJoin }) {
           aria-label="Squad code"
           autoCapitalize="characters"
           autoCorrect="off"
-          className="flex-1 min-w-0 bg-[#1C1C21] rounded-2xl px-4 py-3 text-base font-bold tracking-wider outline-none accent-focus placeholder:font-semibold placeholder:tracking-normal"
+          className="flex-1 min-w-0 px-4 py-3 text-base font-bold tracking-wider outline-none placeholder:font-semibold placeholder:tracking-normal"
         />
-        <button onClick={go} disabled={joining || code.trim().length < 4} className="min-h-[50px] px-6 rounded-2xl bg-[#1C1C21] accent-text font-bold text-base forge-tap disabled:opacity-40">
+        <button onClick={go} disabled={joining || code.trim().length < 4} className="press steel min-h-[50px] px-6 font-bold text-base">
           {joining ? '…' : 'Join'}
         </button>
       </div>
@@ -197,13 +201,18 @@ function JoinSquad({ onCreate, onJoin }) {
 
 export function SquadTab({
   onOpenSettings, onHelp, squad, profile, isCloudSynced, showToast, onStreak,
-  stakes, onSetIdea, onPickPunishment, onCheer, talk, feed,
+  stakes, onSetIdea, onPickPunishment, onCheer, talk, feed, build,
 }) {
   const [manage, setManage] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const { code, people, weekKey, livePeople, others, members, myUid } = squad;
   const alone = others.length === 0;
   const { me } = useStandings(people, weekKey);
+  // who stands on the boxes: everyone's avatar, as big as they are today
+  const bodies = useMemo(
+    () => Object.fromEntries([[myUid, { look: avatarOf(profile), build }], ...others.map((m) => [m.uid, { look: avatarOf(m), build: memberGains(m) }])]),
+    [myUid, others, build, profile.avatar, profile.avatarV] // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   return (
     <div className="flex flex-col">
@@ -235,13 +244,22 @@ export function SquadTab({
         {!code && <JoinSquad onCreate={squad.create} onJoin={squad.join} />}
 
         {code && alone && (
-          <section className="rounded-[26px] bg-[#131316] border border-white/[0.07] p-5 text-center space-y-4">
-            <div>
-              <p className="text-[14.5px] font-semibold text-zinc-400">Your squad code</p>
-              <p className="sq-code accent-text mt-1">{code}</p>
+          <section>
+            <div className="paper flyer torn space-y-3">
+              <i className="tape t1" aria-hidden="true" />
+              <i className="tape t2" aria-hidden="true" />
+              <h2>Gym buddies wanted</h2>
+              <p>The league starts as soon as someone joins. They need this code:</p>
+              <p className="flyer-code">{code}</p>
+              <div className="flyer-tabs" aria-hidden="true">
+                {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                  <span key={i}>
+                    <b>{code}</b>
+                  </span>
+                ))}
+              </div>
             </div>
-            <p className="text-[15px] text-zinc-400 leading-relaxed text-pretty">The league starts as soon as someone joins.</p>
-            <button onClick={() => invite(code, showToast)} className="relative w-full min-h-[54px] rounded-2xl accent-bg font-extrabold text-[16.5px] flex items-center justify-center gap-2 forge-tap forge-shine">
+            <button onClick={() => invite(code, showToast)} className="press w-full min-h-[54px] mt-6 font-extrabold text-[16.5px] flex items-center justify-center gap-2">
               <Share className="w-5 h-5" /> Invite a friend
               <Haptic />
             </button>
@@ -252,14 +270,16 @@ export function SquadTab({
 
         {code && !alone && (
           <>
-            <LeagueCard people={people} weekKey={weekKey} stakes={stakes} onSetIdea={onSetIdea} onPickPunishment={onPickPunishment} onStreak={onStreak} />
+            <LeagueCard people={people} weekKey={weekKey} stakes={stakes} onSetIdea={onSetIdea} onPickPunishment={onPickPunishment} onStreak={onStreak} bodies={bodies} />
             <TrashTalkCard rivals={talk.rivals} buildContext={talk.buildContext} recentTids={talk.recentTids} limits={talk.limits} onSend={talk.onSend} hasSquad />
           </>
         )}
 
         {(code || feed.items.length > 0) && (
-          <section className="space-y-3">
-            <h2 className="text-[19px] font-extrabold tracking-tight px-1">Activity</h2>
+          <section className="pt-2">
+            <OnWall as="h2" className="w-head px-1">
+              On the wall
+            </OnWall>
             <SquadFeed items={feed.items} me={feed.me} people={feed.people} onReact={feed.onReact} highlightId={feed.highlightId} down={feed.down} />
           </section>
         )}

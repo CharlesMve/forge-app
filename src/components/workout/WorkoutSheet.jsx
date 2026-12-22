@@ -4,7 +4,7 @@
 // in it. Finish a lift, say how it felt, and the next one opens.
 // ============================================================================
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, X, Lock, Check, Timer, ArrowUpDown, Plus, Dumbbell, Flame, ArrowLeftRight, Trash2 } from 'lucide-react';
+import { ChevronDown, X, Check, ArrowUpDown, Plus, Dumbbell, Flame, ArrowLeftRight, Trash2 } from 'lucide-react';
 import { playSetPop, playExerciseComplete, playTick, playTone, playPRFanfare, triggerHaptic } from '../../lib/feedback.js';
 import { formatDuration, clampNumber } from '../../lib/utils.js';
 import { MIN_MINUTES, MIN_SETS } from '../../lib/rules.js';
@@ -17,9 +17,12 @@ import { normalizeMuscle } from '../../lib/muscles.js';
 import { useSticky, readSticky, writeSticky, HOUR } from '../../hooks/useSticky.js';
 import { useCountdown, useElapsed } from '../../app/clock.js';
 import { newSetId } from '../../app/useWorkout.js';
-import { Aurora } from '../fx.jsx';
 import { Sheet } from '../Sheet.jsx';
-import { Stepper } from '../ui.jsx';
+import { Segmented, Stepper } from '../ui.jsx';
+import { Tube } from '../NeonSign.jsx';
+import { Tally } from '../ink.jsx';
+import { OnWall } from '../../app/Wall.jsx';
+import { signText, wide } from '../../lib/neonType.js';
 import { Haptic } from '../Haptic.jsx';
 import { SwapSheet } from '../SwapSheet.jsx';
 import { ExercisePickerModal } from '../modals/ExercisePickerModal.jsx';
@@ -34,42 +37,35 @@ import { SET_TYPES, targetSetFor } from './SetEditor.jsx';
 const keyOf = (ex, i) => ex.k || `${ex.id}#${i}`;
 const cloneBest = (b) => (b ? { ...b, tops: b.tops.map((t) => [...t]) } : null);
 
-// ---------------------------------------------------------------- the clock, and whether this counts yet
-const HeadClock = memo(function HeadClock({ startedAt, done, total }) {
-  const sec = useElapsed(startedAt);
-  const mins = Math.floor(sec / 60);
-  const needMin = Math.max(0, MIN_MINUTES - mins);
+// ---------------------------------------------------------------- the top: its name still lit, the clock, your sets in chalk
+const Clock = memo(function Clock({ startedAt }) {
+  return (
+    <span className="led" role="timer" aria-label="Time so far">
+      <b>{formatDuration(useElapsed(startedAt))}</b>
+    </span>
+  );
+});
+// what's missing before it counts (then a little green lamp)
+const Needs = memo(function Needs({ startedAt, done }) {
+  const needMin = Math.max(0, MIN_MINUTES - Math.floor(useElapsed(startedAt) / 60));
   const needSets = Math.max(0, MIN_SETS - done);
   const ok = !needMin && !needSets;
   return (
-    <div className="flex items-center justify-between text-[13.5px] font-semibold text-zinc-400 tabular-nums">
-      <span>
-        <span className="text-zinc-100 font-bold">{formatDuration(sec)}</span>
-        {total > 0 && (
-          <>
-            {' · '}
-            <span key={done} className="forge-digit-tick accent-text font-bold">
-              {done}
-            </span>
-            /{total} sets
-          </>
-        )}
-      </span>
-      <span key={ok ? 'ok' : 'no'} className={`ws-count ${ok ? 'ok forge-pop' : ''}`}>
-        {ok ? (
-          <>
-            <Check className="w-3.5 h-3.5" strokeWidth={3.2} /> Counts
-          </>
-        ) : (
-          <>
-            <Lock className="w-3 h-3" strokeWidth={2.6} />
-            {[needMin ? `${needMin} min` : null, needSets ? `${needSets} set${needSets === 1 ? '' : 's'}` : null].filter(Boolean).join(', ')} to count
-          </>
-        )}
-      </span>
-    </div>
+    <p key={ok ? 'ok' : 'no'} className={`ws-need ${ok ? 'ok' : ''}`}>
+      <i aria-hidden="true" />
+      {ok ? 'it counts' : `${[needMin ? `${needMin} min` : null, needSets ? `${needSets} set${needSets === 1 ? '' : 's'}` : null].filter(Boolean).join(', ')} to count`}
+    </p>
   );
 });
+function Title({ name }) {
+  const text = signText(name);
+  const size = Math.max(16, Math.min(28, Math.floor((Math.min(480, window.innerWidth) - 186) / Math.max(0.1, wide(text)))));
+  return (
+    <h1 style={{ fontSize: size }} aria-label={name}>
+      <Tube text={text} />
+    </h1>
+  );
+}
 
 // ---------------------------------------------------------------- rest
 const RestBar = memo(function RestBar({ endsAt, total, sound, next, onAdjust, onSkip }) {
@@ -81,28 +77,28 @@ const RestBar = memo(function RestBar({ endsAt, total, sound, next, onAdjust, on
     playTick(left === 1);
   }, [left, sound]);
   if (!endsAt || left <= 0) return null;
-  const C = 2 * Math.PI * 19;
+  const LIGHTS = 24;
+  const lit = Math.ceil((left / Math.max(1, total, left)) * LIGHTS);
+  const text = formatDuration(left);
   return (
     <div className="ws-rest">
-      <div className={`glass forge-rise ws-rest-in ${left <= 3 ? 'forge-rest-urgent' : ''}`}>
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="relative w-12 h-12 flex-shrink-0 flex items-center justify-center">
-            <svg className="forge-rest-ring absolute inset-0 -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
-              <circle cx="22" cy="22" r="19" fill="none" strokeWidth="4" className="stroke-zinc-800" />
-              <circle cx="22" cy="22" r="19" fill="none" strokeWidth="4" strokeLinecap="round" className="accent-stroke" strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, left / Math.max(1, total)))} />
-            </svg>
-            <Timer className="w-[18px] h-[18px] accent-text" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[23px] leading-[26px] font-extrabold tabular-nums tracking-tight" role="timer">
-              <span key={left <= 3 ? left : 'n'} className={left <= 3 ? 'forge-digit-tick accent-text' : ''}>
-                {formatDuration(left)}
-              </span>
-            </p>
-            {next && <p className="ws-rest-next">{next}</p>}
-          </div>
+      <div className="ws-rest-in forge-rise">
+        <div className={`gymclock ${left <= 3 ? 'last' : ''}`}>
+          <p className="gymclock-t" role="timer" aria-label={`${text} of rest left`}>
+            {text.split('').map((c, i) => (
+              <i key={text.length - i} className={c === ':' ? 'c' : ''} data-off="8" aria-hidden="true">
+                {c}
+              </i>
+            ))}
+          </p>
+          {next && <p className="gymclock-n">{next.replace(/^./, (c) => c.toUpperCase())}</p>}
+          <p className="gymclock-l" aria-hidden="true">
+            {Array.from({ length: LIGHTS }, (_, i) => (
+              <i key={i} className={i < lit ? 'on' : ''} />
+            ))}
+          </p>
         </div>
-        <div className="flex items-center gap-1.5 flex-shrink-0">
+        <div className="ws-rest-keys">
           {[-15, 15].map((d) => (
             <button
               key={d}
@@ -110,7 +106,7 @@ const RestBar = memo(function RestBar({ endsAt, total, sound, next, onAdjust, on
                 triggerHaptic(6);
                 onAdjust(d);
               }}
-              className={`relative min-h-[44px] min-w-[46px] rounded-2xl bg-[#1C1C21] text-[14px] font-bold text-zinc-200 tabular-nums forge-tap ${d < 0 ? 'ws-rest-less' : ''}`}
+              className="press steel"
               aria-label={d < 0 ? '15 seconds less' : '15 seconds more'}
             >
               {d < 0 ? '−15' : '+15'}
@@ -122,7 +118,7 @@ const RestBar = memo(function RestBar({ endsAt, total, sound, next, onAdjust, on
               triggerHaptic(8);
               onSkip();
             }}
-            className="relative min-h-[44px] px-4 rounded-2xl accent-bg text-[14.5px] font-bold forge-tap"
+            className="press skip"
           >
             Skip
             <Haptic />
@@ -134,17 +130,23 @@ const RestBar = memo(function RestBar({ endsAt, total, sound, next, onAdjust, on
 });
 
 // ---------------------------------------------------------------- a PR, right now
+// The lights go down and a sign comes on.
 function PRFlash({ pr }) {
+  const fits = (t, most) => Math.min(most, Math.floor((Math.min(480, window.innerWidth) - 40) / wide(t)));
+  const kind = signText(prLabel(pr));
+  const big = signText(pr.text);
   return (
-    <div className="ws-pr" role="status">
-      <span className="ws-pr-glow" aria-hidden="true" />
-      <div className="ws-pr-card">
-        <Marcus mood="cheer" size={96} />
-        <div className="ws-pr-txt">
-          <p className="ws-pr-kind">{prLabel(pr)}</p>
-          <p className="ws-pr-big">{pr.text}</p>
-          <p className="ws-pr-lift">{pr.name}</p>
-        </div>
+    <div className="prn" role="status" aria-label={`${prLabel(pr)}: ${pr.name}, ${pr.text}`}>
+      <span className="prn-dark" aria-hidden="true" />
+      <div className="prn-in" aria-hidden="true">
+        <p className="prn-kind" style={{ fontSize: fits(kind, 66) }}>
+          <Tube text={kind} className="line" />
+        </p>
+        <p className="prn-big" style={{ fontSize: fits(big, 42) }}>
+          <Tube text={big} className="line" />
+        </p>
+        <p className="prn-lift">{pr.name}</p>
+        <Marcus mood="cheer" size={132} />
       </div>
     </div>
   );
@@ -495,42 +497,44 @@ export function WorkoutSheet({
   }, [list, openIdx, getExerciseMeta]);
 
   const setPhase = (id) => {
-    triggerHaptic(5);
     edit((p) => ({ ...p, phase: id }));
   };
   const phases = [['warmup', 'Warm-up'], ['lifts', 'Lifts'], ['cooldown', 'Cool-down']];
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#09090B] text-zinc-100 flex flex-col w-full max-w-[480px] mx-auto forge-sheet">
-      <Aurora />
-      <header style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 10px), 16px)' }} className="relative z-[2] px-4 pb-3 border-b border-white/[0.08] space-y-2.5 glass-bar">
+    <div className="fixed inset-0 z-50 ws inked text-zinc-100 flex flex-col w-full max-w-[480px] mx-auto forge-sheet">
+      <header style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 10px), 16px)' }} className="ws-top">
+        <i className="bolt l" aria-hidden="true" />
+        <i className="bolt r" aria-hidden="true" />
         <div className="flex items-center gap-3">
-          <button onClick={onMinimize} className="w-[44px] h-[44px] flex-shrink-0 rounded-2xl bg-[#131316] text-zinc-300 flex items-center justify-center forge-tap" aria-label="Put the workout away">
-            <ChevronDown className="w-5 h-5" />
+          <button onClick={onMinimize} className="press steel w-[42px] h-[42px] flex-shrink-0 flex items-center justify-center" aria-label="Put the workout away">
+            <ChevronDown className="w-6 h-6" />
           </button>
-          <p className="flex-1 min-w-0 text-[17px] font-extrabold leading-tight tracking-tight truncate">{aw.name}</p>
-          <button onClick={onFinish} className={`relative min-h-[44px] px-5 rounded-2xl font-bold text-[15px] forge-tap ${allDone ? 'accent-bg forge-shine' : 'bg-[#1C1C21] text-zinc-100'}`}>
+          <div className="ws-title">
+            <Title name={aw.name} />
+            <Needs startedAt={aw.startedAt} done={totals.done} />
+          </div>
+          <button onClick={onFinish} className={`press min-h-[42px] px-[18px] font-bold text-[15.5px] ${allDone ? '' : 'steel'}`}>
             Finish
             <Haptic />
           </button>
         </div>
-        <HeadClock startedAt={aw.startedAt} done={totals.done} total={totals.total} />
-        {totals.total > 0 && (
-          <div className="forge-progress-track" role="progressbar" aria-valuenow={totals.done} aria-valuemax={totals.total} aria-label="Sets done">
-            <div className="forge-progress-fill" style={{ width: `${Math.max(2, Math.round((totals.done / totals.total) * 100))}%` }} />
-          </div>
-        )}
-        <div className="ws-tabs" role="tablist">
-          <span className="ws-tabs-pill" style={{ transform: `translate3d(${phases.findIndex(([id]) => id === aw.phase) * 100}%,0,0)` }} aria-hidden="true" />
-          {phases.map(([id, label]) => (
-            <button key={id} role="tab" aria-selected={aw.phase === id} className={aw.phase === id ? 'on' : ''} onClick={() => setPhase(id)}>
-              {label}
-            </button>
-          ))}
+        <div className="ws-meter">
+          <Clock startedAt={aw.startedAt} />
+          {totals.total > 0 && (
+            <>
+              <Tally n={totals.done} of={totals.total} label={`${totals.done} of ${totals.total} sets done`} />
+              <span className="ws-setcount" aria-hidden="true">
+                {totals.done}
+                <small>/{totals.total}</small>
+              </span>
+            </>
+          )}
         </div>
+        <Segmented value={aw.phase} onChange={setPhase} options={phases.map(([value, label]) => ({ value, label }))} size="sm" />
       </header>
 
-      <div ref={scroller} onScroll={(e) => (places.current[aw.phase] = e.currentTarget.scrollTop)} className="relative z-[1] flex-1 overflow-y-auto overscroll-contain px-4 pt-4 space-y-3 pb-36">
+      <div ref={scroller} onScroll={(e) => (places.current[aw.phase] = e.currentTarget.scrollTop)} className="forge-solo relative z-[1] flex-1 overflow-y-auto overscroll-contain px-3.5 pt-4 space-y-3 pb-40">
         {aw.phase !== 'lifts' ? (
           <Phases aw={aw} edit={edit} sound={sound} showToast={showToast} phase={aw.phase} onNext={() => setPhase('lifts')} />
         ) : (
@@ -614,7 +618,9 @@ export function WorkoutSheet({
                 </button>
                 {rested.length > 0 && (
                   <div>
-                    <p className="text-[14px] font-semibold text-zinc-400 mb-2">Rested and ready</p>
+                    <OnWall as="p" className="w-note px-1 mb-1.5">
+                      Rested and ready
+                    </OnWall>
                     <div className="flex flex-wrap gap-2">
                       {rested.map((id) => (
                         <button
@@ -623,7 +629,7 @@ export function WorkoutSheet({
                             triggerHaptic(10);
                             addLift(getExerciseMeta(id));
                           }}
-                          className="min-h-[44px] px-4 rounded-2xl bg-[#1C1C21] text-[14.5px] font-bold text-zinc-200 forge-tap ws-quick"
+                          className="chip forge-tap ws-quick"
                         >
                           {shortLift(getExerciseMeta(id).name)}
                         </button>
@@ -642,11 +648,11 @@ export function WorkoutSheet({
             )}
 
             {list.length > 0 && <div className="flex gap-2 pt-1">
-              <button onClick={() => setAdding(true)} className="flex-1 min-h-[50px] rounded-2xl border border-dashed border-white/15 text-[14.5px] font-bold text-zinc-300 flex items-center justify-center gap-1.5 forge-tap forge-ss-add">
+              <button onClick={() => setAdding(true)} className="press steel flex-1 min-h-[50px] text-[15px] font-bold flex items-center justify-center gap-1.5">
                 <Plus className="w-4 h-4" strokeWidth={2.6} /> Add a lift
               </button>
               {list.length > 1 && (
-                <button onClick={() => setOrdering(true)} className="min-h-[50px] px-4 rounded-2xl bg-[#131316] border border-white/[0.07] text-[14.5px] font-bold text-zinc-300 flex items-center gap-1.5 forge-tap">
+                <button onClick={() => setOrdering(true)} className="press steel min-h-[50px] px-4 text-[15px] font-bold flex items-center gap-1.5">
                   <ArrowUpDown className="w-4 h-4" /> Order
                 </button>
               )}
@@ -656,11 +662,11 @@ export function WorkoutSheet({
 
         <div className="pt-3 text-center">
           {!dropping ? (
-            <button onClick={() => setDropping(true)} className="min-h-[44px] px-4 text-[14px] font-semibold text-zinc-500">
+            <OnWall as="button" onClick={() => setDropping(true)} className="w-note min-h-[44px] px-4">
               Drop this workout
-            </button>
+            </OnWall>
           ) : (
-            <div className="inline-flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/20 pl-4 pr-2 py-2 rounded-2xl forge-pop-in">
+            <div className="niche inline-flex items-center gap-2.5 pl-4 pr-2 py-2 forge-pop-in">
               <span className="text-[14px] text-rose-400 font-bold">Nothing gets saved</span>
               <button onClick={onDiscard} className="min-h-[40px] px-4 rounded-xl bg-rose-500 text-white text-[14px] font-bold">
                 Drop it

@@ -6,11 +6,11 @@ import { triggerHaptic } from '../lib/feedback.js';
 
 export function Segmented({ options, value, onChange, className = '', size = 'md' }) {
   const idx = Math.max(0, options.findIndex((o) => o.value === value));
-  const h = size === 'sm' ? 'min-h-[36px] text-[13px]' : 'min-h-[42px] text-sm';
+  const h = size === 'sm' ? 'min-h-[38px] text-[14px]' : 'min-h-[42px] text-[15px]';
   return (
-    <div className={`relative grid p-1 rounded-2xl bg-[#1C1C21] ${className}`} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+    <div className={`seg ${className}`} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
       <span
-        className="absolute top-1 bottom-1 left-1 rounded-xl accent-bg forge-seg-pill shadow-sm"
+        className="absolute top-1 bottom-1 left-1 accent-bg forge-seg-pill"
         style={{ width: `calc((100% - 8px) / ${options.length})`, transform: `translateX(${idx * 100}%)` }}
         aria-hidden="true"
       />
@@ -26,7 +26,7 @@ export function Segmented({ options, value, onChange, className = '', size = 'md
               triggerHaptic(6);
               onChange(o.value);
             }}
-            className={`relative z-[1] ${h} rounded-xl font-bold flex items-center justify-center gap-1.5 transition-colors duration-200 ${on ? 'forge-seg-on' : 'text-zinc-400'}`}
+            className={`relative z-[1] ${h} font-bold flex items-center justify-center gap-1.5 transition-colors duration-200 ${on ? 'forge-seg-on' : 'text-zinc-400'}`}
             aria-pressed={on}
           >
             {Icon && <Icon className={`w-4 h-4 ${on ? 'forge-seg-icon' : ''}`} />}

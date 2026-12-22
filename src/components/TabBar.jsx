@@ -1,7 +1,7 @@
 // ============================================================================
 // THE TAB BAR: a strip of liquid glass with a drop of thicker glass on it.
 // Tap a tab, or put a finger on the bar and drag the drop: it lifts, bends what's
-// under it, stretches with your speed, and the pages slide along with it.
+// under it and stretches with your speed. The page waits until you let go.
 //
 // Three copies of the row make the glass:
 //   base  the grey tabs, with a hole where the drop is
@@ -104,7 +104,7 @@ export const TabBar = memo(function TabBar({ tabs, active, badge, pager, onTap }
         g.on = true;
         // from where the finger is now, so it doesn't jump by the slop
         g.x0 = x;
-        pager.grab('bar');
+        pager.grab();
         pager.setLift(1);
         bar.classList.add('held');
       }

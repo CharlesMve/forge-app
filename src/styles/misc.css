@@ -6,11 +6,11 @@
 .past-set label span { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); font-size: 12.5px; font-weight: 600; color: #8B8B94; pointer-events: none; }
 .past-num { width: 100%; height: 44px; border-radius: 13px; padding: 0 40px 0 13px; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; background: #111114; outline: none; }
 .past-num:focus { box-shadow: 0 0 0 2px var(--accent); }
-.forge-light .past-num { background: #fff; box-shadow: inset 0 0 0 1px rgba(15,23,42,0.08); }
+.forge-light .past-num { background: #FBF6EA; box-shadow: inset 0 0 0 1px rgba(84,62,32,0.104); }
 .forge-light .past-num:focus { box-shadow: 0 0 0 2px var(--accent); }
 .past-chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border-radius: 9px; font-size: 13px; font-weight: 700; color: #8B8B94; background: rgba(255,255,255,0.05); }
 .past-chip.ok { color: #34D399; background: rgba(16,185,129,0.13); }
-.forge-light .past-chip { background: rgba(15,23,42,0.05); color: #6B7280; }
+.forge-light .past-chip { background: rgba(84,62,32,0.065); color: #6B7280; }
 .forge-light .past-chip.ok { color: #047857; background: rgba(16,185,129,0.14); }
 
 .pause-on { background: rgba(56,189,248,0.16); color: #7DD3FC; box-shadow: inset 0 0 0 1.5px rgba(56,189,248,0.5); }
@@ -22,25 +22,25 @@
 .pause-days button { height: 62px; border-radius: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: #1C1C21; color: #8B8B94; font-size: 16px; transition: background-color 200ms ease, color 200ms ease, transform 260ms var(--spring); }
 .pause-days button.on { background: linear-gradient(180deg, rgba(125,211,252,0.32), rgba(56,189,248,0.14)); color: #BAE6FD; }
 .pause-days button:active { transform: scale(0.92); }
-.forge-light .pause-days button { background: #ECEEF2; color: #6B7280; }
+.forge-light .pause-days button { background: #EADFC9; color: #6B7280; }
 .forge-light .pause-days button.on { background: linear-gradient(180deg, #BAE6FD, #E0F2FE); color: #0369A1; }
 .pause-card { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 26px 18px; border-radius: 26px; color: #E0F2FE; background: radial-gradient(120% 90% at 50% 0%, rgba(125,211,252,0.4), transparent 65%), linear-gradient(180deg, #12354A, #0C1D2B); box-shadow: inset 0 1px 0 rgba(224,242,254,0.4), inset 0 0 0 1px rgba(125,211,252,0.25); }
-.forge-light .pause-card { color: #0C4A6E; background: radial-gradient(120% 90% at 50% 0%, #fff, transparent 65%), linear-gradient(180deg, #BAE6FD, #E0F2FE); }
+.forge-light .pause-card { color: #0C4A6E; background: radial-gradient(120% 90% at 50% 0%, #FBF6EA, transparent 65%), linear-gradient(180deg, #BAE6FD, #E0F2FE); }
 .streak-rules { list-style: none; display: grid; gap: 14px; }
 .streak-rules li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; font-size: 15px; line-height: 1.42; color: #A1A1AA; }
 .streak-rules b { color: #F4F4F5; }
-.forge-light .streak-rules li { color: #52525B; }
-.forge-light .streak-rules b { color: #0B0B10; }
+.forge-light .streak-rules li { color: #5E5344; }
+.forge-light .streak-rules b { color: #251F18; }
 
 .forge-cal-ice { background: linear-gradient(180deg, rgba(125,211,252,0.24), rgba(56,189,248,0.1)); color: #7DD3FC; }
 .forge-light .forge-cal-ice { background: linear-gradient(180deg, #BAE6FD, #E0F2FE); color: #0369A1; }
 .weigh-row + .weigh-row { border-top: 1px solid rgba(255,255,255,0.06); }
-.forge-light .weigh-row + .weigh-row { border-top-color: rgba(15,23,42,0.07); }
+.forge-light .weigh-row + .weigh-row { border-top-color: rgba(84,62,32,0.091); }
 
 .ses-btn { background: #29292F; }
-.forge-light .ses-btn { background: #fff; box-shadow: inset 0 0 0 1px rgba(15,23,42,0.08); }
-.forge-light .bg-white\/5, .forge-light .bg-white\/\[0\.04\], .forge-light .bg-white\/\[0\.05\], .forge-light .bg-white\/\[0\.06\], .forge-light .bg-white\/\[0\.08\] { background-color: rgba(15,23,42,0.06); }
-.forge-light .divide-white\/\[0\.06\] > * + * { border-color: rgba(15,23,42,0.07); }
+.forge-light .ses-btn { background: #FBF6EA; box-shadow: inset 0 0 0 1px rgba(84,62,32,0.104); }
+.forge-light .bg-white\/5, .forge-light .bg-white\/\[0\.04\], .forge-light .bg-white\/\[0\.05\], .forge-light .bg-white\/\[0\.06\], .forge-light .bg-white\/\[0\.08\] { background-color: rgba(84,62,32,0.078); }
+.forge-light .divide-white\/\[0\.06\] > * + * { border-color: rgba(84,62,32,0.091); }
 .forge-light .text-indigo-300 { color: #4F46E5; }
 
 .gap-card { padding: 14px 16px; border-radius: 20px; background: #1C1C21; }
@@ -58,6 +58,7 @@
   .ws-rest-less { display: none; }
   .forge-head-btn.with-text { padding: 0; width: 44px; justify-content: center; }
   .forge-head-btn.with-text span { display: none; }
+  .forge-head-btn.with-text.small-text { width: auto; padding: 0 12px; }
   .forge-topbar-extra { display: none; }
   .tb-label { font-size: 10px; letter-spacing: -0.02em; }
   .lg-mini > * { width: 26px !important; height: 26px !important; }

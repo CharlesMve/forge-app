@@ -1,9 +1,10 @@
 // ============================================================================
-// STRENGTH: one chart you can switch between your lifts, and the collection of
-// every lift you've ever done (tap any of them for its whole story).
+// STRENGTH: how tall each lift has got, marked on a plank on the wall (or a plain
+// graph if you like that better), and the collection of every lift you've ever
+// done (tap any of them for its whole story).
 // ============================================================================
 import { useMemo, useState } from 'react';
-import { Search, X, ChevronRight, TrendingUp, TrendingDown, Minus, Lock } from 'lucide-react';
+import { Search, X, ChevronRight, TrendingUp, TrendingDown, Minus, Lock, Ruler, ChartSpline } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { useSticky, FOREVER } from '../hooks/useSticky.js';
 import { TIERS, tierOf } from '../lib/dayIdentity.js';
@@ -12,6 +13,8 @@ import { measureOf } from '../lib/exerciseData.js';
 import { muscleLabel, normalizeMuscle, muscleSort } from '../lib/muscleNames.js';
 import { shortLift } from '../lib/coachLines.js';
 import { LineChart } from './LineChart.jsx';
+import { HeightMarks } from './HeightMarks.jsx';
+import { OnWall } from '../app/Wall.jsx';
 import { LiftSheet, Medal, chartPoints, yardstick } from './LiftSheet.jsx';
 import { Sheet } from './Sheet.jsx';
 
@@ -40,7 +43,7 @@ function LiftTile({ s, meta, unit, onOpen, index }) {
         triggerHaptic(8);
         onOpen(s.id);
       }}
-      className={`relative rounded-[20px] bg-[#1C1C21] p-3.5 text-left forge-tap overflow-hidden flex flex-col ${tier && tier.index >= 3 ? 'forge-holo' : ''} ${index < 8 ? 'forge-pop-in' : ''}`}
+      className={`lift-tile p-3.5 text-left forge-tap flex flex-col ${index < 8 ? 'forge-pop-in' : ''}`}
       style={{ animationDelay: `${index * 40}ms` }}
     >
       <span className="flex items-start justify-between gap-1.5">
@@ -134,7 +137,7 @@ function CollectionSheet({ lifts, allExercises, getExerciseMeta, unit, onOpen, o
   );
 }
 
-export function Strength({ lifts, allExercises, getExerciseMeta, unit, onLoadBar }) {
+export function Strength({ lifts, allExercises, getExerciseMeta, unit, onLoadBar, look, build }) {
   const all = useMemo(() => Object.values(lifts), [lifts]);
   // the big lifts you do most come first; a calf raise never leads
   const chips = useMemo(() => {
@@ -145,6 +148,7 @@ export function Strength({ lifts, allExercises, getExerciseMeta, unit, onLoadBar
     return all.filter((s) => s.history.length >= 2).sort((a, b) => rank(b) - rank(a)).slice(0, 8);
   }, [all, getExerciseMeta]);
   const [picked, setPicked] = useSticky('strength-lift', null, { ttl: FOREVER });
+  const [as, setAs] = useSticky('strength-as', 'marks', { ttl: FOREVER }); // 'marks' | 'graph'
   const [openId, setOpenId] = useState(null);
   const [collection, setCollection] = useState(false);
   const cur = lifts[picked]?.history?.length >= 2 ? lifts[picked] : chips[0];
@@ -159,25 +163,54 @@ export function Strength({ lifts, allExercises, getExerciseMeta, unit, onLoadBar
   }, [all, chips, cur]);
   if (!all.length) return null;
   return (
-    <section className="rounded-[26px] bg-[#131316] border border-white/[0.07] p-5 space-y-4">
+    <section className="space-y-4 pt-3">
       {cur ? (
         <>
-          <button onClick={() => { triggerHaptic(8); setOpenId(cur.id); }} className="w-full flex items-start justify-between gap-3 text-left forge-tap">
-            <span className="min-w-0">
-              <h2 className="text-[19px] font-extrabold tracking-tight">Strength</h2>
-              <span className="flex items-center gap-0.5 text-[14px] font-semibold text-zinc-400 mt-0.5">
+          <div className="flex items-start justify-between gap-3 px-1">
+            <OnWall as="button" onClick={() => { triggerHaptic(8); setOpenId(cur.id); }} className="min-w-0 text-left">
+              <h2 className="w-head">Strength</h2>
+              <span className="flex items-center gap-0.5 w-note">
                 <span className="truncate">{meta.name}</span> <ChevronRight className="w-4 h-4 flex-shrink-0" />
               </span>
-            </span>
-            <span className="text-right flex-shrink-0">
-              <b className="block text-[27px] leading-7 font-black tabular-nums tracking-tight">
-                {y.fmt(cur.best.e1rm)} <span className="text-[14px] font-bold text-zinc-400">{y.unit}</span>
-              </b>
-              <span className={`block text-[13px] font-bold mt-1 ${c > 0 ? 'text-emerald-400' : 'text-zinc-400'}`}>{c > 0 ? `+${c} lately` : y.name}</span>
-            </span>
-          </button>
-          <LineChart key={cur.id} points={pts} height={196} format={y.fmt} unit={y.unit} label={`${meta.name}, ${y.name}`} />
-          <div className="flex gap-1.5 overflow-x-auto -mx-5 px-5 no-scrollbar">
+            </OnWall>
+            <div className="swap qb-seg flex-shrink-0" role="group" aria-label="Show it as">
+              {[
+                ['marks', Ruler, 'Height marks'],
+                ['graph', ChartSpline, 'Graph'],
+              ].map(([id, Icon, name]) => (
+                <button
+                  key={id}
+                  onClick={() => {
+                    triggerHaptic(6);
+                    setAs(id);
+                  }}
+                  className={as === id ? 'on' : ''}
+                  aria-pressed={as === id}
+                  aria-label={name}
+                >
+                  <Icon className="w-5 h-5" />
+                </button>
+              ))}
+            </div>
+          </div>
+          {as === 'graph' ? (
+            <div className="px-1.5">
+              <div className="paper graph">
+                <i className="tape t1" aria-hidden="true" />
+                <i className="tape t2" aria-hidden="true" />
+                <div className="relative flex items-baseline justify-between pl-3 pr-2 pb-1">
+                  <b className="text-[27px] leading-8 font-black tabular-nums tracking-tight">
+                    {y.fmt(cur.best.e1rm)} <span className="text-[14px] font-bold">{y.unit}</span>
+                  </b>
+                  <span className="cal-note">{c > 0 ? `+${c} lately` : y.name}</span>
+                </div>
+                <LineChart key={cur.id} points={pts} height={214} format={y.fmt} unit={y.unit} label={`${meta.name}, ${y.name}`} />
+              </div>
+            </div>
+          ) : (
+            <HeightMarks key={cur.id} points={pts} format={y.fmt} unit={y.unit} look={look} build={build} label={meta.name} />
+          )}
+          <div className="flex gap-2 overflow-x-auto -mx-4 px-4 py-1 no-scrollbar">
             {shown.map((s) => (
               <button
                 key={s.id}
@@ -186,7 +219,7 @@ export function Strength({ lifts, allExercises, getExerciseMeta, unit, onLoadBar
                   setPicked(s.id);
                 }}
                 aria-pressed={s.id === cur.id}
-                className={`flex-shrink-0 min-h-[40px] px-3.5 rounded-full text-[14px] font-bold forge-tap ${s.id === cur.id ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'}`}
+                className={`chip forge-tap ${s.id === cur.id ? 'on' : ''}`}
               >
                 {cap(shortLift(getExerciseMeta(s.id).name))}
               </button>
@@ -194,15 +227,17 @@ export function Strength({ lifts, allExercises, getExerciseMeta, unit, onLoadBar
           </div>
         </>
       ) : (
-        <h2 className="text-[19px] font-extrabold tracking-tight">Strength</h2>
+        <OnWall as="h2" className="w-head px-1">
+          Strength
+        </OnWall>
       )}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2.5">
         {tiles.map((s, i) => (
           <LiftTile key={s.id} s={s} meta={getExerciseMeta(s.id)} unit={unit} onOpen={setOpenId} index={i} />
         ))}
       </div>
-      <button onClick={() => { triggerHaptic(8); setCollection(true); }} className="w-full min-h-[48px] rounded-2xl bg-[#1C1C21] text-[15px] font-bold flex items-center justify-center gap-1 forge-tap">
-        All {all.length} lifts you&apos;ve done <ChevronRight className="w-4 h-4 text-zinc-500" />
+      <button onClick={() => { triggerHaptic(8); setCollection(true); }} className="press steel w-full min-h-[50px] text-[15.5px] font-bold flex items-center justify-center gap-1">
+        All {all.length} lifts you&apos;ve done <ChevronRight className="w-4 h-4" />
       </button>
       {collection && <CollectionSheet lifts={lifts} allExercises={allExercises} getExerciseMeta={getExerciseMeta} unit={unit} onOpen={setOpenId} onClose={() => setCollection(false)} />}
       {openId && (

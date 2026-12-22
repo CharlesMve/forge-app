@@ -20,7 +20,6 @@ export function SeasonOver({ news, onClose, onCelebrate }) {
       {(close) => (
         <>
           <div className="so-cup">
-            <span className="so-rays" aria-hidden="true" />
             <FaceIcon uid={champ.uid} name={champ.name} className="w-[104px] h-[104px] text-[32px] so-face" />
             <span className="so-trophy">
               <Trophy className="w-7 h-7" />

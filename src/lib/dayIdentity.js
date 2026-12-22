@@ -100,7 +100,7 @@ export const masteryOf = (count) => {
   const cur = MASTERY[lvl];
   const next = MASTERY[lvl + 1] || null;
   const progress = next ? (count - cur.min) / (next.min - cur.min) : 1;
-  return { level: lvl + 1, name: cur.name, next, progress, toNext: next ? next.min - count : 0 };
+  return { level: lvl + 1, name: cur.name, min: cur.min, next, progress, toNext: next ? next.min - count : 0 };
 };
 
 // ---------- lift collection ----------

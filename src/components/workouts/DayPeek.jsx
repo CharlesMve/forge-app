@@ -1,6 +1,7 @@
 // ============================================================================
-// THE DAY YOU'RE POINTING AT on the wheel: what it hits, how long it takes, how
-// well you know it, and today's numbers.
+// THE DAY YOU'RE POINTING AT on the wheel, on a steel plate hung from two hooks (it
+// swings when you change days): what it hits, how long it takes, how well you know
+// it, and today's numbers.
 // ============================================================================
 import { Play, Pencil } from 'lucide-react';
 import { triggerHaptic } from '../../lib/feedback.js';
@@ -19,7 +20,10 @@ export function DayPeek({ r, identity, isNext, lastDate, sessions, targets, getE
   const m = masteryOf(sessions);
   const color = identity.color;
   return (
-    <section key={r.id} className="peek rounded-[26px] bg-[#131316] border border-white/[0.07] p-5 space-y-4" style={{ '--day': color }}>
+    <section key={r.id} className="peek px-5 pb-6 pt-8 space-y-4" style={{ '--day': color }}>
+      <span className="peek-plate" aria-hidden="true" />
+      <span className="peek-hook l" aria-hidden="true" />
+      <span className="peek-hook r" aria-hidden="true" />
       <div className="flex items-start gap-4">
         <div className="flex-1 min-w-0">
           <p className="text-[14px] font-bold day-ink">{isNext ? 'Up next' : ago(lastDate)}</p>
@@ -38,17 +42,19 @@ export function DayPeek({ r, identity, isNext, lastDate, sessions, targets, getE
           </span>
           <span className="text-zinc-400 font-semibold">{m.next ? `${m.toNext} to ${m.next.name}` : 'Maxed out'}</span>
         </div>
-        <div className="h-2 rounded-full bg-[#1C1C21] overflow-hidden mt-1.5">
-          <div className="h-full rounded-full forge-xp-fill" style={{ width: `${Math.max(4, m.progress * 100)}%`, background: color }} />
-        </div>
+        <span className="pips" aria-hidden="true">
+          {Array.from({ length: m.next ? m.next.min - m.min : 12 }, (_, i) => (
+            <i key={i} className={!m.next || i < sessions - m.min ? 'on' : ''} style={{ animationDelay: `${140 + i * 45}ms` }} />
+          ))}
+        </span>
       </div>
       {r.exercises.length ? (
         <DayList exercises={r.exercises} targets={targets} getExerciseMeta={getExerciseMeta} />
       ) : (
         <p className="text-[15px] text-zinc-400">No lifts in it yet. Tap Edit to add some.</p>
       )}
-      <div className="grid grid-cols-[auto_1fr] gap-2">
-        <button onClick={() => onEdit(r.id)} className="min-h-[54px] px-6 rounded-[18px] bg-[#1C1C21] text-[16px] font-bold flex items-center justify-center gap-2 forge-tap">
+      <div className="grid grid-cols-[auto_1fr] gap-2.5 pt-1">
+        <button onClick={() => onEdit(r.id)} className="press steel min-h-[52px] px-6 text-[16px] font-bold flex items-center justify-center gap-2">
           <Pencil className="w-[18px] h-[18px]" /> Edit
         </button>
         <button
@@ -56,7 +62,7 @@ export function DayPeek({ r, identity, isNext, lastDate, sessions, targets, getE
             triggerHaptic(12);
             onStart(r);
           }}
-          className="relative min-h-[54px] rounded-[18px] text-[17px] font-extrabold flex items-center justify-center gap-2 forge-tap forge-day-start"
+          className="press day min-h-[52px] text-[17px] font-extrabold flex items-center justify-center gap-2"
         >
           <Play className="w-5 h-5 fill-current" /> Start
           <Haptic />

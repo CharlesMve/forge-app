@@ -1,0 +1,291 @@
+/* ==========================================================================
+   THE WALL, and what things on it are made of.
+   Two rules run through all of it.
+   Light means something is on. Nothing glows to look nice: a sign glows because
+   it's lit, a lamp because you trained.
+   And nothing floats. A thing is screwed on, taped up, let into the brick or
+   written straight on it. (The only thing in front of the wall is glass: the bar
+   at the bottom and its bubbles at the top.)
+   Night is charcoal brick. Day is the same wall in cream, with ivory things on it.
+   ========================================================================== */
+@font-face { font-family: 'Tilt Neon'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/tilt-neon-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Forge Neon'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/forge-neon-400.woff2') format('woff2'); }
+@font-face { font-family: 'Forge Neon'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/forge-neon-700.woff2') format('woff2'); }
+@font-face { font-family: 'Sedgwick Ave Display'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/sedgwick-ave-display-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Caveat Brush'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/caveat-brush-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Permanent Marker'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/permanent-marker-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jersey 10'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/jersey-10-latin-400-normal.woff2') format('woff2'); }
+
+:root {
+  --t-wall-dark: url('../assets/wall/wall-dark.webp'); --t-wall-light: url('../assets/wall/wall-light.webp'); --t-wall-lit: url('../assets/wall/wall-lit.webp');
+  --t-dirt-dark: url('../assets/wall/dirt-dark.webp'); --t-dirt-light: url('../assets/wall/dirt-light.webp'); --t-wear: url('../assets/wall/wear.webp'); --t-paint: url('../assets/wall/paint.webp');
+  --wall-w: 480px; --wall-h: 528px; --dirt-h: 1584px; --over: 70vh;
+  --brush: 'Caveat Brush', 'Marker Felt', cursive;
+  /* night */
+  --wall-c: #151416; --t-wall: var(--t-wall-dark); --t-dirt: var(--t-dirt-dark);
+  --ink: #F1ECE1; --ink-2: #ACA599; --ink-3: #807A70;
+  --panel: rgba(13,12,14,0.86); --plate: #1E1C20; --plate-2: #2B282E; --well: #0A090B;
+  --edge: #0B0A0C; --lip: rgba(255,255,255,0.09); --sh: 0,0,0;
+  --contact: 0 1px 1px rgba(0,0,0,0.75), 0 3px 5px -1px rgba(0,0,0,0.7), 0 0 12px 1px rgba(0,0,0,0.38);
+}
+/* day: cream wall, ivory things, and white kept for what's nearest to you */
+.forge-shell.forge-light {
+  --wall-c: #E6DCCB; --t-wall: var(--t-wall-light); --t-dirt: var(--t-dirt-light);
+  --ink: #2C241B; --ink-2: #61553F; --ink-3: #7D705A;
+  --panel: rgba(248,241,227,0.90); --plate: #F3EADA; --plate-2: #FFFCF4; --well: #DACDB2;
+  --edge: rgba(108,82,44,0.34); --lip: #FFFCF4; --sh: 84,60,28;
+  --contact: 0 1px 1px rgba(84,60,28,0.42), 0 3px 5px -1px rgba(84,60,28,0.36), 0 0 11px 1px rgba(84,60,28,0.17);
+}
+
+/* ---------- the brick: it scrolls with the page, because the page is on it ---------- */
+.forge-pane, .forge-solo { background: var(--wall-c); }
+.forge-pane-in { position: relative; min-height: 100%; }
+.wall { position: absolute; left: 0; right: 0; bottom: 0; top: calc(-1 * var(--over)); pointer-events: none; overflow: hidden; overflow: clip; /* light mustn't make the page wider */
+  background: var(--t-wall) 50% calc(var(--over) + var(--wy, 0px)) / var(--wall-w) var(--wall-h); }
+/* scuffs, spills and chalk lie over any light that falls on the brick */
+.wall::after { content: ''; position: absolute; inset: 0; background: var(--t-dirt) 50% calc(var(--over) + var(--wy, 0px)) / var(--wall-w) var(--dirt-h); }
+.forge-solo { background: var(--t-dirt) 50% 0 / var(--wall-w) var(--dirt-h), var(--wall-c) var(--t-wall) 50% 0 / var(--wall-w) var(--wall-h); background-attachment: local; }
+.forge-pane-body { position: relative; }
+/* ---------- light falling on it (see Lamp in app/Wall.jsx) ---------- */
+.wall-lamps { position: absolute; top: var(--over); left: 0; right: 0; bottom: 0; overflow: visible; }
+.lamp-at { position: absolute; left: 50%; top: 42%; width: 0; height: 0; }
+.wall-lamp { position: absolute; display: block; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--lamp) 62%, transparent), color-mix(in srgb, var(--lamp) 34%, transparent) 42%, color-mix(in srgb, var(--lamp) 11%, transparent) 72%, transparent);
+  -webkit-mask: var(--t-wall-lit) var(--mx) calc(var(--my) + var(--wy, 0px)) / var(--wall-w) var(--wall-h);
+  mask: var(--t-wall-lit) var(--mx) calc(var(--my) + var(--wy, 0px)) / var(--wall-w) var(--wall-h); }
+.wall-lamp.ease { transition: opacity 260ms ease; }
+
+/* ---------- written on it (see OnWall in app/Wall.jsx) ----------
+   The paint is thin in the joints and gone where the brick is chipped, and the
+   joints it's thin in are the ones that are really there. */
+.on-wall { color: var(--ink);
+  -webkit-mask: var(--t-paint) var(--mx, 0px) calc(var(--my, 0px) + var(--wy, 0px)) / var(--wall-w) var(--wall-h), linear-gradient(rgba(0,0,0,var(--hold, 0.34)) 0 0);
+  mask: var(--t-paint) var(--mx, 0px) calc(var(--my, 0px) + var(--wy, 0px)) / var(--wall-w) var(--wall-h), linear-gradient(rgba(0,0,0,var(--hold, 0.34)) 0 0); }
+/* small writing holds on better, so you can read it (--hold: the least the paint ever gets) */
+.w-note, .forge-head-eyebrow { --hold: 0.66; }
+/* a note in brush marker */
+.w-note { font-family: var(--brush); font-weight: 400; font-size: 19px; line-height: 1.22; letter-spacing: 0.01em; color: color-mix(in srgb, var(--ink) 86%, var(--wall-c)); }
+.w-note b { font-weight: 400; color: var(--ink); }
+/* a heading in big marker */
+.w-head { font-family: 'Permanent Marker', var(--brush); font-weight: 400; font-size: 25px; line-height: 1.12; letter-spacing: 0.005em; }
+
+/* ---------- a niche: let into the brick (you can just make the courses out behind it) ---------- */
+.niche, .forge-pane .bg-\[\#131316\], .forge-solo .bg-\[\#131316\] { background: var(--t-wear) 40px 90px / 360px, var(--panel); border-radius: 16px; border-color: transparent;
+  box-shadow: inset 0 2px 1px rgba(0,0,0,0.75), inset 0 11px 14px -10px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(0,0,0,0.5), 0 1px 0 var(--lip); }
+.forge-light .niche, .forge-light .forge-pane .bg-\[\#131316\], .forge-light .forge-solo .bg-\[\#131316\] { background: var(--t-wear) 40px 90px / 360px, var(--panel) !important; background-blend-mode: soft-light !important;
+  box-shadow: inset 0 2px 3px rgba(var(--sh),0.30), inset 0 0 0 1px rgba(var(--sh),0.20), 0 1px 0 var(--lip); }
+
+/* ---------- a button you press: it has a front edge, and it goes down ---------- */
+.press { position: relative; border-radius: 13px; background: var(--accent); color: var(--accent-fg); box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 62%, #000), 0 7px 7px -3px rgba(var(--sh),0.5); transition: transform 90ms ease, box-shadow 90ms ease; -webkit-tap-highlight-color: transparent; }
+.press:active, .press:has(input:active) { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 62%, #000), 0 2px 3px -1px rgba(var(--sh),0.5); }
+.press:disabled { opacity: 0.45; }
+.press.steel { background: var(--plate-2); color: var(--ink); box-shadow: 0 4px 0 #131215, 0 7px 7px -3px rgba(0,0,0,0.55); }
+.press.steel:active { box-shadow: 0 1px 0 #131215, 0 2px 3px -1px rgba(0,0,0,0.55); }
+.forge-light .press.steel { box-shadow: inset 0 0 0 1px rgba(var(--sh),0.16), 0 4px 0 #CDBF9F, 0 7px 7px -3px rgba(var(--sh),0.4); }
+.forge-light .press.steel:active { box-shadow: inset 0 0 0 1px rgba(var(--sh),0.16), 0 1px 0 #CDBF9F; }
+.press.day { background: var(--day); color: #fff; box-shadow: 0 4px 0 color-mix(in srgb, var(--day) 60%, #000), 0 7px 7px -3px rgba(var(--sh),0.5); }
+.press.day:active { box-shadow: 0 1px 0 color-mix(in srgb, var(--day) 60%, #000); }
+
+/* ---------- somewhere to write ---------- */
+.field { border-radius: 9px; color: var(--ink); background: var(--well); box-shadow: inset 0 2px 4px rgba(var(--sh),0.55), 0 1px 0 var(--lip); }
+.forge-light .field { background: #fff; box-shadow: inset 0 0 0 1px rgba(var(--sh),0.22), inset 0 2px 3px rgba(var(--sh),0.18); }
+
+/* ---------- pick one: a sunk track with a key in it ---------- */
+.seg { position: relative; display: grid; padding: 4px; border-radius: 11px; background: var(--well); box-shadow: inset 0 2px 4px rgba(var(--sh),0.6), 0 1px 0 var(--lip); }
+.seg > span { border-radius: 8px; box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.22), 0 2px 3px rgba(var(--sh),0.55); }
+.seg > button { border-radius: 8px; }
+
+/* ---------- a chip: a tag you flip, not a pill ---------- */
+.chip { flex-shrink: 0; min-height: 42px; padding: 0 14px; border-radius: 9px; font-size: 14.5px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); background: var(--plate); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1.5px 0 var(--lip), 0 1px 1px rgba(var(--sh),0.5), 0 2px 3px -1px rgba(var(--sh),0.5); }
+.chip.on { color: var(--accent-fg); background: var(--accent); box-shadow: inset 0 2px 3px rgba(0,0,0,0.25), 0 1px 0 var(--lip); }
+
+/* ---------- a steel plate, screwed on: enamel by day ---------- */
+.plate { background: var(--t-wear) 0 0 / 360px, var(--plate); border-radius: 10px; box-shadow: inset 0 0 0 1px var(--edge), inset 0 2px 0 var(--lip), var(--contact); }
+.forge-light .plate { background-blend-mode: soft-light; }
+.bolt { position: absolute; width: 11px; height: 11px; border-radius: 50%; z-index: 1; background: radial-gradient(circle at 38% 32%, #8E8981, #4F4A46 55%, #2A2725); box-shadow: 0 1px 2px rgba(0,0,0,0.85), 0 0 4px 1px rgba(92,48,24,0.55); }
+.bolt::after { content: ''; position: absolute; left: 1.5px; right: 1.5px; top: 5px; height: 1.4px; background: #1B1918; transform: rotate(var(--r, 24deg)); }
+.forge-light .bolt { background: radial-gradient(circle at 38% 32%, #EDE6D6, #A89C84 55%, #756A54); box-shadow: 0 1px 2px rgba(var(--sh),0.7), 0 0 4px 1px rgba(150,86,44,0.45); }
+.forge-light .bolt::after { background: #4F4534; }
+.bolt.tl { left: 8px; top: 8px; } .bolt.tr { right: 8px; top: 8px; --r: 81deg; } .bolt.bl { left: 8px; bottom: 9px; --r: 132deg; } .bolt.br { right: 8px; bottom: 9px; --r: 10deg; }
+/* what's run down the brick from under it, over the years */
+.weep { position: absolute; top: calc(100% - 2px); width: 9px; height: var(--l, 34px); pointer-events: none; border-radius: 0 0 5px 5px; background: linear-gradient(rgba(122,64,34,0.62), rgba(122,64,34,0.22) 55%, transparent); filter: blur(1px); }
+.forge-light .weep { background: linear-gradient(rgba(160,92,48,0.55), rgba(160,92,48,0.2) 55%, transparent); }
+
+/* ---------- tape ---------- */
+.tape { position: absolute; width: 46px; height: 17px; background: linear-gradient(90deg, rgba(255,255,255,0.10), rgba(255,255,255,0) 14% 86%, rgba(255,255,255,0.10)), rgba(205,188,142,0.80); box-shadow: 0 1px 2px rgba(var(--sh),0.4);
+  clip-path: polygon(0 12%, 3% 0, 6% 14%, 9% 2%, 91% 0, 94% 13%, 97% 2%, 100% 15%, 98% 100%, 94% 88%, 91% 99%, 9% 100%, 5% 87%, 2% 100%); }
+.forge-light .tape { background: linear-gradient(90deg, rgba(255,255,255,0.25), rgba(255,255,255,0) 14% 86%, rgba(255,255,255,0.25)), rgba(214,192,134,0.86); }
+
+/* ---------- paper ---------- */
+.paper { --pp: #DDD3BF; --pi: #2A241C; --pi2: #665B49; position: relative; color: var(--pi); background: linear-gradient(color-mix(in srgb, var(--pp) 45%, transparent) 0 0), var(--t-wear) 10px 20px / 420px, var(--pp); background-blend-mode: normal, soft-light, normal; box-shadow: var(--contact); border-radius: 2px; }
+.forge-light .paper { --pp: #FFFCF2; --pi2: #6B5E48; }
+
+/* ==========================================================================
+   THE SIGN: steel by night, chipped enamel by day
+   ========================================================================== */
+.sign { position: relative; isolation: isolate; color: var(--ink); --tube: var(--accent); margin-bottom: 42px; }
+.sign-board { position: absolute; inset: 0; z-index: -1; border-radius: 8px; overflow: hidden; background: var(--t-wear) 0 0 / 340px, linear-gradient(#252328, #1B1A1D); }
+.sign-board, .sign-rim { box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), inset 0 0 0 1.5px #0E0D0F, inset 0 -2px 0 #0A090B, var(--contact); }
+.forge-light .sign-board { background: var(--t-wear) 0 0 / 340px, linear-gradient(#F6EEDD, #EADFC8); background-blend-mode: soft-light;
+  box-shadow: inset 0 0 0 1.5px rgba(116,88,48,0.42), inset 0 0 0 5px rgba(255,252,244,0.55), inset 0 -2px 0 rgba(116,88,48,0.4), var(--contact); }
+/* the bolts have been weeping rust for a while, and the corners have gone */
+.sign-board::before, .sign-board::after { content: ''; position: absolute; pointer-events: none; }
+.sign-board::before { inset: 0; opacity: 0.5; background:
+  linear-gradient(#8A4A2A, rgba(122,66,38,0.35) 45%, transparent) 10px 14px / 7px 104px, linear-gradient(#8A4A2A, rgba(122,66,38,0.35) 45%, transparent) calc(100% - 10px) 14px / 8px 74px,
+  radial-gradient(closest-side, rgba(138,74,42,0.75), transparent) -14px calc(100% + 12px) / 74px 40px, radial-gradient(closest-side, rgba(138,74,42,0.7), transparent) calc(100% + 18px) calc(100% + 10px) / 96px 36px,
+  radial-gradient(closest-side, rgba(138,74,42,0.55), transparent) 62% -13px / 88px 24px; background-repeat: no-repeat; filter: blur(1.4px); }
+.forge-light .sign-board::before { opacity: 0.55; }
+/* a corner somebody caught with a plate */
+.sign-board::after { right: 17%; bottom: -3px; width: 34px; height: 9px; background: var(--wall-c); clip-path: polygon(0 100%, 9% 46%, 24% 62%, 41% 12%, 58% 40%, 74% 22%, 88% 66%, 100% 100%); opacity: 0.85; }
+.sign-sheen { position: absolute; inset: 0; z-index: -1; border-radius: 8px; pointer-events: none; opacity: 0; transition: opacity 260ms ease;
+  background: radial-gradient(96% 210px at 40% 78px, color-mix(in srgb, var(--tube) 23%, transparent), color-mix(in srgb, var(--tube) 8%, transparent) 62%, transparent); }
+.forge-light .sign-sheen { background: radial-gradient(92% 190px at 38% 78px, color-mix(in srgb, var(--tube) 13%, transparent), color-mix(in srgb, var(--tube) 4%, transparent) 60%, transparent); }
+.sign.on .sign-sheen { opacity: 1; }
+.sign.on.dim .sign-sheen { opacity: 0.45; }
+.sign-head { position: relative; }
+.sign-in { position: relative; padding: 17px 22px 22px; }
+.sign-eyebrow { font-size: 21px; line-height: 25px; }
+.sign-name { line-height: 0.96; margin: 6px 0 7px -3px; }
+/* by day there's less glow to help, so the tube's a bit thicker */
+.forge-light .sign-name { font-weight: 700 !important; }
+
+/* the name is one hollow tube per letter (Forge Neon): grey glass, and the light that's in it when it's on */
+.tube { position: relative; display: inline-block; font-family: 'Forge Neon', 'Tilt Neon', sans-serif; font-weight: inherit; text-transform: uppercase; }
+.tube.line { display: block; width: max-content; white-space: pre; }
+.sign-eyebrow .tube { --tube: #FF9E45; font-family: var(--brush); text-transform: none; }
+.tube-glass { color: #6E6A68; text-shadow: 0 -1px 0 rgba(255,255,255,0.22), 0 2px 2px rgba(0,0,0,0.75); }
+.tube-light { position: absolute; inset: 0; opacity: 0; transition: opacity 200ms ease;
+  color: color-mix(in srgb, var(--tube) 26%, #FFF6F0);
+  text-shadow: 0 0 1.5px var(--tube), 0 0 6px var(--tube), 0 0 15px color-mix(in srgb, var(--tube) 85%, transparent), 0 0 30px color-mix(in srgb, var(--tube) 60%, transparent), 0 0 52px color-mix(in srgb, var(--tube) 40%, transparent); }
+.sign-eyebrow .tube-light { color: color-mix(in srgb, var(--tube) 36%, #FFF9F2); text-shadow: 0 0 1px color-mix(in srgb, var(--tube) 70%, #fff), 0 0 5px color-mix(in srgb, var(--tube) 85%, transparent), 0 0 15px color-mix(in srgb, var(--tube) 52%, transparent); }
+/* by day the glass is coloured and the glow is small */
+.forge-light .tube-glass { color: #B5A98F; text-shadow: 0 -1px 0 #fff, 0 2px 2px rgba(var(--sh),0.45); }
+.forge-light .tube-light { color: color-mix(in srgb, var(--tube) 90%, #fff); text-shadow: 0 0 5px color-mix(in srgb, var(--tube) 50%, transparent), 0 0 18px color-mix(in srgb, var(--tube) 44%, transparent), 0 1.5px 1px rgba(var(--sh),0.4); }
+.forge-light .sign-eyebrow .tube { --tube: #D9731A; }
+.sign.on .tube-light { opacity: 1; }
+.sign.on.dim .tube-light { opacity: 0.5; }
+.sign-sub { font-size: 14.5px; font-weight: 500; color: var(--ink-2); margin-top: 1px; }
+.sign-edit { position: absolute; top: 14px; right: 24px; min-height: 40px; padding: 0 2px 0 10px; font-size: 14.5px; font-weight: 700; color: var(--ink-2); display: flex; align-items: center; gap: 2px; }
+/* the lifts are painted on */
+.sign .day-list { margin-top: 11px; padding-top: 9px; border-top: 2px solid color-mix(in srgb, var(--ink) 15%, transparent); }
+.sign-go { display: flex; gap: 10px; margin-top: 15px; }
+
+/* the chain */
+.sign-chain { position: absolute; right: 30px; top: 100%; width: 48px; height: 50px; margin-top: -4px; display: flex; justify-content: center; -webkit-tap-highlight-color: transparent; }
+.sign-chain > span { display: flex; flex-direction: column; align-items: center; filter: drop-shadow(2px 2px 1px rgba(var(--sh),0.55)); }
+.sign-chain i { width: 4px; height: 30px; margin-top: -4px; background: radial-gradient(circle at 40% 35%, #D9D2C4 0 28%, #8D867A 60%, #57524A 100%) 0 0 / 4px 5px; border-radius: 2px; }
+.sign-chain b { width: 11px; height: 13px; border-radius: 4px 4px 6px 6px; background: linear-gradient(90deg, #6D665B, #CFC7B7 38%, #7C7569); }
+
+/* ==========================================================================
+   THE CLUB'S BOARD: the same screen that hangs in the gym, with your numbers on it.
+   With the sun on it, it's one of those old grey-green LCDs instead.
+   ========================================================================== */
+.screen { --sc: #0D1322; --s1: #EEF2FA; --s2: #8391AD; --st: #7FD0F2; --sn: #FFC95E; position: relative; background: var(--sc); border-radius: 5px; color: var(--s1); font-family: 'Jersey 10', ui-monospace, monospace; overflow: hidden;
+  box-shadow: inset 0 2px 6px rgba(0,0,0,0.6), 0 0 0 4px #1D1B1F, 0 0 0 5px #3A373C, 0 0 0 6px #0B0A0C, 0 5px 6px 3px rgba(0,0,0,0.55); }
+.screen::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,0.20) 0 1px, transparent 1px 3px); }
+.forge-light .screen { --sc: #C8CBAC; --s1: #2D3220; --s2: #5C6345; --st: #3E4628; --sn: #22260F; box-shadow: inset 0 2px 5px rgba(60,62,30,0.45), 0 0 0 4px #EFE5D0, 0 0 0 5px #CDBF9F, 0 4px 6px 3px rgba(var(--sh),0.3); }
+.forge-light .screen::after { background: repeating-linear-gradient(0deg, rgba(70,74,40,0.10) 0 1px, transparent 1px 3px); }
+.screen-t { color: var(--st); font-size: 22px; line-height: 20px; letter-spacing: 0.02em; }
+.wk-row { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 7px; font-size: 19px; line-height: 17px; color: color-mix(in srgb, var(--s1) 84%, var(--sc)); }
+.wk-row > span:first-child { overflow: hidden; white-space: nowrap; }
+.wk-row i { display: block; height: 9px; min-width: 3px; background: var(--c); }
+.forge-light .wk-row i { background: repeating-linear-gradient(90deg, #4A5130 0 2px, transparent 2px 4px); }
+.forge-light .wk-row.me i { background: #2D3220; }
+.wk-row.me { color: var(--sn); }
+.wk-row.out { opacity: 0.45; }
+.pr-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; padding: 9px 0 8px; }
+.pr-row + .pr-row { border-top: 2px dotted color-mix(in srgb, var(--st) 22%, transparent); }
+.pr-row b { font-weight: 400; font-size: 23px; line-height: 21px; color: var(--s1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-row em { font-style: normal; font-size: 33px; line-height: 21px; color: var(--sn); text-align: right; }
+.pr-row span { font-size: 18px; line-height: 17px; color: var(--s2); }
+.pr-row span:last-child { text-align: right; }
+
+/* the last workout: a page out of the log, taped next to the board */
+.last-log { margin: 7px 3px 5px 5px; padding: 17px 13px 13px 15px; transform: rotate(-1deg); min-height: 128px;
+  background: repeating-linear-gradient(180deg, transparent 0 25px, rgba(70,110,150,0.26) 25px 26px) 0 11px, linear-gradient(90deg, transparent 8px, rgba(190,70,60,0.28) 8px 9px, transparent 9px), var(--pp); }
+.last-log .tape { top: -9px; left: 50%; margin-left: -23px; transform: rotate(3deg); }
+.last-log-h { display: flex; align-items: center; justify-content: space-between; font-family: var(--brush); font-size: 18px; line-height: 26px; color: var(--pi2); }
+.last-log b { font-family: var(--brush); font-weight: 400; font-size: 25px; line-height: 26px; color: var(--pi); }
+.last-log-n { margin-top: auto; padding-top: 4px; font-family: var(--brush); font-size: 18px; line-height: 22px; color: #2D3C74; }
+
+/* ==========================================================================
+   THE WEEK
+   ========================================================================== */
+.roll { display: inline-flex; gap: 3px; }
+.roll > span { position: relative; width: 29px; height: 42px; overflow: hidden; border-radius: 5px; background: #1D1B1F; box-shadow: inset 0 0 0 1px #000, inset 0 7px 7px -4px rgba(0,0,0,0.9), inset 0 -7px 7px -4px rgba(0,0,0,0.9); }
+.roll > span::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; margin-top: -0.75px; background: rgba(0,0,0,0.8); }
+.roll em { position: relative; }
+.roll i { display: block; font-style: normal; font-size: 33px; line-height: 42px; height: 42px; font-weight: 800; letter-spacing: -0.04em; text-align: center; font-variant-numeric: tabular-nums; color: #F1ECE1; }
+.roll em { display: block; font-style: normal; transition: transform 1100ms cubic-bezier(0.25,1.15,0.35,1); }
+.forge-light .roll > span { background: #FFFCF4; box-shadow: inset 0 0 0 1px rgba(var(--sh),0.38), inset 0 7px 7px -4px rgba(var(--sh),0.42), inset 0 -7px 7px -4px rgba(var(--sh),0.42); }
+.forge-light .roll > span::before { background: rgba(var(--sh),0.4); }
+.forge-light .roll i { color: #2C241B; }
+
+/* the days are indicator lamps: dark until you've earned them */
+.week-day { position: relative; width: 32px; height: 32px; border-radius: 50%; color: transparent; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 38%, #29272C, #19181B 70%); box-shadow: 0 0 0 2.5px #2E2C31, 0 0 0 3.5px #000, inset 0 2px 3px rgba(0,0,0,0.6); }
+.week-day.done { color: #06301F; background: radial-gradient(circle at 42% 34%, #C6F3D8, #4FC98C 34%, #2B9A66 78%); box-shadow: 0 0 0 2.5px #3A373C, 0 0 0 3.5px #000, 0 0 11px 1px rgba(79,201,140,0.42); }
+.week-day.today { color: transparent; box-shadow: 0 0 0 2.5px var(--accent), 0 0 0 3.5px #000, inset 0 2px 3px rgba(0,0,0,0.6); }
+.week-day.rest { color: #716C74; }
+.week-day.ice { color: #0B3A52; background: radial-gradient(circle at 42% 34%, #E2F5FF, #93D0EE 45%, #5BA7CB 90%); box-shadow: 0 0 0 2.5px #3A373C, 0 0 0 3.5px #000, 0 0 9px rgba(125,205,240,0.35); }
+.forge-light .week-day { background: radial-gradient(circle at 50% 38%, #E4D8BF, #CFC1A3 78%); box-shadow: 0 0 0 2.5px #FFFCF4, 0 0 0 3.5px #BFAF8E, inset 0 2px 3px rgba(var(--sh),0.35); }
+.forge-light .week-day.done { color: #fff; background: radial-gradient(circle at 42% 34%, #A8E0BC, #3DAA74 38%, #23855A 85%); box-shadow: 0 0 0 2.5px #FFFCF4, 0 0 0 3.5px #BFAF8E, 0 0 9px rgba(61,170,116,0.45); }
+.forge-light .week-day.today { background: #EFE5D0; box-shadow: 0 0 0 2.5px var(--accent), inset 0 2px 3px rgba(var(--sh),0.25); }
+.forge-light .week-day.rest { background: radial-gradient(circle at 50% 38%, #E4D8BF, #CFC1A3 78%); color: #85765A; }
+.forge-light .week-day.ice { color: #0B4A68; background: radial-gradient(circle at 42% 34%, #fff, #BFE2F2 45%, #84BED9 90%); }
+
+/* ==========================================================================
+   THE HEADER: the title's painted on the brick, and the date's in marker.
+   Its bubbles are the same glass as the bar.
+   ========================================================================== */
+.forge-shell .forge-head-title { gap: 10px; font-size: clamp(32px, 9.6vw, 42px); line-height: 1.05; font-family: 'Permanent Marker', var(--brush); font-weight: 400; letter-spacing: -0.005em; }
+.forge-shell .forge-head-eyebrow { font-family: var(--brush); font-size: 19px; line-height: 1.2; font-weight: 400; letter-spacing: 0.01em; color: color-mix(in srgb, var(--ink) 80%, var(--wall-c)); }
+.forge-shell .forge-head-eyebrow b { font-weight: 400; color: var(--ink); }
+.forge-shell .forge-head-word { padding: 0.05em 0.12em 0.2em 0.06em; margin: -0.05em -0.12em -0.2em -0.06em; }
+.forge-shell .forge-head-word span { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--ink); padding: 0; margin: 0; }
+.forge-shell .forge-head-glyph { width: 36px; height: 42px; border-radius: 0; position: relative; }
+.forge-shell .forge-head-glyph-icon { width: 34px; height: 34px; filter: none; }
+.forge-shell.forge-light .forge-head-glyph-icon { color: var(--accent); }
+.forge-shell .forge-head-sync { position: relative; right: auto; bottom: auto; flex: none; align-self: flex-start; margin: 0.16em 0 0 2px; width: 11px; height: 11px; border: 2px solid #5B5751; background: radial-gradient(circle at 38% 32%, #6B6862, #2B2926 75%); box-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+.forge-shell .forge-head-sync.on { background: radial-gradient(circle at 38% 32%, #D6FFE6, #22C55E 55%, #0E7A3A); }
+.forge-shell .forge-head-sync.on::after { inset: -2px; border-width: 1.5px; }
+.forge-shell.forge-light .forge-head-sync { border-color: #B9B09C; background: radial-gradient(circle at 38% 32%, #CFC7B4, #8E8674 80%); box-shadow: 0 1px 1px rgba(var(--sh),0.4); }
+.forge-shell.forge-light .forge-head-sync.on { background: radial-gradient(circle at 38% 32%, #D6FFE6, #22C55E 55%, #0E7A3A); }
+.forge-shell .forge-topbar:not(.on) :is(.forge-head-glyph-icon, .head-dot) { animation-play-state: paused; }
+.forge-shell .forge-topbar-glyph { background: none; margin: 0 -4px 0 3px; }
+.forge-shell .forge-head-gear, .forge-shell .forge-head-btn, .forge-shell .forge-topbar-pill { color: var(--ink); }
+.forge-shell .forge-head-btn.primary { color: var(--accent-fg); }
+.forge-shell .forge-topbar-extra { color: var(--ink-2); }
+.forge-shell .forge-topbar-fade { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); background: linear-gradient(180deg, color-mix(in srgb, var(--wall-c) 88%, transparent), color-mix(in srgb, var(--wall-c) 52%, transparent) 58%, transparent); }
+
+/* ---------- glass: one recipe for the bar and the bubbles ---------- */
+.forge-shell .glass { background: linear-gradient(180deg, rgba(48,45,52,0.72), rgba(24,22,27,0.70)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -1px 0 rgba(255,255,255,0.04), 0 6px 16px -6px rgba(0,0,0,0.6); }
+.forge-shell.forge-light .glass { background: linear-gradient(180deg, rgba(255,253,246,0.62), rgba(250,243,228,0.44)); border-color: rgba(255,253,246,0.85); box-shadow: inset 0 1px 0 #fff, 0 0 0 0.5px rgba(var(--sh),0.16), 0 6px 16px -6px rgba(var(--sh),0.38); }
+.forge-shell .glass.tint { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 84%, #fff), var(--accent)); border-color: color-mix(in srgb, var(--accent) 60%, #fff); }
+.forge-shell .tb-glass { box-shadow: inset 0 1px 0 rgba(255,255,255,0.24), inset 0 0 0 1px rgba(255,255,255,0.07); }
+.forge-shell.forge-light .tb-glass { box-shadow: inset 0 1px 0 #fff, 0 0 0 0.5px rgba(var(--sh),0.16), 0 2px 5px -2px rgba(var(--sh),0.35); }
+
+/* ==========================================================================
+   SHEETS: a plate you pull up in front of the wall. Solid, not glass; what's in
+   it is let into it.
+   ========================================================================== */
+.forge-shell .glass-sheet, .glass-sheet { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--t-wear) 40px 0 / 420px, #1D1B1F; border: 0; box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.13), inset 0 0 0 1px rgba(255,255,255,0.05), 0 -2px 24px rgba(0,0,0,0.6); }
+.forge-shell .glass-sheet::before, .glass-sheet::before { display: none; }
+.forge-shell .glass-sheet .bg-\[\#1C1C21\] { background-color: #121114 !important; box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.6), 0 1px 0 rgba(255,255,255,0.06); }
+.forge-shell .glass-sheet .bg-\[\#131316\] { background-color: #29262C !important; }
+.forge-shell.forge-light .glass-sheet { background: var(--t-wear) 40px 0 / 420px, #F6EEDC; background-blend-mode: soft-light; box-shadow: inset 0 1.5px 0 #fff, 0 0 0 1px rgba(var(--sh),0.16), 0 -2px 24px rgba(var(--sh),0.35); }
+.forge-shell.forge-light .glass-sheet .bg-\[\#1C1C21\] { background-color: #FFFDF6 !important; box-shadow: inset 0 0 0 1px rgba(var(--sh),0.13), inset 0 1.5px 2px rgba(var(--sh),0.13); }
+.forge-shell.forge-light .glass-sheet .bg-\[\#131316\] { background-color: #EADFC8 !important; }
+
+/* every solid button is a key with a front edge, wherever it is */
+.forge-shell :is(button, label).accent-bg { border-radius: 11px; box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 60%, #000); transition: transform 80ms ease, box-shadow 80ms ease; }
+.forge-shell :is(button, label).accent-bg:active { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 60%, #000); }
+.forge-shell .glass-sheet :is(.rounded-2xl, .rounded-xl, .rounded-\[16px\], .rounded-\[18px\], .rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\]) { border-radius: 10px; }
+.forge-shell .glass-sheet button.rounded-full:not(.w-10):not(.w-9):not(.w-8):not(.w-7):not([role=switch]) { border-radius: 9px; }
+
+/* ---------- setting up ---------- */
+.onb-sign { margin: 0 auto; padding: 26px 30px 30px; font-size: 84px; line-height: 1; font-weight: 400; }
+.onb-sign .tube-light { animation: prnStrike 1100ms steps(1) 500ms both; } .onb-sign .sign-sheen { animation: prnStrike 1100ms steps(1) 500ms both; }
+.step-off { background: var(--well); box-shadow: inset 0 1px 2px rgba(var(--sh),0.6), 0 1px 0 var(--lip); }
+.on-dot { box-shadow: 0 0 0 2.5px var(--wall-c), 0 0 0 5px var(--ink); }
+@media (max-width: 359px) { .onb-sign { font-size: 66px; } }

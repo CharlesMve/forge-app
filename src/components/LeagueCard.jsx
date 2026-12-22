@@ -1,9 +1,9 @@
 // ============================================================================
-// THE SQUAD LEAGUE: this week's podium and everyone's days, or the season so
-// far, and what last place has to do. (Scoring lives in lib/league.js.)
+// THE SQUAD LEAGUE: this week's podium and everyone's days on the board, or the
+// season so far, and the contract for what last place has to do. (Scoring lives in lib/league.js.)
 // ============================================================================
 import { useMemo, useState } from 'react';
-import { Trophy, Lock, Snowflake, Crown } from 'lucide-react';
+import { Trophy, Snowflake } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { placeWeek, seasonTable, seasonOf, seasonName, weekEndsIn, pointsPerWorkout } from '../lib/league.js';
 import { shiftKey } from '../lib/trainPlan.js';
@@ -14,6 +14,9 @@ import { useSticky, FOREVER } from '../hooks/useSticky.js';
 import { FaceIcon } from './FaceIcon.jsx';
 import { Haptic } from './Haptic.jsx';
 import { Segmented } from './ui.jsx';
+import { useCutOuts } from './PasteUp.jsx';
+import { Tick } from './ink.jsx';
+import { OnWall } from '../app/Wall.jsx';
 
 const first = (n) => String(n || '').split(' ')[0];
 const nameOf = (p) => (p.isMe ? 'You' : first(p.name));
@@ -25,36 +28,56 @@ function Count({ value, delay = 0 }) {
 const Face = ({ p, className }) => <FaceIcon uid={p.uid} name={p.name} color={p.avatarColor || AVATAR_COLORS[0]} className={className} />;
 
 // ---------------------------------------------------------------- the podium
-export function Podium({ rows, value, sub }) {
+// Three plyo boxes on a shelf. `bodies` (uid → { look, build }) puts people's avatars on them; without one it's their face.
+const SCALE = 2;
+export function Podium({ rows, value, sub, bodies = {} }) {
   const top = rows.filter((r) => !r.out).slice(0, 3);
   // second on the left, first in the middle, third on the right
   const order = top.length >= 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[0], top[1]] : top;
   const quiet = top.every((r) => !value(r));
+  const art = useCutOuts(order.map((r) => ({ ...(bodies[r.uid] || { look: null }), ...(!quiet && r.place === 1 ? { pose: 'flex', frame: 2 } : {}) })));
   return (
-    <div className={`podium n${order.length} ${quiet ? 'quiet' : ''}`}>
-      {order.map((r) => {
-        const place = quiet ? 4 : r.place;
-        return (
-          <div key={r.uid} className={`podium-spot p${Math.min(place, 4)}`}>
-            <div className="podium-who">
-              {place === 1 && <Crown className="podium-crown" aria-hidden="true" />}
-              <Face p={r} className="podium-face" />
-              <span className={`podium-name ${r.isMe ? 'accent-text' : ''}`}>{nameOf(r)}</span>
+    <div>
+      <div className={`podium n${order.length} ${quiet ? 'quiet' : ''}`}>
+        {order.map((r, i) => {
+          const place = quiet ? 4 : r.place;
+          const body = art[i];
+          return (
+            <div key={r.uid} className={`podium-spot p${Math.min(place, 4)}`}>
+              <div className="podium-who">
+                {place === 1 && (
+                  <svg className="podium-crown" viewBox="0 0 17 12" aria-hidden="true">
+                    <path fill="#5A3A08" d="M0 2h3v2h2v2h2V3h1V0h1v3h1v3h2V4h2V2h3v10H0z" />
+                    <path fill="#F2C14A" d="M1 3h1v2h2v2h4V1h1v6h4V5h2V3h1v8H1z" />
+                    <path fill="#FBE39A" d="M1 3h1v2H1zM8 1h1v3H8zM15 3h1v2h-1z" />
+                    <path fill="#C23A26" d="M8 8h1v2H8z" />
+                  </svg>
+                )}
+                {body ? (
+                  <span className="podium-body overflow-hidden" style={{ position: 'relative', width: (body.r - body.l) * SCALE, height: (body.b - body.t) * SCALE }}>
+                    <img src={body.url} alt="" draggable={false} style={{ position: 'absolute', maxWidth: 'none', imageRendering: 'pixelated', width: body.w * SCALE, height: body.h * SCALE, left: -body.l * SCALE, top: -body.t * SCALE }} />
+                  </span>
+                ) : (
+                  <Face p={r} className="podium-face" />
+                )}
+              </div>
+              <div className="plyo" style={{ '--n': i }}>
+                <b>
+                  <Count value={value(r)} delay={240} />
+                </b>
+                <span>{nameOf(r)}</span>
+                <small>{quiet ? 'no score yet' : sub(r)}</small>
+              </div>
             </div>
-            <div className="podium-block">
-              <b>
-                <Count value={value(r)} delay={240} />
-              </b>
-              <span>{quiet ? 'no score yet' : sub(r)}</span>
-            </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
+      <i className="ledge" aria-hidden="true" />
     </div>
   );
 }
 
-// The week in seven dots
+// The week, struck through as it goes
 function Days({ p, weekKey }) {
   const days = new Set(p.current?.days || []);
   const today = getDateKey(new Date());
@@ -76,18 +99,16 @@ function Days({ p, weekKey }) {
 }
 
 // ============================================================================
-// STAKES: everyone writes one idea for what last place has to do (once a week,
-// locked). After the week, the winner picks which one it is.
+// STAKES: a contract on the wall. Everyone writes one thing last place has to do
+// and signs it (once a week, no changes). After the week, the winner picks which.
 // ============================================================================
-const ideaOwner = (i) => (i.mine ? 'Your idea' : `${first(i.name)}'s idea`);
-
-function IdeaTicket({ idea, fresh }) {
+function Idea({ idea, fresh }) {
+  const who = idea.mine ? 'You' : first(idea.name);
   return (
-    <div className={`forge-ticket ${idea.text ? 'set' : 'empty'} ${idea.mine && fresh ? 'mine' : ''}`}>
-      <span className="forge-ticket-who">{ideaOwner(idea)}</span>
-      {idea.text ? <span className="forge-ticket-text">&ldquo;{idea.text}&rdquo;</span> : <span className="forge-ticket-text forge-ticket-pending">nothing yet 👀</span>}
-      {idea.text && <Lock className="forge-ticket-lock w-3.5 h-3.5" aria-label="Locked for this week" />}
-    </div>
+    <li className="deal-line">
+      {idea.text ? <q>{idea.text}</q> : <span className="none">Hasn’t signed yet</span>}
+      {idea.text ? <span className={`sig ${fresh ? 'fresh' : ''}`}>{who}</span> : <span className="deal-by">{who}</span>}
+    </li>
   );
 }
 function IdeaInput({ onSetIdea }) {
@@ -95,62 +116,64 @@ function IdeaInput({ onSetIdea }) {
   const [armed, setArmed] = useState(false);
   const clean = draft.trim();
   return (
-    <div className="forge-ticket empty">
-      <span className="forge-ticket-who">Last place has to…</span>
-      <div className="flex gap-2 mt-1.5">
-        <input
-          value={draft}
-          onChange={(e) => {
-            setDraft(e.target.value.slice(0, 60));
-            setArmed(false);
-          }}
-          placeholder="buy smoothies"
-          className="flex-1 min-w-0 bg-[#1C1C21] rounded-xl px-3.5 py-2.5 text-base outline-none accent-focus"
-          aria-label="What last place has to do"
-        />
-        <button
-          disabled={!clean}
-          onClick={() => {
-            if (!armed) {
-              triggerHaptic(8);
-              setArmed(true);
-              return;
-            }
-            triggerHaptic([10, 40, 20]);
-            onSetIdea?.(clean);
-            setDraft('');
-            setArmed(false);
-          }}
-          className={`relative min-h-[46px] px-3.5 rounded-xl font-bold text-[14px] flex items-center gap-1.5 forge-tap flex-shrink-0 ${armed ? 'bg-rose-500 text-white forge-wiggle' : 'accent-bg'} disabled:opacity-40`}
-        >
-          <Lock className="w-4 h-4" /> {armed ? 'Sure?' : 'Lock in'}
-          <Haptic />
-        </button>
-      </div>
-    </div>
+    <li className="deal-write">
+      <input
+        value={draft}
+        onChange={(e) => {
+          setDraft(e.target.value.slice(0, 60));
+          setArmed(false);
+        }}
+        placeholder="buy smoothies"
+        aria-label="What last place has to do"
+      />
+      <button
+        disabled={!clean}
+        onClick={() => {
+          if (!armed) {
+            triggerHaptic(8);
+            setArmed(true);
+            return;
+          }
+          triggerHaptic([10, 40, 20]);
+          onSetIdea?.(clean);
+          setDraft('');
+          setArmed(false);
+        }}
+        className={`deal-sign ${armed ? 'armed forge-wiggle' : ''}`}
+      >
+        {armed ? 'Sure?' : 'Sign it'}
+        <Haptic />
+      </button>
+    </li>
   );
 }
 // Last week: pick (if you won), wait (if you came last), or owe
 function LastWeek({ last, onPick }) {
   const [armed, setArmed] = useState(null);
-  if (last.tied) return <p className="forge-verdict-line">🤝 Last week was a tie at the top, so nobody owes anything.</p>;
+  if (last.tied) return <p>Last week was a tie at the top, so nobody owes anything.</p>;
   const losers = last.losers.map((l) => (l.mine ? 'you' : first(l.name))).join(' & ');
   const winner = first(last.winner.name);
+  const have = last.losers.length > 1 ? 'have' : 'has';
   const Losers = losers.charAt(0).toUpperCase() + losers.slice(1);
   if (last.pick) {
     return (
-      <div className="forge-ticket set forge-owed">
-        <span className="forge-ticket-who">{last.iLost ? `You came last. ${winner} says you have to` : `${Losers} came last and ${last.losers.length > 1 ? 'have' : 'has'} to`}</span>
-        <span className="forge-ticket-text">&ldquo;{last.pick}&rdquo;</span>
-        <Trophy className="forge-ticket-lock w-3.5 h-3.5" aria-hidden="true" />
+      <div>
+        <p>{last.iLost ? `You came last. ${winner} says you have to:` : `${Losers} came last. ${Losers} ${have} to:`}</p>
+        <div className="deal-line">
+          <q>{last.pick}</q>
+          <span className="sig">{last.iWon ? 'You' : winner}</span>
+        </div>
+        <p className="text-right pt-3">
+          <span className="stamp">{last.iLost ? 'YOU OWE' : 'OWED'}</span>
+        </p>
       </div>
     );
   }
   if (last.iWon) {
     return (
-      <div className="space-y-2">
-        <p className="forge-verdict-line">
-          👑 You won last week. <b>Pick what {losers} {last.losers.length > 1 ? 'have' : 'has'} to do:</b>
+      <div className="inked">
+        <p>
+          You won last week. Tick what {losers} {have} to do.
         </p>
         {last.ideas.map((i) => {
           const on = armed === i.text;
@@ -166,11 +189,13 @@ function LastWeek({ last, onPick }) {
                 triggerHaptic([12, 50, 24]);
                 onPick?.(i.text);
               }}
-              className={`forge-pick ${on ? 'on' : ''} forge-tap`}
+              className={`deal-pick ${on ? 'on' : ''}`}
             >
-              <span className="forge-ticket-who">{ideaOwner(i)}</span>
-              <span className="forge-ticket-text">&ldquo;{i.text}&rdquo;</span>
-              <span className="forge-pick-cta">{on ? 'Tap again to pick it' : 'Pick'}</span>
+              <span className="deal-box">{on && <Tick />}</span>
+              <span className="min-w-0">
+                <q>{i.text}</q>
+                <small>{on ? 'Tap again to make it official' : i.mine ? 'Yours' : `From ${first(i.name)}`}</small>
+              </span>
             </button>
           );
         })}
@@ -178,13 +203,9 @@ function LastWeek({ last, onPick }) {
     );
   }
   return (
-    <div className="forge-verdict-wait">
-      <span className="forge-verdict-dice" aria-hidden="true">🎲</span>
-      <span className="min-w-0">
-        <span className="block text-[14.5px] font-bold text-zinc-100">{last.iLost ? `${winner} is picking what you have to do…` : `${winner} is picking what ${losers} ${last.losers.length > 1 ? 'have' : 'has'} to do…`}</span>
-        <span className="block text-[13px] text-zinc-400 leading-snug mt-0.5">{last.ideas.map((i) => `“${i.text}”`).join(' or ')}</span>
-      </span>
-    </div>
+    <p>
+      {last.iLost ? `You came last. ${winner} is picking what you have to do` : `${winner} is picking what ${losers} ${have} to do`}: {last.ideas.map((i) => `“${i.text}”`).join(' or ')}.
+    </p>
   );
 }
 function Stakes({ stakes, onSetIdea, onPickPunishment }) {
@@ -192,25 +213,35 @@ function Stakes({ stakes, onSetIdea, onPickPunishment }) {
   if (!stakes) return null;
   const { current, last, myIdea } = stakes;
   const others = current.ideas.filter((i) => !i.mine);
-  const waiting = others.filter((i) => !i.text).map((i) => first(i.name));
   return (
-    <div className="forge-stakes space-y-2">
-      <p className="text-[15px] font-extrabold text-zinc-100 px-0.5">🎲 Last place pays</p>
-      {last && <LastWeek last={last} onPick={onPickPunishment} />}
-      {last && <p className="forge-verdict-sub">This week</p>}
-      {myIdea ? (
-        <IdeaTicket idea={current.ideas.find((i) => i.mine)} fresh={fresh} />
-      ) : (
-        <IdeaInput
-          onSetIdea={(t) => {
-            setFresh(true);
-            onSetIdea?.(t);
-          }}
-        />
+    <section className="paper deal" aria-label="Last place pays">
+      <i className="pin" aria-hidden="true" />
+      <h3>Last Place Pays</h3>
+      <div className="deal-rule" aria-hidden="true" />
+      {last && (
+        <>
+          <LastWeek last={last} onPick={onPickPunishment} />
+          <div className="deal-rule mt-5" aria-hidden="true" />
+        </>
       )}
-      {others.length <= 1 ? others.map((i) => <IdeaTicket key={i.uid} idea={i} />) : others.filter((i) => i.text).map((i) => <IdeaTicket key={i.uid} idea={i} />)}
-      {others.length > 1 && waiting.length > 0 && <p className="forge-verdict-line">Waiting on {waiting.length > 3 ? `${waiting.slice(0, 3).join(', ')} +${waiting.length - 3}` : waiting.join(', ')} 👀</p>}
-    </div>
+      <p>{last ? 'And this week, whoever comes last has to do one of these:' : 'Whoever comes last this week has to do one of these:'}</p>
+      <ol>
+        {myIdea ? (
+          <Idea idea={current.ideas.find((i) => i.mine)} fresh={fresh} />
+        ) : (
+          <IdeaInput
+            onSetIdea={(t) => {
+              setFresh(true);
+              onSetIdea?.(t);
+            }}
+          />
+        )}
+        {others.map((i) => (
+          <Idea key={i.uid} idea={i} />
+        ))}
+      </ol>
+      <p className="deal-fine">One each, and once it’s signed it’s signed. The winner picks which one it is.</p>
+    </section>
   );
 }
 
@@ -223,7 +254,7 @@ export function useStandings(people, weekKey) {
   }, [people, weekKey]);
 }
 
-export function LeagueCard({ people, weekKey, stakes, onSetIdea, onPickPunishment }) {
+export function LeagueCard({ people, weekKey, stakes, onSetIdea, onPickPunishment, bodies = {} }) {
   const [view, setView] = useSticky('league-view', 'week', { ttl: FOREVER });
   const { week, season, me } = useStandings(people, weekKey);
   const inIt = week.filter((r) => !r.out);
@@ -247,36 +278,35 @@ export function LeagueCard({ people, weekKey, stakes, onSetIdea, onPickPunishmen
               ? `You’re up by ${me.score - behind.score}. Keep it that way.`
               : 'You’re in front.';
   const sum = (r) => r.pts + r.live;
+  const preseason = seasonName(season.season) === 'Preseason';
   return (
-    <section className="rounded-[26px] bg-[#131316] border border-white/[0.07] p-4 pt-5 space-y-4 league">
-      <div className="flex items-start justify-between gap-2 px-1">
-        <div>
-          <h2 className="text-[19px] font-extrabold tracking-tight">Squad league</h2>
-          <p className="text-[13.5px] font-semibold text-zinc-400 mt-0.5 tabular-nums">{view === 'week' ? `${weekEndsIn()} left this week` : `${seasonName(season.season, true)} · week ${season.week} of ${season.weeks.length}`}</p>
-        </div>
-      </div>
-      <Segmented value={view} onChange={setView} size="sm" options={[{ value: 'week', label: 'This week' }, { value: 'season', label: seasonName(season.season) === 'Preseason' ? 'Preseason' : 'Season' }]} />
+    <section className="space-y-4">
+      <OnWall as="div" className="flex items-end justify-between gap-3 px-1">
+        <h2 className="w-head whitespace-nowrap">The league</h2>
+        <p className="w-note text-right">{view === 'week' ? `${weekEndsIn()} left` : `week ${season.week} of ${season.weeks.length}`}</p>
+      </OnWall>
+      <Segmented value={view} onChange={setView} options={[{ value: 'week', label: 'This week' }, { value: 'season', label: preseason ? 'Preseason' : 'Season' }]} />
 
       {view === 'week' ? (
-        <div key="w" className="space-y-4">
-          <Podium rows={week} value={(r) => r.score} sub={(r) => `+${r.pts}`} />
-          <p className="text-[15px] font-bold text-center text-zinc-100 text-balance px-2">{line}</p>
-          <div className="space-y-1.5">
+        <div key="w">
+          <Podium rows={week} value={(r) => r.score} sub={(r) => `+${r.pts}`} bodies={bodies} />
+          <div className="board">
+            <p className="board-line">{line}</p>
             {week.map((r, i) => (
               <div key={r.uid} className={`lg-row ${r.isMe ? 'me' : ''}`} style={{ animationDelay: `${120 + i * 70}ms` }}>
-                <span className="lg-place">{r.out ? <Snowflake className="w-4 h-4 text-sky-400" /> : quiet ? '' : r.place}</span>
+                <span className="lg-place">{r.out ? <Snowflake className="w-4 h-4" /> : quiet ? '' : r.place}</span>
                 <Face p={r} className="w-10 h-10 text-[13px]" />
                 <span className="flex-1 min-w-0">
-                  <span className="flex items-center gap-1.5">
-                    <b className={`text-[15.5px] font-bold truncate ${r.isMe ? 'accent-text' : 'text-zinc-100'}`}>{nameOf(r)}</b>
+                  <span className="flex items-baseline gap-2">
+                    <b className="lg-name truncate">{nameOf(r)}</b>
                     {r.trophies?.length > 0 && (
                       <span className="lg-trophy" aria-label={`${r.trophies.length} season${r.trophies.length === 1 ? '' : 's'} won`}>
-                        <Trophy className="w-3 h-3" /> {r.trophies.length}
+                        <Trophy className="w-3.5 h-3.5" /> {r.trophies.length}
                       </span>
                     )}
-                    {r.current?.prCount > 0 && <span className="text-[12.5px] font-bold text-amber-400">{r.current.prCount} PR{r.current.prCount === 1 ? '' : 's'}</span>}
+                    {r.current?.prCount > 0 && <span className="lg-pr flex-shrink-0">{r.current.prCount} PR{r.current.prCount === 1 ? '' : 's'}</span>}
                   </span>
-                  {r.out ? <span className="text-[13px] font-semibold text-sky-400">On a break</span> : <Days p={r} weekKey={weekKey} />}
+                  {r.out ? <span className="lg-off">on a break</span> : <Days p={r} weekKey={weekKey} />}
                 </span>
                 {!r.out && (
                   <span className="lg-score">
@@ -285,18 +315,19 @@ export function LeagueCard({ people, weekKey, stakes, onSetIdea, onPickPunishmen
                 )}
               </div>
             ))}
+            <i className="board-tray" aria-hidden="true" />
           </div>
         </div>
       ) : (
-        <div key="s" className="space-y-4">
-          <Podium rows={season.rows} value={sum} sub={(r) => (r.wins ? `${r.wins} week${r.wins === 1 ? '' : 's'} won` : 'points')} />
-          <div className="space-y-1.5">
+        <div key="s">
+          <Podium rows={season.rows} value={sum} sub={(r) => (r.wins ? `${r.wins} week${r.wins === 1 ? '' : 's'} won` : 'points')} bodies={bodies} />
+          <div className="board">
             {season.rows.map((r, i) => (
               <div key={r.uid} className={`lg-row ${r.isMe ? 'me' : ''}`} style={{ animationDelay: `${100 + i * 70}ms` }}>
                 <span className="lg-place">{sum(r) ? r.place : ''}</span>
                 <Face p={r} className="w-10 h-10 text-[13px]" />
                 <span className="flex-1 min-w-0">
-                  <b className={`block text-[15.5px] font-bold truncate ${r.isMe ? 'accent-text' : 'text-zinc-100'}`}>{nameOf(r)}</b>
+                  <b className="block lg-name truncate">{nameOf(r)}</b>
                   <span className="lg-weeks" aria-label="Place each week">
                     {r.weeks.map((w) => (
                       <i key={w.key} className={`${w.state} ${w.out ? 'out' : w.place && w.pts ? `p${Math.min(w.place, 4)}` : ''}`}>
@@ -311,8 +342,9 @@ export function LeagueCard({ people, weekKey, stakes, onSetIdea, onPickPunishmen
                 </span>
               </div>
             ))}
+            <p className="board-foot">{preseason ? 'Warming up. The first real season starts Monday, Dec 28, and the winner gets a trophy.' : 'Most points when the month ends wins the season.'}</p>
+            <i className="board-tray" aria-hidden="true" />
           </div>
-          <p className="text-[13.5px] text-zinc-400 text-center leading-snug px-2">{seasonName(season.season) === 'Preseason' ? 'Warming up. The first real season starts Monday, Dec 28, and the winner gets a trophy.' : 'Most points when the month ends wins the season.'}</p>
         </div>
       )}
 
@@ -325,22 +357,27 @@ export function LeagueCard({ people, weekKey, stakes, onSetIdea, onPickPunishmen
 export function LeagueMini({ people, weekKey, onOpen }) {
   const { week, me } = useStandings(people, weekKey);
   if (!me) return null;
-  const inIt = week.filter((r) => !r.out);
-  const ahead = [...inIt].reverse().find((r) => r.score > me.score);
-  const behind = inIt.find((r) => r.score < me.score);
-  const quiet = inIt.every((r) => !r.score);
-  const line = me.out ? 'On a break' : quiet ? 'Nobody’s trained yet' : ahead ? `${ahead.score - me.score} behind ${first(ahead.name)}` : behind ? `${me.score - behind.score} ahead` : 'Tied for the lead';
+  const top = Math.max(1, ...week.map((r) => (r.out ? 0 : r.score)));
+  const rows = week.slice(0, 5);
+  const quiet = week.every((r) => r.out || !r.score);
+  const said = me.out ? 'You’re on a break' : quiet ? 'Nobody’s trained yet' : `You’re ${ORD[me.place]} with ${me.score}`;
   return (
-    <button onClick={() => { triggerHaptic(8); onOpen(); }} className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 text-left forge-tap flex flex-col">
-      <span className="text-[13.5px] font-semibold text-zinc-400">League</span>
-      <span className="flex items-baseline gap-1.5 mt-0.5">
-        <b className="text-[26px] leading-8 font-black tracking-tight tabular-nums">{me.out ? '❄️' : quiet ? '–' : ORD[me.place]}</b>
-        {!me.out && !quiet && <span className="text-[14px] font-bold accent-text tabular-nums">{me.score}</span>}
-      </span>
-      <span className="text-[13.5px] font-semibold text-zinc-400 truncate">{line}</span>
-      <span className="flex mt-auto pt-2.5 lg-mini" aria-hidden="true">
-        {week.slice(0, 5).map((r) => (
-          <Face key={r.uid} p={r} className={`w-8 h-8 text-[11px] ${!quiet && r.place === 1 && !r.out ? 'first' : ''}`} />
+    <button
+      onClick={() => {
+        triggerHaptic(8);
+        onOpen();
+      }}
+      className="screen m-[5px] px-3 pt-3 pb-2.5 text-left forge-tap flex flex-col gap-2"
+      aria-label={`League this week. ${said}. Open Squad`}
+    >
+      <span className="screen-t">THIS WEEK</span>
+      <span className="flex flex-col gap-[3px]" aria-hidden="true">
+        {rows.map((r, i) => (
+          <span key={r.uid} className={`wk-row ${r.uid === me.uid ? 'me' : ''} ${r.out ? 'out' : ''}`} style={{ '--c': r.uid === me.uid ? '#FFC95E' : ['#54B9EE', '#EA8BD0', '#7ED8A4', '#A796F2', '#F29A76'][i] }}>
+            <span>{r.uid === me.uid ? 'You' : first(r.name)}</span>
+            <i style={{ width: `${r.out ? 0 : (r.score / top) * 100}%` }} />
+            <span>{r.out ? 'off' : r.score}</span>
+          </span>
         ))}
       </span>
     </button>
