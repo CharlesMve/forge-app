@@ -2,6 +2,16 @@
    SHELL, PAGES AND THE LIQUID TAB BAR
    ========================================================================== */
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+/* The page has to be as tall as the screen or an installed iPhone app gets a black strip at the bottom (see fullScreen.js).
+   Where there's no notch to reach under, this is simply 100%. index.html has the same rule so it counts from the first moment. */
+:root { --sat: env(safe-area-inset-top, 0px); }
+html, body { min-height: calc(100% + env(safe-area-inset-top, 0px)); min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+html[data-installed] { overflow: hidden auto; }
+html[data-installed] body { overflow: visible; }
+html[data-tall], html[data-tall] body { min-height: calc(100vh + 1px); min-height: calc(100lvh + 1px); }
+html[data-flat], html[data-flat] body { height: 40%; min-height: 0; }
+html[data-settling] .tb-nav, html[data-settling] .dock { opacity: 0; }
+.tb-nav, .dock { transition: opacity 240ms ease; }
 .forge-pages, .forge-solo { position: fixed; inset: 0; z-index: 1; overflow: hidden; }
 /* clip, not hidden: a hidden box can still be scrolled sideways by focus or scrollIntoView, and the pages would sit crooked */
 @supports (overflow: clip) { .forge-pages { overflow: clip; } }

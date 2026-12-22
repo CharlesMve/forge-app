@@ -1133,6 +1133,9 @@ button[role='switch'][aria-checked='true']:active .forge-toggle-knob { transform
   mask-image: linear-gradient(180deg, #000 52%, transparent);
   transform: translateY(-100%); transition: transform 380ms var(--ease-out);
 }
+/* Put away means invisible, not just parked above the edge: pulling the page down past its top would slide it into view */
+.forge-topbar { opacity: 0; visibility: hidden; transition: opacity 150ms ease, visibility 0s 150ms; }
+.forge-topbar.on { opacity: 1; visibility: visible; transition: opacity 160ms ease, visibility 0s; }
 .forge-topbar.on .forge-topbar-fade { transform: translateY(0); }
 .forge-topbar-row {
   position: absolute; left: 12px; right: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
