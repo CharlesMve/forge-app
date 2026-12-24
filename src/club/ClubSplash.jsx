@@ -48,7 +48,7 @@ function Sprite({ cfg, steps = [['idle', 0, 'normal']], every = 420, scale = 3, 
   return <canvas ref={ref} className={`cs-sprite ${className}`} style={{ width: AV.W * scale, height: AV.H * scale }} aria-hidden="true" />;
 }
 
-const FLEX = [['flex', 0, 'normal'], ['flex', 1, 'smug'], ['flex', 2, 'smug'], ['flex', 1, 'smug'], ['flex', 4, 'laugh'], ['flex', 5, 'laugh'], ['idle', 0, 'normal'], ['breath', 0, 'normal']];
+const FLEX = [['flex', 0, 'smug'], ['flex', 1, 'smug'], ['flex', 2, 'strain'], ['flex', 0, 'smug'], ['flex', 1, 'smug'], ['flex', 2, 'strain'], ['flex', 4, 'smug'], ['flex', 5, 'strain'], ['flex', 4, 'smug'], ['idle', 0, 'normal'], ['breath', 0, 'normal']];
 const IDLE = [['idle', 0, 'normal'], ['breath', 0, 'normal']];
 const CHEER = [['cheer', 0, 'laugh'], ['cheer', 1, 'laugh'], ['cheer', 2, 'laugh'], ['cheer', 3, 'laugh']];
 

@@ -3,6 +3,7 @@
 // squad) and the Club tab (what it shows). No engine code in here, so the
 // main bundle can use it without loading the clubhouse.
 // ============================================================================
+import { cleanCols } from './colours.js';
 import { getDateKey, getStartOfWeek, addDays } from '../lib/utils.js';
 import { restDaysAt, pausedOn } from '../lib/trainPlan.js';
 
@@ -153,7 +154,7 @@ export function bestLift(prMap, nameOf) {
 const AVATAR_HEX = {
   'bg-blue-500': '#3b82f6', 'bg-emerald-500': '#10b981', 'bg-violet-500': '#8b5cf6', 'bg-rose-500': '#f43f5e', 'bg-cyan-400': '#22d3ee', 'bg-amber-400': '#fbbf24',
   'bg-sky-400': '#38bdf8', 'bg-emerald-400': '#34d399', 'bg-fuchsia-400': '#e879f9', 'bg-rose-400': '#fb7185', 'bg-violet-400': '#a78bfa',
-  'bg-lime-400': '#a3e635', 'bg-orange-400': '#fb923c', 'bg-teal-400': '#2dd4bf',
+  'bg-lime-400': '#a3e635', 'bg-orange-400': '#fb923c', 'bg-teal-400': '#2dd4bf', 'bg-pink-400': '#f472b6', 'bg-indigo-400': '#818cf8', 'bg-yellow-400': '#facc15',
 };
 export const avatarHex = (cls) => AVATAR_HEX[String(cls || '').split(' ')[0]] || '#3b82f6';
 
@@ -184,15 +185,39 @@ export function defaultAvatar(uid, colorCls) {
 export const myDefaultAvatar = (colorCls) => ({ gender: 'm', skin: 'brown', hair: 'crop', hairColor: '#2c1f1f', top: 'tee', topColor: '#dde0e8', bottom: 'shorts', bottomColor: '#30364a', shoeColor: avatarHex(colorCls), accent: avatarHex(colorCls), expr: 'smile', shoe: 'low', shoeWay: 6, acc: { wrist: true, bandCol: 3 } });
 
 // Only the fields an avatar uses, with sane types (what we save and what we accept from the squad)
-const AV_KEYS = ['gender', 'skin', 'hair', 'hairColor', 'top', 'topWay', 'topColor', 'print', 'outer', 'outerWay', 'bottom', 'bottomWay', 'bottomColor', 'boxers', 'shoe', 'shoeWay', 'shoeColor', 'accent', 'expr', 'acc'];
+const AV_KEYS = ['gender', 'skin', 'head', 'hair', 'hairColor', 'bead', 'tie', 'beard', 'beardColor', 'slit', 'top', 'topWay', 'topColor', 'print', 'outer', 'outerWay', 'outerOpen', 'hoodUp', 'num', 'bottom', 'bottomWay', 'bottomColor', 'boxers', 'shoe', 'shoeWay', 'shoeColor', 'accent', 'expr', 'acc'];
 // Avatars count from the Club's launch: anything saved before it (testing) is ignored, so everyone makes theirs.
 // Your profile marks a launch look with avatarV; a squad member's doc with club.av
 export const AVATAR_V = 1;
+// the drawing itself changed (hair, faces): everyone's saved face picture is drawn again once
+export const FACE_V = 4;
 const launchLook = (p) => Boolean(p && (p.avatarV === AVATAR_V || (p.club && p.club.av === AVATAR_V)));
-export const avatarOf = (p) => (launchLook(p) ? cleanAvatar(p.avatar) : null);
+// (`mine`: your own, with the colours your other pieces keep; nobody else needs those)
+export const avatarOf = (p, mine = false) => (launchLook(p) ? cleanAvatar(p.avatar, mine) : null);
 export const faceOfDoc = (p) => (launchLook(p) && typeof p.face === 'string' && p.face.startsWith('data:image/') ? p.face : null);
 
-export function cleanAvatar(cfg) {
+// SAVED OUTFITS: whole looks you can go back to with one tap. They hold everything you put ON (hair, facial hair, clothes,
+// accessories); your body, skin, face shape and expression stay yours whichever one you wear. Only kept with your own look.
+export const MAX_FITS = 9;
+const NOT_WORN = ['gender', 'skin', 'head', 'expr', 'accent'];
+export const FIT_KEYS = AV_KEYS.filter((k) => !NOT_WORN.includes(k));
+export function fitOf(cfg) {
+  const c = cleanAvatar({ ...cfg, gender: 'm' }) || {};
+  const l = {};
+  for (const k of FIT_KEYS) if (c[k] !== undefined && c[k] !== null && !(k === 'outer' && c[k] === 'none')) l[k] = c[k];
+  l.acc = Object.fromEntries(Object.entries(l.acc || {}).filter(([, v]) => v !== false && v !== null).sort(([a], [b]) => (a < b ? -1 : 1)));
+  return l;
+}
+export function cleanFits(v) {
+  if (!Array.isArray(v)) return null;
+  const out = v
+    .filter((f) => f && typeof f === 'object' && f.l && typeof f.l === 'object')
+    .slice(0, MAX_FITS)
+    .map((f, i) => ({ id: String(f.id || i).slice(0, 12), n: String(f.n || 'Outfit').slice(0, 16), l: fitOf(f.l) }));
+  return out.length ? out : null;
+}
+
+export function cleanAvatar(cfg, keepCols = false) {
   if (!cfg || typeof cfg !== 'object') return null;
   const out = {};
   for (const k of AV_KEYS) {
@@ -209,5 +234,23 @@ export function cleanAvatar(cfg) {
     } else if (typeof v === 'string') out[k] = v.slice(0, 24);
     else if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
   }
+  if (keepCols) {
+    const cols = cleanCols(cfg.cols);
+    if (cols) out.cols = cols;
+    const fits = cleanFits(cfg.fits);
+    if (fits) out.fits = fits;
+  }
   return out.gender ? out : null;
+}
+
+// What somebody's been up to, for the clubhouse to talk about: their last workout and its name (from the feed), their
+// last PR, how their week's going. Times are seconds since 1970.
+const secs = (iso) => (iso ? Math.round(new Date(iso).getTime() / 1000) || 0 : 0);
+export function talkFacts({ uid, feed = [], lastWorkoutAt, lastPR, pr, week = 0, goal = 0, streak = 0 }) {
+  const last = feed.find((f) => f.type === 'workout' && f.uid === uid);
+  const name = last ? String(last.title || '').replace(/^Finished\s+/, '').trim() : '';
+  const at = Math.max(secs(lastWorkoutAt), last ? secs(last.createdAt) : 0);
+  // (only name it if that's the workout we mean)
+  const same = last && Math.abs(secs(last.createdAt) - at) < 3 * 3600;
+  return { workout: same && name.length < 22 ? name : '', at, pr: pr ? Math.round(pr) : 0, lift: lastPR?.name ? shortLift(lastPR.name) : '', prAt: secs(lastPR?.at), week, goal, streak };
 }

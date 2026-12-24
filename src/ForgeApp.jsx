@@ -21,7 +21,7 @@ import { canResume } from './lib/autoFinish.js';
 import { countsFull } from './lib/rules.js';
 import { buildTalkContext } from './lib/trashTalk.js';
 import { placeWeek, pointsPerWorkout, resultOf } from './lib/league.js';
-import { claimOwner, squadCheck, SQUAD_MAX } from './lib/squad.js';
+import { claimOwner, squadCheck, joinTrouble } from './lib/squad.js';
 import { AVATAR_V, avatarOf, cleanAvatar } from './club/clubData.js';
 import { usePlates } from './club/usePlates.js';
 import { earnedBy, streakBoosted, streakWith } from './club/plates.js';
@@ -33,6 +33,7 @@ import { useStillness } from './hooks/useStillness.js';
 import { useCloud } from './app/useCloud.js';
 import { useStats } from './app/useStats.js';
 import { useSquad, usePublishMe, sendCheerTo } from './app/useSquad.js';
+import { useHouse } from './app/useHouse.js';
 import { useWorkout } from './app/useWorkout.js';
 import { useBackups, usePushSync } from './app/useHousekeeping.js';
 import { useUi } from './app/useUi.js';
@@ -181,12 +182,13 @@ export function ForgeAppInner() {
   const comms = useSquadComms({ user, profile, updateProfile, showToast, goTab, squadOthers: others, weekKey, prevWeekKey, people });
   squad.onFeedRef.current = comms.handleFeed;
   squad.onCheersRef.current = ui.addCheers;
+  const house = useHouse({ user, profile, squad }); // what the squad's got in the Club
   const [done, setDone] = useState(null); // the Workout Complete screen
   const [active, setActive] = useState(null); // (what the Plates hook needs to know about the workout)
   const plates = usePlates({
     user, db, appId, profile, setProfile, localProfileKey: LOCAL_PROFILE_KEY,
     ready: db ? profileLoaded && cloudReady.profile && cloudReady.workouts : profileLoaded,
-    workouts: counted, streakWorkouts: streaked, plan, todayKey, squadOthers: others, feedItems: comms.feedItems, activeWorkout: active, showToast, quiet: Boolean(done),
+    workouts: counted, streakWorkouts: streaked, plan, todayKey, squadOthers: others, feedItems: comms.feedItems, activeWorkout: active, showToast, quiet: Boolean(done), house, onHouse: comms.postHouse,
   });
 
   const onSaved = useCallback(
@@ -389,7 +391,7 @@ export function ForgeAppInner() {
   // ---------------------------------------------------------------- setting up
   const finishSetup = useCallback(
     async (s) => {
-      const look = cleanAvatar(s.avatar);
+      const look = cleanAvatar(s.avatar, true);
       const goal = clampNumber(s.weeklyTarget || 5, 3, 7);
       const next = {
         displayName: (s.displayName || 'Athlete').trim().slice(0, 24) || 'Athlete',
@@ -417,7 +419,7 @@ export function ForgeAppInner() {
         const chk = await squadCheck(code, user?.uid);
         if (!chk.ok) {
           next.squadCode = '';
-          msg = chk.why === 'removed' ? `The owner of Squad ${code} removed you. Try another one in the Squad tab` : `Squad ${code} is full (${SQUAD_MAX} max). Try another one in the Squad tab`;
+          msg = `${joinTrouble(chk, code)}. Try another one in the Squad tab`;
         } else if (chk.empty && user) claimOwner(code, user.uid).catch(() => {}); // a brand-new code: yours to run
       }
       updateProfile(next);
@@ -504,7 +506,7 @@ export function ForgeAppInner() {
       id: 'squad',
       node: (
         <SquadTab
-          onOpenSettings={openSettings} onHelp={openHelp('squad')} squad={squad} profile={profile} isCloudSynced={synced} showToast={showToast}
+          onOpenSettings={openSettings} onHelp={openHelp('squad')} squad={squad} house={house} profile={profile} isCloudSynced={synced} showToast={showToast}
           build={club.gains.current} stakes={comms.stakes} onSetIdea={comms.setIdea} onPickPunishment={comms.pickPunishment} onCheer={cheer}
           talk={{ rivals, buildContext: talkCtx, recentTids: comms.recentTids, limits: comms.limits, onSend: comms.sendTalk }}
           feed={{ items: comms.feedItems, me: myUid, people: comms.people, onReact: comms.react, highlightId: comms.highlightId, down: Boolean(profile.squadCode) && squad.feedDown }}
@@ -525,9 +527,9 @@ export function ForgeAppInner() {
           }
         >
           <ClubTab
-            onOpenSettings={openSettings} isCloudSynced={synced} profile={profile} myUid={myUid} myGains={club.gains.current} myLive={club.live} myLastWorkoutAt={counted[0]?.date || null}
-            myLastPR={club.lastPR} myBest={club.best} myWeek={stats.uniqueWeekDays} members={others} weekKey={weekKey} todayKey={todayKey} feedItems={comms.feedItems} theme={clubTheme}
-            onSaveAvatar={saveAvatar} plates={plates} splashSeen={Boolean(profile.clubSeen?.splash)} onSplashSeen={() => updates.mark(['splash'])} goTab={goTab}
+            onOpenSettings={openSettings} isCloudSynced={synced} profile={profile} myUid={myUid} myGains={club.gains.current} myLive={club.live} myLastWorkoutAt={counted[0]?.date || null} myLastWorkoutName={counted[0]?.name || ''}
+            myLastPR={club.lastPR} myBest={club.best} myWeek={stats.uniqueWeekDays} myStreak={stats.streak} members={others} weekKey={weekKey} todayKey={todayKey} feedItems={comms.feedItems} theme={clubTheme}
+            onSaveAvatar={saveAvatar} plates={plates} house={house} splashSeen={Boolean(profile.clubSeen?.splash)} onSplashSeen={() => updates.mark(['splash'])} goTab={goTab}
           />
         </Suspense>
       ),

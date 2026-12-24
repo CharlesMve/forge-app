@@ -23,6 +23,8 @@ export const LEAGUE_FROM = '2026-12-21'; // weeks before this keep the score the
 export const SEASONS_FROM = '2027-01'; // the first season with a trophy (December is the preseason)
 export const PLACE_POINTS = [10, 7, 5, 3, 1];
 export const LIGHT_BAR = 0.7;
+// 1st, 2nd, 3rd … (a squad goes up to 12)
+export const ordinal = (n) => (n > 0 ? `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}` : '');
 export const weekKeyOf = (date = new Date()) => getDateKey(getStartOfWeek(date));
 
 const inRange = (w, start, end) => {

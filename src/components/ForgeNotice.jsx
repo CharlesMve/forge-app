@@ -17,6 +17,7 @@ export const NOTICE_LOOKS = {
   stakesPicked: { emoji: '🎲', a: '#34D399', b: '#047857', fx: 'dice' },
   finished: { emoji: '🏁', a: '#F4F4F5', b: '#71717A', fx: 'checker' },
   pr: { emoji: '🏆', a: '#FDE68A', b: '#D97706', fx: 'sparkle' },
+  house: { emoji: '🏡', a: '#6EE7B7', b: '#0EA5E9', fx: 'sparkle' },
   rest: { emoji: '⏱️', a: '#60A5FA', b: '#6366F1', fx: 'ring' },
   reminder: { emoji: '🗓️', a: '#38BDF8', b: '#8B5CF6', fx: 'none' },
   duelWin: { emoji: '🏆', a: '#FDE047', b: '#CA8A04', fx: 'sparkle' },

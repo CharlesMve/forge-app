@@ -8,7 +8,8 @@
 //   cta    the last button; never asks for something they've already done
 // ============================================================================
 import { MIN_MINUTES, MIN_SETS } from '../../lib/rules.js';
-import { CalendarArt, ClubArt, CountsArt, LeagueArt, LeverArt, NumbersArt, SignArt, SlideArt, StakesArt } from './art.jsx';
+import { housePrice, SQUAD_ROOM } from '../../club/house.js';
+import { CalendarArt, ClubArt, CountsArt, FitsArt, LeagueArt, LeverArt, LooksArt, NumbersArt, SignArt, SlideArt, StakesArt, YardArt } from './art.jsx';
 
 export const UPDATES = [
   {
@@ -48,7 +49,7 @@ export const UPDATES = [
         k: 'league',
         tone: '#FBBF24',
         title: me.inSquad ? 'The squad league' : 'Race your friends',
-        body: me.inSquad ? 'Your place each week earns points. Most in a month takes the trophy.' : 'Up to five of you. The most points in a month takes the trophy.',
+        body: me.inSquad ? 'Your place each week earns points. Most in a month takes the trophy.' : 'Get a squad together. The most points in a month takes the trophy.',
         art: (on) => <LeagueArt on={on} people={me.people} />,
       },
     ],
@@ -67,6 +68,29 @@ export const UPDATES = [
       { k: 'quick', tone: '#F59E0B', title: 'Shorter quick sessions', body: 'Usually four or five lifts. More time gets you more sets.', art: () => <LeverArt /> },
       ...(me.inSquad ? [{ k: 'deal', tone: '#F43F5E', title: 'Sign the contract', body: 'Everyone signs one idea for last place. The week’s winner ticks it.', art: () => <StakesArt /> }] : []),
     ],
+  },
+  {
+    id: 'house',
+    key: 'house',
+    date: 'December 23',
+    name: 'The Club got bigger',
+    line: `A bunk room, a yard to unlock together, and room for up to ${SQUAD_ROOM.yard} of you.`,
+    also: 'Also new: more hair, beards, piercings and jackets, outfits you can save, Customize in full screen, and people actually talk to each other. Somebody finally pets Kitkat, too.',
+    art: (on) => <YardArt on={on} price={housePrice('yard')} />,
+    pages: (me) => [
+      { k: 'house', bleed: true, title: 'The Club got bigger', body: `There’s a bunk room now, so ${SQUAD_ROOM.house} of you fit. And something’s behind the kitchen door.`, art: (on) => <ClubArt on={on} /> },
+      {
+        k: 'yard',
+        bleed: true,
+        tone: '#22C55E',
+        title: 'Unlock the yard',
+        body: me.inSquad ? 'One of you pays in Plates, everybody gets it. Then add a hot tub, a hoop or a campfire.' : 'Save up your Plates and it’s yours. Then add a hot tub, a hoop or a campfire.',
+        art: (on) => <YardArt on={on} price={housePrice('yard')} />,
+      },
+      { k: 'looks', tone: '#A855F7', title: 'New looks', body: 'Hair, beards, piercings, shoes and jackets. All the hair is free.', art: (on) => <LooksArt on={on} /> },
+      { k: 'fits', tone: '#3B82F6', title: 'Save your outfits', body: 'Keep up to nine and switch with one tap.', art: (on) => <FitsArt on={on} /> },
+    ],
+    cta: (me) => ({ label: me.hasAvatar ? 'Go to the Club' : 'Make my avatar', go: 'club' }),
   },
 ];
 export const ALL_SEEN = Object.fromEntries(UPDATES.map((u) => [u.key, true]));

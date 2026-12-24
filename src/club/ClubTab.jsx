@@ -15,7 +15,9 @@ import { tapPoint } from '../components/splash/Splash.jsx';
 import { TabHeader } from '../components/TabHeader.jsx';
 import { getClubView, RESIDENT, faceOf } from './ClubView.js';
 import { usePane } from '../app/pane.jsx';
-import { memberGains, avatarOf, myDefaultAvatar, avatarHex, fromLbs, toLbs, shortLift } from './clubData.js';
+import { memberGains, avatarOf, myDefaultAvatar, avatarHex, fromLbs, toLbs, shortLift, talkFacts } from './clubData.js';
+import { earnFor } from './plates.js';
+import { roomFor, hasHouse } from './house.js';
 import { isLive } from '../components/LiveTraining.jsx';
 import { ClubQuests, Plate } from './ClubQuests.jsx';
 import { ClubSplash } from './ClubSplash.jsx';
@@ -86,6 +88,8 @@ export default function ClubTab({
   myLastPR,
   myBest,
   myWeek,
+  myStreak = 0,
+  myLastWorkoutName = '',
   members = [],
   weekKey,
   todayKey,
@@ -93,6 +97,7 @@ export default function ClubTab({
   theme,
   onSaveAvatar,
   plates,
+  house = null,
   splashSeen,
   onSplashSeen,
   goTab,
@@ -103,7 +108,7 @@ export default function ClubTab({
   const [status, setStatus] = useState('');
   const [splash, setSplash] = useState(splashSeen ? null : { from: null }); // the ? (and the first visit)
   const unit = profile.unit || 'lbs';
-  const myAvatar = useMemo(() => avatarOf(profile), [profile.avatar, profile.avatarV]); // eslint-disable-line react-hooks/exhaustive-deps
+  const myAvatar = useMemo(() => avatarOf(profile, true), [profile.avatar, profile.avatarV]); // eslint-disable-line react-hooks/exhaustive-deps
   const hasAvatar = Boolean(myAvatar);
   const inSquad = Boolean(profile.squadCode);
   const pane = usePane();
@@ -118,10 +123,12 @@ export default function ClubTab({
       color: avatarHex(profile.avatarColor),
       live: myLive,
       lastWorkoutAt: myLastWorkoutAt || null,
+      lastWorkoutName: myLastWorkoutName,
       lastPR: myLastPR ? { at: myLastPR.at, board: Math.round(myLastPR.weight || 0), short: shortLift(myLastPR.name) } : null,
+      facts: talkFacts({ uid: myUid, feed: feedItems, lastWorkoutAt: myLastWorkoutAt, lastPR: myLastPR, pr: myLastPR?.weight, week: myWeek, goal, streak: myStreak }),
     };
     const board = (v) => Math.round(fromLbs(v, unit));
-    const base = { me, hasAvatar, feed: feedItems, myUid, sound: profile.soundEnabled !== false };
+    const base = { me, unit, hasAvatar, inSquad, feed: feedItems, myUid, sound: profile.soundEnabled !== false };
     const myRace = Math.max(0.04, Math.min(1, myWeek / goal));
     const myPR = myBest ? [{ id: 'you', name: 'YOU', v: Math.round(myBest.v) }] : [];
     // Marcus lives here whatever happens (he's chill): he trains and talks on his own time, but he's not
@@ -143,8 +150,10 @@ export default function ClubTab({
     const others = [...members].sort((a, b) => new Date(b.lastActive || 0) - new Date(a.lastActive || 0));
     const withAvatar = others.filter((m) => avatarOf(m));
     const without = others.filter((m) => !avatarOf(m));
-    const shown = withAvatar.slice(0, 4);
+    const fits = roomFor(house); // (a bed each: nine in the house, twelve once there's a yard with a tent in it, and Marcus)
+    const shown = withAvatar.slice(0, fits - 1);
     const now = new Date(`${todayKey}T12:00:00`);
+    const weekOf = (m) => (!m.duelWeek || m.duelWeek === weekKey ? Number(m.workoutsCountWeek) || 0 : 0);
     const cast = shown.map((m) => {
       const mUnit = m.club?.unit || 'lbs';
       return {
@@ -155,11 +164,15 @@ export default function ClubTab({
         color: avatarHex(m.avatarColor),
         live: isLive(m.live) ? { active: true, name: m.live.name || '', startedAt: m.live.startedAt } : null,
         lastWorkoutAt: m.lastWorkoutAt || null,
+        lastWorkoutName: m.lastWorkoutName || '',
+        // (`lastActive` until they're on a version that says)
+        seenAt: Number(m.seenAt) || new Date(m.lastActive || 0).getTime() || 0,
+        here: Boolean(m.here),
+        facts: talkFacts({ uid: m.uid, feed: feedItems, lastWorkoutAt: m.lastWorkoutAt, lastPR: m.lastPR, pr: m.lastPR ? fromLbs(toLbs(Number(m.lastPR.weight) || 0, mUnit), unit) : 0, week: weekOf(m), goal: Number(m.weeklyTarget) || 0, streak: Number(m.streak) || 0 }),
         lastPR: m.lastPR?.at ? { at: m.lastPR.at, board: Math.round(fromLbs(toLbs(Number(m.lastPR.weight) || 0, mUnit), unit)), short: shortLift(m.lastPR.name) } : null,
       };
     });
-    const weekCount = (m) => (!m.duelWeek || m.duelWeek === weekKey ? Number(m.workoutsCountWeek) || 0 : 0);
-    const counts = { you: myWeek, ...Object.fromEntries(shown.map((m) => [m.uid, weekCount(m)])) };
+    const counts = { you: myWeek, ...Object.fromEntries(shown.map((m) => [m.uid, weekOf(m)])) };
     const top = Math.max(goal, ...Object.values(counts));
     const race = Object.fromEntries(Object.entries(counts).map(([id, n]) => [id, Math.max(0.04, n / top)]));
     const pr = [
@@ -169,14 +182,17 @@ export default function ClubTab({
     const hidden = withAvatar.length - shown.length;
     const notes = [];
     if (without.length) notes.push(`${listNames(without.map((m) => first(m.name)))} ${without.length === 1 ? 'hasn’t' : 'haven’t'} made ${without.length === 1 ? 'an avatar' : 'their avatars'} yet.`);
-    if (hidden > 0) notes.push(`${hidden} more ${hidden === 1 ? 'member isn’t' : 'members aren’t'} in the clubhouse (it fits 5).`);
+    if (hidden > 0) notes.push(`${hidden} more ${hidden === 1 ? 'member isn’t' : 'members aren’t'} in the clubhouse. It sleeps ${fits}${hasHouse(house, 'yard') ? '' : ', and 12 once you unlock the yard'}.`);
     if (!others.length) notes.push('Your squad moves in here once they join with your code.');
     return { ...base, cast: [...cast, marcus], ambient: [marcus.id], pr, race, note: notes.join(' ') };
-  }, [inSquad, myAvatar, hasAvatar, profile.avatarColor, profile.weeklyTarget, profile.soundEnabled, unit, myGains, myLive, myLastWorkoutAt, myLastPR, myBest, myWeek, members, weekKey, todayKey, feedItems, myUid]);
+  }, [inSquad, myAvatar, hasAvatar, profile.avatarColor, profile.weeklyTarget, profile.soundEnabled, unit, myGains, myLive, myLastWorkoutAt, myLastPR, myBest, myWeek, members, weekKey, todayKey, feedItems, myUid, myStreak, myLastWorkoutName, house]);
 
   // ---- boot (after the first paint, so the tab appears at once) and attach
   const dataRef = useRef(data);
   dataRef.current = data;
+  // what the squad has bought for the Club, and what a workout pays you these days
+  const houseRef = useRef(null);
+  houseRef.current = [house || {}, { perWorkout: earnFor({ completedSets: 16, durationSec: 3000 }, Math.max(1, myStreak)), me: myUid, scope: profile.squadCode || 'me' }];
   useEffect(() => {
     let alive = true;
     let r2 = 0;
@@ -187,6 +203,7 @@ export default function ClubTab({
       viewRef.current = v;
       v.onStatus = setStatus;
       v.setTheme(theme);
+      v.house.setHouse(...houseRef.current);
       v.setData(dataRef.current);
       v.attach(host.current);
       setReady(true);
@@ -209,6 +226,10 @@ export default function ClubTab({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (ready) viewRef.current?.house.setHouse(...houseRef.current);
+  }, [ready, house, myStreak, profile.squadCode]);
 
   useEffect(() => {
     if (ready) viewRef.current?.setData(data);
@@ -241,6 +262,7 @@ export default function ClubTab({
     v.onSave = (look, face) => onSaveAvatar(look, face, false);
     v.onCreate = (look, face) => onSaveAvatar(look, face, true);
     v.onBuy = (id) => platesRef.current.buy(id);
+    v.onBuyHouse = (id) => platesRef.current.buyHouse?.(id) || false;
   }, [ready, onSaveAvatar]);
 
   // coins fly to whichever balance is on screen (the big header, or the bar once you've scrolled)

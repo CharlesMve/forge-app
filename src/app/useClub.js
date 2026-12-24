@@ -7,7 +7,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { db, appId } from '../lib/firebase.js';
 import { LOCAL_PROFILE_KEY, writeLocalJSON } from '../lib/storage.js';
 import { getDateKey } from '../lib/utils.js';
-import { gainsFromWorkouts, bestLift, cleanAvatar, avatarOf, faceOfDoc, AVATAR_V } from '../club/clubData.js';
+import { gainsFromWorkouts, bestLift, cleanAvatar, avatarOf, faceOfDoc, AVATAR_V, FACE_V } from '../club/clubData.js';
 import { PLATES_V } from '../club/plates.js';
 
 // The heaviest screen: its code loads on demand, and is fetched quietly a few seconds after launch
@@ -29,9 +29,9 @@ export function useClub({ cloud, squadDocs, counted, bests, stats, metaOf, aw, t
   // your look (and its face, your icon around the squad). `first`: you just made it in the Club
   const saveAvatar = useCallback(
     (cfg, face = null, first = false) => {
-      const clean = cleanAvatar(cfg);
+      const clean = cleanAvatar(cfg, true);
       if (!clean) return;
-      const patch = { avatar: clean, avatarV: AVATAR_V, ...(typeof face === 'string' && face.startsWith('data:image/') ? { face } : {}) };
+      const patch = { avatar: clean, avatarV: AVATAR_V, ...(typeof face === 'string' && face.startsWith('data:image/') ? { face, faceV: FACE_V } : {}) };
       setProfile((prev) => {
         const next = { ...prev, ...patch };
         writeLocalJSON(LOCAL_PROFILE_KEY, next);
@@ -70,9 +70,9 @@ export function useClub({ cloud, squadDocs, counted, bests, stats, metaOf, aw, t
       idle(() =>
         loadClub()
           .then((m) => {
-            // an avatar made before faces existed: draw its face once
+            // an avatar from before faces existed, or drawn before the avatars changed: draw its face once
             const p = now.current;
-            if (avatarOf(p) && !faceOfDoc(p)) m.faceOf(avatarOf(p)).then((f) => f && saveAvatar(avatarOf(p), f));
+            if (avatarOf(p) && (!faceOfDoc(p) || p.faceV !== FACE_V)) m.faceOf(avatarOf(p)).then((f) => f && saveAvatar(avatarOf(now.current, true), f));
           })
           .catch(() => {})
       );

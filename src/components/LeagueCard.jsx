@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react';
 import { Trophy, Snowflake } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
-import { placeWeek, seasonTable, seasonOf, seasonName, weekEndsIn, pointsPerWorkout } from '../lib/league.js';
+import { ordinal, placeWeek, seasonTable, seasonOf, seasonName, weekEndsIn, pointsPerWorkout } from '../lib/league.js';
 import { shiftKey } from '../lib/trainPlan.js';
 import { getDateKey } from '../lib/utils.js';
 import { AVATAR_COLORS } from '../constants.js';
@@ -20,7 +20,6 @@ import { OnWall } from '../app/Wall.jsx';
 
 const first = (n) => String(n || '').split(' ')[0];
 const nameOf = (p) => (p.isMe ? 'You' : first(p.name));
-const ORD = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'];
 
 function Count({ value, delay = 0 }) {
   return <>{Math.round(useCountUp(value, { duration: 900, delay }))}</>;
@@ -213,6 +212,9 @@ function Stakes({ stakes, onSetIdea, onPickPunishment }) {
   if (!stakes) return null;
   const { current, last, myIdea } = stakes;
   const others = current.ideas.filter((i) => !i.mine);
+  // a big squad's contract would be mostly blank lines: the ones who haven't signed share one
+  const short = others.length > 5;
+  const blank = others.filter((i) => !i.text);
   return (
     <section className="paper deal" aria-label="Last place pays">
       <i className="pin" aria-hidden="true" />
@@ -236,9 +238,17 @@ function Stakes({ stakes, onSetIdea, onPickPunishment }) {
             }}
           />
         )}
-        {others.map((i) => (
+        {others.filter((i) => i.text || !short).map((i) => (
           <Idea key={i.uid} idea={i} />
         ))}
+        {short && blank.length > 0 && (
+          <li className="deal-line">
+            <span className="none">
+              {blank.length === 1 ? 'Hasn’t signed yet' : `${blank.length} haven’t signed yet`}
+            </span>
+            <span className="deal-by deal-many">{blank.map((i) => first(i.name)).join(', ')}</span>
+          </li>
+        )}
       </ol>
       <p className="deal-fine">One each, and once it’s signed it’s signed. The winner picks which one it is.</p>
     </section>
@@ -358,9 +368,11 @@ export function LeagueMini({ people, weekKey, onOpen }) {
   const { week, me } = useStandings(people, weekKey);
   if (!me) return null;
   const top = Math.max(1, ...week.map((r) => (r.out ? 0 : r.score)));
-  const rows = week.slice(0, 5);
+  // five fit: the top of the week, and you wherever you are
+  const at = week.findIndex((r) => r.uid === me.uid);
+  const rows = at < 5 ? week.slice(0, 5) : [...week.slice(0, 4), week[at]];
   const quiet = week.every((r) => r.out || !r.score);
-  const said = me.out ? 'You’re on a break' : quiet ? 'Nobody’s trained yet' : `You’re ${ORD[me.place]} with ${me.score}`;
+  const said = me.out ? 'You’re on a break' : quiet ? 'Nobody’s trained yet' : `You’re ${ordinal(me.place)} with ${me.score}`;
   return (
     <button
       onClick={() => {

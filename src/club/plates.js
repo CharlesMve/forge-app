@@ -13,13 +13,14 @@
 //    two workouts of a day count toward them. Easy ones pay little.
 //  · when the Club arrives: 500 for everyone, plus back pay for your logged history
 //    (up to 650)
-// Where they go: unlocking clothes and accessories in Customize.
+// Where they go: unlocking clothes and accessories in Customize, and things for the whole squad's Club (house.js).
 //
 // The wallet is a ledger of keyed entries kept on your profile (balance = the
 // sum). Writing an entry twice is harmless, so two phones or a retry can never
 // pay the same thing twice:
 //   w:<day>        your first workout that day        q:<week>:<quest>  a quest
 //   m:<milestone>  a milestone                        o:<item>          an unlock (−price; 0 = grandfathered)
+//   h:<thing>      something bought for the whole squad's Club (house.js; −price; 0 = paid back)
 //   gift           the 500 everyone starts with       bp                back pay
 // ============================================================================
 import { getDateKey, getStartOfWeek, addDays } from '../lib/utils.js';

@@ -8,6 +8,7 @@ import { AVATAR_COLORS } from '../constants.js';
 import { buildNotification, firstName } from '../lib/notifyContent.js';
 import { limitStatus, limitGroup, talkMode, talkDone, TALK_WINDOW_MS } from '../lib/trashTalk.js';
 import { notifyServer } from '../lib/push.js';
+import { houseNews } from '../club/house.js';
 
 const SENT_KEY = 'forge_talk_sent';
 const SEEN_KEY = 'forge_notice_seen';
@@ -87,7 +88,7 @@ export function useSquadComms({
   const dismissNotice = useCallback(() => setNotices((q) => q.slice(1)), []);
   const openNotice = useCallback(
     (n) => {
-      goTab('squad');
+      goTab(n.tab || 'squad');
       if (n.itemId) {
         setHighlightId(n.itemId);
         setTimeout(() => setHighlightId(null), 3600);
@@ -111,6 +112,11 @@ export function useSquadComms({
     if (item.type === 'workout') {
       const n = buildNotification('finished', { fromName: sender.name, workout: String(item.title || '').replace(/^Finished\s+/, ''), prs: item.prsCount || 0 });
       return { id: `item:${item.id}`, kind: n.kind, title: n.title, body: item.summary || n.body, fromName: sender.name, fromUid: item.uid, avatarColor: sender.avatarColor, itemId: item.id };
+    }
+    // something new in the Club: tapping it goes and looks
+    if (item.type === 'house') {
+      const t = String(item.title || '');
+      return { id: `item:${item.id}`, kind: 'house', title: `${firstName(sender.name)} ${t.charAt(0).toLowerCase()}${t.slice(1)}`, body: item.summary || '', fromName: sender.name, fromUid: item.uid, avatarColor: sender.avatarColor, tab: 'club' };
     }
     return null;
   };
@@ -165,6 +171,7 @@ export function useSquadComms({
         // Big squads: only workouts with a PR get a banner (they're all in the feed)
         if (f.type === 'workout' && age < 3 * 3600 * 1000 && (squadOthersRef.current.length < 4 || f.prsCount > 0)) fresh.push(f);
         else if ((f.type === 'talk' || f.type === 'nudge') && (!f.toUid || f.toUid === user.uid) && age < 12 * 3600 * 1000) fresh.push(f);
+        else if (f.type === 'house' && age < 48 * 3600 * 1000) fresh.push(f);
         else if (f.type === 'stakesPick' && (f.toUids || []).includes(user.uid) && age < 48 * 3600 * 1000) fresh.push(f);
       });
       addSeen(fresh.map((f) => `item:${f.id}`));
@@ -356,6 +363,14 @@ export function useSquadComms({
       .catch(() => {});
   };
 
+  // you bought something for the Club: it goes up on the wall, so everybody knows to go and look
+  const postHouse = useCallback(
+    (id) => {
+      if (inRealSquad) postStakesItem({ type: 'house', thing: id, ...houseNews(id), reactions: { fire: [], fist: [], trophy: [] } }, null);
+    },
+    [profile.squadCode, profile.displayName, profile.avatarColor, user, inRealSquad] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
   const setIdea = useCallback(
     (text) => {
       if (stakes.myIdea) {
@@ -420,5 +435,6 @@ export function useSquadComms({
     stakes,
     setIdea,
     pickPunishment,
+    postHouse,
   };
 }

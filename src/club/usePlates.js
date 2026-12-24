@@ -12,6 +12,7 @@ import {
   balanceOf, ownedOf, workoutCredits, startWallet, lifetimeStats, milestoneList, weekFacts, weeklyQuests, squadFacts, squadQuests, weekKeyOf, PLATES_V, countedWorkouts,
 } from './plates.js';
 import { priceOf } from './shop.js';
+import { housePrice, houseBlock, houseTwice, HOUSE_BY } from './house.js';
 import { avatarOf } from './clubData.js';
 import { goalAt } from '../lib/trainPlan.js';
 
@@ -21,11 +22,12 @@ const mergePlates = (cur = {}, patch = {}) => ({
   ledger: { ...(cur.ledger || {}), ...(patch.ledger || {}) },
   done: { ...(cur.done || {}), ...(patch.done || {}) },
   marks: { ...(cur.marks || {}), ...(patch.marks || {}) },
+  ...(cur.house || patch.house ? { house: { ...(cur.house || {}), ...(patch.house || {}) } } : {}),
 });
 
 // workouts: the ones that count (countsFull). streakWorkouts: the ones the streak counts. plan: goals and pauses.
 export function usePlates({
-  user, db, appId, profile, setProfile, localProfileKey, ready, workouts, streakWorkouts, plan, todayKey, squadOthers, feedItems, activeWorkout, showToast, quiet = false,
+  user, db, appId, profile, setProfile, localProfileKey, ready, workouts, streakWorkouts, plan, todayKey, squadOthers, feedItems, activeWorkout, showToast, quiet = false, house = null, onHouse = null,
 }) {
   const plates = profile.plates || null;
   const ledger = plates?.ledger || null;
@@ -179,6 +181,25 @@ export function usePlates({
     },
     [started, owned, balance, write]
   );
+  // something for the whole squad (house.js): your Plates pay for it, and it's kept with the squad so everybody has it
+  const buyHouse = useCallback(
+    (id) => {
+      if (!started || houseBlock(id, house, balance)) return false;
+      write({ ledger: { [`h:${id}`]: -housePrice(id) }, house: { [id]: { at: Date.now(), sq: profile.squadCode || '' } } });
+      onHouse?.(id);
+      return true;
+    },
+    [started, house, onHouse, balance, write, profile.squadCode]
+  );
+  // somebody had already got it, and neither of you knew: theirs counts, and yours is paid back
+  useEffect(() => {
+    if (!started || !ready || !house) return;
+    const twice = houseTwice(plates, house, { uid: myUid, code: profile.squadCode || '' });
+    if (!twice.length) return;
+    write({ ledger: Object.fromEntries(twice.map((id) => [`h:${id}`, 0])) });
+    const id = twice[0];
+    showToast?.(`${house[id].name || 'Somebody'} got ${id === 'yard' ? 'the yard' : `the ${HOUSE_BY[id].n.toLowerCase()}`} first. You have your ${housePrice(id)} Plates back`);
+  }, [started, ready, house, ledger, profile.squadCode]); // eslint-disable-line react-hooks/exhaustive-deps
   // the welcome card: the 500 everyone starts with, plus back pay
   const welcomeOpen = started && ledger.gift === undefined;
   const gift = welcomeOpen ? Number(plates.gift) || 0 : 0;
@@ -236,6 +257,7 @@ export function usePlates({
     countsToday,
     claim,
     buy,
+    buyHouse,
     unpay,
     plan,
     collectBackPay,

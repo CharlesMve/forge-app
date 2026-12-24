@@ -6,13 +6,14 @@ import { doc, setDoc, addDoc, deleteDoc, onSnapshot, collection, query, where } 
 import { db, appId } from '../lib/firebase.js';
 import { readLocalJSON, writeLocalJSON } from '../lib/storage.js';
 import { AVATAR_COLORS } from '../constants.js';
-import { isActiveMember, isRemoved, removeMembership, squadCheck, squadOwnerOf, kickMember, readmitMember, claimOwner, transferOwner, dropOwnerClaim, SQUAD_MAX } from '../lib/squad.js';
+import { isActiveMember, isRemoved, removeMembership, handOnHouse, squadCheck, joinTrouble, squadOwnerOf, kickMember, readmitMember, claimOwner, transferOwner, dropOwnerClaim } from '../lib/squad.js';
 import { generateSquadCode, streakNow } from '../lib/utils.js';
 import { buildLeague, leaguePerson, weeksToSave, keepWeeks, seasonOf, prevSeason, seasonChampion, seasonName, SEASONS_FROM } from '../lib/league.js';
 import { activePause } from '../lib/trainPlan.js';
 import { monthKeyOf } from '../lib/recap.js';
 import { isLive } from '../components/LiveTraining.jsx';
 import { avatarOf, faceOfDoc, toLbs, AVATAR_V } from '../club/clubData.js';
+import { myHouse } from '../club/house.js';
 
 const CHEERS_SEEN_KEY = 'forge_cheers_seen';
 const squadCol = (name) => collection(db, 'artifacts', appId, 'public', 'data', name);
@@ -107,9 +108,9 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
   // ---- joining, starting, leaving
   const join = useCallback(
     async (c) => {
-      const chk = await squadCheck(c, user?.uid);
+      const chk = await squadCheck(c, user?.uid, myHouse(profile.plates, { uid: user?.uid }));
       if (!chk.ok) {
-        showToast(chk.why === 'removed' ? `The owner of Squad ${c} removed you` : `Squad ${c} is full (${SQUAD_MAX} max)`);
+        showToast(joinTrouble(chk, c));
         return false;
       }
       updateProfile({ squadCode: c });
@@ -117,7 +118,7 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
       showToast(chk.empty ? `Started Squad ${c}` : `Joined Squad ${c}`);
       return true;
     },
-    [user, updateProfile, showToast]
+    [user, updateProfile, showToast, profile.plates]
   );
   const create = useCallback(() => {
     const c = generateSquadCode();
@@ -127,6 +128,7 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
     showToast(`Squad ${c} is yours. Send your friends the code`);
   }, [user, myUid, updateProfile, showToast, profile.displayName, profile.avatarColor, setLocalSquad]);
   const leave = useCallback(() => {
+    if (docsRef.current.code === code) handOnHouse(code, user?.uid, docsRef.current.list);
     removeMembership(code, user?.uid);
     updateProfile({ squadCode: '' });
     showToast('Left the squad');
@@ -290,6 +292,8 @@ export function usePublishMe({ user, profile, stats, workouts, counted, league, 
         best: bestLift ? { v: Math.round(toLbs(bestLift.v, profile.unit)), lift: bestLift.lift } : null,
       },
       lastActive: new Date().toISOString(),
+      seenAt: Date.now(),
+      here: document.visibilityState === 'visible',
     };
     // Each field is replaced as a whole: a removed hat, an old week's score or idea doesn't linger
     setDoc(doc(squadCol('squad_members'), `${code}_${user.uid}`), me, { mergeFields: Object.keys(me) }).catch(() => {});
@@ -297,6 +301,26 @@ export function usePublishMe({ user, profile, stats, workouts, counted, league, 
     user, code, profile.avatar, profile.avatarV, profile.face, profile.unit, profile.displayName, profile.avatarColor, profile.pauses, profile.trophies,
     profile.stakesIdeas, profile.stakesPicks, clubGains.snap.g, clubGains.snap.day, clubGains.snap.trained, clubGains.snap.used, bestLift?.v, bestLift?.lift, league, stats, workouts, last,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // when you were last in the app (your squad sees it when they tap you in the clubhouse): on opening it, coming back to
+  // it, every five minutes while it's open, and on the way out. (`lastActive` isn't that: the server touches it too.)
+  useEffect(() => {
+    if (!user || !db || !code) return undefined;
+    const ref = doc(squadCol('squad_members'), `${code}_${user.uid}`);
+    let last = { at: Date.now(), here: true }; // (opening it is in the write above)
+    const say = (here) => {
+      if (here === last.here && Date.now() - last.at < 60 * 1000) return;
+      last = { at: Date.now(), here };
+      setDoc(ref, { seenAt: Date.now(), here }, { merge: true }).catch(() => {});
+    };
+    const onVis = () => say(document.visibilityState === 'visible');
+    const iv = setInterval(() => document.visibilityState === 'visible' && say(true), 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(iv);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [user, code]);
 
   // training right now (a few seconds behind, so ticking sets doesn't write every time)
   const sent = useRef(false);

@@ -9,16 +9,17 @@ import { LeagueCard, useStandings } from './LeagueCard.jsx';
 import { LiveTrainingCard } from './LiveTraining.jsx';
 import { TabHeader } from './TabHeader.jsx';
 import { TrashTalkCard } from './squad/TrashTalkCard.jsx';
-import { SQUAD_MAX } from '../lib/squad.js';
+import { ordinal } from '../lib/league.js';
 import { SquadFeed } from './squad/SquadFeed.jsx';
 import { FaceIcon } from './FaceIcon.jsx';
 import { Haptic } from './Haptic.jsx';
 import { Sheet } from './Sheet.jsx';
 import { OnWall } from '../app/Wall.jsx';
 import { avatarOf, memberGains } from '../club/clubData.js';
+import { hasHouse, roomFor, SQUAD_ROOM } from '../club/house.js';
 
 // Who's in the squad, and (for its owner) removing people / handing it over
-function SquadMembers({ me, members, ownerUid, removed = [], profile, onRemove, onReadmit, onClaim, onHandOver }) {
+function SquadMembers({ me, house, members, ownerUid, removed = [], profile, onRemove, onReadmit, onClaim, onHandOver }) {
   const [open, setOpen] = useState(null); // uid whose actions are showing
   const [confirm, setConfirm] = useState(null); // { uid, what: 'remove' | 'owner' }
   const iOwn = Boolean(ownerUid && ownerUid === me);
@@ -28,15 +29,17 @@ function SquadMembers({ me, members, ownerUid, removed = [], profile, onRemove, 
   ];
   if (!rows.some((m) => m.uid === me)) rows.unshift({ uid: me, name: profile.displayName || 'You', avatarColor: profile.avatarColor });
   const count = rows.length;
+  const room = roomFor(house);
   const first = (n) => String(n || 'them').split(' ')[0];
   return (
     <div className="pt-3 border-t border-white/[0.06] space-y-2.5">
       <div className="flex items-center justify-between px-0.5">
         <p className="text-[16px] font-extrabold">Members</p>
-        <span className={`text-[12.5px] font-bold px-2.5 py-1 rounded-full ${count >= SQUAD_MAX ? 'bg-amber-400/15 text-amber-400' : 'bg-[#1C1C21] text-zinc-400'}`}>
-          {count >= SQUAD_MAX ? `Full · ${count}/${SQUAD_MAX}` : `${count}/${SQUAD_MAX}`}
+        <span className={`text-[12.5px] font-bold px-2.5 py-1 rounded-full ${count >= room ? 'bg-amber-400/15 text-amber-400' : 'bg-[#1C1C21] text-zinc-400'}`}>
+          {count >= room ? `Full · ${count}/${room}` : `${count}/${room}`}
         </span>
       </div>
+      {count >= room && !hasHouse(house, 'yard') && <p className="text-[13px] text-zinc-400 leading-snug px-0.5">The house is full. Unlock the yard in the Club and there’s room for {SQUAD_ROOM.yard}.</p>}
       {!ownerUid && (
         <div className="rounded-2xl bg-[#1C1C21] p-3.5 flex items-center gap-3 forge-pop-in">
           <Crown className="w-5 h-5 text-amber-400 flex-shrink-0" />
@@ -174,7 +177,7 @@ function JoinSquad({ onCreate, onJoin }) {
       </div>
       <div className="space-y-2">
         <h2>Better with friends watching</h2>
-        <p>Up to {SQUAD_MAX} of you: a weekly league, trash talk, and a clubhouse where your avatars live.</p>
+        <p>Up to {SQUAD_ROOM.house} of you: a weekly league, trash talk, and a clubhouse where your avatars live.</p>
       </div>
       <button onClick={() => { triggerHaptic(12); onCreate(); }} className="press w-full min-h-[54px] font-extrabold text-[17px]">
         Start a squad
@@ -200,7 +203,7 @@ function JoinSquad({ onCreate, onJoin }) {
 }
 
 export function SquadTab({
-  onOpenSettings, onHelp, squad, profile, isCloudSynced, showToast, onStreak,
+  onOpenSettings, onHelp, squad, house, profile, isCloudSynced, showToast, onStreak,
   stakes, onSetIdea, onPickPunishment, onCheer, talk, feed, build,
 }) {
   const [manage, setManage] = useState(false);
@@ -236,7 +239,7 @@ export function SquadTab({
             <span>Train together, sort of</span>
           )
         }
-        compactExtra={!alone && me && !me.out ? `${['', '1st', '2nd', '3rd', '4th', '5th'][me.place]} · ${me.score}` : null}
+        compactExtra={!alone && me && !me.out ? `${ordinal(me.place)} · ${me.score}` : null}
         actions={code ? [{ icon: MoreHorizontal, label: 'Manage squad', onClick: () => setManage(true) }] : []}
       />
 
@@ -314,6 +317,7 @@ export function SquadTab({
               </div>
               <SquadMembers
                 me={myUid}
+                house={house}
                 members={members}
                 ownerUid={squad.ownerUid}
                 removed={squad.removed}

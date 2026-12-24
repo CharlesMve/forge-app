@@ -100,6 +100,7 @@
 .sig.fresh { animation: sigIn 620ms ease-out both; }
 @keyframes sigIn { from { clip-path: inset(-10px 100% -10px 0); } to { clip-path: inset(-10px -10px -10px 0); } }
 .deal-by { flex-shrink: 0; font-size: 13px; color: var(--pi2); }
+.deal-by.deal-many { flex-shrink: 1; min-width: 0; padding-left: 14px; text-align: right; line-height: 1.3; }
 .deal-write { display: flex; align-items: flex-end; gap: 10px; padding: 6px 0 8px; }
 .deal-write input { flex: 1; min-width: 0; height: 42px; background: rgba(255,226,120,0.32); border: 0; border-bottom: 1.6px solid var(--pi); border-radius: 0; padding: 2px 6px; font-family: var(--typed); font-size: 17px; color: var(--pi); outline: none; }
 .deal-write input::placeholder { color: color-mix(in srgb, var(--pi) 48%, transparent); }

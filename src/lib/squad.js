@@ -1,5 +1,5 @@
 // ============================================================================
-// SQUAD MEMBERSHIP: size cap, the squad's owner, removing people, leaving
+// SQUAD MEMBERSHIP: how many fit (a bed each in the Club), the squad's owner, removing people, leaving
 // cleanly, and ignoring members who have gone quiet for a long time (deleted
 // the app, switched phones...).
 //
@@ -12,8 +12,8 @@
 // ============================================================================
 import { collection, getDocs, query, where, doc, deleteDoc, setDoc, writeBatch, deleteField } from 'firebase/firestore';
 import { db, appId } from './firebase.js';
+import { hasHouse, houseMissing, mergeHouse, roomFor, SQUAD_ROOM } from '../club/house.js';
 
-export const SQUAD_MAX = 5;
 const STALE_MS = 45 * 86400000;
 
 const membersCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'squad_members');
@@ -36,21 +36,30 @@ export function squadOwnerOf(members) {
   return best ? best.uid : null;
 }
 
-// Can I join? { ok, why: 'full' | 'removed', empty: nobody's in it yet (so I'm starting it) }
-// (offline or no database: let them in, the app syncs later)
-export async function squadCheck(code, myUid) {
+// Can I join? { ok, why: 'full' | 'removed', empty: nobody's in it yet (so I'm starting it), yard }
+// mine: what I'd bring to their Club (a yard makes room). (Offline or no database: let them in, the app syncs later)
+export async function squadCheck(code, myUid, mine = {}) {
   if (!db || !code) return { ok: true, empty: false };
   try {
     const snap = await getDocs(query(membersCol(), where('squadCode', '==', code)));
     const all = snap.docs.map((d) => d.data()).filter((m) => m.squadCode === code);
     if (all.some((m) => m.uid === myUid && isRemoved(m))) return { ok: false, why: 'removed' };
     const others = all.filter((m) => m.uid !== myUid && !isRemoved(m) && isActiveMember(m, myUid));
-    if (others.length >= SQUAD_MAX) return { ok: false, why: 'full' };
+    const house = mergeHouse([mine, ...all.map((m) => m.house)], code);
+    if (others.length >= roomFor(house)) return { ok: false, why: 'full', yard: hasHouse(house, 'yard') };
     return { ok: true, empty: others.length === 0 && !all.some((m) => m.uid !== myUid && !isRemoved(m)) };
   } catch {
     return { ok: true, empty: false };
   }
 }
+
+// (what to say when you can't)
+export const joinTrouble = (chk, code) =>
+  chk.why === 'removed'
+    ? `The owner of Squad ${code} removed you`
+    : chk.yard
+      ? `Squad ${code} is full (${SQUAD_ROOM.yard} max)`
+      : `Squad ${code} is full. ${SQUAD_ROOM.house} fit until they unlock the yard`;
 
 // Kept for older call sites: true when there's room for me
 export async function squadHasRoom(code, myUid) {
@@ -58,6 +67,16 @@ export async function squadHasRoom(code, myUid) {
 }
 
 // Leaving takes you off the squad's leaderboard, duel and feed targets
+// (what the squad has in the Club stays with them: handed on first if nobody else has it on their list yet)
+export function handOnHouse(code, uid, list) {
+  if (!db || !code || !uid) return Promise.resolve();
+  const rest = (list || []).filter((m) => m.uid && m.uid !== uid && !isRemoved(m));
+  if (!rest.length) return Promise.resolve();
+  const add = houseMissing(mergeHouse(rest.map((m) => m.house), code), mergeHouse((list || []).map((m) => m.house), code));
+  if (!Object.keys(add).length) return Promise.resolve();
+  const to = rest.find((m) => m.uid === squadOwnerOf(rest)) || rest[0];
+  return setDoc(memberRef(code, to.uid), { house: add }, { merge: true }).catch(() => {});
+}
 export function removeMembership(code, uid) {
   if (!db || !code || !uid) return Promise.resolve();
   return deleteDoc(memberRef(code, uid)).catch(() => {});

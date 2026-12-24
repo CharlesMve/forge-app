@@ -1,7 +1,7 @@
 // ============================================================================
 // THE CLUB SHOP: what costs Plates in Customize, and what's free.
-// Free for everyone, always: skin tones, every hairstyle, natural hair colours,
-// expressions, the body pick, and a few basics (tee, tank, crop tank, shorts,
+// Free for everyone, always: skin tones, every hairstyle, facial hair, eyebrows, natural hair
+// colours, expressions, saved outfits, the body pick, and a few basics (tee, tank, crop tank, shorts,
 // sweats, leggings, low-tops, slides, wristbands). Everything else is unlocked
 // with Plates: the cooler it is, the more it costs (these are the starter pieces;
 // more will come). Buying a piece unlocks all
@@ -21,7 +21,10 @@ export const PRICES = {
   'top:boxy': 225,
   'top:hoodie': 300,
   'top:graphic': 330,
+  'top:pin': 270,
   'top:knit': 360,
+  'top:polo': 390,
+  'top:jersey': 420,
   'top:plaid': 390,
   'top:boxhood': 480,
   'top:crophood': 480,
@@ -30,7 +33,12 @@ export const PRICES = {
   'outer:wind': 570,
   'outer:denim': 600,
   'outer:work': 630,
+  'outer:fur': 690,
   'outer:bomber': 750,
+  'outer:studs': 840,
+  'outer:flight': 870,
+  'outer:varsity': 930,
+  'outer:trapper': 960,
   // bottoms
   'bottom:shorts': 0,
   'bottom:sweats': 0,
@@ -38,6 +46,7 @@ export const PRICES = {
   'bottom:jorts': 240,
   'bottom:straight': 300,
   'bottom:cargo': 360,
+  'bottom:barrel': 390,
   'bottom:baggy': 420,
   'bottom:wind': 450,
   'bottom:para': 540,
@@ -45,6 +54,10 @@ export const PRICES = {
   'shoe:low': 0,
   'shoe:slides': 0,
   'shoe:runner': 240,
+  'shoe:slipon': 270,
+  'shoe:deck': 330,
+  'shoe:retro': 390,
+  'shoe:varsity': 450,
   'shoe:canvas': 300,
   'shoe:clogs': 390,
   'shoe:skatehi': 420,
@@ -68,6 +81,8 @@ export const PRICES = {
   // jewelry
   'ears:studs': 180,
   'acc:nose': 225,
+  'acc:brow': 225,
+  'acc:nring': 240,
   'acc:beads': 240,
   'ears:hoops': 300,
   'acc:rings': 390,
@@ -84,7 +99,7 @@ export const PRICES = {
 export const priceOf = (id) => PRICES[id] || 0;
 export const isLocked = (id, owned) => priceOf(id) > 0 && !(owned && owned.has(id));
 
-const ACC_FLAGS = ['nose', 'beads', 'rings', 'cross', 'pearls', 'watch', 'chain', 'wrist', 'belt', 'phones', 'bag'];
+const ACC_FLAGS = ['nose', 'nring', 'brow', 'beads', 'rings', 'cross', 'pearls', 'watch', 'chain', 'wrist', 'belt', 'phones', 'bag'];
 // one tidy view of the accessories (older saved looks used other keys); legacy keys removed
 export function normAcc(acc = {}) {
   const a = { ...(acc || {}) };
@@ -136,7 +151,7 @@ export function stripItem(cfg, id, base = {}) {
       delete c.topWay;
     }
   } else if (slot === 'outer') {
-    copy(['outer', 'outerWay']);
+    copy(['outer', 'outerWay', 'outerOpen']);
     if (!c.outer || c.outer === style) c.outer = 'none';
   } else if (slot === 'bottom') {
     copy(['bottom', 'bottomWay', 'bottomColor', 'boxers']);

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Share2, Trophy, Flame, Dumbbell, Calendar as CalendarIcon, Sparkles, Timer } from 'lucide-react';
 import { useCountUp } from '../hooks/useCountUp.js';
 import { volumeComparison, drawRecapImage } from '../lib/recap.js';
+import { ordinal } from '../lib/league.js';
 import { formatDuration, getDateKey } from '../lib/utils.js';
 import { triggerHaptic, playCelebrationChord } from '../lib/feedback.js';
 
@@ -309,7 +310,7 @@ export function MonthlyRecap({ recap, league, name, unit, accent, soft, soundEna
                 {league.won || league.pts}
               </p>
               <p className="text-[18px] font-bold forge-pop-in" style={{ animationDelay: '260ms' }}>
-                {league.won ? `of ${league.weeks} week${league.weeks === 1 ? '' : 's'} won` : `points, best finish ${['', '1st', '2nd', '3rd', '4th', '5th'][league.best] || league.best}`}
+                {league.won ? `of ${league.weeks} week${league.weeks === 1 ? '' : 's'} won` : `points, best finish ${ordinal(league.best)}`}
               </p>
               <p className="text-[15px] text-white/75 forge-pop-in" style={{ animationDelay: '400ms' }}>
                 {league.won > league.weeks / 2 ? 'You owned the month.' : league.won ? 'More where that came from.' : 'Next month has your name on it.'}

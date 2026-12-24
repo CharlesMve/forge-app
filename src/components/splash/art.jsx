@@ -5,7 +5,7 @@
 // ============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Bell, Check, Dumbbell, Flame, Home, Pencil, Plus, Snowflake, TrendingUp, Trophy, Users, Moon } from 'lucide-react';
+  ArrowDown, ArrowUp, Bell, Check, Dumbbell, Flame, Home, Lock, Pencil, Plus, Snowflake, TrendingUp, Trophy, Users, Moon } from 'lucide-react';
 import { TabBar } from '../TabBar.jsx';
 import { MuscleTags } from '../MuscleTags.jsx';
 import { MiniBody } from '../MuscleMap.jsx';
@@ -17,6 +17,8 @@ import { LIBRARY_BY_ID } from '../../lib/exerciseLibrary.js';
 import { PLATE_SVG } from '../../club/plateIcon.js';
 import { MIN_MINUTES, MIN_SETS } from '../../lib/rules.js';
 import club from '../../assets/club.webp';
+import looks from '../../assets/looks.webp';
+import yard from '../../assets/yard.webp';
 
 const plate = { __html: PLATE_SVG };
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -240,6 +242,75 @@ export function ClubArt() {
   return (
     <div className="a-club">
       <img src={club} alt="" draggable="false" />
+    </div>
+  );
+}
+
+// the yard, greyed out behind its lock, until somebody pays for it
+export function YardArt({ on, price }) {
+  const k = useSteps(on, 15, 460);
+  const open = k > 3;
+  return (
+    <div className={`a-yard ${open ? 'open' : ''}`}>
+      <img className="shut" src={yard} alt="" draggable="false" />
+      <img className="lit" src={yard} alt="" draggable="false" />
+      <span className="a-ylock">
+        <i>
+          <Lock strokeWidth={2.2} />
+        </i>
+        <em>
+          <span dangerouslySetInnerHTML={plate} />
+          {price.toLocaleString('en-US')}
+        </em>
+        {(k === 2 || k === 3) && <b className="a-touch" />}
+      </span>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- people from the clubhouse, standing on a sheet of 7 across, 3 down
+const Person = ({ x, y, k = 3, className = '' }) => (
+  <i className={`a-person ${className}`} style={{ width: 44 * k, height: 66 * k, backgroundImage: `url(${looks})`, backgroundSize: `${308 * k}px ${198 * k}px`, backgroundPosition: `${-44 * k * x}px ${-66 * k * y}px` }} aria-hidden="true" />
+);
+
+// a line of new looks going by: the one in the middle steps up, says what's new about it, and flexes
+const NEW_LOOKS = ['Swept curls', 'Ringlets', 'Full beard', 'Space buns', 'Eyebrow piercing', 'Pigtail twists', 'Mullet'];
+export function LooksArt({ on }) {
+  const step = useSteps(on, NEW_LOOKS.length * 4, 420);
+  const at = Math.floor(step / 4);
+  const n = NEW_LOOKS.length;
+  return (
+    <div className="a-looks">
+      <span className="a-looks-floor" />
+      {NEW_LOOKS.map((name, i) => {
+        let d = i - at;
+        if (d > n / 2) d -= n;
+        if (d < -n / 2) d += n;
+        const far = Math.abs(d);
+        return (
+          <span key={name} className={`a-look ${d === 0 ? 'on' : ''}`} style={{ transform: `translate3d(${d * 104 + Math.sign(d) * 14}px,0,0) scale(${d === 0 ? 1 : 0.6667})`, opacity: far > 1 ? 0 : 1, zIndex: 3 - far }}>
+            <Person x={i} y={d === 0 && step % 4 > 1 ? 1 : 0} />
+          </span>
+        );
+      })}
+      <b key={at} className="a-look-n">{NEW_LOOKS[at]}</b>
+    </div>
+  );
+}
+
+// three saved outfits; a finger goes from one to the next and the whole look changes
+const FITS = ['Gym', 'Everyday', 'Going out'];
+export function FitsArt({ on }) {
+  const k = useSteps(on, 3, 1500);
+  return (
+    <div className="a-fits">
+      {FITS.map((name, i) => (
+        <span key={name} className={`a-fit ${i === k ? 'on' : ''}`}>
+          <Person x={i} y={2} k={2} />
+          <b>{name}</b>
+        </span>
+      ))}
+      <i key={k} className="a-press" style={{ '--x': k }} />
     </div>
   );
 }
