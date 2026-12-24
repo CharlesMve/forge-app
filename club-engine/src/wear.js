@@ -13,7 +13,7 @@ const WEAR = (() => {
   const A = (typeof AV !== 'undefined') ? AV : require('./av3.js');
   const F = (typeof FIG !== 'undefined') ? FIG : require('./fig.js');
   const { R, P } = A; const V = F.V, bump = F.bump;
-  const RG = { TOP2: 22, TOPL: 23, OUT: 24, OUT2: 25, OUTT: 26, OUTL: 27, BRASS: 28, SILVER: 29, BOT2: 30, BOTL: 31, BOTF: 32, BOX: 33, BOX2: 34, PR1: 35, PR2: 36, PR3: 37, PR4: 38, OUTF: 39, OLIN: 40, TOPF: 41, OUT3: 42, PATCH: 43, PATCH2: 44, BELT: 45 };
+  const RG = { TOP2: 22, TOPL: 23, OUT: 24, OUT2: 25, OUTT: 26, OUTL: 27, BRASS: 28, SILVER: 29, BOT2: 30, BOTL: 31, BOTF: 32, BOX: 33, BOX2: 34, PR1: 35, PR2: 36, PR3: 37, PR4: 38, OUTF: 39, OLIN: 40, TOPF: 41, OUT3: 42, PATCH: 43, PATCH2: 44, BELT: 45, FUR: 46, FUR2: 47, SNAP: 48, RIBL: 49 };
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -52,7 +52,25 @@ const WEAR = (() => {
     if (bu || bv) return [RS.m, 1];
     return [RS.m, 0];
   }
-  const TINY = { F: ['ooo', 'o..', 'oo.', 'o..'], dot: ['.o.', 'ooo'], emblem: ['ooo.', '.ooo'] };
+  const TINY = { dot: ['.o.', 'ooo'], emblem: ['ooo.', '.ooo'] };
+
+  // fur: short tufts, two pixels long, some catching the light and some in shade (u across, v down the cloth)
+  function tuft(u, v) { const cu = Math.floor(u / 2), w = v + (cu & 1), cv = Math.floor(w / 2), h = hash(cu, cv, 7), a = Math.floor(u) - 2 * cu, b = Math.floor(w) - 2 * cv; if (a !== b) return 0; return h < 0.42 ? -1 : h > 0.64 ? 1 : 0; }
+  // leather: long folds, each a bright ridge with a dark valley beside it
+  const FOLDS_F = [[2.0, -30.6, 4.6, -26.4], [5.6, -27.2, 2.6, -22.4], [3.0, -21.9, 4.4, -20.4]], FOLDS_B = [[1.4, -30.4, 3.2, -25.2], [4.9, -28.6, 3.4, -22.0]];
+  function crease(x, yy, front) {
+    const ax = Math.abs(x), o = x > 0 ? 0 : 0.7, L = front ? FOLDS_F : FOLDS_B;
+    for (const [x0, y0, x1, y1] of L) { const u = (yy - y0 - o) / (y1 - y0); if (u < 0 || u > 1) continue; const d = ax - (x0 + (x1 - x0) * u); if (Math.abs(d) < 0.5) return -1; if (d > 0.5 && d < 1.5 && u > 0.15) return 1; }
+    return 0;
+  }
+  // lettering for chests, drawn at true pixel size: [seen straight on, seen turned]
+  const DIG = { 0: ['###', '#.#', '#.#', '#.#', '###'], 1: ['.#.', '##.', '.#.', '.#.', '###'], 2: ['###', '..#', '###', '#..', '###'], 3: ['###', '..#', '.##', '..#', '###'], 4: ['#.#', '#.#', '###', '..#', '..#'], 5: ['###', '#..', '###', '..#', '###'], 6: ['###', '#..', '###', '#.#', '###'], 7: ['###', '..#', '..#', '.#.', '.#.'], 8: ['###', '#.#', '###', '#.#', '###'], 9: ['###', '#.#', '###', '..#', '###'] };
+  const numOf = (cfg) => { const n = cfg.num; return Number.isInteger(n) && n >= 0 && n < 100 ? n : 26; };
+  const digits = (n) => String(n).padStart(2, '0');
+  const WORDS = {
+    lift: [['#..#.###.###', '#..#.#....#.', '#..#.##...#.', '##.#.#....#.'], ['#..#.##.###', '#..#.#...#.', '#..#.##..#.', '##.#.#...#.']],
+    fit: [['####.##.####', '##...##..##.', '###..##..##.', '##...##..##.'], ['###.#.###', '#...#..#.', '##..#..#.', '#...#..#.']],
+  };
 
   // ================================================================== GARMENTS
   // ways (colourways): m main, t trim/rib, a second colour, l lines (piping, strings, stitching), f fade, k lining, z metal ('b' brass, 's' silver)
@@ -69,22 +87,43 @@ const WEAR = (() => {
     crophood: { n: 'Crop top hoodie', y0: -33.5, dip: 0.3, hem: -23.6, ease: 0.5, drape: 0.95, rib: 0.9, ribIn: 0.25, bulk: 0.3, hood: 'small', strings: 'short', sleeve: { type: 'long', ease: 0.62, flare: 0.15, cap: 0.3, cuff: 0.8, bunch: 0.4 }, ways: [{ n: 'Heather', m: '#a7abb2' }, { n: 'Black', m: '#222326' }, { n: 'Baby pink', m: '#f2b5c5' }, { n: 'Sage', m: '#9fb092' }, { n: 'Lilac', m: '#c6b3e3' }, { n: 'Cream', m: '#ece3d0' }, { n: 'Cherry', m: '#b7313c' }] },
     knit: { n: 'Knit crop', y0: -33.6, dip: 0.9, collarH: 0.8, hem: -24.0, ease: 0.46, drape: 0.96, rib: 0.8, ribIn: 0.2, bulk: 0.3, stripes: true, motif: 'spiral', sleeve: { type: 'long', ease: 0.56, flare: 0.1, cap: 0.3, cuff: 0.9, bunch: 0.3 }, ways: [{ n: 'Black / white', m: '#1d1d20', a: '#efefef' }, { n: 'Brown / cream', m: '#5d4031', a: '#eadfc8' }, { n: 'Navy / white', m: '#26314f', a: '#eceeef' }, { n: 'Pink / brown', m: '#f0b3c2', a: '#5d4031' }, { n: 'Red / black', m: '#b52f36', a: '#1d1d20' }] },
     plaid: { n: 'Plaid shirt', y0: -33.6, dip: 1.7, hem: -17.6, ease: 0.8, drape: 1.03, box: 0.75, n2: 2.4, bulk: 0.8, plaid: true, collar: 'point', placket: true, sleeve: { type: 'long', ease: 0.85, flare: 0.2, cap: 0.7, cuff: 0.9, bunch: 0.25, button: true }, ways: [{ n: 'Brown', m: '#6b4d38', a: '#3b2a20', l: '#b08d64' }, { n: 'Buffalo', m: '#b2262e', a: '#1c1c1f', l: '#d24a50' }, { n: 'Forest', m: '#2f5240', a: '#1f2a44', l: '#d9b84a' }, { n: 'Grey', m: '#8a8d92', a: '#2a2b2f', l: '#e4e4e6' }, { n: 'Navy', m: '#2b3a5e', a: '#16203a', l: '#d6dbe6' }] },
+    // open-knit polo in wide bands, the word sitting on the widest one
+    polo: { n: 'Knit polo', y0: -33.6, dip: 1.5, hem: -17.4, ease: 0.8, drape: 1.02, box: 0.85, n2: 2.6, bulk: 0.9, bands: [[-31.0, 0], [-29.0, 1], [-27.0, 0], [-23.0, 1], [-21.0, 0], [-19.0, 1], [0, 0]], collar: 'polo', tab: true, word: 'fit', under: true, sleeve: { type: 'short', T: 0.92, ease: 0.95, flare: 0.8, cap: 0.7, bands: true }, ways: [{ n: 'Blue / white', m: '#eeeae2', a: '#2263b3', t: '#f4f1ea', p: '#f0b02c' }, { n: 'Forest / cream', m: '#ece3cf', a: '#245240', t: '#f2ead8', p: '#e9b64a' }, { n: 'Burgundy / pink', m: '#efc9cc', a: '#7a2436', t: '#f6dfe0', p: '#fbf1e6' }, { n: 'Black / bone', m: '#e4dccb', a: '#26262a', t: '#ece5d6', p: '#d8492f' }, { n: 'Navy / sky', m: '#bcd3ea', a: '#22335a', t: '#dce8f3', p: '#f6f2e8' }, { n: 'Orange / cream', m: '#f0e4cc', a: '#cf6326', t: '#f6eddb', p: '#2c2420' }] },
+    // heavy long sleeve with fine pinstripes round it
+    pin: { n: 'Striped long sleeve', y0: -33.6, dip: 1.0, collarH: 0.95, hem: -17.8, ease: 0.78, drape: 1.02, box: 0.8, n2: 2.6, bulk: 0.9, pins: 2.9, sleeve: { type: 'long', ease: 0.95, flare: 0.3, cap: 0.8, cuff: 1.1, bunch: 0.35 }, ways: [{ n: 'Charcoal', m: '#2f3135', l: '#d9dadd' }, { n: 'Cream', m: '#ebe2cf', l: '#3a3a3e' }, { n: 'Navy', m: '#26314f', l: '#cfd8e6' }, { n: 'Forest', m: '#27493a', l: '#e2dcc4' }, { n: 'Burgundy', m: '#5e2430', l: '#e8c9c4' }, { n: 'Grey', m: '#9a9da3', l: '#2b2c30' }, { n: 'Brown', m: '#553d2f', l: '#e0c9a6' }] },
+    // retro football jersey: up-and-down stripes, a deep collar and your number
+    jersey: { n: 'Retro jersey', y0: -33.6, dip: 2.0, hem: -17.4, ease: 0.8, drape: 1.02, box: 0.85, n2: 2.6, bulk: 0.9, vert: true, collar: 'polo', vneck: true, number: true, script: true, badge: true, sleeve: { type: 'short', T: 0.92, ease: 0.95, flare: 0.8, cap: 0.7, vert: true }, ways: [{ n: 'Rose / cream', m: '#e6b3b4', a: '#efe1cd', t: '#c9777f', p: '#bb6470', l: '#fbf7f2' }, { n: 'Sky / white', m: '#a5c8e6', a: '#eef2f4', t: '#4a7fb3', p: '#2d5f97', l: '#ffffff' }, { n: 'Red / black', m: '#b52b33', a: '#232226', t: '#232226', p: '#f0ebe2', l: '#f7d9a0' }, { n: 'Green / cream', m: '#3d7a57', a: '#ebe2cb', t: '#265240', p: '#1f4434', l: '#fbf7ee' }, { n: 'Navy / gold', sw: '#e0ad45', m: '#28355b', a: '#33446f', t: '#e0ad45', p: '#eab94f', l: '#f7f1e2' }, { n: 'Lilac / cream', m: '#c4b0df', a: '#efe6da', t: '#7f62ad', p: '#6f529d', l: '#ffffff' }] },
     tank: { n: 'Tank', legacy: true, ways: BASIC },
     crop: { n: 'Crop tank', legacy: true, ways: BASIC },
   };
   const OUTERS = {
-    zipcrop: { n: 'Crop zip-up', y0: -33.6, dip: 0.3, hem: -20.6, ease: 0.72, drape: 1.05, box: 0.9, n2: 2.6, straight: true, rib: 1.1, ribIn: 0.35, bulk: 1.0, open: { y: -28.0, w: 2.2 }, zip: 's', hood: 'full', strings: 'knot', pocket: 'split', sleeve: { type: 'long', ease: 1.1, flare: 0.45, cap: 1.0, cuff: 0.9, bunch: 0.65 }, ways: [{ n: 'Faded brick', m: '#b25a5c' }, { n: 'Washed black', m: '#2c2c30' }, { n: 'Heather', m: '#a2a5ab' }, { n: 'Olive', m: '#646a4b' }, { n: 'Navy', m: '#2c3651' }, { n: 'Cream', m: '#e5dac6' }, { n: 'Mauve', m: '#8f6a78' }] },
-    work: { n: 'Work jacket', y0: -33.7, dip: 0.3, hem: -18.6, ease: 0.95, drape: 1.04, box: 0.85, n2: 2.5, rib: 1.0, ribIn: 0.45, bulk: 1.2, open: { y: -29.8, w: 2.0 }, zip: 'b', hood: 'lined', pocket: 'work', patch: true, sleeve: { type: 'long', ease: 1.15, flare: 0.2, cap: 1.0, cuff: 0.95, bunch: 0.35 }, ways: [{ n: 'Hamilton brown', m: '#9c6b3b', k: '#3b2b21', t: '#8a5d33', p: '#d97a2b' }, { n: 'Black', m: '#29292d', k: '#48484c', p: '#d97a2b' }, { n: 'Moss', m: '#5f6443', k: '#2f2b22', p: '#d97a2b' }, { n: 'Navy', m: '#2d3652', k: '#1d2131', p: '#d97a2b' }, { n: 'Gravel', m: '#8b8982', k: '#3a3936', p: '#d97a2b' }, { n: 'Natural', m: '#d8c8a5', k: '#5b4a3a', p: '#d97a2b' }] },
-    bomber: { n: 'Bomber', y0: -33.4, dip: 0, hem: -20.2, ease: 1.05, drape: 1.06, box: 0.6, rib: 1.1, ribIn: 0.95, blouse: 0.85, bulk: 1.2, zip: 's', collar: 'rib', sheen: true, sleeve: { type: 'long', ease: 1.2, flare: 0.2, cap: 0.6, cuff: 1.0, bunch: 0.6, pocket: true }, ways: [{ n: 'Sage', m: '#6e7a5b', k: '#e8742c', t: '#4f5843' }, { n: 'Black', m: '#1f2024', k: '#e8742c', t: '#18191c' }, { n: 'Navy', m: '#28314d', k: '#e8742c', l: '#e3d7bf' }, { n: 'Burgundy', m: '#5c2431', k: '#2b2b2e', l: '#e3d7bf' }, { n: 'Cream', m: '#e3d7bf', k: '#5b4636', t: '#5b4636', l: '#e3d7bf' }, { n: 'Grey', m: '#8d9096', k: '#e8742c' }] },
-    denim: { n: 'Denim jacket', y0: -33.6, dip: 0.3, hem: -18.8, ease: 0.86, drape: 1.02, box: 0.85, n2: 2.6, band: 1.0, bulk: 1.0, open: { y: -30.6, w: 1.7 }, buttons: true, collar: 'point', pocket: 'flap', denim: true, sleeve: { type: 'long', ease: 1.0, flare: 0.15, cap: 0.8, cuff: 1.0, bunch: 0.2, button: true }, ways: [{ n: 'Light wash', m: '#8cacce', f: '#b7cde4', z: 'b' }, { n: 'Mid blue', m: '#5a7ea9', f: '#86a5c9', z: 'b' }, { n: 'Dark rinse', m: '#2d3d62', f: '#43577f', l: '#c9974e', z: 'b' }, { n: 'Washed black', m: '#3a3b41', f: '#5d5f66', z: 's' }, { n: 'Sherpa', m: '#5a7ea9', f: '#86a5c9', a: '#efe6d3', z: 'b', sherpa: true }, { n: 'Ecru', m: '#e2d8c3', f: '#efe8da', z: 'b' }] },
-    wind: { n: 'Windbreaker', y0: -33.4, dip: 0, hem: -20.4, ease: 1.0, drape: 1.05, box: 0.5, rib: 0.9, ribIn: 0.65, blouse: 0.6, bulk: 1.1, zip: 's', collar: 'stand', piping: true, emblem: true, sheen: true, sleeve: { type: 'long', ease: 1.1, flare: 0.2, cap: 0.6, cuff: 0.8, bunch: 0.65, raglan: true }, ways: WINDWAYS },
+    zipcrop: { n: 'Crop zip-up', opens: 2.2, y0: -33.6, dip: 0.3, hem: -20.6, ease: 0.72, drape: 1.05, box: 0.9, n2: 2.6, straight: true, rib: 1.1, ribIn: 0.35, bulk: 1.0, open: { y: -28.0, w: 2.2 }, zip: 's', hood: 'full', strings: 'knot', pocket: 'split', sleeve: { type: 'long', ease: 1.1, flare: 0.45, cap: 1.0, cuff: 0.9, bunch: 0.65 }, ways: [{ n: 'Faded brick', m: '#b25a5c' }, { n: 'Washed black', m: '#2c2c30' }, { n: 'Heather', m: '#a2a5ab' }, { n: 'Olive', m: '#646a4b' }, { n: 'Navy', m: '#2c3651' }, { n: 'Cream', m: '#e5dac6' }, { n: 'Mauve', m: '#8f6a78' }] },
+    work: { n: 'Work jacket', opens: 2.2, y0: -33.7, dip: 0.3, hem: -18.6, ease: 0.95, drape: 1.04, box: 0.85, n2: 2.5, rib: 1.0, ribIn: 0.45, bulk: 1.2, open: { y: -29.8, w: 2.0 }, zip: 'b', hood: 'lined', pocket: 'work', patch: true, sleeve: { type: 'long', ease: 1.15, flare: 0.2, cap: 1.0, cuff: 0.95, bunch: 0.35 }, ways: [{ n: 'Hamilton brown', m: '#9c6b3b', k: '#3b2b21', t: '#8a5d33', p: '#d97a2b' }, { n: 'Black', m: '#29292d', k: '#48484c', p: '#d97a2b' }, { n: 'Moss', m: '#5f6443', k: '#2f2b22', p: '#d97a2b' }, { n: 'Navy', m: '#2d3652', k: '#1d2131', p: '#d97a2b' }, { n: 'Gravel', m: '#8b8982', k: '#3a3936', p: '#d97a2b' }, { n: 'Natural', m: '#d8c8a5', k: '#5b4a3a', p: '#d97a2b' }] },
+    bomber: { n: 'Bomber', opens: 2.2, y0: -33.4, dip: 0, hem: -20.2, ease: 1.05, drape: 1.06, box: 0.6, rib: 1.1, ribIn: 0.95, blouse: 0.85, bulk: 1.2, zip: 's', collar: 'rib', sheen: true, sleeve: { type: 'long', ease: 1.2, flare: 0.2, cap: 0.6, cuff: 1.0, bunch: 0.6, pocket: true }, ways: [{ n: 'Sage', m: '#6e7a5b', k: '#e8742c', t: '#4f5843' }, { n: 'Black', m: '#1f2024', k: '#e8742c', t: '#18191c' }, { n: 'Navy', m: '#28314d', k: '#e8742c', l: '#e3d7bf' }, { n: 'Burgundy', m: '#5c2431', k: '#2b2b2e', l: '#e3d7bf' }, { n: 'Cream', m: '#e3d7bf', k: '#5b4636', t: '#5b4636', l: '#e3d7bf' }, { n: 'Grey', m: '#8d9096', k: '#e8742c' }] },
+    denim: { n: 'Denim jacket', opens: 2.0, y0: -33.6, dip: 0.3, hem: -18.8, ease: 0.86, drape: 1.02, box: 0.85, n2: 2.6, band: 1.0, bulk: 1.0, open: { y: -30.6, w: 1.7 }, buttons: true, collar: 'point', pocket: 'flap', denim: true, sleeve: { type: 'long', ease: 1.0, flare: 0.15, cap: 0.8, cuff: 1.0, bunch: 0.2, button: true }, ways: [{ n: 'Light wash', m: '#8cacce', f: '#b7cde4', z: 'b' }, { n: 'Mid blue', m: '#5a7ea9', f: '#86a5c9', z: 'b' }, { n: 'Dark rinse', m: '#2d3d62', f: '#43577f', l: '#c9974e', z: 'b' }, { n: 'Washed black', m: '#3a3b41', f: '#5d5f66', z: 's' }, { n: 'Sherpa', m: '#5a7ea9', f: '#86a5c9', a: '#efe6d3', z: 'b', sherpa: true }, { n: 'Ecru', m: '#e2d8c3', f: '#efe8da', z: 'b' }] },
+    wind: { n: 'Windbreaker', opens: 2.1, y0: -33.4, dip: 0, hem: -20.4, ease: 1.0, drape: 1.05, box: 0.5, rib: 0.9, ribIn: 0.65, blouse: 0.6, bulk: 1.1, zip: 's', collar: 'stand', piping: true, emblem: true, sheen: true, sleeve: { type: 'long', ease: 1.1, flare: 0.2, cap: 0.6, cuff: 0.8, bunch: 0.65, raglan: true }, ways: WINDWAYS },
   };
+  const LEATHER = { leather: true, sheen: true };
+  Object.assign(OUTERS, {
+    // plush all over, ribbed at the hem and cuffs
+    fur: { n: 'Fur hoodie', y0: -33.6, dip: 0.3, hem: -19.3, ease: 1.0, drape: 1.05, box: 0.8, n2: 2.5, rib: 1.1, ribIn: 0.5, bulk: 1.25, fur: true, open: { y: -30.6, w: 1.7 }, zip: 's', hood: 'full', opens: 2.3, startOpen: true, sleeve: { type: 'long', ease: 1.25, flare: 0.3, cap: 1.0, cuff: 1.0, bunch: 0.55 }, ways: [{ n: 'Caramel', m: '#a78462', t: '#8a6a4c', k: '#6d5139' }, { n: 'Taupe', m: '#a39285', t: '#8d7c70', k: '#6a5b51' }, { n: 'Black', m: '#2d2c30', t: '#222226', k: '#161619' }, { n: 'Cream', m: '#e4d8c3', t: '#cfc0a6', k: '#a9977a' }, { n: 'Chocolate', m: '#5d4335', t: '#4a3429', k: '#33231b' }, { n: 'Grey', m: '#8b8d93', t: '#74767c', k: '#505258' }, { n: 'Rose', m: '#d3a3a8', t: '#bb878d', k: '#935f67' }] },
+    // team jacket in leather: big letters, two bands and your number on the sleeve, striped ribs
+    varsity: { n: 'Leather varsity', ...LEATHER, y0: -33.6, dip: 0.3, hem: -19.1, ease: 0.95, drape: 1.05, box: 0.85, n2: 2.6, rib: 2.1, ribIn: 0.5, ribLine: true, bulk: 1.15, snaps: true, open: { y: -31.0, w: 1.4 }, collar: 'point', word: 'lift', script: true, spine: true, opens: 2.2, sleeve: { type: 'long', ease: 1.15, flare: 0.25, cap: 0.95, cuff: 1.75, bunch: 0.5, team: true }, ways: [{ n: 'Black / bone', m: '#2a2829', a: '#ece0cd', t: '#232122', p: '#c2283a' }, { n: 'Chocolate / cream', m: '#47302a', a: '#ead9bd', t: '#38251f', p: '#d08a2e' }, { n: 'Navy / white', m: '#24304f', a: '#eceff2', t: '#1b2540', p: '#c93440' }, { n: 'Forest / cream', m: '#234234', a: '#ebe0c6', t: '#1a3328', p: '#d8a035' }, { n: 'Burgundy / bone', m: '#5a1f2b', a: '#ecdfcb', t: '#461721', p: '#dc9d3a' }, { n: 'Bone / black', m: '#ded2bd', a: '#29282a', t: '#cfc1a9', p: '#c2283a' }] },
+    // distressed leather with a thick fur edge on the hood and a gathered waist
+    trapper: { n: 'Fur-trim leather', ...LEATHER, y0: -33.6, dip: 0.3, hem: -19.6, ease: 1.1, drape: 1.06, box: 0.75, n2: 2.5, rib: 1.6, ribIn: 0.6, gather: true, blouse: 0.45, bulk: 1.3, zip: 's', open: { y: -32.4, w: 1.0 }, hood: 'fur', pocket: 'curve', worn: true, opens: 2.2, sleeve: { type: 'long', ease: 1.3, flare: 0.25, cap: 1.0, cuff: 1.25, bunch: 0.7, plain: true, seamed: true }, ways: [{ n: 'Dark brown', m: '#42322b', f: '#7d6350', k: '#2a2325', h: '#b48f62', sw: '#b48f62', h2: '#5a4030' }, { n: 'Black', m: '#28282b', f: '#5b5b60', k: '#1a1a1d', h: '#9c8d7c', sw: '#9c8d7c', h2: '#40362e' }, { n: 'Tan', m: '#9a6c43', f: '#c79a6a', k: '#4b3524', h: '#eadcc2', sw: '#eadcc2', h2: '#b39a74' }, { n: 'Oxblood', m: '#592329', f: '#8f4b4c', k: '#2b1518', h: '#3a3134', sw: '#3a3134', h2: '#201b1e' }, { n: 'Olive', m: '#4b4c36', f: '#7b7b58', k: '#2a2a20', h: '#c2a477', sw: '#c2a477', h2: '#6b5136' }, { n: 'Stone', m: '#b9ab97', f: '#dbd0bf', k: '#6d6152', h: '#efe6d6', sw: '#efe6d6', h2: '#b8a88f' }] },
+    // leather cut like a zip hoodie, a row of studs down each arm and across the back
+    studs: { n: 'Studded hoodie', ...LEATHER, y0: -33.6, dip: 0.3, hem: -19.8, ease: 0.98, drape: 1.05, box: 0.85, n2: 2.5, rib: 1.2, ribIn: 0.5, gather: true, bulk: 1.15, open: { y: -28.4, w: 2.2 }, zip: 's', hood: 'full', strings: 'long', stringCol: 'dark', pocket: 'split', studs: true, backArt: true, opens: 2.3, sleeve: { type: 'long', ease: 1.15, flare: 0.3, cap: 1.0, cuff: 1.0, bunch: 0.6, plain: true, raglanCut: true }, ways: [{ n: 'Black', m: '#2b2c2d', k: '#17181a', l: '#121315' }, { n: 'Espresso', m: '#3f2f29', k: '#221815', l: '#1a1210' }, { n: 'Ash', m: '#6a6c6e', k: '#38393c', l: '#26272a' }, { n: 'Oxblood', m: '#561f26', k: '#2a0f13', l: '#1e0a0d' }, { n: 'Cobalt', m: '#27437c', k: '#14223f', l: '#0f1a31' }, { n: 'Cream', m: '#e2d8c6', k: '#9c8f7a', l: '#f7f2e8' }] },
+    // a worn-in pilot's jacket: shirt collar, slanted flap pockets, brass everywhere
+    flight: { n: 'Flight jacket', ...LEATHER, y0: -33.6, dip: 0.3, hem: -19.3, ease: 1.05, drape: 1.06, box: 0.8, n2: 2.5, rib: 1.35, ribIn: 0.6, blouse: 0.3, bulk: 1.25, zip: 'b', open: { y: -31.0, w: 1.5 }, collar: 'point', pocket: 'slant', studPatch: true, worn: true, opens: 2.2, startOpen: true, sleeve: { type: 'long', ease: 1.25, flare: 0.2, cap: 1.0, cuff: 1.2, bunch: 0.55, pocket: true }, ways: [{ n: 'Worn brown', m: '#40302a', f: '#6f4f3b', t: '#222123', p: '#5a3b28', z: 'b' }, { n: 'Black', m: '#29282a', f: '#5e5a56', t: '#1d1d20', p: '#3a3432', z: 'b' }, { n: 'Cognac', m: '#8c5429', f: '#c28748', t: '#3a261a', p: '#6a3d1d', z: 'b' }, { n: 'Olive', m: '#4c4d38', f: '#80805c', t: '#2a2b22', p: '#37372a', z: 'b' }, { n: 'Midnight', m: '#25304a', f: '#506084', t: '#181f33', p: '#18203a', z: 'b' }, { n: 'Sand', m: '#c2a57c', f: '#e2cba6', t: '#6b563c', p: '#97794f', z: 'b' }] },
+  });
   const BOTTOMS = {
     shorts: { n: 'Shorts', legacy: true, ways: BASIC },
     leggings: { n: 'Leggings', legacy: true, ways: BASIC },
     baggy: { n: 'Baggy jeans', rise: -19.9, riseF: -20.4, band: 1.0, hipEase: 0.75, legR: [3.75, 3.6, 3.65], out: 0.55, hem: { L: 1.6, tilt: 0.42, back: 0.55, stack: 1 }, denim: true, low: true, fly: true, jeanPockets: true, ways: [{ n: 'Light vintage', m: '#8ba7c6', f: '#bccfe3' }, { n: 'Mid blue', m: '#4f709b', f: '#7896bd' }, { n: 'Dark indigo', m: '#252f4b', f: '#34436a', l: '#cf9f52' }, { n: 'Washed black', m: '#3b3c42', f: '#696b72' }, { n: 'Washed brown', m: '#7b5b44', f: '#9a7a60', studs: true }, { n: 'Acid flame', m: '#b2c6da', f: '#d4e1ee', a: '#16171b', flame: true }, { n: 'Grey', m: '#8a8d93', f: '#aeb1b6' }] },
     straight: { n: 'Straight jeans', rise: -20.9, band: 0.95, hipEase: 0.42, legR: [0, 0, 2.75], fit: [0.75, 0.7], out: 0.1, hem: { L: 0.9, tilt: 0.3, back: 0.3, stack: 0.35 }, denim: true, fly: true, jeanPockets: true, ways: [{ n: 'Indigo', m: '#2f3f66', f: '#465a85' }, { n: 'Mid blue', m: '#58799f', f: '#7e9cc0' }, { n: 'Light', m: '#9db6d0', f: '#c3d4e6' }, { n: 'Black', m: '#232428', f: '#3a3c42' }, { n: 'Grey', m: '#77797f', f: '#9b9da2' }, { n: 'Ecru', m: '#e2d9c5', f: '#eee8dc' }] },
     sweats: { n: 'Sweats', rise: -21.3, band: 1.2, hipEase: 0.8, legR: [3.6, 3.45, 3.55], out: 0.45, hem: { L: 1.7, tilt: 0.42, back: 0.5, stack: 0.8 }, elastic: true, strings: true, panel: true, ways: [{ n: 'Forest track', m: '#1f4a31', a: '#16171a', l: '#b8d541' }, { n: 'Black track', m: '#1c1d20', l: '#ededed', twin: true }, { n: 'Heather', m: '#9da1a8' }, { n: 'Oat', m: '#e2d0b5' }, { n: 'Navy', m: '#28314c', l: '#e9e9e9' }, { n: 'Brown', m: '#5b4334' }] },
+    // balloon-leg sweats: full through the knee, drawn in again at the hem, a seam curving down each front
+    barrel: { n: 'Barrel sweats', rise: -21.3, band: 1.2, hipEase: 0.7, legR: [3.65, 4.1, 3.2], out: 1.0, hem: { L: 1.75, tilt: 0.4, back: 0.5, stack: 0.55 }, elastic: true, strings: true, arc: true, ways: [{ n: 'Cobalt', m: '#23508f', l: '#17396b' }, { n: 'Washed black', m: '#303136', l: '#1d1e22' }, { n: 'Ash', m: '#a4a7ad', l: '#7d8087' }, { n: 'Oat', m: '#dccbb0', l: '#b9a585' }, { n: 'Chocolate', m: '#573f32', l: '#3b2920' }, { n: 'Moss', m: '#5c6446', l: '#3f4630' }, { n: 'Burgundy', m: '#642634', l: '#441722' }] },
     cargo: { n: 'Cargos', rise: -20.4, band: 1.0, hipEase: 0.7, legR: [3.55, 3.35, 3.4], out: 0.4, hem: { L: 1.5, tilt: 0.4, back: 0.45, stack: 0.8 }, cargo: true, fly: true, ways: [{ n: 'Olive', m: '#5b6242' }, { n: 'Khaki', m: '#b29f7b' }, { n: 'Black', m: '#232428' }, { n: 'Charcoal', m: '#4b4d52' }, { n: 'Camo', m: '#626b47', a: '#3b3a2b', f: '#8e8158', l: '#25241f', camo: true }, { n: 'Sand', m: '#cdbb97' }] },
     // nylon parachute pants: baggy, cargo pockets, the hem cinched by a toggle so the leg balloons above it
     para: { n: 'Parachute pants', rise: -20.8, band: 1.1, hipEase: 0.85, legR: [3.7, 3.6, 3.55], out: 0.45, hem: { L: 0.55, tilt: 0.06, back: 0.15, stack: 0.55, cinch: 2.45 }, cargo: true, elastic: true, strings: true, sheen: true, ways: [{ n: 'Black', m: '#1d1e22', l: '#e9e9ec' }, { n: 'Olive', m: '#59603f', l: '#1d1e22' }, { n: 'Silver', m: '#a8adb6', l: '#1d1e22' }, { n: 'Khaki', m: '#b8a37c', l: '#1d1e22' }, { n: 'Navy', m: '#27304b', l: '#e9e9ec' }, { n: 'Grey', m: '#6c7077', l: '#1d1e22' }] },
@@ -94,12 +133,13 @@ const WEAR = (() => {
   const BOXERS = [{ n: 'Grey band', m: '#b8bbc1', l: '#2a2b30' }, { n: 'Black band', m: '#1f2024', l: '#ececef' }, { n: 'White band', m: '#eff0f2', l: '#26272b' }, { n: 'Red band', m: '#b32d35', l: '#f2f2f2' }, { n: 'Navy band', m: '#26314e', l: '#ececec' }];
 
   // the colourway a slot is wearing (index), falling back to a plain colour for older saved looks
+  const isWornOpen = (cfg) => { const g = OUTERS[cfg.outer]; return !!(g && g.opens && (cfg.outerOpen != null ? cfg.outerOpen : g.startOpen)); };
   function way(cfg, slot) {
     const id = cfg[slot], defs = slot === 'top' ? TOPS : slot === 'outer' ? OUTERS : BOTTOMS, g = defs[id]; if (!g) return null;
     const k = cfg[slot + 'Way'];
     if (k != null && g.ways[k]) return g.ways[k];
     const legacy = slot === 'top' ? cfg.topColor : slot === 'bottom' ? cfg.bottomColor : cfg.outerColor;
-    if (legacy) return { n: 'Custom', m: legacy };
+    if (legacy && !g.ways[0].p) return { n: 'Custom', m: legacy }; // (a print or a number needs its own set of colours)
     return g.ways[0];
   }
   const lum = (hex) => A.rgb2hsl(A.hex2(hex))[2];
@@ -118,6 +158,7 @@ const WEAR = (() => {
       const keys = Object.keys(pr.col); keys.forEach((k, i) => { pal[RG.PR1 + i] = ramp(pc(pr.col[k])); });
       if (TOPS[cfg.top].logo === 'F') pal[RG.PR4] = ramp(cfg.accent || '#3b82f6');
       if (TOPS[cfg.top].logo === 'dot') pal[RG.PR4] = ramp(light ? '#2d4a36' : '#d9d3c4');
+      if (TOPS[cfg.top].under) pal[RG.PR3] = ramp(tw.a);
       if (TOPS[cfg.top].motif) { const c = tw.a || '#efefef'; pal[RG.PR1] = ramp(c); }
     }
     const ow = OUTERS[cfg.outer] ? way(cfg, 'outer') : null;
@@ -127,6 +168,7 @@ const WEAR = (() => {
       pal[RG.OUTL] = ramp(ow.l || (g.denim ? (lum(ow.m) > 0.6 ? '#b48a52' : '#c99a58') : g.strings ? (lum(ow.m) > 0.7 ? shade(ow.m, -0.24) : '#ecebe7') : shade(ow.m, -0.14))); pal[RG.OLIN] = ramp(ow.k || shade(ow.m, -0.2)); pal[RG.OUTF] = ramp(ow.f || shade(ow.m, 0.08));
       pal[RG.PATCH] = ramp(ow.p || shade(ow.m, -0.25)); pal[RG.PATCH2] = ramp(lum(ow.m) > 0.5 ? '#2a2622' : '#e9e4da');
       if (ow.sherpa) pal[RG.OUT2] = ramp(ow.a);
+      pal[RG.FUR] = ramp(ow.h || ow.m); pal[RG.FUR2] = ramp(ow.h2 || shade(ow.m, -0.12)); pal[RG.SNAP] = ramp(g.snaps ? ow.a : '#c7ccd5');
     }
     const bw = BOTTOMS[cfg.bottom] && !BOTTOMS[cfg.bottom].legacy ? way(cfg, 'bottom') : null;
     if (bw) {
@@ -143,10 +185,17 @@ const WEAR = (() => {
   }
 
   // ================================================================== PLAN (one per render)
+  const NOHOOD = ['crown', 'slouch', 'flap']; // (hats a hood won't go over)
   function plan(cfg, J, s, Bd) {
     const { sl, by, lean } = Bd;
-    const topG = TOPS[cfg.top] && !TOPS[cfg.top].legacy ? TOPS[cfg.top] : null;
-    const outG = OUTERS[cfg.outer] || null;
+    // arms up: the cloth goes with them, so hems ride up a little and short sleeves slide back to the shoulder
+    const upBy = (a) => sstep(-25.6, -30.4, a.e[1] - by), lift = (upBy(J.armL) + upBy(J.armR)) * 0.55;
+    const cutOf = (g) => (g && lift > 0.05 ? { ...g, hem: g.hem - lift * (g.hem < -20 ? 1.5 : 1) } : g);
+    const topG = cutOf(TOPS[cfg.top] && !TOPS[cfg.top].legacy ? TOPS[cfg.top] : null);
+    // a jacket can hang open (its own way of being worn unless you choose)
+    const og0 = OUTERS[cfg.outer] || null, isOpen = !!og0 && isWornOpen(cfg);
+    const outG = cutOf(og0 && isOpen ? { ...og0, open: { all: true, w: og0.opens, y: 99 } } : og0);
+    const gapAt = (G, yy) => G.open.w * (0.72 + 0.4 * clamp((yy + 32) / 12, 0, 1)) * (s.m ? 1 : 0.88) + 0.15 * Math.max(0, s.b - 0.8);
     const botG = BOTTOMS[cfg.bottom] && !BOTTOMS[cfg.bottom].legacy ? BOTTOMS[cfg.bottom] : null;
     const bw = botG ? way(cfg, 'bottom') : null, ow = outG ? way(cfg, 'outer') : null, tw = topG ? way(cfg, 'top') : null;
     // the body slice at one height is asked for hundreds of times in a row: remember the last one
@@ -195,13 +244,17 @@ const WEAR = (() => {
           const k = clamp((yy + 28) / (G.hem + 28), 0, 1);
           let dr = L.chestAt(phi) * (1 + ((G.drape || 1) - 1) * k) + G.ease;
           if (G.box) dr = lerp(dr, Math.max(dr, L.boxT(phi)), G.box);
+          // loose cloth hangs from the chest and shoulders and falls in toward the waist: roomy all the way down, never a barrel
+          const w = clamp((yy + 29.6) / (L.hangY + 29.6), 0, 1); if (w > 0) dr = Math.min(dr, lerp(dr, L.hangT(phi), Math.pow(w, 0.9)));
           r = Math.max(r, lerp(r, dr, wS));
         }
         const ribTop = G.rib ? G.hem - G.rib : G.band ? G.hem - G.band : 99;
         if (G.rib && yy > ribTop) r = Math.max(inn + 0.22, r - (G.ribIn || 0) * sstep(ribTop - 0.1, ribTop + 0.3, yy));
-        else if (G.blouse) r += G.blouse * bump(yy, ribTop - 0.9, 1.1);
+        else if (G.blouse) r += G.blouse * (1 - 0.35 * clamp(s.b - 0.6, 0, 1.4)) * (1 - 0.6 * clamp(lift, 0, 1)) * bump(yy, ribTop - 0.7, 0.9);
         // worn open: the front parts above the zip/buttons, showing the layer underneath
-        if (G.open && yy < G.open.y && Math.cos(phi) > 0) { const hw = G.open.w * sstep(G.open.y, G.open.y - 3.6, yy) + 0.15; if (Math.abs(r * Math.sin(phi)) < hw) return Math.max(0.02, inn - 0.04); }
+        if (G.fur) r += 0.3 * tuft(phi * 7.5 + 40, yy + 60) * (yy > ribTop ? 0 : 1);
+        if (G.open && G.open.all) { if (Math.cos(phi) > 0 && Math.abs(r * Math.sin(phi)) < gapAt(G, yy)) return Math.max(0.02, inn - 0.04); }
+        else if (G.open && yy < G.open.y && Math.cos(phi) > 0) { const hw = G.open.w * sstep(G.open.y, G.open.y - 3.6, yy) + 0.15; if (Math.abs(r * Math.sin(phi)) < hw) return Math.max(0.02, inn - 0.04); }
         return r;
       };
     }
@@ -218,6 +271,8 @@ const WEAR = (() => {
         L.chestAt = (ph) => { const f = ((ph + Math.PI) / (2 * Math.PI)) * NT, k = clamp(Math.floor(f), 0, NT - 1), t = f - k; return tab[k] + (tab[k + 1] - tab[k]) * t; };
         L.BX = Math.max(L.chestAt(Math.PI / 2), L.chestAt(-Math.PI / 2), s.sh + 0.2 + s.lat * 0.3) + G.ease * 0.9 / (1 + 0.5 * clamp(s.b - 0.8, 0, 1.2)); L.BF = L.chestAt(0) + G.ease; L.BB = L.chestAt(Math.PI) + G.ease;
         if (G.box) L.boxT = supTab(L.BX, L.BF, L.BB, G.n2 || 2.4);
+        // where it hangs at the waist: the waist itself plus the room this cut has (its bag)
+        { const bag = G.ease * 0.9 + 0.35 + 0.4 * (G.box || 0), hy = (L.hangY = Math.min(-21.8, G.hem)), at = (ph) => Math.max(innerD(hy - 1.0, ph), innerD(hy, ph)); L.hangT = supTab(Math.max(at(Math.PI / 2), at(-Math.PI / 2)) + bag, at(0) + bag * 0.8, at(Math.PI) + bag * 0.7, G.box ? G.n2 || 2.4 : 2.2); }
       }
       L.d = (yy, phi) => shape(yy, phi, innerD, L);
       // finished rows are kept as angle tables: the raster fills one per row, and the layers outside read them back
@@ -239,6 +294,7 @@ const WEAR = (() => {
     const sleeveOf = (L) => L && L.G.sleeve;
     const longS = [top, outer].some((L) => sleeveOf(L) && sleeveOf(L).type === 'long');
     for (const [arm, d] of [[J.armL, -1], [J.armR, 1]]) {
+      if (arm.tuck) continue;
       let pushE = 0;
       for (const key of ['e', 'w']) {
         const Pp = arm[key], yy = Pp[1] - by; let need = key === 'w' ? pushE : 0;
@@ -274,54 +330,83 @@ const WEAR = (() => {
     for (const L of layers) L.xl = L.G.straight ? xlStraight : xl;
     // outermost surface (for the chain, which lies on top of everything)
     // (round the back of the neck a hood lies over the chain, so only the front rides on the hood roll)
-    const surfR = (yy, phi) => { let r = env(yy, phi); for (const L of layers) { const v = L.p(yy, phi); if (v > r) r = v; } if (Math.cos(phi) > -0.15) { const hr = hoodRing(yy, phi); if (hr > r) r = hr; } return r; };
+    const surfR = (yy, phi) => { if (hoodUp && Math.cos(phi) < 0.3) return 0; let r = env(yy, phi); for (const L of layers) { const v = L.p(yy, phi); if (v > r) r = v; } if (Math.cos(phi) > -0.15) { const hr = hoodRing(yy, phi); if (hr > r) r = hr; } return r; };
     // ---------------------------------------------------------------- hood ring / collars (around the neck)
     const neckZ = -0.78;
     const hoodL = [outer, top].find((L) => L && L.G.hood) || null;
     const hoodSmall = hoodL && hoodL.G.hood === 'small';
     // the hood bunches round the neck: a thick roll sitting on top of the garment's shoulders, centred on the torso
-    const ringTop = (phi) => (hoodSmall ? -34.4 : -35.0) + (hoodSmall ? 1.2 : 1.55) * Math.pow(Math.max(0, Math.cos(phi)), 1.5);
+    const furHood = !!hoodL && hoodL.G.hood === 'fur';
+    const ringTop = (phi) => (furHood ? 0.42 * tuft(phi * 6.5 + 40, 3) - 0.35 : 0) + (hoodSmall ? -34.4 : -35.0) + (hoodSmall ? 1.2 : furHood ? 1.15 : 1.55) * Math.pow(Math.max(0, Math.cos(phi)), 1.5);
     // (a hoodie under a hoodless jacket wears its hood outside, over the jacket's collar)
     const ringBase = (phi) => { let r = s.neck + 1.1; for (const L of [hoodL, outer]) if (L) { const v = L.p(-32.9, phi) || L.p(-32.4, phi); r = Math.max(r, v); } return r; };
-    const ringR = (phi) => ringBase(phi) + (hoodSmall ? 0.42 : 0.55) + (hoodSmall ? 0.2 : 0.45) * Math.abs(Math.sin(phi)) + 0.25 * (1 - Math.cos(phi)) * 0.5;
-    function hoodRing(yy, phi) { if (!hoodL || yy > -32.0 || yy < ringTop(phi)) return 0; return ringR(phi); }
+    const ringR = (phi) => ringBase(phi) + (hoodSmall ? 0.42 : 0.55) + (hoodSmall ? 0.2 : 0.45) * Math.abs(Math.sin(phi)) + 0.25 * (1 - Math.cos(phi)) * 0.5 + (furHood ? 0.75 : hoodL && hoodL.G.fur ? 0.3 : 0);
+    // (hanging open, the two sides of the hood part at the throat)
+    // ---------------------------------------------------------------- hood up: a shell over the head, open round the face
+    const hoodUp = !!hoodL && !!cfg.hoodUp && !NOHOOD.includes((cfg.acc || {}).hat), OPEN = furHood ? 0.96 : 1.03, OY = -41.3, OH = furHood ? 7.9 : 8.6;
+    const hoodRim = (ph) => { const c = Math.cos(ph); return c >= 0 ? -40 - 9.5 * c * c : -39; };
+    const faceAt = (phi, yl) => { const u = phi / OPEN, v = (yl - OY) / OH; return u * u + v * v; }; // (under 1: inside the opening)
+    const hairCs = ((F.HAIRS[cfg.hair] || {}).capScale) || 1;
+    const hoodR = (phi, yl) => {
+      const yy = yl < -44 ? -44 + (yl + 44) / 1.13 : yl; if (yy < -51.5) return 0;
+      const h = A.headR(phi, Math.min(yy, -42.5)) * Math.min(1.08, hairCs) + 1.35 + 0.5 * Math.max(0, -Math.cos(phi));
+      const t = sstep(-40.5, -32.4, yl), low = Math.max(s.neck + 2.6, (hoodL.p(-32.2, phi) || 6) * 0.98);
+      return lerp(h, low, t);
+    };
+    function tuckHair(prims, h0, hy, hz) {
+      for (let i = prims.length - 1; i >= h0; i--) {
+        const p = prims[i];
+        if (p.t === 'loft') { const sl = p.slice; p.slice = (y, row) => { const q = sl(y, row); if (!q) return q; const yl = y - hy; if (yl > -36) return null; const r = q.r; return { ...q, r: (phi) => (faceAt(phi, yl) < 1.1 ? Math.min(r(phi), hoodR(phi, yl) - 0.4) : 0) }; }; continue; }
+        const c = p.c || V.lerp(p.a, p.b, 0.5), phi = Math.atan2(c[0], c[2] - hz), yl = c[1] - hy;
+        if (faceAt(phi, yl) > 0.95 || yl > -36.5) prims.splice(i, 1);
+      }
+    }
+    const furBot = (phi) => -30.9 + 1.7 * Math.pow(Math.max(0, Math.cos(phi)), 2);
+    const throat = (r, phi) => hoodL.G.open && hoodL.G.open.all && Math.cos(phi) > 0 && Math.abs(r * Math.sin(phi)) < gapAt(hoodL.G, -32) * 0.92;
+    function hoodRing(yy, phi) { if (!hoodL || hoodUp || yy > (furHood ? furBot(phi) : -32.0) || yy < ringTop(phi)) return 0; const r = furHood ? Math.max(ringR(phi), hoodL.p(yy, phi) + 1.2) : ringR(phi); return throat(r, phi) ? 0 : r; }
     const collarL = [outer, top].find((L) => L && L.G.collar) || null;
 
     // ================================================================ meta for prims
-    const meta = (L, piece, extra = {}) => ({ wl: L.kind, wp: piece, cloth: L.kind, piece: piece === 'string' || piece === 'knot' ? piece : piece === 'hood' || piece === 'ring' || piece === 'collar' ? piece : piece === 'cargo' ? 'cargo' : L.kind === 'bot' ? 'pants' : piece === 'body' ? 'body' : 'sleeve', lay: L.lay, seam: piece === 'string' || piece === 'knot' ? null : L.kind === 'out' && L.G.piping && piece !== 'ring' && piece !== 'body' ? [RG.OUTL, 0] : [-2, 2], sheen: !!L.G.sheen, ...extra });
+    const meta = (L, piece, extra = {}) => ({ wl: L.kind, wp: piece, cloth: L.kind, piece: piece === 'string' || piece === 'knot' ? piece : piece === 'hoodup' || piece === 'trim' ? 'hood' : piece === 'hood' || piece === 'ring' || piece === 'collar' ? piece : piece === 'cargo' ? 'cargo' : L.kind === 'bot' ? 'pants' : piece === 'body' ? 'body' : 'sleeve', lay: L.lay, seam: piece === 'string' || piece === 'knot' ? null : L.kind === 'out' && L.G.piping && piece !== 'ring' && piece !== 'body' ? [RG.OUTL, 0] : [-2, 2], sheen: !!L.G.sheen, leather: !!L.G.leather, crisp: !!L.G.fur || (L.G.hood === 'fur' && (piece === 'ring' || piece === 'hood' || piece === 'trim')), ...extra });
 
     // ================================================================ SLEEVES
+    const G0 = (L) => L.G.ease * (L.kind === 'out' ? 1.5 : 1);
     function sleeves(prims, a) {
       let innerU = null, innerF = null, innerD = null, innerCap = null;
       for (const L of [top, outer]) {
         if (!L || !L.G.sleeve) continue;
         const SG = L.G.sleeve, d = a.d, part = L.kind === 'out' ? (d < 0 ? P.OSL : P.OSR) : d < 0 ? P.TSL : P.TSR;
         // bigger arms fill the sleeve: the extra cloth (ease, flare, dropped-shoulder cap) shrinks as the build grows
-        const big = clamp(s.b - 0.8, 0, 1.2), slim = 1 / (1 + 0.55 * big);
-        const T = SG.type === 'long' ? 1 : SG.T, ext = SG.ease * slim, cap = (SG.cap || 0) * slim * slim, flare = (SG.flare || 0) * slim;
+        const big = clamp(s.b - 0.8, 0, 1.2), slim = 1 / (1 + 0.7 * big);
+        const upA = upBy(a.arm), T = SG.type === 'long' ? 1 : lerp(SG.T, Math.min(SG.T, 0.22 + 0.1 * SG.T), upA), ext = SG.ease * slim * (1 - 0.35 * Math.max(upA, a.arm.calm ? 1 : 0)), cap = (SG.cap || 0) * slim * slim, flare = (SG.flare || 0) * slim;
         // every sleeve layer shares one centreline (shoulder point -> elbow) and is cut square to it, so a sleeve
         // over another can be sized against it point for point
         const sA = V.add(a.S0, [d * (0.3 + s.b * 0.15), 0.7, 0]), sB = V.lerp(sA, a.E, T), sAxis = V.norm(V.sub(a.E, sA));
         const sAx = V.sub(sB, sA), sL = V.len(sAx) || 1, sN = V.mul(sAx, 1 / sL), dv = V.sub(a.dC, sA), u0 = V.dot(dv, sN), dOff = V.len(V.sub(dv, V.mul(sN, u0)));
         const wrapD = (t) => { const q = a.dR * a.dR - (t * sL - u0) ** 2; return q > 0 ? Math.sqrt(q) + dOff + 0.2 : 0; };
         const armR = (aa) => { const o = a.upOff(aa); let m = 0; for (const da of [-0.1, -0.05, 0, 0.05, 0.1]) { const b = clamp(aa + da, 0, 1); m = Math.max(m, a.upR(b) + V.len(V.sub(a.upOff(b), o))); } return m; };
-        const iU = innerU, iF = innerF;
-        const U = (aa) => { if (aa > T + 1e-6 + (T < 1 ? 0.18 : 0)) return 0; aa = Math.min(aa, T); let r = armR(aa) + ext + flare * (aa / T) ** 2; if (iU) { const v = iU(aa); if (v > 0) r = Math.max(r, v + 0.62); } return r; };
+        // a loose sleeve hangs from the shoulder, so its opening is as wide as the shoulder is round (never pinched in under it)
+        const iU = innerU, iF = innerF, fuzzF = L.G.fur ? 0.22 : 0, hang = SG.type !== 'long' && upA < 0.5 && SG.T > 0.5, capR0 = a.dR + 0.15 + cap * 0.4;
+        const U = (aa) => { if (aa > T + 1e-6 + (T < 1 ? 0.18 : 0)) return 0; aa = Math.min(aa, T); let r = armR(aa) + ext + flare * (aa / T) ** 2; if (hang) r = Math.max(r, lerp(capR0, capR0 + ext * 0.45 + flare * 0.6, aa / T)); if (iU) { const v = iU(aa); if (v > 0) r = Math.max(r, v + 0.62); } return r; };
         const capC = V.add(a.dC, [d * cap * 0.35, cap * 0.45, 0]);
         let capR = a.dR + 0.25 + cap * 0.55 + (L.kind === 'out' ? 0.25 : 0);
         if (innerCap) capR = Math.max(capR, innerCap.r + V.len(V.sub(innerCap.c, capC)) + 0.4);
-        const frame = { ou: a.outv, fw: a.fold, ua: a.ua, fa: a.fa, arm: d, T };
+        // the cloth runs in one line from the neck out over the shoulder: no dip between the two
+        const nk = [d * (s.neck + 1.3), -31.75 + by, -0.7], nr = 1.35 + s.trap * 0.35 + G0(L) * 0.55;
+        prims.push(A.limb(nk, V.lerp(nk, capC, 0.72), (t) => lerp(nr, capR - 0.05, t * 0.72), L.part, 'w', meta(L, 'yoke', { piece: 'body' })));
+        const frame = { ou: a.outv, fw: a.fold, ua: a.ua, fa: a.fa, arm: d, T, ...(upA > 0.5 && !(L.kind === 'out' && L.G.piping) ? { seam: [-2, 1] } : {}) };
         prims.push(A.sph(capC, capR, part, 'w', meta(L, 'cap', frame)));
         // the whole sleeve, as a radius by distance down the arm; a sleeve over it must clear every part of it
-        const iD = innerD, full = (t) => { let r = Math.max(U(t * T), (a.dR + ext * 0.7 + cap * 0.4) * (1 - t * 1.5), wrapD(t)); if (iD) { const v = iD(t * sL); if (v > 0) r = Math.max(r, v + 0.5); } return r; };
+        const iD = innerD, fz = L.G.fur ? (t) => 0.22 * hash(Math.floor(t * sL * 1.1), 3, 5) : () => 0, full = (t) => { let r = fz(t) + Math.max(U(t * T), (a.dR + ext * 0.7 + cap * 0.4) * (1 - t * 1.5), wrapD(t)); if (iD) { const v = iD(t * sL); if (v > 0) r = Math.max(r, v + 0.5); } return r; };
         prims.push(A.limb(sA, sB, full, part, 'w', meta(L, 'up', { ...frame, a0: a.S0, a1: a.E, clip: T < 1 ? [{ c: sB, n: sAxis }] : null }), (t) => a.upOff(t * T)));
+        if (a.ball && SG.type === 'long') prims.push(A.ell(a.ball.c, [1.12, 1, 0.95].map((q) => a.ball.r * q + 0.35 + ext * 0.4 + (iU ? 0.62 : 0)), a.ball.ax, part, 'w', meta(L, 'bi', { ...frame, piece: 'bi', seam: [-2, 2] })));
         innerD = (dist) => (dist > sL + 1.0 ? 0 : full(Math.min(1, dist / sL))); innerCap = { c: capC, r: capR };
         let Fr = null;
         if (SG.type === 'long') {
           const Lf = V.len(V.sub(a.Wr, a.E)) || 1, extW = L.kind === 'out' ? 0.5 : 0.2, Wq = V.add(a.Wr, V.mul(a.fa, extW)), kk = (Lf + extW) / Lf;
           const cuff = (SG.cuff || 0.8) / (Lf + extW), bunch = SG.bunch || 0;
-          Fr = (b) => { if (b > kk + 1e-6) return 0; const bb = clamp(b, 0, 1); let r = a.foreR(bb) + 0.5 * a.br(bb) + ext * 0.85 + flare * 0.4 + bunch * 0.55 * sstep(0.35, 0.8, b / kk) * (1 - sstep(1 - cuff * 1.4, 1 - cuff * 0.6, b / kk)); const cu = sstep(1 - cuff * 1.25, 1 - cuff * 0.7, b / kk); r = lerp(r, s.wrist + 0.62 + (L.kind === 'out' ? 0.25 : 0) + (iF ? 0.28 : 0), cu); if (iF) { const v = iF(b); if (v > 0) r = Math.max(r, v + 0.45); } return r; };
-          prims.push(A.sph(a.E, Math.max(U(1) - 0.05, Fr(0)), part, 'w', meta(L, 'elbow', frame)));
+          Fr = (b) => { if (b > kk + 1e-6) return 0; const bb = clamp(b, 0, 1); let r = fuzzF * hash(Math.floor(b * Lf * 1.1), 9, 5) + a.foreR(bb) + 0.5 * a.br(bb) + ext * 0.85 + flare * 0.4 + bunch * 0.55 * sstep(0.35, 0.8, b / kk) * (1 - sstep(1 - cuff * 1.4, 1 - cuff * 0.6, b / kk)); const cu = sstep(1 - cuff * 1.25, 1 - cuff * 0.7, b / kk); r = lerp(r, s.wrist + 0.62 + (L.kind === 'out' ? 0.25 : 0) + (iF ? 0.28 : 0), cu); if (iF) { const v = iF(b); if (v > 0) r = Math.max(r, v + 0.45); } return r; };
+          prims.push(A.sph(a.E, Math.max(U(1), Fr(0)) - (L.G.sleeve.ease > 1 ? 0.3 : 0.05), part, 'w', meta(L, 'elbow', frame)));
           prims.push(A.limb(a.E, Wq, (t) => Fr(t * kk), part, 'w', meta(L, 'fore', { ...frame, a0: a.E, a1: Wq, kk, cuffT: 1 - cuff, clip: [{ c: Wq, n: a.fa }] })));
         }
         innerU = U; innerF = Fr;
@@ -338,7 +423,9 @@ const WEAR = (() => {
       const sd = V.norm(V.sub(a.Ak, a.K)), td = V.norm(V.sub(a.K, Hs));
       const frameOf = (ax) => { const fw = V.norm(V.sub([0, 0, 1], V.mul(ax, ax[2]))), ou = V.norm(V.sub([d, 0, 0], V.mul(ax, ax[0] * d))); return { fw, ou: V.mul(ou, d), leg: d }; };
       const oT = G.out * 0.3;
-      prims.push(A.limb(Hs, a.K, (t) => Math.max(r0 + (rk - r0) * t, a.thR(t) + 0.42), part, 'w', meta(pants, 'thigh', { ...frameOf(td), a0: Hs, a1: a.K }), (t) => [d * oT * t, 0, 0]));
+      // (standing or walking, the top of a leg stays under a long shirt instead of pushing out through it)
+      const over = outer || top, hemY = over && td[1] > 0.8 ? Math.max(outer ? outer.y1 : -99, top ? top.y1 : -99) : -99, under = hemY > -20.6 ? [{ c: [0, hemY - 0.6 + by, 0], n: [0, -1, 0] }] : null;
+      prims.push(A.limb(Hs, a.K, (t) => Math.max(r0 + (rk - r0) * t, a.thR(t) + 0.42), part, 'w', meta(pants, 'thigh', { ...frameOf(td), a0: Hs, a1: a.K, clip: under }), (t) => [d * oT * t, 0, 0]));
       prims.push(A.sph(V.add(a.K, [d * oT, 0, 0]), rk + 0.04, part, 'w', meta(pants, 'knee', { ...frameOf(sd) })));
       const shinLen = V.len(V.sub(a.Ak, a.K));
       if (G.cut) {
@@ -368,26 +455,36 @@ const WEAR = (() => {
     // ================================================================ SHELLS (seat, top, jacket, hood, collars, strings)
     function shells(prims) {
       for (const L of layers) {
-        prims.push(A.loft(L.y0 - 0.6 + by, L.y1 + by, (y, row) => { const yy = y - by; const b = slc(y); if (!b) return null; if (!row) return { cx: 0, cz: b.cz, R: 16, r: (phi) => L.p(yy, phi) }; const t = L.row(yy); return { cx: 0, cz: b.cz, R: 16, r: (phi) => rowAt(t, phi) }; }, L.part, 'w', meta(L, 'body')));
+        prims.push(A.loft(L.y0 - 0.6 + by, L.y1 + by, (y, row) => { const yy = y - by; const b = slc(y); if (!b) return null; if (!row) return { cx: 0, cz: b.cz, R: 16, r: (phi) => L.p(yy, phi) }; const t = L.row(yy); return { cx: 0, cz: b.cz, R: 16, r: (phi) => rowAt(t, phi) }; }, L.part, 'w', meta(L, 'body', upBy(J.armL) > 0.5 && upBy(J.armR) > 0.5 ? { seam: [-2, 1] } : {})));
       }
       const yb = (yy) => yy + by;
       if (hoodL) {
         const L = hoodL, small = hoodSmall;
         const backR = Math.max(L.p(-31.0, Math.PI), outer ? outer.p(-31.0, Math.PI) : 0) || env(-31.0, Math.PI) + 0.8, cz = czAt(-31.0);
+        if (hoodUp) {
+          const hy = J.hy, hz = J.lean * 1.2, fuzzy = L.G.fur;
+          prims.push(A.loft(-54.4 + hy, yb(-31.6), (y) => { const yl = y - hy; return { cx: 0, cz: yl > -36 ? lerp(hz, czAt(-32), sstep(-36, -32, yl)) : hz, R: 16, r: (phi) => (faceAt(phi, yl) < 1 && yl < OY + OH ? 0 : hoodR(phi, yl) + (fuzzy ? 0.3 * tuft(phi * 9 + 40, yl + 70) : 0)) }; }, P.ACC, 'w', meta(L, 'hoodup', { hy, hz })));
+          // its edge round the face: a rolled hem, or thick fur
+          const N1 = furHood ? 46 : 40, rr = furHood ? 1.5 : 0.75;
+          for (let k = 0; k < N1; k++) { const a = (k / N1) * 2 * Math.PI, phi = OPEN * Math.cos(a), yl = OY + OH * Math.sin(a), r = hoodR(phi, yl) - (furHood ? 0.1 : 0.35), q = furHood ? 0.35 * hash(k, 3, 8) : 0; prims.push(A.sph([Math.sin(phi) * r, yl + hy, hz + Math.cos(phi) * r], rr + q, P.ACC, 'w', meta(L, 'trim', { k, hy }))); }
+        } else {
         // the hood lying down the upper back
         prims.push(A.ell([0, yb(small ? -31.4 : -31.0), cz - backR * 0.74], small ? [3.0 + 0.2 * s.b, 2.5, 1.7] : [3.8 + 0.3 * s.b, 3.2, 2.15], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], L.part, 'w', meta(L, 'hood')));
         // and bunched round the neck (its opening shows the lining)
         { const NT2 = 96, rt = new Float32Array(NT2 + 1); for (let k = 0; k <= NT2; k++) rt[k] = ringR(-Math.PI + (k * 2 * Math.PI) / NT2);
           const rAt = (phi) => { const f = ((phi + Math.PI) / (2 * Math.PI)) * NT2, k = clamp(Math.floor(f), 0, NT2 - 1); return rt[k] + (rt[k + 1] - rt[k]) * (f - k); };
           // the roll is rounded: thinner at its top edge, full where it rests on the shoulders
-          prims.push(A.loft(yb(-35.4), yb(-32.0), (y) => { const yy = y - by; return { cx: 0, cz: czAt(Math.max(yy, -33.5)), R: 9, r: (phi) => { const t0 = ringTop(phi); if (yy < t0) return 0; const u = clamp((yy - t0) / 0.9, 0, 1); return rAt(phi) - 0.55 * (1 - Math.sqrt(u)) - 0.35 * sstep(-32.6, -32.0, yy); } }; }, L.part, 'w', meta(L, 'ring'))); }
+          prims.push(A.loft(yb(furHood ? -36.2 : -35.4), yb(furHood ? -28.8 : -32.0), (y) => { const yy = y - by; return { cx: 0, cz: czAt(Math.max(yy, -33.5)), R: 9, r: (phi) => { const t0 = ringTop(phi); if (yy < t0) return 0; const u = clamp((yy - t0) / 0.9, 0, 1);
+            if (furHood) { const b0 = furBot(phi) + 0.3 * tuft(phi * 6.5 + 40, 7); if (yy > b0) return 0; const q = tuft(phi * 6.5 + 40, yy + 60), r = Math.max(rAt(phi), L.p(yy, phi) + 1.35) - 0.3 * q; if (throat(r, phi)) return 0; return r - 0.6 * (1 - Math.sqrt(u)) - 0.55 * sstep(b0 - 0.9, b0, yy); }
+            const r = rAt(phi); if (throat(r, phi)) return 0; return r - 0.55 * (1 - Math.sqrt(u)) - 0.35 * sstep(-32.6, -32.0, yy); } }; }, L.part, 'w', meta(L, 'ring'))); }
+        }
         // drawstrings
         if (L.G.strings) {
           const knot = L.G.strings === 'knot', len = L.G.strings === 'short' ? 2.6 : knot ? 2.4 : 3.6;
           for (const dd of [-1, 1]) {
-            const x0 = dd * (small ? 0.9 : 1.05), y0 = small ? -32.6 : -32.4;
+            const x0 = dd * (L.G.open && L.G.open.all ? L.G.open.w + 0.7 : small ? 0.9 : 1.05), y0 = small ? -32.6 : -32.4;
             const fz = (yy, x) => { const ph = Math.atan2(x, 4.5); return czAt(yy) + Math.max(L.p(yy, ph), hoodRing(yy, ph)) * Math.cos(ph); };
-            const p0 = [x0, yb(y0), fz(y0, x0) + 0.15], y1 = y0 + len, x1 = dd * (small ? 1.1 : 1.35), p1 = [x1, yb(y1), fz(y1, x1) + 0.55];
+            const p0 = [x0, yb(y0), fz(y0, x0) + 0.15], y1 = y0 + len, x1 = L.G.open && L.G.open.all ? x0 + dd * 0.3 : dd * (small ? 1.1 : 1.35), p1 = [x1, yb(y1), fz(y1, x1) + 0.55];
             prims.push(A.limb(p0, p1, () => 0.48, L.part, 'w', meta(L, 'string', { y1: p1[1] })));
             if (knot) prims.push(A.sph(p1, 0.72, L.part, 'w', meta(L, 'knot')));
           }
@@ -396,7 +493,7 @@ const WEAR = (() => {
       if (collarL) {
         const L = collarL, kind = L.G.collar;
         const y0 = kind === 'stand' ? -35.6 : kind === 'rib' ? -34.7 : -35.0, add = kind === 'stand' ? 0.85 : kind === 'rib' ? 1.0 : 0.95;
-        prims.push(A.loft(yb(y0), yb(-32.6), (y) => { const yy = y - by; return { cx: 0, cz: neckZ + lean(yy), R: 8, r: (phi) => { if (kind === 'point' && Math.cos(phi) > 0.72) return 0; if (kind === 'point' && yy < y0 + 1.6 * Math.max(0, Math.cos(phi))) return 0; return s.neck + add + 0.18 * (1 - Math.cos(phi)) * 0.5; } }; }, L.part, 'w', meta(L, 'collar', { kind })));
+        prims.push(A.loft(yb(y0), yb(-32.6), (y) => { const yy = y - by; return { cx: 0, cz: neckZ + lean(yy), R: 8, r: (phi) => { const flat = kind === 'point' || kind === 'polo'; if (flat && Math.cos(phi) > 0.72) return 0; if (L.G.open && L.G.open.all && Math.cos(phi) > 0 && Math.abs((s.neck + add) * Math.sin(phi)) < gapAt(L.G, -33) * 0.9) return 0; if (flat && yy < y0 + 1.6 * Math.max(0, Math.cos(phi))) return 0; return s.neck + add + 0.18 * (1 - Math.cos(phi)) * 0.5; } }; }, L.part, 'w', meta(L, 'collar', { kind })));
       }
     }
 
@@ -421,18 +518,46 @@ const WEAR = (() => {
       if (pr.wp === 'string') { const end = m[1] > pr.y1 - 0.75; return pack(end ? (L.G.strings === 'knot' ? RS.l : metal(L)) : RS.l, 0); }
       if (pr.wp === 'knot') return pack(RS.l, 0);
       const yy = m[1] - by;
+      if (pr.wp === 'trim') { if (G.hood !== 'fur') return pack(RS.m, G.fur ? tuft(m[0] + 40, m[1] + 60) : 0); const q = tuft(m[0] + 40, m[1] + 60); return pack(q > 0 || hash(pr.k >> 1, 4, 2) > 0.72 ? RG.FUR2 : RG.FUR, q > 0 ? 0 : q); }
+      if (pr.wp === 'hoodup') {
+        const ph = Math.atan2(m[0], m[2] - pr.hz), yl = m[1] - pr.hy;
+        // (the inside of the hood, seen past its edge)
+        if (faceAt(ph, yl) < 0.98 && ctx.view.to([0, 0, 1])[2] < 0) return pack(RS.k, 1);
+        const seamAt = [Math.abs(ph) > 2.2 ? (ph > 0 ? 1 : 2) : 3, -2, 1]; // two seams over the crown and down the back
+        return pack(RS.m, G.fur ? tuft(ph * 9 + 40, yl + 70) : G.leather && Math.abs(Math.sin(ph * 2.3 + yl * 0.55)) > 0.965 ? -1 : 0, seamAt);
+      }
+      if (pr.wp === 'yoke') { let reg = RS.m, sh = 0; if (G.stripes && Math.floor((yy + 40.2) / 1.5) % 2) reg = RS.a; if (G.plaid) [reg, sh] = plaid(Math.atan2(m[0], m[2] - czAt(yy)) * 5.8 + 0.6, yy + 40.3, RS); if (G.piping && W8.a) reg = RG.OUT2;
+        if (G.fur) return pack(reg, tuft(m[0] + 40, yy + 60));
+        if (G.bands) return pack(bandAt(G, yy) ? RS.a : RS.m, 0);
+        if (G.vert) return pack(vertAt(m[0]) ? RS.a : RS.m, 0);
+        if (G.pins) return pack(reg, sh, null, null, [Math.floor((yy + 60) / G.pins), RS.l, 0]);
+        return pack(reg, sh); }
+      if ((pr.wp === 'ring' || pr.wp === 'hood') && (G.hood === 'fur' || G.fur)) {
+        const ph = Math.atan2(m[0], m[2] - czAt(Math.max(yy, -33.5))), tr = G.hood === 'fur';
+        if (pr.wp === 'ring' && yy < ringTop(ph) + 0.8 && Math.cos(ph) > -0.1 && Math.cos(ph) < (tr ? 0.5 : 2) && ctx.view.to([0, 0, 1])[2] > 0.3) return pack(RS.k, 1);
+        // a leather hood with a fur edge: the fur is the roll round the neck and the rim of the hood behind
+        if (pr.wp === 'hood' && tr && yy > -33.4) return pack(RS.m, crease(m[0] * 1.2, yy + 4, false));
+        const q = tuft(pr.wp === 'hood' ? m[0] + 40 : ph * 6.5 + 40, yy + 60);
+        return tr ? pack(q > 0 ? RG.FUR2 : RG.FUR, q > 0 ? 0 : q) : pack(RS.m, q);
+      }
       if (pr.wp === 'ring') { const ph = Math.atan2(m[0], m[2] - czAt(Math.max(yy, -33.5))), top0 = ringTop(ph); const lined = G.hood === 'lined' ? 1.15 : 0.7; const inL = yy < top0 + lined && Math.cos(ph) > -0.2; return pack(inL ? RS.k : RS.m, inL && G.hood !== 'lined' ? 1 : 0); }
-      if (pr.wp === 'hood') return pack(RS.m, 0);
+      if (pr.wp === 'hood') return pack(RS.m, G.leather ? crease(m[0] * 1.3, yy + 3.6, false) : 0);
       if (pr.wp === 'collar') {
         const ph = Math.atan2(m[0], m[2] - neckZ - lean(yy)), fr = Math.cos(ph) > 0;
         if (pr.kind === 'rib') { const mid = Math.abs(yy - -33.65) < 0.3 && W8.l; return pack(mid ? RS.l : RS.t, 0, fr ? [m[0] > 0 ? 1 : 0, metal(L), 1] : null); }
         if (pr.kind === 'stand') return pack(L.G.piping && W8.a ? RG.OUT2 : RS.m, 0, fr ? [m[0] > 0 ? 1 : 0, metal(L), 1] : null);
+        if (pr.kind === 'polo') return pack(RS.t, 0);
         return pack(W8.sherpa ? RS.a : RS.m, W8.sherpa ? (hash(Math.round(m[0] * 2), Math.round(m[1] * 2), Math.round(m[2] * 2)) > 0.6 ? -1 : 0) : 0);
       }
       if (pr.wp === 'body') return matTorso(pr, m, L, G, RS, W8, yy);
       return matSleeve(pr, m, L, G, RS, W8);
     }
 
+    // the wide bands of a knit (which band a height is in), and the upright stripes of a jersey
+    const bandAt = (G, yy) => { for (const [y, k] of G.bands) if (yy < y) return k; return 0; };
+    const vertAt = (x) => { const u = (((x + 41.5) % 5) + 5) % 5; return u < 2 ? 1 : 0; };
+    const pale = !!ow && lum(ow.m) > 0.55;
+    const drape = { r: upBy(J.armR), l: upBy(J.armL), x0: s.sh + s.lat * 0.5 }, zipOf = (G) => G.zip || G.buttons || G.placket;
     function matTorso(pr, m, L, G, RS, W8, yy) {
       const x = m[0], cz = czAt(yy), z = m[2] - cz, phi = Math.atan2(x, z), c = Math.cos(phi), front = c > 0.2;
       const yT = G.y0 + (G.dip || 0) * Math.pow(Math.max(0, c), 3);
@@ -443,9 +568,22 @@ const WEAR = (() => {
       if (G.plaid) { const q = plaid(phi * 5.8 + 0.6, yy + 40.3, RS); reg = q[0]; sh = q[1]; }
       // denim: worn lighter down the front panels and across the shoulders, deeper toward the seams
       if (G.denim) { const ax = Math.abs(x); if ((front && ax > 0.9 && ax < 3.4 && yy > -26.1 && yy < ribTop - 0.5) || (c < -0.4 && Math.abs(x) < 3.2 && yy > -28.6 && yy < ribTop - 1.2)) reg = RS.f; }
+      if (G.bands && bandAt(G, yy)) reg = RS.a;
+      if (G.vert && vertAt(x)) reg = RS.a;
+      if (G.pins) fC = [Math.floor((yy + 60) / G.pins), RS.l, 0];
+      if (G.fur && yy < ribTop) sh = tuft(phi * 7.5 + 40, yy + 60);
+      if (G.leather && yy < ribTop - 0.2) { sh = crease(x, yy, c > 0); if (sh > 0 && pale) sh = 0; }
+      // ---- how it falls: creases running down from the armpits where raised arms pull on it
+      if (drape && reg === RS.m && c > 0.15 && yy < ribTop - 0.8 && !(zipOf(G) && Math.abs(x) < 1.2)) {
+        const ax = Math.abs(x);
+        const pull = x > 0 ? drape.r : drape.l;
+        if (pull > 0.3) { const u = (yy + 28.6) / 5.2, xo = drape.x0 - 1.2 - u * 3.4; if (u > 0 && u < 0.85 && Math.abs(ax - xo) < 0.55) sh = Math.max(sh, 1); }
+      }
       // ---- collar band (crew necks), hem rib or waistband
       if (G.collarH && !G.hood && yy < yT + G.collarH) { reg = RS.t; sh = 0; }
-      if (G.rib && yy > ribTop) { reg = RS.t; sh = 0; if (G.collar === 'rib' && W8.l && Math.abs(yy - (ribTop + G.rib * 0.5)) < 0.3) reg = RS.l; }
+      if (G.rib && yy > ribTop) { reg = RS.t; sh = 0; if (G.collar === 'rib' && W8.l && Math.abs(yy - (ribTop + G.rib * 0.5)) < 0.3) reg = RS.l;
+        if (G.gather) { reg = RS.m; sh = Math.floor(phi * 8.2 + 60) % 2 ? 1 : 0; fA = [2, -2, 1]; }
+        if (G.ribLine && yy > ribTop + 0.7 && yy < ribTop + 1.7) reg = RS.a; }
       if (G.band && yy > ribTop) { reg = RS.m; sh = 0; fA = [yy > ribTop + 0.05 ? 3 : 0, -2, 1]; }
       // ---- prints and logos
       if (G.print && front) { const pr2 = PRINTS[PRINT_IDS[(cfg.print | 0) % PRINT_IDS.length]], ch = stamp(pr2.map, x + 3.5, yy + 30.0); if (ch !== '.') { reg = RG.PR1 + Object.keys(pr2.col).indexOf(ch); sh = 0; } }
@@ -453,7 +591,6 @@ const WEAR = (() => {
       // a solid panel on the chest with the spiral knitted into it (the fit in the mall photo)
       if (G.motif && front && Math.abs(x) < 4.5 && yy > -31.1 && yy < -23.5) { const ch = stamp(PRINTS.spiral.map, x + 3.5, yy + 30.6); reg = ch !== '.' ? RS.a : RS.m; sh = 0; fB = [1, -1, 0]; }
       else if (G.motif) fB = [0, -1, 0];
-      if (G.logo === 'F' && front && cfg.logo !== false) { if (stamp(TINY.F, x - 2.6, yy + 29.1) === 'o') { reg = RG.PR4; sh = 0; } }
       if (G.logo === 'dot' && front) { if (stamp(TINY.dot, x + 1.5, yy + 27.9) === 'o') { reg = RG.PR4; sh = 0; } }
       // ---- ringer crop tee: contrast band at the neck (already trim) and a thin hem line
       // ---- kangaroo / split pouch pockets
@@ -474,17 +611,44 @@ const WEAR = (() => {
         if (Math.abs(ax - 2.45) < 0.45 && Math.abs(yy + 28.1) < 0.45) { reg = metal(L); sh = 0; }
         fC = [yy < -30.1 + 0.05 * ax * ax ? 1 : ax > 2.45 && yy > -26.4 ? 2 : 0, -2, 1];
       }
+      if (G.pocket === 'slant' && front) {
+        // slanted flap pockets, a snap at the point of each
+        const ax = Math.abs(x), v = yy + 23.4 - (ax - 4.1) * 0.95, inP = ax > 2.4 && ax < 5.6 && v > -1.0 && v < 1.0;
+        fB = [inP ? 1 : 0, -2, 1]; if (inP) { reg = RS.f; sh = 1; }
+      }
+      if (G.pocket === 'curve' && front) {
+        // a seam curving in from under each arm and running down to the waist
+        const ax = Math.abs(x), t = clamp((yy + 27.6) / 2.2, 0, 1), e = 7.4 - 3.6 * Math.sqrt(1 - (1 - t) * (1 - t));
+        fB = [yy > -27.6 && ax > e ? 1 : 0, RS.f, 0];
+      }
+      if (G.spine && c < -0.3) fB = [x > 0 ? 1 : 0, RS.a, 0];
+      if (G.collar === 'polo' && front) {
+        // a soft knit collar lying open, over a short placket or a V
+        const ax = Math.abs(x), u = (ax - 0.4) / 3.1, v = (yy - yT) / 2.7, inC = u > 0 && v > -0.3 && v < 1 - u * 0.5 && v < 0.3 + u * 1.3;
+        if (inC) { reg = RS.t; sh = 0; }
+        fA = [inC ? (x > 0 ? 4 : 5) : 0, -2, 1];
+        if (!inC && G.tab && x > -0.9 && x < 1.1 && yy < -28.9) { reg = RS.t; sh = 0; fA = [6, -2, 0]; }
+        if (!inC && G.vneck && ax < 1.3 && yy < yT + 1.7 - ax * 0.7) { reg = RS.t; sh = 0; fA = [7, -2, 1]; }
+      }
       if (G.collar === 'point' && front) {
         // collar points lying on the chest
         const ax = Math.abs(x), u = (ax - 0.5) / 3.2, v = (yy - yT) / 3.0, inC = u > 0 && v > -0.2 && v < 1 - u * 0.55 && v < 0.35 + u * 1.25;
-        if (inC) { reg = W8.sherpa ? RS.a : RS.m; sh = W8.sherpa ? 0 : -1; }
-        fA = [inC ? 4 : 0, -2, 1];
+        if (inC) { reg = W8.sherpa ? RS.a : RS.m; sh = W8.sherpa || G.leather ? 0 : -1; }
+        fA = G.leather ? [inC ? (x > 0 ? 4 : 5) : 0, RS.f, 1] : [inC ? 4 : 0, -2, 1];
       }
       // ---- zips, plackets, buttons, emblem, piping
-      const zipped = G.zip && front && (!G.open || yy > G.open.y - 0.2);
+      // hanging open: the zip runs down the edge of each side
+      if (G.open && G.open.all) {
+        const e = gapAt(G, yy), ax = Math.abs(x);
+        if (front && ax < e + 0.95) { if (G.zip) { reg = metal(L) === RG.BRASS ? RS.f : metal(L); sh = 1; } else if (G.snaps || G.buttons) { reg = yy < ribTop + 0.4 && ((yy + 40) % 2.6) < 0.95 && x > 0 ? (G.snaps ? RG.SNAP : metal(L)) : reg; sh = 0; } }
+      } else if (G.snaps && front) {
+        fB = [x > 0.75 ? 1 : 0, -2, 1];
+        if (Math.abs(x) < 0.55 && ((yy + 41) % 3) < 0.95 && (yy < -29 || yy > -24.6)) { reg = RG.SNAP; sh = 0; }
+      }
+      const zipped = G.zip && front && (!G.open || yy > G.open.y - 0.2) && !(G.open && G.open.all);
       if (zipped) fA = [x > 0 ? 1 : 2, metal(L), metal(L) === RG.SILVER ? 1 : 0];
-      if (G.zip && G.open && front && yy < G.open.y && yy > G.open.y - 0.9 && Math.abs(x) < 0.6) { reg = metal(L); sh = 0; }
-      if (G.buttons && front) { const bx = Math.abs(x - 0.0) < 0.55; if (!fA || fA[0] === 0) fA = [x > 0.75 ? 1 : 0, -2, 1]; if (bx && yy > G.open.y && ((yy + 40) % 2.6) < 0.95) { reg = metal(L); sh = 0; } }
+      if (G.zip && G.open && !G.open.all && front && yy < G.open.y && yy > G.open.y - 0.9 && Math.abs(x) < 0.6) { reg = metal(L); sh = 0; }
+      if (G.buttons && front && !(G.open && G.open.all)) { const bx = Math.abs(x - 0.0) < 0.55; if (!fA || fA[0] === 0) fA = [x > 0.75 ? 1 : 0, -2, 1]; if (bx && yy > G.open.y && ((yy + 40) % 2.6) < 0.95) { reg = metal(L); sh = 0; } }
       if (G.placket && front) { if (!fA || fA[0] === 0) fA = [x > 0.7 ? 1 : 0, -2, 1]; if (Math.abs(x) < 0.5 && ((yy + 40) % 2.4) < 0.9 && yy > yT + 0.6) { reg = RS.l; sh = -1; } }
       if (G.emblem && front && stamp(TINY.emblem, x - 2.0, yy + 28.4) === 'o') { reg = RS.l; sh = 0; }
       if (G.piping) {
@@ -503,7 +667,14 @@ const WEAR = (() => {
 
 
       if (G.piping && W8.a2) reg = RG.OUT3;
-      if (pr.wp === 'cap' || pr.wp === 'elbow') return pack(reg, sh);
+      if (pr.wp === 'bi') { if (J.squeeze && V.dot(V.sub(m, pr.c), pr.axes[1]) > pr.rad[1] * 0.45) sh = -1; if (G.plaid) { const q = plaid(m[0] + 40, yy + 41, RS); return pack(q[0], q[1]); } return pack(G.denim ? RS.f : reg, sh); }
+      if (pr.wp === 'cap' || pr.wp === 'elbow') {
+        if (G.fur) sh = tuft(m[0] + m[2] + 40, yy + 60);
+        if (SG.bands && bandAt(G, yy)) reg = RS.a;
+        if (SG.vert && vertAt(m[0] * 1.3 + 1)) reg = RS.a;
+        if (SG.team && pr.wp === 'elbow' && yy < pr.c[1] - by) reg = RS.a;
+        return pack(reg, sh, fA, fB, fC);
+      }
       const t = axisT(pr, m);
       // around-the-arm angle: 0 = the forward fold side, +-pi/2 = outside/inside
       const ax = V.norm(V.sub(pr.b, pr.a)), base = V.lerp(pr.a, pr.b, t), rv = V.sub(m, base);
@@ -511,19 +682,27 @@ const WEAR = (() => {
       const th = Math.atan2(V.dot(rv, V.norm(ou)), V.dot(rv, V.norm(fw)));
       if (G.plaid) { const len = V.len(V.sub(pr.b, pr.a)), q = plaid(th * 2.6 + 40, t * len + (pr.wp === 'fore' ? 0.5 : 2.1), RS); reg = q[0]; sh = q[1]; }
       if (G.denim && Math.abs(th - 0.35) < 0.75 && t > 0.15 && t < 0.78) reg = RS.f;
+      const along = t * V.len(V.sub(pr.b, pr.a)), down = along + (pr.wp === 'fore' ? 5.8 : 0);
+      if (G.fur) sh = tuft(th * 2.6 + 40, down + 60);
+      if (G.leather && !(pr.wp === 'fore' && t > pr.cuffT)) { const q = Math.sin(down * 1.75 + th * 1.1 + (pr.arm > 0 ? 0.6 : 0)), bent = clamp(1 - Math.abs(down - 5.8) / 3.4, 0, 1); if (q > 0.9 - 0.35 * bent) sh = -1; else if (q < -0.95 + 0.3 * bent && !pale) sh = 1; }
+      if (SG.bands) reg = bandAt(G, by + pr.a[1] - by + along) ? RS.a : RS.m;
+      if (SG.vert && ((((th * 2.4 + 41) % 4) + 4) % 4) < 1.7) reg = RS.a;
+      if (G.pins) fA = [Math.floor((down + 60) / G.pins), RS.l, 0];
+      if (SG.team) { if (pr.wp === 'up' ? t > 0.52 : t > 0.16 && t < 0.4) { reg = RS.a; sh = 0; } }
+      if (SG.seamed) fA = [th > 0.35 ? 1 : 0, Math.abs(th - 0.35) < 1.2 ? RS.f : -1, 0];
       if (pr.wp === 'up') {
         const aa = t * pr.T;
         if (SG.band && aa > pr.T - SG.band / 4) { reg = RS.t; sh = 0; }
         if (SG.hemLine) fC = [aa > pr.T - 0.14 ? 1 : 0, -2, 1];
         if (SG.raglan || G.piping) fC = [th > 0 ? 1 : 0, Math.abs(th) < 1.2 ? RS.l : -1, 0];
-        if (SG.pocket && pr.arm > 0) { const inP = aa > 0.3 && aa < 0.62 && Math.abs(th - Math.PI / 2) < 0.55; fB = [inP ? 1 : 0, -2, 1]; if (inP && aa < 0.36) { reg = RG.SILVER; sh = 0; } }
+        if (SG.pocket && pr.arm > 0) { const inP = aa > 0.3 && aa < 0.62 && Math.abs(th - Math.PI / 2) < 0.55; fB = [inP ? 1 : 0, -2, 1]; if (inP && aa < 0.36) { reg = metal(L); sh = 1; } }
         if (isCap(pr, m)) return pack(reg, 2);
         return pack(reg, sh, fA, fB, fC);
       }
       // forearm: bunched folds above a rib cuff
-      if (t > pr.cuffT) { reg = G.denim || G.plaid ? reg : RS.t; sh = 0; if (G.denim || SG.button) { fC = [1, -2, 1]; if (Math.abs(th - Math.PI / 2) < 0.45 && t > pr.cuffT + (1 - pr.cuffT) * 0.35) { reg = G.plaid ? RS.l : metal(L); sh = 0; } } }
+      if (t > pr.cuffT) { reg = G.denim || G.plaid || SG.plain ? reg : RS.t; sh = SG.plain && Math.floor(th * 2.6 + 40) % 2 ? 1 : 0; if (SG.plain || G.pins) fA = [99, -2, 1]; if (SG.team && t > pr.cuffT + (1 - pr.cuffT) * 0.42) reg = RS.a; if (G.denim || SG.button) { fC = [1, -2, 1]; if (Math.abs(th - Math.PI / 2) < 0.45 && t > pr.cuffT + (1 - pr.cuffT) * 0.35) { reg = G.plaid ? RS.l : metal(L); sh = 0; } } }
       else if (G.denim || SG.button) fC = [0, -2, 1];
-      if (SG.bunch && t < pr.cuffT && t > 0.4) { const ph = (t - 0.4) * 24; if (Math.sin(ph + th * 0.6) > 0.8) sh = 1; }
+      if (SG.bunch && !G.fur && !G.leather && t < pr.cuffT && t > 0.4) { const ph = (t - 0.4) * 24; if (Math.sin(ph + th * 0.6) > 0.8) sh = 1; }
       if (SG.raglan || G.piping) fA = [th > 0 ? 1 : 0, Math.abs(th) < 1.2 ? RS.l : -1, 0];
       if (isCap(pr, m)) return pack(reg, 2);
       return pack(reg, sh, fA, fB, fC);
@@ -581,6 +760,7 @@ const WEAR = (() => {
         fC = [th > Math.PI / 2 ? 1 : 0, Math.abs(th - Math.PI / 2) < 0.9 ? (W8.l ? RS.l : -2) : -1, W8.l ? 0 : 1];
         if (W8.studs && Math.abs(th - 1.12) < 0.26 && ((Lp * 26) % 2) < 0.85 && Lp > 0.04 && Lp < 0.97) { reg = RG.SILVER; sh = 0; }
       }
+      if (G.arc) { const u = 0.95 - 0.75 * Math.sin(Math.PI * clamp(Lp, 0, 1)) ; fC = [th > u ? 1 : 0, Math.abs(th - u) < 0.9 ? RS.l : -1, 0]; }
       if (G.cargo) { fC = [th > Math.PI / 2 ? 1 : 0, Math.abs(th - Math.PI / 2) < 0.9 ? -2 : -1, 1]; if (pr.wp === 'knee') fB = [m[1] > pr.c[1] - 0.2 ? 1 : 0, -2, 1]; }
       if (G.pleats && pr.wp === 'shin' && t > 0.55) { if (Math.sin((th * 3.2 + t * 9)) > 0.8) sh = 1; }
       if (pr.cinch && t > 0.72 && t < 0.97) { if (Math.sin(th * 5 + t * 30) > 0.62) sh = 1; }
@@ -588,7 +768,7 @@ const WEAR = (() => {
         if (pr.cut) { if (t > 0.9) fB = [1, -2, 1]; else fB = [0, -2, 1]; }
         else if (G.hem && G.hem.stack && t > 0.6) { const ph = t * pr.Lsh * 4.3; if (Math.sin(ph) < -0.55) sh = Math.max(sh, 1); }
       }
-      if (isCap(pr, m)) { return pack(reg, 3); }
+      if (pr.wp !== 'thigh' && isCap(pr, m)) { return pack(reg, 3); }
       if (G.panel || W8.twin || G.piping) return sideDetail(reg, sh, th, 0, fA, fB, fC, W8, G, RS, Lp, L, false);
       return pack(reg, sh, fA, fB, fC);
     }
@@ -640,7 +820,7 @@ const WEAR = (() => {
         if (!Ls.length) return null;
         const reg = Ls[0].kind === 'out' ? RG.OUT : R.TOP;
         if (pr.seg === 'delt') return [reg, 0];
-        if (pr.seg === 'up') { const t = axisT(pr, m); for (const L of Ls) if (L.G.sleeve.type === 'long' || t < L.G.sleeve.T - 0.05) return [L.kind === 'out' ? RG.OUT : R.TOP, 0]; return null; }
+        if (pr.seg === 'up' || pr.seg === 'bi') { const t = axisT(pr, m); for (const L of Ls) if (L.G.sleeve.type === 'long' || t < (pr.seg === 'bi' ? 0.2 : L.G.sleeve.T - 0.05)) return [L.kind === 'out' ? RG.OUT : R.TOP, 0]; return null; }
         if (pr.seg === 'fore') { for (const L of Ls) if (L.G.sleeve.type === 'long') return [L.kind === 'out' ? RG.OUT : R.TOP, 0]; return null; }
         return null;
       }
@@ -651,10 +831,62 @@ const WEAR = (() => {
       return null;
     }
 
-    return { layers, top, outer, pants, surfR, sleeves, legs, shells, material, covered, sockTop: botG && botG.socks ? botG.socks : -7.2 };
+    // ================================================================ ART (words, numbers, studs: placed pixel by pixel, so they never break up)
+    function art(out, B, prims, ctx, pal) {
+      const { view } = ctx, W = A.W, H = A.H, tone0 = out.tone0;
+      const at = (p) => { const v = view.to(p); return [Math.floor(v[0] + A.AX + 1e-4), Math.floor(v[1] + A.AY + 1e-4), v[2]]; };
+      const own = (x, y, test) => { if (x < 0 || y < 0 || x >= W || y >= H) return -1; const i = y * W + x, k = B.prim[i]; return k >= 0 && test(prims[k]) ? i : -1; };
+      // (each dot takes the light the cloth under it has)
+      const inkAt = (i, rp, flat) => { const t = tone0[i]; out[i] = flat ? (t >= 4 ? rp.sh : rp.base) : t >= 3 ? rp.sh : t <= 1 ? rp.hi : rp.base; };
+      const facing = (n) => view.to(n)[2];
+      for (const L of [top, outer]) {
+        if (!L) continue; const G = L.G, W8 = wayOf(L.kind), RS = RGS[L.kind], cloth = (pr) => pr.wl === L.kind && pr.wp === 'body';
+        // where a drawing on the chest or back goes: centred on the seam, its rows a set distance down the body
+        const spot = (yy, back) => { const phi = back ? Math.PI : 0, r = L.p(yy, phi) || L.p(yy, phi + 0.5) || 5; return at([0, yy + by, czAt(yy) + (back ? -r : r)]); };
+        const lay = (map, rp, X, Y, back, flat) => map.forEach((row, dy) => [...row].forEach((ch, dx) => { if (ch !== '#') return; const i = own(X + dx, Y + dy, cloth); if (i >= 0) inkAt(i, rp, flat); }));
+        const f = facing([0, 0, 1]), sx = view.to([0, 0, 1])[0], turned = f < 0.93, isOpen2 = G.open && G.open.all;
+        if (G.word && f > 0.55) {
+          const [X, Y] = spot(G.bands ? -25.5 : -27.4, false); let lo = X, hi = X;
+          const seen = (x) => own(x, Y, (p2) => p2.wl === L.kind && p2.wp === 'body') >= 0 || (isOpen2 && Math.abs(x - X) < 5); while (seen(lo - 1)) lo--; while (seen(hi + 1)) hi++;
+          const room = hi - lo + 1, mp = WORDS[G.word][room < WORDS[G.word][0][0].length + (turned ? 1 : 0) ? 1 : 0], w = mp[0].length, x0 = Math.max(Math.min(X - Math.floor(w / 2) - (turned ? Math.round(sx * 2.4) : 0), Math.max(hi - w + 1, lo)), lo), y0 = Y - 1;
+          if (!isOpen2) lay(mp, A.ramp(L.kind === 'top' ? W8.p : W8.a), x0, y0, false, true);
+          else { const e = Math.round(gapAt(G, -27)) + 1; lay(mp.map((r) => [...r].map((c, k) => (Math.abs(k - w / 2 + 0.5) < e ? '.' : c)).join('')), A.ramp(W8.a), x0, y0, false, true); }
+          if (G.under) lay(['#..#..#..#'], pal[RG.PR3], x0 + (w >> 1) - 4, y0 + 4, false, true);
+          if (G.script && !isOpen2) lay(turned ? ['..#..#.', '##.##.#'] : ['...#..#..', '##.##.###'], A.ramp(W8.p), x0 + w - (turned ? 7 : 8), y0 + 4, false, true);
+        }
+        if (G.number) {
+          const mp = [0, 1, 2, 3, 4].map((r) => digits(numOf(cfg)).split('').map((c) => DIG[c][r]).join(turned ? '.' : '..'));
+          for (const back of [false, true]) { const ff = back ? -f : f; if (ff < 0.55) continue; const [X, Y] = spot(-24.6, back), w = mp[0].length, x0 = X - Math.floor(w / 2) - (Math.abs(ff) < 0.93 ? Math.sign(back ? -sx : sx) : 0); lay(mp, A.ramp(W8.p), x0, Y - 1 - (back ? 2 : 0), back, true);
+            if (!back && G.script) lay(turned ? ['#.#..#.', '.#.##.#'] : ['#..#.#..#', '.##.#.##.'], A.ramp(W8.l), x0 + (turned ? 0 : 0), Y - 4, false, true); }
+          if (G.badge && f > 0.4) { const ph = 0.62, r = L.p(-29.0, ph), [X, Y] = at([r * Math.sin(ph), -29.0 + by, czAt(-29) + r * Math.cos(ph)]); lay(['##', '##'], A.ramp(W8.p), X, Y - 1, false, true); }
+        }
+        // studs: one pixel each, a set distance apart along a line on the cloth
+        const metalR = pal[metal(L)], stud = (p, zs, test) => { const [X, Y, z] = at(p), i = own(X, Y, test); if (i >= 0 && Math.abs(B.z[i] - z) < zs) { const t = tone0[i]; out[i] = t >= 4 ? metalR.deep : t === 3 ? metalR.sh : metalR.hi; } };
+        if (G.studs) {
+          for (const pr of prims) {
+            if (pr.wl !== L.kind || (pr.wp !== 'up' && pr.wp !== 'fore')) continue;
+            const ax = V.norm(V.sub(pr.b, pr.a)), len = V.len(V.sub(pr.b, pr.a)), ou = V.norm(V.sub(pr.ou, V.mul(ax, V.dot(pr.ou, ax)))), fw = V.norm(V.sub(pr.fw, V.mul(ax, V.dot(pr.fw, ax)))), ang = 0.95, dir = V.add(V.mul(fw, Math.cos(ang)), V.mul(ou, Math.sin(ang)));
+            for (let q = pr.wp === 'up' ? 0.6 : 1.4; q < len * (pr.wp === 'fore' ? pr.cuffT - 0.05 : 0.98); q += 2) { const t = q / len, o = pr.off ? pr.off(t) : [0, 0, 0]; stud(V.add(V.add(V.lerp(pr.a, pr.b, t), o), V.mul(dir, pr.rf(t))), 1.1, (p2) => p2.wl === L.kind && p2.arm === pr.arm); }
+          }
+          if (f < 0.2) for (let k = -4; k <= 4; k++) { const ph = Math.PI + k * 0.26, yy = -22.2 + 0.055 * k * k, r = L.p(yy, ph); stud([r * Math.sin(ph), yy + by, czAt(yy) + r * Math.cos(ph)], 1.2, cloth); }
+        }
+        if (G.backArt && f < -0.55) { const [X, Y] = spot(-26.4, true), rp = pal[RS.m]; const mp = turnedArt(f); mp.forEach((row, dy) => [...row].forEach((ch, dx) => { if (ch === '.') return; const i = own(X + dx - Math.floor(row.length / 2), Y - 2 + dy, cloth); if (i >= 0) out[i] = ch === '#' ? A.mix(rp.spec, rp.hi, 0.4) : A.mix(rp.hi, rp.base, 0.35); })); }
+        if (G.studPatch && f > 0.3) { const ph = 0.6; for (let r0 = 0; r0 < 3; r0++) for (let c0 = 0; c0 < 3; c0++) { const yy = -28.9 + r0, r = L.p(yy, ph); if (!r) continue; const [X, Y] = at([r * Math.sin(ph), yy + by, czAt(yy) + r * Math.cos(ph)]), i = own(X + c0 - 1, Y, cloth); if (i >= 0) { const q = (r0 + c0) % 2 === 0; out[i] = q ? (tone0[i] >= 3 ? metalR.sh : metalR.base) : pal[RG.PATCH].sh; } } }
+        if (G.pocket === 'slant' && f > 0.3 && !0) for (const d of [-1, 1]) { const x = 3.0, yy = -24.0, ph = Math.asin(clamp((d * x) / (L.p(yy, 0.4 * d) || 8), -0.95, 0.95)), r = L.p(yy, ph); stud([r * Math.sin(ph), yy + by, czAt(yy) + r * Math.cos(ph)], 1.2, cloth); }
+        // the number patch on a team jacket's sleeve
+        if (G.sleeve && G.sleeve.team) for (const pr of prims) {
+          if (pr.wl !== L.kind || pr.wp !== 'up') continue; const n = V.norm(pr.ou), g = view.to(n)[2]; if (g < -0.15) continue;
+          const dir = V.norm(V.add(V.mul(V.norm(pr.fw), g > 0.75 ? 0 : 0.75), n)), t = 0.76, [X, Y] = at(V.add(V.lerp(pr.a, pr.b, t), V.mul(dir, pr.rf(t)))), rp = A.ramp(W8.p), test = (p2) => p2.wl === L.kind && p2.arm === pr.arm;
+          const mp = g > 0.75 ? ['###', '###'] : ['##', '##']; mp.forEach((row, dy) => [...row].forEach((ch, dx) => { if (ch !== '#') return; const i = own(X + dx - Math.floor(row.length / 2), Y - 1 + dy, test); if (i >= 0) inkAt(i, rp, true); }));
+        }
+      }
+    }
+    const turnedArt = (f) => (f < -0.93 ? ['#..o.#..o..#', '#o.#.#o.#.o#', '.#o##.##o#.#', '.###o##.###.', '..#.o#.#.#..', '..o..#...o..'] : ['#.o.#..#', '#o##.#o#', '.##o###.', '.#.#o.#.', '.o..#...']);
+
+    return { hoodUp, hoodRim, tuckHair, layers, top, outer, pants, surfR, art, sleeves, legs, shells, material, covered, sockTop: botG && botG.socks ? botG.socks : -7.2 };
   }
 
-  const api = { plan, palette, TOPS, OUTERS, BOTTOMS, PRINTS, PRINT_IDS, BOXERS, way, RG };
+  const api = { NOHOOD, shade, isWornOpen, DIG, plan, palette, TOPS, OUTERS, BOTTOMS, PRINTS, PRINT_IDS, BOXERS, way, RG };
   F.HOOK.wear = api;
   return api;
 })();

@@ -34,6 +34,7 @@ const CAT = (() => {
     head: [0, -4.7, 3.3], hy: 0, hp: 0, hr: 0,             // head: from the chest; yaw, pitch (down +), roll
     tail: { e: 48, y: 0, de: 9, dy: 0, n: 7, s: 1.75 },     // elevation and side angle at the root, how much each link adds
     ear: 0, puff: 0, ox: 0, oy: 0, oz: 0, yaw: 0,           // ears back 0..1, tail puffed, whole-body offset, extra turn
+    abs: 0, roll: 0, wx: 0, wz: 0, hang: 0,                         // feet given in place (not hung off a bent spine), rolled over, moved along the floor
   };
   const P = (o, base = STAND) => ({ ...base, ...o, tail: { ...base.tail, ...(o.tail || {}) } });
   // everything blends: numbers, points and the tail
@@ -78,6 +79,8 @@ const CAT = (() => {
   const BOW = P({ hipY: -8.6, chestY: -3.7, len: 10.6, lf: [-1.8, 0, 9.8], rf: [1.8, 0, 9.8], lb: [-2.1, 0, -4.4], rb: [2.1, 0, -4.4], head: [0, -3.4, 3.2], hp: -12, tail: { e: 74, y: 0, de: 13, dy: 0 }, ear: 0.4 });
   const ARCH = P({ hipY: -9.6, chestY: -9.4, len: 7.2, arch: -4.2, lf: [-1.7, 0, 2.6], rf: [1.7, 0, 2.6], lb: [-1.8, 0, -2.6], rb: [1.8, 0, -2.6], head: [0, -2.6, 4.0], hp: 6, tail: { e: 84, y: 0, de: 2, dy: 0 }, puff: 1, ear: 0.9 });
   const EAT = P({ hipY: -6.6, chestY: -5.0, len: 8.8, lf: [-2.1, 0, 3.6], rf: [2.1, 0, 3.6], lb: [-2.2, 0, -3.6], rb: [2.2, 0, -3.6], haunch: 0.3, head: [0, -0.6, 4.4], hp: 40, tail: { e: -6, y: 18, de: 4, dy: 12 } });
+  const BELLY = P({ abs: 1, roll: 158, len: 9.4, hipY: -3.9, chestY: -4.0, lf: [-1.7, 1.6, 4.0], rf: [1.8, 1.6, 3.8], lb: [-2.5, 1.0, -4.4], rb: [2.5, 1.0, -4.2], haunch: 0.4, head: [0, -0.9, 5.0], hr: -130, hy: -45, hp: -6, tail: { e: 4, y: 20, de: 2, dy: 6 }, ear: 0.2 });
+  const HELD = P({ abs: 1, hang: 1, len: 9.2, bend: 14, hipY: -4.4, chestY: -5.6, lf: [-1.6, 1.0, 5.6], rf: [1.6, 0.4, 5.9], lb: [-2.0, 1.8, -3.6], rb: [2.0, 1.2, -3.2], haunch: 0.5, head: [0.3, -4.2, 2.8], hp: -4, hr: 9, hy: 22, tail: { e: -58, y: 0, de: -4, dy: 0 }, ear: 0.15 });
   const BEG = P({ ...SIT, len: 2.6, hipY: -4.0, chestY: -10.6, lf: [-1.5, -7.0, 4.4], rf: [1.5, -7.6, 4.2], head: [0, -5.0, 1.0], hp: -14, tail: { e: -28, y: 40, de: 6, dy: 14 } });
 
   const wave = (t, k = 1) => Math.sin(t * Math.PI * 2 * k);
@@ -96,10 +99,10 @@ const CAT = (() => {
   const loop = (n, f) => [n, (i) => f(i / n)], shot = (n, f) => [n, (i) => f(n > 1 ? i / (n - 1) : 1)];
   const ANIM = {
     idle: loop(8, (u) => P({ hipY: STAND.hipY - 0.15 * wave(u), chestY: STAND.chestY - 0.2 * wave(u), tail: { ...STAND.tail, y: 16 * wave(u), dy: 5 * wave(u - 0.15) } })),
-    walk: loop(8, (u) => step(P({ hipY: -7.6 + 0.25 * wave(u, 2), chestY: -7.9 - 0.25 * wave(u, 2), head: [0.15 * wave(u), -4.7 + 0.25 * wave(u + 0.1, 2), 3.4], tail: { ...STAND.tail, e: 56, y: 9 * wave(u), dy: 4 * wave(u - 0.2), de: 7 } }), u, 2.7, 1.7, 0.64, [0.25, 0.75, 0, 0.5])),
+    walk: loop(16, (u) => step(P({ abs: 1, bend: 9 * wave(u + 0.06), hipX: 0.45 * wave(u + 0.12), hipY: -7.6 + 0.28 * wave(u, 2), chestY: -7.9 - 0.28 * wave(u + 0.03, 2), head: [0.2 * wave(u + 0.5), -4.7 + 0.3 * wave(u + 0.1, 2), 3.4], hy: -5 * wave(u + 0.06), tail: { ...STAND.tail, e: 56, y: 10 * wave(u - 0.05), dy: 4 * wave(u - 0.25), de: 7 } }), u, 2.7, 1.8, 0.64, [0.25, 0.75, 0, 0.5])),
     // happy walk: tail straight up with a hook at the tip (hello)
-    strut: loop(8, (u) => step(P({ hipY: -7.7 + 0.25 * wave(u, 2), chestY: -8.0 - 0.25 * wave(u, 2), head: [0.2 * wave(u), -5.0, 3.0], hp: -8, tail: { ...STAND.tail, e: 86, y: 6 * wave(u), dy: 4 * wave(u), de: 6 } }), u, 2.5, 1.7, 0.64, [0.25, 0.75, 0, 0.5])),
-    run: loop(6, (u) => step(P({ hipY: -7.0 + 0.8 * wave(u), chestY: -7.2 - 0.8 * wave(u), len: 10.2 + 1.1 * wave(u + 0.25), arch: -0.9 * wave(u), head: [0, -3.9, 4.0], hp: 4, ear: 0.25, tail: { ...STAND.tail, e: 14 + 10 * wave(u), de: 5, y: 0, dy: 0 } }), u, 4.4, 2.6, 0.42, [0.55, 0.65, 0, 0.1])),
+    strut: loop(16, (u) => step(P({ abs: 1, bend: 7 * wave(u + 0.06), hipX: 0.4 * wave(u + 0.12), hipY: -7.7 + 0.25 * wave(u, 2), chestY: -8.0 - 0.25 * wave(u, 2), head: [0.2 * wave(u), -5.0, 3.0], hp: -8, tail: { ...STAND.tail, e: 86, y: 6 * wave(u), dy: 4 * wave(u), de: 6 } }), u, 2.5, 1.7, 0.64, [0.25, 0.75, 0, 0.5])),
+    run: loop(10, (u) => step(P({ hipY: -7.0 + 0.8 * wave(u), chestY: -7.2 - 0.8 * wave(u), len: 10.2 + 1.1 * wave(u + 0.25), arch: -0.9 * wave(u), head: [0, -3.9, 4.0], hp: 4, ear: 0.25, tail: { ...STAND.tail, e: 14 + 10 * wave(u), de: 5, y: 0, dy: 0 } }), u, 4.4, 2.6, 0.42, [0.55, 0.65, 0, 0.1])),
     sitdown: shot(6, (u) => seq([[0, STAND], [0.45, P({ ...blend(STAND, SIT, 0.5), hipY: -5.0 })], [1, SIT]], u)),
     sit: loop(12, (u) => P({ chestY: SIT.chestY - 0.22 * wave(u), hy: 0, tail: { ...SIT.tail, dy: 23 + 4 * Math.max(0, wave(u)), e: -28 + 9 * Math.max(0, wave(u - 0.1)) } }, SIT)),
     look: loop(8, (u) => P({ hy: 34 * wave(u), hr: 5 * wave(u + 0.1) }, SIT)),
@@ -130,11 +133,125 @@ const CAT = (() => {
     arch: loop(4, (u) => P({ ...ARCH, arch: -4.2 - 0.3 * wave(u), tail: { ...ARCH.tail, y: 7 * wave(u) } })),
     eat: loop(6, (u) => P({ ...EAT, head: [0, -0.6 - 0.55 * Math.max(0, wave(u)), 4.4], hp: 40 - 5 * wave(u) })),
     beg: loop(6, (u) => P({ ...BEG, lf: [-1.5, -7.0 - 0.9 * wave(u), 4.4], rf: [1.5, -7.6 + 0.9 * wave(u), 4.2], chestY: -10.6 - 0.2 * wave(u) })),
+    // a paw out, a tap, a look at what that did
+    bat: shot(12, (u) => seq([[0, SIT], [0.22, P({ rf: [1.2, -5.2, 5.2], hp: 12, hy: 6, head: [0, -4.6, 1.9] }, SIT)], [0.42, P({ rf: [0.7, -4.0, 8.2], hp: 16, hy: 4, head: [0, -4.2, 2.6], chestY: -7.9 }, SIT)], [0.55, P({ rf: [-0.4, -3.4, 8.8], hp: 18, hy: -2, head: [0, -4.1, 2.8], chestY: -7.8 }, SIT)], [0.78, P({ rf: [1.2, -3.4, 5.6], hp: 14, hy: 0, head: [0, -4.5, 2.1] }, SIT)], [1, P({ hp: 14 }, SIT)]], u)),
+    // over he goes, onto his back
+    flop: shot(12, (u) => seq([[0, STAND], [0.3, P({ ...CROUCH, abs: 1, roll: 10 })], [0.75, P({ ...BELLY, roll: 118 })], [1, BELLY]], u)),
+    belly: loop(12, (u) => P({ ...BELLY, roll: 158 + 7 * wave(u), bend: -16 * wave(u), lf: [-1.7, 1.6 - 1.2 * wave(u), 4.0], rf: [1.8, 1.6 + 1.2 * wave(u), 3.8], lb: [-2.5, 1.0 + 0.8 * wave(u + 0.25), -4.4], rb: [2.5, 1.0 - 0.8 * wave(u + 0.25), -4.2], hy: -45 + 7 * wave(u + 0.2), tail: { ...BELLY.tail, dy: 9 * wave(u + 0.4) } })),
+    // in somebody's arms: heavy, boneless, tail ticking
+    held: loop(12, (u) => P({ ...HELD, chestY: HELD.chestY - 0.22 * wave(u), hr: 9 + 4 * wave(u + 0.2), tail: { ...HELD.tail, y: 12 * wave(u) } })),
     // leaning along somebody's shins
-    rub: loop(8, (u) => step(P({ bend: 24 * wave(u * 0.5 + 0.1), hr: 20, hp: -6, hy: 12, head: [0.8, -4.6, 3.2], tail: { ...STAND.tail, e: 84, y: 26, dy: 8, de: 4 } }), u, 1.7, 1.3, 0.66, [0.25, 0.75, 0, 0.5])),
+    rub: loop(16, (u) => step(P({ bend: 24 * wave(u * 0.5 + 0.1), hr: 20, hp: -6, hy: 12, head: [0.8, -4.6, 3.2], tail: { ...STAND.tail, e: 84, y: 26, dy: 8, de: 4 } }), u, 1.7, 1.3, 0.66, [0.25, 0.75, 0, 0.5])),
     // eyes shut, pushing into a hand
     petted: loop(6, (u) => P({ head: [0.35 * wave(u), -5.6 - 0.35 * wave(u + 0.25), 1.4], hp: -20, hr: 7 * wave(u), ear: 0.55, chestY: -8.7 }, SIT)),
   };
+  // ================================================================== SETTLING DOWN TO SLEEP
+  // Round and round his spot, then down into the curl. Not a loop: the whole thing is worked out in advance, moment by
+  // moment. His middle goes round a small circle with his spine bent into the turn; each paw is put down on the cushion
+  // where it will be needed and stays exactly there until its next step, so nothing slides. Halfway he stops and kneads.
+  // Then the haunches go down, the elbows fold, he pours himself round, and the tail comes last.
+  const SN = 14, FEET = ['lb', 'lf', 'rb', 'rf'];
+  function spineXZ(len, bend) {
+    const pts = [[0, 0]], hd = [], seg = len / SN; let x = 0, z = 0;
+    for (let i = 0; i <= SN; i++) { const a = (-bend / 2 + (bend * i) / SN) * D2R; hd.push(a); if (i) { const am = (a + hd[i - 1]) / 2; x += Math.sin(am) * seg; z += Math.cos(am) * seg; pts.push([x, z]); } }
+    const cx = pts.reduce((s, q) => s + q[0], 0) / (SN + 1), cz = pts.reduce((s, q) => s + q[1], 0) / (SN + 1);
+    return { pts: pts.map((q) => [q[0] - cx, q[1] - cz]), hd };
+  }
+  // where a paw belongs under a body this long, bent this much
+  function under(k, len, bend) {
+    const S = spineXZ(len, bend), front = k[1] === 'f', sd = k[0] === 'l' ? -1 : 1, i = front ? SN : 1, h = S.hd[i], fx = sd * (front ? 1.75 : 2.1), fz = front ? -0.1 : -0.6;
+    return [S.pts[i][0] + Math.cos(h) * fx + Math.sin(h) * fz, S.pts[i][1] - Math.sin(h) * fx + Math.cos(h) * fz];
+  }
+  // the paws of a curled pose, given in place instead of hung off the spine
+  function inPlace(p) {
+    const S = spineXZ(p.len, p.bend), o = { ...p, abs: 1 };
+    for (const k of FEET) { const back = k[1] === 'b', i = back ? 1 : SN, h = S.hd[i], fz = p[k][2] - (back ? -1 : 1) * 3.2; o[k] = [S.pts[i][0] + Math.cos(h) * p[k][0] + Math.sin(h) * fz * 0.4, p[k][1], S.pts[i][1] - Math.sin(h) * p[k][0] + Math.cos(h) * fz * 0.4]; }
+    return o;
+  }
+  const ease = (a, b, v) => smooth(clamp((v - a) / (b - a), 0, 1)), lerp = (a, b, t) => a + (b - a) * t;
+  const SETTLE_FPS = 24, SETTLE_END = -75;
+  function settle({ from = 180, turns = 3, cycles = 10.5, kneadAt = 6.5, kneadFor = 1.7, hz = 2.05 }) {
+    const DT = 1 / 96, DOWN = 2.1, LIE_TURN = 30, DUTY = 0.76, PH = { lb: 0, lf: 0.25, rb: 0.5, rf: 0.75 };
+    let total = SETTLE_END - from; while (total < 40) total += 360; total += 360 * (turns - 1);
+    const spin = total - LIE_TURN;
+    // ---- how fast he steps: sniffs first, gets going, stops to knead, goes round slower and lower, stops
+    const phi = [], knead = []; let f = 0, stop = 0, kn = 0, v = 0; const intro = 0.55; let t = 0;
+    while (f < cycles) {
+      const toStop = kn ? cycles - f : kneadAt - f;
+      let want = kn ? hz * lerp(0.95, 0.62, ease(kneadAt + 1, cycles, f)) : hz;
+      if (toStop < 0.7) want = Math.max(0.32, want * Math.sqrt(toStop / 0.7));
+      if (t < intro || stop > 0) want = 0;
+      v += clamp(want - v, -9 * DT, 5.5 * DT); if (stop > 0) v = 0;
+      let nf = f + v * DT;
+      if (!kn && kneadFor && nf >= kneadAt) { nf = kneadAt; kn = 1; stop = kneadFor; }
+      phi.push(Math.min(cycles, nf)); knead.push(stop > 0 ? 1 - stop / kneadFor : -1); if (stop > 0) stop -= DT;
+      f = nf; t += DT; if (t > 40) break;
+    }
+    const n1 = phi.length, n2 = Math.round(DOWN / DT); for (let i = 0; i < n2; i++) { phi.push(cycles); knead.push(-1); }
+    const N1 = phi.length, dn = (i) => clamp((i - n1) / n2, 0, 1);
+    // ---- the body, at every moment
+    const yaw = (i) => from + spin * (phi[i] / cycles) + LIE_TURN * ease(0.05, 0.8, dn(i));
+    // (while he kneads he straightens up a little: how much, eased in before he stops and out after he goes)
+    const kAt = knead.findIndex((q) => q >= 0), kEnd = kAt < 0 ? -1 : kAt + Math.round(kneadFor / DT), calm = (i) => (kAt < 0 ? 0 : ease(kAt - 0.32 / DT, kAt + 0.12 / DT, i) * (1 - ease(kEnd - 0.12 / DT, kEnd + 0.4 / DT, i)));
+    const bendW = (i) => lerp(0, 84, ease(0, 1.3, phi[i])) + 14 * ease(kneadAt, cycles, phi[i]) - 44 * calm(i);
+    const bend = (i) => lerp(bendW(i), lerp(150, CURL.bend, ease(0.42, 0.86, dn(i))), ease(0.08, 0.5, dn(i)));
+    const len = (i) => lerp(lerp(9.6, 10.6, ease(0, 1.4, phi[i])), CURL.len, ease(0.1, 0.85, dn(i)));
+    const rad = (i) => 3.7 * ease(0, 1.6, phi[i]) * (1 - ease(cycles - 2.2, cycles, phi[i]));
+    const mid = (i) => { const a = yaw(i) * D2R, r = rad(i); return [-Math.cos(a) * r, Math.sin(a) * r]; };
+    const world = (q, i) => { const a = yaw(i) * D2R, c = Math.cos(a), s = Math.sin(a), m = mid(i); return [m[0] + q[0] * c + q[1] * s, m[1] - q[0] * s + q[1] * c]; };
+    const local = (w, i) => { const a = yaw(i) * D2R, c = Math.cos(a), s = Math.sin(a), m = mid(i), x = w[0] - m[0], z = w[1] - m[1]; return [x * c - z * s, x * s + z * c]; };
+    // ---- the paws: down until their moment comes, then up, over, and down where the body will be next
+    const at = (ph) => { let lo = 0, hi = n1 - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (phi[m] < ph) lo = m + 1; else hi = m; } return lo; };
+    const paws = {};
+    for (const k of FEET) {
+      const seq = []; let down = world(under(k, len(0), 0), 0);
+      const steps = []; for (let c = 0; c < cycles; c++) { const a = c + PH[k], b = a + (1 - DUTY); if (b <= cycles + 0.001) steps.push([at(a + 0.004), at(Math.min(b, cycles)), at(Math.min(cycles, b + DUTY * 0.5))]); }
+      let j = 0;
+      for (let i = 0; i < N1; i++) {
+        while (j < steps.length && i >= steps[j][1]) { down = steps[j].to || down; j++; }
+        let w = down, y = 0;
+        if (j < steps.length && i >= steps[j][0]) {
+          const S = steps[j]; if (!S.to) { S.to = world(under(k, len(S[2]), bend(S[2])), S[2]); S.fr = down; }
+          const u = (i - S[0]) / Math.max(1, S[1] - S[0]), e = smooth(u); w = [lerp(S.fr[0], S.to[0], e), lerp(S.fr[1], S.to[1], e)];
+          y = -(k[1] === 'f' ? 2.0 : 1.6) * Math.sin(Math.pow(u, 0.8) * Math.PI);
+        }
+        seq.push([w, y]);
+      }
+      paws[k] = seq;
+    }
+    // ---- frames
+    const C = inPlace(CURL), out = [], every = Math.round(1 / (SETTLE_FPS * DT));
+    for (let i = 0; i < N1; i += every) {
+      const u = dn(i), p1 = phi[i], prog = p1 / cycles, go = ease(0, 0.6, p1) * (1 - ease(cycles - 0.5, cycles, p1)), k = knead[i], kk = k >= 0 ? Math.sin(Math.min(1, k * 6) * Math.PI / 2) * Math.sin(Math.min(1, (1 - k) * 6) * Math.PI / 2) : 0, tt = i * DT;
+      const press = k >= 0 ? Math.sin(k * Math.PI * 6) : 0;                                  // left, right, left, right
+      const low = 0.1 * ease(0, 2, p1) + 0.16 * ease(1, kneadAt, p1) + 0.34 * ease(kneadAt + 0.5, cycles, p1);
+      const nose = clamp(ease(0.05, 0.4, tt) * (0.92 - 0.34 * ease(1.6, 2.6, p1) + 0.34 * ease(kneadAt - 1.2, kneadAt, p1) - 0.5 * calm(i)) - 0.12 * Math.sin(p1 * 2.1) * go, 0, 1);
+      const st = p1 * Math.PI * 2, b1 = Math.sin(st * 2) * go, sway = Math.sin(st + 0.6) * go;
+      const w = {
+        ...STAND, abs: 1, yaw: yaw(i), bend: bend(i), len: len(i), fat: 1,
+        hipY: -7.6 + low * 3.6 + 0.24 * b1, chestY: -7.7 + low * 3.4 + 0.9 * nose - 0.24 * b1 + 0.5 * Math.abs(press) * kk, hipX: 0.55 * sway,
+        head: [lerp(0, 0.7, nose), lerp(-4.7, -1.5, nose) + 0.22 * b1, lerp(3.3, 4.3, nose)], hy: (24 * ease(0, 1.2, p1) + 7 * Math.sin(p1 * 1.7) * go) * (1 - 0.85 * calm(i)) + 5 * press * kk, hp: lerp(0, 34, nose), hr: 5 * sway - 4 * press * kk,
+        haunch: 0.5 * low, ear: 0.12,
+        tail: { ...STAND.tail, e: lerp(46, 8, ease(0, 2.2, p1)) + 5 * Math.sin(st * 0.5), y: -8 + 9 * Math.sin(st - 0.8) * go, de: lerp(9, 6, ease(0, 2, p1)), dy: lerp(0, -9, ease(0.2, 2, p1)) + 3 * Math.sin(st - 1.7) * go, n: 7, s: 1.78 },
+      };
+      for (const q of FEET) { const [pw, y] = paws[q][i], l = local(pw, i); let ly = y, lx = l[0], lz = l[1]; if (kk && q[1] === 'f') { const up = Math.max(0, (q === 'lf' ? 1 : -1) * press) * kk; ly -= 3.0 * up; const h = (bend(i) / 2) * D2R; lx += Math.sin(h) * 1.7 * up; lz += Math.cos(h) * 1.7 * up; } w[q] = [lx, ly, lz]; }
+      if (u > 0) {
+        const mix = (a, b, key) => lerp(a, b, key), hd = ease(0.55, 0.93, u);
+        w.hipY = mix(w.hipY, C.hipY, ease(0, 0.36, u)); w.chestY = mix(w.chestY, C.chestY, ease(0.2, 0.62, u)); w.haunch = mix(w.haunch, 1, ease(0, 0.4, u));
+        w.fat = 1 + 0.1 * ease(0.1, 0.7, u) + 0.06 * Math.sin(ease(0.72, 1, u) * Math.PI); w.hipX *= 1 - u; w.ear = 0.1;
+        // the head stays up while he folds, looks where he's going to put it, then goes down on his paws
+        const H1 = [0.2, -4.4, 2.9]; const h0 = w.head.map((q, j) => mix(q, H1[j], ease(0.1, 0.5, u))); w.head = h0.map((q, j) => mix(q, C.head[j], hd));
+        w.hy = mix(mix(w.hy, -14, ease(0.15, 0.55, u)), C.hy, hd); w.hp = mix(mix(w.hp, 6, ease(0.05, 0.45, u)), C.hp, hd); w.hr = mix(w.hr, C.hr, hd);
+        for (const q of FEET) { const bk = q[1] === 'b', e = bk ? ease(0.04, 0.42, u) : ease(0.3, 0.74, u); w[q] = w[q].map((z, j) => mix(z, C[q][j], e)); w[q][1] -= (bk ? 0.5 : 0.9) * Math.sin(e * Math.PI); }
+        const te = ease(0.4, 1, u); for (const j in w.tail) w.tail[j] = mix(w.tail[j], C.tail[j], te);
+      }
+      const m = mid(i); w.wx = m[0]; w.wz = m[1]; out.push(w);
+    }
+    const last = { ...C, yaw: SETTLE_END + 360 * Math.round((from + total - SETTLE_END) / 360), wx: 0, wz: 0 }; out.push(last);
+    return out;
+  }
+  const SETTLES = { settle: settle({}), settle1: settle({ turns: 2, cycles: 5.75, kneadAt: 1.75, kneadFor: 1.2, hz: 1.9 }) };
+  for (const k in SETTLES) ANIM[k] = [SETTLES[k].length, (i) => SETTLES[k][Math.min(SETTLES[k].length - 1, i)]];
   const FRAMES = Object.fromEntries(Object.entries(ANIM).map(([k, v]) => [k, v[0]]));
 
   // ================================================================== BUILD
@@ -165,11 +282,11 @@ const CAT = (() => {
     const leg = (i, sd, foot, part, back) => {
       const top = local(i, [sd * 1.7, 0.6, 0]), base = [pts[0][0] * 0, 0, 0];
       // feet are placed from the middle of him, turned with whichever end they belong to when he's curled
-      const h = p.bend ? hd[i] : 0, fx = foot[0], fz = foot[2] - (p.bend ? (back ? -1 : 1) * 3.2 : 0);
-      const at = p.bend ? [pts[i][0] + Math.cos(h) * fx + Math.sin(h) * fz * 0.4, foot[1] - 1.05 + p.oy, pts[i][2] - Math.sin(h) * fx + Math.cos(h) * fz * 0.4] : [foot[0] + p.ox + (back ? p.hipX : 0), foot[1] - 1.05 + p.oy, foot[2] + p.oz];
+      const hung = p.bend && !p.abs, h = p.bend ? hd[i] : 0, fx = foot[0], fz = foot[2] - (hung ? (back ? -1 : 1) * 3.2 : 0);
+      const at = hung ? [pts[i][0] + Math.cos(h) * fx + Math.sin(h) * fz * 0.4, foot[1] - 1.05 + p.oy, pts[i][2] - Math.sin(h) * fx + Math.cos(h) * fz * 0.4] : [foot[0] + p.ox + (back ? p.hipX : 0), foot[1] - 1.05 + p.oy, foot[2] + p.oz];
       void base;
       const dy = at[1] - top[1], L = Math.hypot(at[0] - top[0], dy, at[2] - top[2]), slack = clamp((back ? 8.0 : 7.4) - L, 0, 4) * 0.42;
-      const mid = add(mix3(top, at, 0.52), [0, 0, (back ? -1 : -0.7) * slack]);
+      const kb = (back ? -1 : -0.7) * slack, mid = add(mix3(top, at, 0.52), p.abs ? [Math.sin(h) * kb, 0, Math.cos(h) * kb] : [0, 0, kb]);
       prims.push(A.limb(top, mid, (t) => (back ? 1.95 : 1.6) - 0.5 * t, part, 'leg', { back }));
       prims.push(A.limb(mid, at, (t) => 1.3 - 0.1 * t, part, 'shin', { back }));
       const fwd = p.bend ? dirAt(i) : [0, 0, 1];
@@ -181,7 +298,7 @@ const CAT = (() => {
       const T = p.tail; let q = local(0, [0, -0.7, -2.4]), e = T.e, y = 180 + T.y + (hd[0] / D2R);
       const R = 1.12 + 0.95 * p.puff, m = Math.round(T.n);
       for (let k = 0; k < m; k++) {
-        const ce = Math.cos(e * D2R), d = [Math.sin(y * D2R) * ce, -Math.sin(e * D2R), Math.cos(y * D2R) * ce], nx = add(q, mul(d, T.s)); if (nx[1] > -1.1 + p.oy) nx[1] = -1.1 + p.oy;
+        const ce = Math.cos(e * D2R), d = [Math.sin(y * D2R) * ce, -Math.sin(e * D2R), Math.cos(y * D2R) * ce], nx = add(q, mul(d, T.s)); if (!p.hang && nx[1] > -1.1 + p.oy) nx[1] = -1.1 + p.oy;
         prims.push(A.limb(q, nx, () => R * (k === m - 1 ? 0.92 : 1), PT.TAIL, 'tail', { k, m })); q = nx; e += T.de; y += T.dy;
       }
     }
@@ -245,9 +362,11 @@ const CAT = (() => {
     const { prims, hp, HZ } = build(p);
     // turn him (yaw), tip the view down (pitch), stand him on the anchor
     const yaw = ((opts.yaw || 0) + p.yaw) * D2R, yc = Math.cos(yaw), ys = Math.sin(yaw);
-    const dirV = (v) => { const x = v[0] * yc + v[2] * ys, z = -v[0] * ys + v[2] * yc; return [x, v[1] * PC + z * PS, z * PC - v[1] * PS]; };
-    const toV = (v) => { const q = dirV(v); q[1] -= LIFT; return q; };
-    const fromV = (x, y, z) => { y += LIFT; const Y = y * PC - z * PS, Z = y * PS + z * PC; return [x * yc - Z * ys, Y, x * ys + Z * yc]; };
+    const rc = Math.cos(p.roll * D2R), rs = Math.sin(p.roll * D2R), RY = -4;                       // rolled about a line through his middle
+    const dirV = (v) => { const a = v[0] * rc - v[1] * rs, b = v[0] * rs + v[1] * rc, x = a * yc + v[2] * ys, z = -a * ys + v[2] * yc; return [x, b * PC + z * PS, z * PC - b * PS]; };
+    const off = [p.wx, p.wz * PS - LIFT, p.wz * PC];
+    const toV = (v) => { const q = p.roll ? dirV([v[0], v[1] - RY, v[2]]) : dirV(v); if (p.roll) { q[1] += RY * PC; q[2] -= RY * PS; } return [q[0] + off[0], q[1] + off[1], q[2] + off[2]]; };
+    const fromV = (x, y, z) => { x -= off[0]; y -= off[1]; z -= off[2]; if (p.roll) { y -= RY * PC; z += RY * PS; } const Y = y * PC - z * PS, Z = y * PS + z * PC, a = x * yc - Z * ys, zz = x * ys + Z * yc; return p.roll ? [a * rc + Y * rs, -a * rs + Y * rc + RY, zz] : [a, Y, zz]; };
     const seen = prims.map((q) => (q.t === 'limb' ? { ...q, a: toV(q.a), b: toV(q.b) } : q.t === 'ell' ? { ...q, c: toV(q.c), axes: q.axes.map(dirV) } : { ...q, c: toV(q.c) }));
     const B = A.raster(seen, view0);
     const reg = new Int8Array(N), part = new Int8Array(N);
@@ -321,6 +440,8 @@ const CAT = (() => {
     return out;
   }
 
-  return { render, ANIM, FRAMES, LIFT, PITCH };
+  // how far a pose has moved him from his spot (screen pixels), for the shadow under him
+  const offset = (pose, frame) => { const an = ANIM[pose]; if (!an) return [0, 0]; const p = an[1](Math.min(an[0] - 1, frame)); return [p.wx || 0, (p.wz || 0) * PS]; };
+  return { render, ANIM, FRAMES, LIFT, PITCH, offset, SETTLE_FPS };
 })();
 if (typeof module !== 'undefined') module.exports = CAT;

@@ -3,7 +3,7 @@
 // the renderer's own source, cut from this script while it runs, so sprites can be drawn on a background thread
 const RENDER_SRC = (typeof __RENDER_SRC === 'string' && __RENDER_SRC) || (() => { try { const t = document.currentScript && document.currentScript.text; if (!t) return null; const a = t.indexOf('/*@@' + 'RS*/'), b = t.indexOf('/*@@' + 'RE*/'); return a >= 0 && b > a ? t.slice(a, b) : null; } catch (e) { return null; } })();
 const CLUB = (() => {
-  const { W, H } = WORLD;
+  const { W, H, X0, X1 } = WORLD, TX = -X0; // (TX: where world 0 is in the picture)
   const sstep = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   // ------------------------------------------------------------------ sprites
   // one cache entry per look: rgba pixels + the light band of every pixel (so the room can light it), canvas on demand.
@@ -20,7 +20,7 @@ const CLUB = (() => {
   const waiters = new Map();
   function store(cfg, pose, frame, opts, key, data, tone) {
     const e = { data, tone, c: null, sil: null };
-    if (cache.size > 1600) cache.delete(cache.keys().next().value);
+    if (cache.size > 2400) cache.delete(cache.keys().next().value);
     cache.set(key, e); if (opts.light) byLook.set(lookOf(cfg, pose, frame, opts), e);
     const w = waiters.get(key); if (w) { waiters.delete(key); for (const cb of w) cb(canvasOf(e)); }
     return e;
@@ -67,6 +67,8 @@ const CLUB = (() => {
     const key = keyOf(cfg, pose, frame, opts);
     const e = cache.get(key); if (e) return e;
     if (!queued.has(key)) { queued.add(key); queue[soon ? 'unshift' : 'push']([cfg, pose, frame, opts, key]); }
+    // it was waiting its turn, and now it's needed: to the front
+    else if (soon === true && queue.length && queue[0][4] !== key) { const i = queue.findIndex((j) => j[4] === key); if (i > 0) queue.unshift(queue.splice(i, 1)[0]); }
     return null;
   }
   function want(cfg, pose, frame, opts, soon) { const e = wantEntry(cfg, pose, frame, opts, soon); return e ? canvasOf(e) : null; }
@@ -74,14 +76,15 @@ const CLUB = (() => {
   // things on screen that wait for a sprite (portraits, tiles) go in their own queue, served before the world's
   // look-ahead: the world keeps asking for fresh frames, and must never starve a portrait that's waiting
   const uiq = [];
-  function when(cfg, pose, frame, opts, cb) {
+  function when(cfg, pose, frame, opts, cb, first) {
     const key = keyOf(cfg, pose, frame, opts), e = cache.get(key);
     if (e) { cb(canvasOf(e)); return; }
     if (!worker) { cb(canvasOf(make(cfg, pose, frame, opts, key))); return; }
     const w = waiters.get(key); if (w) w.push(cb); else waiters.set(key, [cb]);
-    if (!pending.has(key) && !uiq.some((j) => j[4] === key)) {
-      const i = queue.findIndex((j) => j[4] === key); if (i >= 0) queue.splice(i, 1);
-      uiq.push([cfg, pose, frame, opts, key]); queued.add(key);
+    if (!pending.has(key)) {
+      const u = uiq.findIndex((j) => j[4] === key), job = u >= 0 ? uiq[u] : [cfg, pose, frame, opts, key];
+      if (u < 0) { const i = queue.findIndex((j) => j[4] === key); if (i >= 0) queue.splice(i, 1); queued.add(key); if (!first) uiq.push(job); }
+      if (first) { if (u > 0) uiq.splice(u, 1); if (u !== 0) uiq.unshift(job); }
     }
     pump();
   }
@@ -108,15 +111,6 @@ const CLUB = (() => {
   // keep x on the loft floor at row y (one open room now; refX is kept for the old call sites)
   const roomClamp = (x, y, refX, m = 14) => { const [lo, hi] = WORLD.floorX(y, m); return Math.max(lo, Math.min(hi, x)); };
   const FOODS = ['banana', 'shake', 'apple', 'drum'];
-  const SMALL = ['leg day today?', 'who touched my chalk', 'the pump is unreal', 'protein shake?', "I'm so sore lol", 'spot me later?', 'cardio? never heard of her', 'gym at 6?', 'that playlist slaps', 'new shoes 👟', 'rest day = snack day', 'saw your squat. clean'];
-  const REPLY = ['always', 'lol same', 'bet', 'facts', 'maybe tmrw', 'say less', 'ofc', "nah I'm cooked", 'real', 'you know it', '🙏'];
-  const TALK = {
-    nudge: { lines: ['gym. now. 👉', 'your bench misses you', "rack's open, get in here", 'you coming or what?'], reply: ['ok ok I’m going', 'fine. FINE.', '5 more minutes…'] },
-    flex: { lines: ['315 for 5. light.', 'these arms? earned 💪', 'check the board 😮‍💨', 'new PR, no big deal'], reply: ['…show off', 'wait WHAT', 'ok that’s crazy'] },
-    taunt: { lines: ['scared of the squat rack?', 'catch me if you can 😈', "I'm 3 days up on you", "you'll never pass me"], reply: ['say less.', "oh it's ON", 'we’ll see'] },
-    mock: { lines: ['your PR is my warm-up 🤡', 'skipped legs again?', 'those arms are a rumor', 'is that the bar or a twig?'], reply: ['WOW.', "I'm telling the squad", 'that one hurt'] },
-    glaze: { lines: ['form was CLEAN today 🍩', "you're actually {him}", 'that set was art', 'built different fr'], reply: ['stop 🥹', "ok you're too kind", 'ily'] },
-  };
   const rnd = (a) => a[Math.floor(Math.random() * a.length)];
   // screen direction of travel -> body yaw (0 faces the camera, 90 faces right, 180 faces away);
   // pure sideways walking sits a little open (72deg) so the face stays readable
@@ -132,18 +126,23 @@ const CLUB = (() => {
       t: 0, hour: 18, minute: 40, night: 0, nightT: 0, tw: 0, twT: 0, logs: opts.logs || [{ text: 'Maya finished a workout · +gains', kind: 'gain', who: 'maya', at: -720 }, { text: 'Marcus flexed on Jordan', kind: 'flex', who: 'marcus', at: -1560 }], particles: [], floaters: [],
       pr: opts.pr || [{ id: 'marcus', name: 'MARCUS', v: 315 }, { id: 'maya', name: 'MAYA', v: 275 }, { id: 'you', name: 'YOU', v: 225 }, { id: 'priya', name: 'PRIYA', v: 185 }],
       prFlash: null, tvFlash: 0, fridgeOpenUntil: 0, listeners: [], focus: null,
+      mug: { at: 'table' }, laser: null, catTread: false, have: new Set(opts.have || ['yard', ...WORLD.D.items.map((q) => q.id), 'disc']), doorK: 0, doorTill: 0, lockK: 0, drops: [], coming: new Set(), said: (opts.memory && opts.memory.load && opts.memory.load()) || [],
     };
+    WORLD.setHave(S.have); if (!S.have.has('yard')) S.lockK = 1;
     const clock = typeof opts.clock === 'function' ? opts.clock : null;
     if (clock) { const d = clock(); S.hour = d.getHours(); S.minute = d.getMinutes() + d.getSeconds() / 60; }
     const mkAgent = (c, i) => ({
       id: c.id, name: c.name, cfg: { ...c.cfg }, build: c.cfg.build, pump: 0, sleepSpot: c.sleep,
       x: c.x, y: c.y, path: [], speed: 30, state: 'idle', task: null, queue: [], wait: 1 + i * 0.7,
       pose: 'idle', frame: 0, face: 'normal', facing: 0, yaw: 0, yawT: 0, walkYaw: 0, stillFor: 0, food: null, bubble: null, emote: null,
-      blinkAt: 1 + Math.random() * 3, anim: 0, training: false, status: 'Chilling', partner: null, color: c.color,
+      blinkAt: 1 + Math.random() * 3, anim: 0, withCat: null, catThere: false, hiCat: 40 + Math.random() * 120, last: [], quietUntil: 10 + Math.random() * 30, z: 0, facts: c.facts || null, training: false, status: 'Chilling', partner: null, color: c.color,
     });
     const agents = cast.map(mkAgent);
     const byId = Object.fromEntries(agents.map((a) => [a.id, a]));
     const log = (text, kind = 'info', who = null) => { S.logs.unshift({ text, kind, who, at: S.t }); S.logs = S.logs.slice(0, 12); S.listeners.forEach((f) => f('log')); };
+    const isCoach = (a) => a.id === 'marcus';
+    const lineBy = (key, a) => CHATTER.line(key, a && isCoach(a));
+    const readTime = (t) => clamp(1.25 + t.length * 0.052, 1.8, 4.4);
     const say = (a, text, kind = 'chat', dur = 2.6) => { a.bubble = { text, kind, until: S.t + dur, born: S.t }; };
     const emote = (a, type, dur = 1.6) => { a.emote = { type, until: S.t + dur, born: S.t }; };
     const focus = (x, prio = 1, secs = 5) => { if (S.focus && S.focus.prio > prio && S.focus.until > S.t) return false; S.focus = { x, until: S.t + secs, prio }; return true; };
@@ -151,46 +150,117 @@ const CLUB = (() => {
     S.follow = null;
 
     // ---------------- movement
-    // the floor beds, while they're out: walk round them, not through them
+    // the floor beds, while they're out: solid, like the rest of the furniture (LY.solids)
     const fbed = { bag: 0, mat: 0 };
-    const out = () => ['bag', 'mat'].filter((k) => fbed[k] > 0 || agents.some((a) => a.state === 'sleep' && a.sleepAt && a.sleepAt.kind === k)).map((k) => LY.beddings[k]);
+    const isOut = (k) => fbed[k] > 0 || agents.some((a) => a.state === 'sleep' && a.sleepAt && a.sleepAt.kind === k);
     const inside = (q, x, y) => x > q[0] && x < q[2] && y > q[1] && y < q[3];
-    const blocked = (x, y) => out().some((q) => inside(q, x, y));
-    // m: how much closer than a person's width you can pass (the cat fits where people don't)
-    function detour(ax, ay, pts0, m = 0) {
-      const obs = out().map((q) => [q[0] + m, q[1] + m, q[2] - m, q[3] - m]); if (!obs.length) return pts0;
-      // straight up to (or down from) something behind a bed: step sideways first, then round the end of it
-      const pts = [];
-      pts0.forEach(([x, y], i) => {
-        const p = i ? pts0[i - 1] : [ax, ay], n = pts0[i + 1], q = obs.find((o) => inside(o, x, y));
-        if (q && n && p[1] < q[1] && Math.abs(p[0] - x) < 1) { const e = n[0] > x ? q[2] + 4 : q[0] - 4; pts.push([x, q[1] - 4], [e, q[1] - 4], [e, y]); }
-        else if (q && n && n[1] < q[1] && Math.abs(n[0] - x) < 1) { const e = p[0] > x ? q[2] + 4 : q[0] - 4; pts.push([e, y], [e, q[1] - 4], [x, q[1] - 4]); }
-        else pts.push([x, y]);
-      });
-      const res = []; let px = ax, py = ay;
-      for (const [x, y] of pts) {
-        const hits = obs.filter((q) => { if (inside(q, px, py) || inside(q, x, y)) return false; const n = Math.ceil(Math.hypot(x - px, y - py) / 3); for (let i = 1; i < n; i++) if (inside(q, px + ((x - px) * i) / n, py + ((y - py) * i) / n)) return true; return false; });
-        hits.sort((p, q) => (x > px ? p[0] - q[0] : q[0] - p[0]));
-        for (const q of hits) { const yb = Math.min(FLOOR_MAX, q[3] + 4), l = q[0] - 4, r = q[2] + 4; const [e1, e2] = x > px ? [l, r] : [r, l]; if (!(px > q[0] && px < q[2])) res.push([e1, yb]); if (!(x > q[0] && x < q[2])) res.push([e2, yb]); }
-        res.push([x, y]); px = x; py = y;
-      }
-      return res;
+    const nav = NAV.create({ X0, W, y0: 81.5, y1: FLOOR_MAX, bounds: (y) => WORLD.floorX(y, 0) }); let maps = {}, mapsAt = -1;
+    // what can't be stood on right now, for a person and for the cat (he fits under the table and past the small stuff)
+    function floorMap(who = 'man', a = null) {
+      if (mapsAt !== WORLD.version()) { maps = {}; mapsAt = WORLD.version(); } // (something's been bought, or the yard's just been unlocked)
+      const T = S.track && !(a && a.outing && a.outing.kind === 'race') ? S.track : null, k = `${who}${isOut('bag') ? 1 : 0}${isOut('mat') ? 1 : 0}${T ? 't' : ''}`; if (maps[k]) return maps[k];
+      const Q = LY.solids, beds = [isOut('bag') && Q.bag, isOut('mat') ? Q.mat : Q.roll, T].filter(Boolean), all = [...Q.fixed, ...Object.keys(Q.bought).filter((q) => WORLD.has(q) || S.coming.has(q)).flatMap((q) => Q.bought[q])], m = who === 'cat' ? 6 : 10;
+      const wall = (x, y) => WORLD.atWall(x, y, m);
+      return (maps[k] = who === 'cat' ? nav.blockMap([...all.filter((q) => (q[4] == null && q[3] < 160) || q[6]), Q.box, ...beds], 4, 1, 3, wall) : nav.blockMap([...all, Q.box, Q.table, ...beds], 7, 2.5, 6, wall));
     }
-    // the couch is behind the coffee table: in and out past its left end
-    const atCouch = (x, y) => y < LANE - 24 && LY.couch.some((c) => Math.abs(c.x - x) < 6 && Math.abs(c.y - y) < 6), COUCH_X = 463, COUCH_Y = 126;
-    function routeTo(a, x, y) {
-      // step out in front of the furniture, walk along the open floor, then in to the spot
-      const pts = [], from = atCouch(a.x, a.y), to = atCouch(x, y);
-      if (from && to) pts.push([a.x, COUCH_Y], [x, COUCH_Y], [x, y]);
-      else {
-        if (from) pts.push([a.x, COUCH_Y], [COUCH_X, COUCH_Y], [COUCH_X, LANE]);
-        else if (a.y < LANE - 2 && Math.abs(x - a.x) > 6) pts.push([a.x, LANE]);
-        if (to) pts.push([COUCH_X, LANE], [COUCH_X, COUCH_Y], [x, COUCH_Y], [x, y]);
-        else if (y < LANE - 2 && Math.abs(x - a.x) > 6) { pts.push([x, LANE]); pts.push([x, y]); } else pts.push([x, y]);
-      }
-      a.path = detour(a.x, a.y, pts);
+    const has = (k) => S.have.has(k);
+    // somewhere to stop? (not in the doorway, that's for walking through, and not right up against the outside of the house: the wall would hide half of them)
+    const blocked = (x, y) => { if (nav.isShut(floorMap(), x, y) || WORLD.inDoorway(x, y)) return true; const w = WORLD.wall(Math.max(104, y)); return x > (w[0] + w[1]) / 2 && x < w[1] + 17; };
+    // how much floor somebody takes up (from their middle): nobody else walks through that
+    const WIDE = { floorzen: 16, rope: 16, dance: 15, sweep: 15, water: 14, floor: 15, floorread: 15, floorphone: 15 };
+    const girth = (o) => (o.state === 'task' && o.task && WIDE[o.task.pose]) || 13;
+    const off = (o) => (o.state === 'sleep' && o.sleepAt && o.sleepAt.kind !== 'couch') || o.z > 0 || !!o.dip; // in bed, up on the box, or in the water
+    const apart = (ax, ay, o, x = o.x, y = o.y) => Math.hypot((ax - x) / girth(o), (ay - y) / 5.5);
+    const catBody = () => { const c = kitkat.cat; return c.surf === 'floor' && !c.air ? c : null; };
+    // everybody a has to walk round. (the one they're with doesn't count, and nor does the cat when it's him they're going to)
+    function bodies(a) {
+      const L = []; for (const o of agents) if (o !== a) { if (o.keep) L.push({ x: o.keep[0], y: o.keep[1], state: 'task', task: o.task }); else if (!off(o)) L.push(o); } // (keep: a spot they're coming back to, between jumps)
+      const c = catBody(); if (c && !a.withCat && !(c.scene && c.scene.a === a)) L.push(c);
+      return L;
     }
-    function walkTo(a, x, y, then) { routeTo(a, x, y); a.state = 'walk'; a.after = then || null; }
+    // the last steps to places the floor plan would say no to: in to the rack, up on the treadmill, between table and couch
+    const COUCH_X = Math.round(LY.table.x0 - 11), COUCH_Y = 125, atCouch = (x, y) => y < LANE - 4 && x > COUCH_X + 2;
+    const DOCKS = [
+      { at: SPOTS.squat, by: [[222, 153], [222, 138]] },
+      { at: SPOTS.tread, by: [[307.5, 150], [307.5, 124]] },
+      ...SPOTS.couch.map((q) => ({ at: q, by: [[q.x, COUCH_Y]] })),
+      ...OUTINGS.DOCKS,
+    ];
+    // which stretch of the way in to d they're on (-1: not on it)
+    const legOf = (d, x, y) => {
+      const P0 = [...d.by, [d.at.x, d.at.y]]; if (y >= LANE - 6) return -1;
+      for (let i = P0.length - 2; i >= 0; i--) { const [x0, y0] = P0[i], [x1, y1] = P0[i + 1], L = (x1 - x0) ** 2 + (y1 - y0) ** 2 || 1, t = clamp(((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / L, 0, 1); if (Math.hypot(x0 + (x1 - x0) * t - x, y0 + (y1 - y0) * t - y) < 4) return i; }
+      return -1;
+    };
+    const dockOf = (x, y) => DOCKS.find((d) => legOf(d, x, y) >= 0);
+    function route(ax, ay, bx, by, map, avoid) {
+      const pts = [], d1 = DOCKS.find((d) => Math.hypot(d.at.x - bx, d.at.y - by) < 3), on = d1 ? legOf(d1, ax, ay) : -1; let sx = ax, sy = ay;
+      // already on the way in: carry on
+      if (on >= 0) return [...d1.by.slice(on + 1), [d1.at.x, d1.at.y]];
+      // out the way they came in (from wherever along it they are)
+      const d0 = dockOf(ax, ay); if (d0) for (let i = legOf(d0, ax, ay); i >= 0; i--) { pts.push(d0.by[i]); [sx, sy] = d0.by[i]; }
+      const [ex, ey] = d1 ? d1.by[0] : [bx, by]; pts.push(...nav.find(map, sx, sy, ex, ey, avoid));
+      if (d1) pts.push(...d1.by.slice(1), [d1.at.x, d1.at.y]);
+      return pts;
+    }
+    const standing = (a) => bodies(a).filter((o) => o.isCat || o.state !== 'walk' || o.held > 0).map((o) => ({ x: o.x, y: o.y, rx: girth(o) + 1.5, ry: 6.5 }));
+    function reroute(a, extra = []) { if (!a.goal) return; a.path = route(a.x, a.y, a.goal[0], a.goal[1], floorMap('man', a), [...standing(a), ...extra]); a.planned = S.t; }
+    function walkTo(a, x, y, then) { a.goal = [x, y]; a.held = 0; a.ghost = 0; a.gate = 0; a.gap = 0; a.queued = 0; reroute(a); a.state = 'walk'; a.after = then || null; }
+    const inNook = (x, y) => x > COUCH_X - 7 && y < 144 && x < 512;
+    // the door to the yard: somebody on their way through it opens it, and it swings shut behind them
+    function doorWanted() {
+      if (WORLD.locked()) return false; const D = WORLD.DOOR;
+      const near = (x, y, m) => WORLD.inDoorway(x, y, m, m + 27);
+      for (const a of agents) { if (a.state === 'sleep' || a.dip) continue; if (near(a.x, a.y, 19)) return true; if (a.state !== 'walk') continue; let x = a.x, y = a.y, left = (a.x > WORLD.wallX(clamp(a.y, 104, 204)) ? 100 : 60) * Math.max(1, (a.hurry || 1) * 0.8); for (const p of a.path) { const w0 = WORLD.wallX(clamp(y, 104, 204)), w1 = WORLD.wallX(clamp(p[1], 104, 204)); if ((x - w0) * (p[0] - w1) < 0) { if (Math.abs(x - w0) < left) return true; break; } left -= Math.hypot(p[0] - x, p[1] - y); if (left < 0) break; [x, y] = p; } }
+      const c = kitkat.cat; return c.surf === 'floor' && near(c.x, c.y, 34);
+    }
+    function tickDoor(dt) { if (doorWanted()) S.doorTill = S.t + 1.1; const to = S.t < S.doorTill && !WORLD.locked() ? 1 : 0; S.doorK = clamp(S.doorK + Math.sign(to - S.doorK) * Math.min(Math.abs(to - S.doorK), dt / 0.36), 0, 1); }
+    const GAPWAIT = [764, 158], inGap = (x, y) => x > 742 && x < 771 && y > 114 && y < 150, wayOf = (o) => { const q = o.path.find((v) => Math.abs(v[1] - o.y) > 2) || o.path[0]; return q ? Math.sign(q[1] - o.y) : 0; };
+    const gapBusy = (a, d) => agents.some((o) => o !== a && o.state === 'walk' && inGap(o.x, o.y) && wayOf(o) * d <= 0);
+    // one step along the path, without walking into anybody. Somebody in the way: go round them if they're standing,
+    // and if they're walking too, one of the two lets the other by
+    const yields = (a, o) => (o.isCat ? true : o.held > 0 ? false : (a.training ? 1 : 0) !== (o.training ? 1 : 0) ? !a.training : (a.hurry > 1) !== (o.hurry > 1) ? !(a.hurry > 1) : agents.indexOf(a) > agents.indexOf(o));
+    function mayStep(a, nx, ny, sp, dt) {
+      if (S.doorK < 0.62) { const w = WORLD.wallX(clamp(a.y, 104, 204)), d0 = Math.abs(a.x - w), d1 = Math.abs(nx - w); if (d1 < 21 && d1 < d0 - 0.01 && a.y > WORLD.DOOR.y0 - 6 && a.path.slice(0, 2).some((p) => (p[0] - w) * (a.x - w) < 0)) return false; } // (it isn't open yet)
+      if (a.ghost > S.t) return true;
+      // the way in to the couch is one person wide: whoever's coming out goes first
+      // (they wait off to the side, out of the way of whoever that is)
+      const full = agents.some((o) => o !== a && o.state === 'walk' && inNook(o.x, o.y)); if (!full && a.gate) { a.gate = 0; reroute(a); return false; }
+      if (full && !inNook(a.x, a.y)) {
+        if (a.gate && Math.hypot(a.x - 438, a.y - 151) < 3 && a.path[0][0] !== 438 && (a.queued = (a.queued || 0) + dt) < 12) { a.held = 0.5; return false; }
+        if (inNook(nx, ny)) { if (!a.gate) { a.gate = 1; a.path.unshift([438, 151]); return false; } if ((a.queued = (a.queued || 0) + dt) < 12) { a.held = 0.5; return false; } }
+      }
+      if (a.y < COUCH_Y - 3 && inNook(a.x, a.y) && agents.some((o) => o !== a && o.state === 'walk' && inNook(o.x, o.y) && o.y > COUCH_Y - 3) && (a.queued = (a.queued || 0) + dt) < 12) { a.held = 0.5; return false; } // (and nobody gets up while somebody's squeezing past)
+      // the gap between the logs round the fire and the cooler: one way at a time. Whoever's in it finishes first
+      if (has('fire')) {
+        if (a.gap && !inGap(a.x, a.y) && a.path[0] && a.path[0][0] === GAPWAIT[0] && Math.hypot(a.x - GAPWAIT[0], a.y - GAPWAIT[1]) < 3 && gapBusy(a, a.gap) && (a.queued = (a.queued || 0) + dt) < 9) { a.held = 0.5; return false; }
+        if (inGap(nx, ny) && !inGap(a.x, a.y)) { const d = wayOf(a); if (gapBusy(a, d) && (a.queued = (a.queued || 0) + dt) < 9) { if (d < 0 && !a.gap && a.y > 146) { a.gap = d; a.path.unshift([...GAPWAIT]); } else a.held = 0.5; return false; } }
+        if (a.gap && !gapBusy(a, a.gap)) a.gap = 0;
+      }
+      a.queued = 0;
+      const L = bodies(a), hit = L.find((o) => { const e = apart(nx, ny, o); return e < 1 && e < apart(a.x, a.y, o); });
+      if (hit) {
+        a.held = (a.held || 0) + dt; const moving = !hit.isCat && hit.state === 'walk' && !(hit.held > 0);
+        if (!(moving && yields(a, hit)) && S.t - a.planned > 0.35) reroute(a, [{ x: hit.x, y: hit.y, rx: girth(hit) + 2, ry: 7 }]);
+        // as good as there, and somebody's standing on the very spot: this'll do
+        if (a.held > 0.6 && !moving && a.goal && a.goal[1] > LANE - 2 && !a.claim && Math.abs(a.goal[0] - a.x) < 15 && Math.abs(a.goal[1] - a.y) < 9) { a.path = []; a.held = 0; return false; }
+        // somebody's in the spot they were going to use: something else, then
+        if (a.held > 1.3 && !moving && a.claim && !a.training && a.goal[1] > LANE - 2 && Math.hypot(a.goal[0] - hit.x, a.goal[1] - hit.y) < 16) { a.after = null; stand(a); return false; }
+        if (a.held > 3.2) { a.ghost = S.t + 0.7; a.held = 0; S.squeezed = (S.squeezed || 0) + 1; }
+        return false;
+      }
+      a.held = Math.max(0, (a.held || 0) - dt * 3);
+      // look where they're going: about to meet somebody? step round early
+      if (S.t > (a.lookAt || 0)) {
+        a.lookAt = S.t + 0.24; const d = Math.hypot(nx - a.x, ny - a.y) || 1, vx = ((nx - a.x) / d) * sp, vy = ((ny - a.y) / d) * sp;
+        for (const o of L) {
+          const w = !o.isCat && o.state === 'walk' && !(o.held > 0) && o.path[0], od = w ? Math.hypot(w[0] - o.x, w[1] - o.y) || 1 : 1, os = w ? o.speed * (o.hurry > 1 ? o.hurry : 1) : 0, ox = w ? ((w[0] - o.x) / od) * os : 0, oy = w ? ((w[1] - o.y) / od) * os : 0;
+          if (!w && S.t - a.planned < 0.7) continue; if (w && !yields(a, o)) continue;
+          for (let t = 0.2; t <= 1.1; t += 0.15) if (apart(a.x + vx * t, a.y + vy * t, o, o.x + ox * t, o.y + oy * t) < 1.05) { if (S.t - a.planned > 0.5) reroute(a, [{ x: o.x + ox * t, y: o.y + oy * t, rx: girth(o) + 3, ry: 7.5 }, { x: o.x + ox * (t + 0.5), y: o.y + oy * (t + 0.5), rx: girth(o) + 1, ry: 6.5 }]); return false; } // (a new way: start on it next step)
+        }
+      }
+      return true;
+    }
     function freeSpot(a) {
       for (let k = 0; k < 24; k++) {
         const y = LANE + 6 + Math.random() * (FLOOR_MAX - LANE - 6), [lo, hi] = WORLD.floorX(y, 18);
@@ -198,17 +268,20 @@ const CLUB = (() => {
         let x;
         if (a && Math.random() < 0.65) { const z = WORLD.ZONES[WORLD.zoneAt(a.x, a.y)]; x = Math.max(lo, Math.min(hi, z.x0 + 14 + Math.random() * (z.x1 - z.x0 - 28))); }
         else x = lo + Math.random() * (hi - lo);
-        if (!blocked(x, y) && agents.every((o) => Math.hypot(o.x - x, o.y - y) > 26 && (!o.path.length || Math.hypot(o.path[o.path.length - 1][0] - x, o.path[o.path.length - 1][1] - y) > 26))) return [x, y];
+        if (!blocked(x, y) && !inGame(a, x, y) && agents.every((o) => Math.hypot(o.x - x, o.y - y) > 26 && (!o.path.length || Math.hypot(o.path[o.path.length - 1][0] - x, o.path[o.path.length - 1][1] - y) > 26))) return [x, y];
       }
-      return [WORLD.W / 2, LANE + 14];
+      return [270, LANE + 14];
     }
-    function stand(a) { release(a); a.state = 'idle'; a.pose = 'idle'; a.task = null; a.food = null; a.face = 'normal'; a.wait = 1.5 + Math.random() * 3; a.status = 'Chilling'; }
+    function stand(a) { offBox(a); release(a); a.withCat = null; a.catThere = false; a.state = 'idle'; a.pose = 'idle'; a.task = null; a.food = null; a.face = 'normal'; a.wait = 1.5 + Math.random() * 3; a.status = 'Chilling'; }
+    function offBox(a) { a.keep = null; if (a.z > 0 || a.dip) { const q = a.back || [LY.box.x0 - 17, LY.box.y1 - 2]; a.x = q[0]; a.y = q[1]; } a.back = null; a.dip = null; a.lit = null; a.seatYaw = undefined; a.outing = null; a.bob = null; a.swim = false; a.z = 0; if (a.claim === 'box' && claims.box === a.id) S.boxClear = false; }
     // is anyone standing (or heading) within r of (x, y)?
-    function crowdAt(a, x, y, r) { return agents.some((o) => { if (o === a || (o.state === 'sleep' && o.sleepAt && o.sleepAt.kind !== 'couch')) return false; const e = o.state === 'walk' ? (o.path.length ? o.path[o.path.length - 1] : null) : [o.x, o.y]; return e && Math.hypot(e[0] - x, e[1] - y) < r; }); }
+    // (a game of frisbee needs its room, wherever the players happen to be running this second)
+    const inGame = (a, x, y, pad = 0) => (S.games || []).some((G) => G.kind === 'frisbee' && !G.over && !G.who.includes(a) && (G.spots || G.spots0 || []).some((q) => Math.abs(q[0] - x) < 40 + pad && Math.abs(q[1] - y) < 14));
+    function crowdAt(a, x, y, r) { return inGame(a, x, y) || agents.some((o) => { if (o === a || (o.state === 'sleep' && o.sleepAt && o.sleepAt.kind !== 'couch')) return false; const e = o.state === 'walk' ? (o.path.length ? o.path[o.path.length - 1] : null) : [o.x, o.y]; return e && Math.hypot(e[0] - x, e[1] - y) < r; }); }
     // start something on the spot, but step aside first if that spot is on top of someone
     function inPlace(a, fn) {
       if (!crowdAt(a, a.x, a.y, 12)) { a.path = []; fn(); return [a.x, a.y]; }
-      for (const dx of [18, -18, 32, -32, 46, -46]) { const x = roomClamp(a.x + dx, Math.max(a.y, LANE), a.x); if (Math.abs(x - a.x) > 10 && !crowdAt(a, x, Math.max(a.y, LANE), 14)) { walkTo(a, x, Math.max(a.y, LANE), fn); return [x, Math.max(a.y, LANE)]; } }
+      for (const dx of [18, -18, 32, -32, 46, -46]) { const x = roomClamp(a.x + dx, Math.max(a.y, LANE), a.x); if (Math.abs(x - a.x) > 10 && !blocked(x, Math.max(a.y, LANE)) && !crowdAt(a, x, Math.max(a.y, LANE), 14)) { walkTo(a, x, Math.max(a.y, LANE), fn); return [x, Math.max(a.y, LANE)]; } }
       const [x, y] = freeSpot(a); walkTo(a, x, y, fn); return [x, y];
     }
     function busy(a) { return a.state === 'task' || a.state === 'walk' || a.state === 'sleep' || a.partner; }
@@ -219,17 +292,133 @@ const CLUB = (() => {
       if (opts.status) a.status = opts.status;
     }
 
-    // ---------------- autonomous life
+    // ---------------- how much talking there is
+    // Never more than two conversations at once, never on top of each other, and nobody goes straight from one to the
+    // next. (Talk that Talk counts as one.)
+    const MAX_TALKS = 2, ROOM_TO_TALK = 118;
+    let nextTalk = 8 + Math.random() * 10, nextWord = 6;
+    // the conversations going on (or being walked to): where they are and who's in them
+    function convos() {
+      const L = []; for (const a of agents) if (a.partner && agents.indexOf(a) < agents.indexOf(a.partner)) L.push({ who: [a, a.partner], x: a.meet ? a.meet[0] : (a.x + a.partner.x) / 2, y: a.meet ? a.meet[1] : a.y });
+      if (cur) { const a = byId[cur.from], b = byId[cur.to]; if (a && b) L.push({ who: [a, b], x: b.x, y: b.y, talk: true }); }
+      return L;
+    }
+    const roomToTalk = (x, but = []) => { const L = convos().filter((c) => !c.who.some((o) => but.includes(o))); return L.length < MAX_TALKS && L.every((c) => Math.abs(c.x - x) >= ROOM_TO_TALK); };
+    const talkedOut = (a) => S.t < (a.quietUntil || 0);
+    // done talking: back to their own thing for a good while
+    const hushFor = (a) => { a.quietUntil = S.t + 80 + Math.random() * 90; a.last = ['talk', ...(a.last || [])].slice(0, 4); };
+    // something said to nobody in particular: only now and then, and never while there's plenty being said already
+    const canRemark = (gap = 24) => { if (S.t < nextWord || agents.filter((o) => o.bubble).length > 1) return false; nextWord = S.t + gap + Math.random() * gap; return true; };
+    function mutter(a, key, force) { if (a.bubble || (!force && !canRemark(34))) return; const t = lineBy(key, a); say(a, t, 'chat', readTime(t)); }
+
+    // ---------------- autonomous life: everybody has things to do. One thing after another, not the same thing twice
+    // in a row, and talking is just one of them
+    const R1 = (a, b) => a + Math.random() * (b - a);
+    const act = (a, pose, secs, o = {}) => doTask(a, 'pose', secs, { pose, ...o, onEnd: o.then || (() => stand(a)) });
+    const free2 = (k) => !claims[k];
+    const puff = (x, y, c, n = 3) => { for (let i = 0; i < n; i++) S.particles.push({ type: 'dust', x: x + R1(-3, 3), y: y - R1(0, 2), vx: R1(-7, 7), vy: R1(-6, -2), life: R1(0.5, 0.9), age: 0, c }); };
+    const DO = {
+      phone: { w: 0.9, go: (a) => { const [x, y] = freeSpot(a); walkTo(a, x, y, () => act(a, 'phone', R1(9, 18), { yaw: R1(-22, 22), face: 'normal', soft: true, status: 'On their phone' })); } },
+      rug: { w: 1.1, ok: () => S.night < 0.5 && !isOut('bag') && (free2('rug0') || free2('rug1')), go: (a) => {
+        const k = free2('rug0') && (!free2('rug1') || Math.random() < 0.5) ? 0 : 1; claim(a, 'rug' + k); a.status = 'Off to the rug'; const what = rnd(['floorread', 'floorread', 'floorphone', 'floor']);
+        walkTo(a, k ? 113 : 78, k ? 170 : 163, () => act(a, what, R1(18, 34), { yaw: k ? -14 : 14, face: what === 'floor' ? 'blink' : 'normal', status: what === 'floorread' ? 'Reading a book' : what === 'floor' ? 'Taking a minute' : 'On their phone, on the rug' })); } },
+      couch: { w: 1.5, go: (a) => couch(a) },
+      snack: { w: 1.0, ok: () => free2('fridge'), go: (a) => snack(a) },
+      cook: { w: 0.6, ok: () => free2('counter1'), go: (a) => { claim(a, 'counter1'); a.status = 'Off to the kitchen'; const c = SPOTS.counter[1]; walkTo(a, c.x, c.y, () => { const n = R1(10, 16); act(a, 'stir', n, { yaw: 126, status: 'Cooking something', then: () => { a.food = rnd(['drum', 'shake']); release(a); const seat = openSeat(a); if (seat) walkTo(a, seat.x, seat.y, () => eat(a, 'sit')); else { const [x, y] = freeSpot(a); walkTo(a, x, y, () => eat(a, 'idle')); } } }); for (let t = 0.6; t < n; t += 0.5) timer(t, () => { if (a.task && a.task.pose === 'stir') S.particles.push({ type: 'steam', x: c.x + 12 + R1(-2, 2), y: c.y - 25, vx: R1(-2, 2), vy: -9, life: 1.3, age: 0, c: '#ffffff' }); }); }); } },
+      coffee: { w: 0.8, ok: () => free2('counter0'), go: (a) => { claim(a, 'counter0'); a.status = 'Making a coffee'; const c = SPOTS.counter[0]; walkTo(a, c.x, c.y, () => act(a, 'reach', 2.6, { yaw: 170, status: 'Making a coffee', then: () => { release(a); a.food = 'coffee'; const win = Math.random() < 0.5 && free2('window1'), [x, y] = win ? [494, 163] : freeSpot(a); if (win) claim(a, 'window1'); walkTo(a, x, y, () => { a.facing = win ? 1 : a.facing; doTask(a, 'eat', R1(9, 15), { base: 'idle', yaw: win ? 40 : undefined, status: win ? 'Coffee by the window' : 'Having a coffee', onEnd: () => { a.food = null; stand(a); } }); }); } })); } },
+      window: { w: 0.5, ok: () => free2('window0') && !isOut('bag'), go: (a) => { claim(a, 'window0'); a.status = 'Looking outside'; walkTo(a, 121, 140, () => act(a, 'idle', R1(6, 11), { yaw: -158, status: 'Looking out the window' })); } },
+      rope: { w: 1.0, ok: () => free2('floor0') && !isOut('mat'), go: (a) => { claim(a, 'floor0'); a.status = 'Finding the jump rope'; walkTo(a, 262, 168, () => act(a, 'rope', R1(8, 14), { yaw: R1(-16, 16), face: 'happy', status: 'Jumping rope' })); } },
+      // a few minutes on the mat: get comfy, close the eyes, breathe
+      meditate: { w: 1.0, ok: () => free2('mat') && !isOut('mat'), go: (a) => { claim(a, 'mat'); a.status = 'Off to the mat'; walkTo(a, 205, 172, () => { const n = R1(15, 26); act(a, 'floor', 1.2, { yaw: 0, status: 'Getting comfy', then: () => { act(a, 'floorzen', n, { yaw: 0, face: 'calm', status: 'Meditating', then: () => act(a, 'floor', 0.9, { yaw: 0, face: 'happy', status: 'Feeling lighter' }) }); for (let t = 1.6; t < n - 1; t += R1(1.3, 2.4)) timer(t, () => { if (a.task && a.task.pose === 'floorzen') S.particles.push({ type: 'steam', x: a.x + (Math.random() < 0.5 ? -1 : 1) * R1(13, 19), y: a.y - R1(14, 30), vx: R1(-0.8, 0.8), vy: -5, life: 2.4, age: 0, c: '#ffe9b0' }); }); } }); }); } },
+      box: { w: 1.0, ok: () => free2('box') && !kitkat.on('box'), go: (a) => boxJumps(a) },
+      mirror: { w: 0.7, ok: () => free2('mirror'), go: (a) => { claim(a, 'mirror'); a.status = 'Checking the mirror'; walkTo(a, SPOTS.mirror.x + R1(-3, 3), SPOTS.mirror.y, () => { a.facing = 0; act(a, 'flex', 3.6, { face: 'smug', status: 'Mirror check' }); emote(a, 'spark', 1.4); if (Math.random() < 0.4) mutter(a, 'mirror'); }); } },
+      stretch: { w: 0.6, go: (a) => { const [x, y] = freeSpot(a); walkTo(a, x, y, () => act(a, 'stretch', R1(4, 6), { face: 'blink', soft: true, status: 'Stretching' })); } },
+      dance: { w: 0.5, ok: () => !agents.some((o) => o.task && o.task.pose === 'dance'), go: (a) => { const [x, y] = freeSpot(a); a.status = 'This is their song'; walkTo(a, x, y, () => { const n = R1(6, 11); act(a, 'dance', n, { sway: 18, face: 'laugh', status: 'Dancing' }); for (let t = 0.3; t < n; t += 0.8) timer(t, () => { if (a.task && a.task.pose === 'dance') S.particles.push({ type: 'note', x: a.x + R1(-13, 13), y: a.y - R1(44, 54), vx: R1(-4, 4), vy: -9, life: 1.4, age: 0, c: rnd(['#fde047', '#7dd3fc', '#f9a8d4', '#a3e635']) }); }); }); } },
+      plants: { w: 0.6, ok: () => free2('plants'), go: (a) => { claim(a, 'plants'); a.status = 'Fetching the watering can'; const left = a.x < 270 || !has('yard'), d = left ? -1 : 1; walkTo(a, ...PLANTS[left ? 0 : 1], () => { const n = R1(5, 8); act(a, 'water', n, { yaw: d * 74, face: 'happy', status: 'Watering the plants' }); for (let t = 0.5; t < n - 0.3; t += 0.09) timer(t, () => { if (a.task && a.task.pose === 'water') S.particles.push({ type: 'drop', x: a.x + d * R1(14, 17), y: a.y - 21, vx: d * R1(6, 14), vy: R1(-4, 6), life: 0.4, age: 0, c: rnd(['#7dd3fc', '#bae6fd', '#38bdf8']) }); }); }); } },
+      sweep: { w: 0.4, coach: 1.5, ok: () => !agents.some((o) => o.task && o.task.pose === 'sweep'), go: (a) => { let n = 3; const d = Math.random() < 0.5 ? 1 : -1, y = R1(LANE + 12, FLOOR_MAX - 6); a.status = 'Getting the broom'; const [x0] = freeSpot(a); const go = () => { act(a, 'sweep', 4.4, { yaw: d * 24, status: 'Sweeping up', then: () => { if (--n > 0) { const x = roomClamp(a.x + d * 24, y, a.x, 26); if (!blocked(x, y) && !crowdAt(a, x, y, 24)) { a.status = 'Sweeping up'; return walkTo(a, x, y, go); } } return stand(a); } }); for (let t = 0.5; t < 4.2; t += 1.1) timer(t, () => { if (a.task && a.task.pose === 'sweep') puff(a.x + d * 8, a.y, 'rgba(220,205,180,0.6)', 2); }); }; walkTo(a, blocked(x0, y) ? 280 : x0, y, go); } },
+      stroll: { w: 0.7, go: (a) => { const [x, y] = freeSpot(a); walkTo(a, x, y, () => { stand(a); a.wait = R1(4, 9); }); } },
+    };
+    // (somebody already standing about where that happens: not now)
+    const AT = { rope: [262, 168], meditate: [205, 172], window: [121, 140], box: [304, 153], plants: (a) => (a.x < 270 || !has('yard') ? PLANTS[0] : PLANTS[1]) }, atOf = (k) => AT[k] || OUT.AT[k];
+    const taken = (a, x, y) => agents.some((o) => { if (o === a || off(o)) return false; const e = o.state === 'walk' && o.goal ? o.goal : [o.x, o.y]; return Math.abs(e[0] - x) < 26 && Math.abs(e[1] - y) < 9; });
+    // up on the jump box and back down, a few times (whoever's towel that is gets moved first)
+    function boxJumps(a) {
+      claim(a, 'box'); const B = LY.box, x0 = B.x0 - 17, y0 = B.y1 - 2, z1 = B.sortY + 0.2 - B.topY; let n = 4 + Math.floor(Math.random() * 3); a.status = 'Eyeing the jump box';
+      const mine = () => claims.box === a.id && byId[a.id] === a, onTop = B.sortY + 0.2;
+      // one move: a pose for so long, on the way from one place to another if it's a jump
+      const move = (at, secs, then, o = {}) => {
+        const t0 = S.t, [fx, fy, fz] = [a.x, a.y, a.z || 0], to = o.to;
+        const go = to && (() => { const u = clamp((S.t - t0) / secs, 0, 1), d = fy - fz + (to[1] - to[2] - fy + fz) * u - Math.sin(u * Math.PI) * o.up; a.x = fx + (to[0] - fx) * u; a.y = Math.max(fy, to[1]); a.z = Math.max(0.01, a.y - d); });
+        doTask(a, 'pose', secs, { pose: at === null ? 'idle' : 'box', at, yaw: 74, status: 'Box jumps', jump: true, move: go, onEnd: () => { if (!mine()) return; if (to) [a.x, a.y, a.z] = to; then(); } });
+      };
+      const TOP = [B.x, onTop, z1], FLOOR = [x0, y0, 0];
+      const round = () => {
+        if (--n < 0) { S.boxClear = false; stand(a); return; }
+        // load up, jump, land, stand tall; then hop back down
+        const steps = [[0, 0.34], [1, 0.42, { to: TOP, up: 15 }], [2, 0.26], [null, 0.6], [1, 0.36, { to: FLOOR, up: 5 }], [2, 0.24], [null, 0.5]];
+        const next = () => { const q = steps.shift(); if (q) move(q[0], q[1], next, q[2]); else round(); }; next();
+      };
+      walkTo(a, x0, y0, () => { if (!mine()) return; a.z = 0; a.keep = [x0, y0]; act(a, 'reach', 0.9, { yaw: 74, status: 'Moving the towel', then: () => { if (!mine()) return; S.boxClear = true; round(); } }); });
+    }
     function think(a) {
       if (S.night > 0.5) return goSleep(a);
-      const free = agents.filter((o) => o !== a && o.state === 'idle' && !o.partner && !o.training && !o.talking);
-      const r = Math.random();
-      if (r < 0.26 && free.length) return chat(a, rnd(free));
-      if (r < 0.48) return snack(a);
-      if (r < 0.62) return couch(a);
-      if (r < 0.7 && !claims.mirror) { claim(a, 'mirror'); return walkTo(a, SPOTS.mirror.x + (Math.random() * 6 - 3), SPOTS.mirror.y, () => { a.facing = 0; doTask(a, 'pose', 2.6, { pose: 'flex', face: 'smug', status: 'Mirror check' }); emote(a, 'spark', 1.4); }); }
-      const [x, y] = freeSpot(a);
-      walkTo(a, x, y, () => stand(a));
+      const free = agents.filter((o) => o !== a && !o.partner && !o.training && !o.talking && !o.withCat && !talkedOut(o) && (o.state === 'idle' || (o.state === 'task' && o.task && o.task.soft)));
+      if (S.mug.at === 'floor' && !S.mug.by && S.t - S.mug.t > 3 && Math.random() < 0.6) return pickMug(a);
+      let r = Math.random();
+      if (S.t > catNext && r < 0.3 && kitkat.open()) { catNext = S.t + 40 + Math.random() * 55; const k = Math.random(), what = k < 0.66 ? 'pet' : k < 0.88 || S.t < dinnerNext ? 'laser' : 'dinner'; if (what === 'dinner') dinnerNext = S.t + 420; kitkat.scene(what, a); a.wait = 2.5; return undefined; }
+      if (S.t > admireNext && r < 0.2 && kitkat.asleep() && S.night < 0.5) { admireNext = S.t + 140 + Math.random() * 160; return admire(a); }
+      // a word with somebody, when it's been quiet for a bit and neither of them has just been talking
+      if (S.t > nextTalk && !talkedOut(a) && free.length && !talks.length && chat(a, rnd(free))) return undefined;
+      // or something of their own: whatever they haven't done lately
+      const last = a.last || [], opt = Object.entries({ ...DO, ...OUT.DO }).filter(([k, d]) => !last.slice(0, 3).includes(k) && (!d.ok || d.ok(a)) && !(atOf(k) && taken(a, ...(typeof atOf(k) === 'function' ? atOf(k)(a) : atOf(k))))).map(([k, d]) => [k, isCoach(a) && d.coach ? d.coach : typeof d.w === 'function' ? d.w() : d.w]);
+      r = Math.random() * opt.reduce((t, o) => t + o[1], 0); let k = 'stroll'; for (const [n, w] of opt) if ((r -= w) <= 0) { k = n; break; }
+      a.last = [k, ...last].slice(0, 4); return (DO[k] || OUT.DO[k]).go(a);
+    }
+    // ---- Kitkat's people: he asks for them through these (see "him and the people" in catlife.js)
+    let catNext = 14, dinnerNext = 60, admireNext = 30;
+    const onSeat = (a) => a.claim && a.claim.startsWith('couch') && a.state !== 'walk';
+    const folk = {
+      free: (a) => byId[a.id] === a && !a.training && !a.talking && !a.partner && !a.withCat && (a.state === 'idle' || (a.state === 'task' && a.task && a.task.kind === 'sit')),
+      take(a) { if (!folk.free(a)) return false; const seated = onSeat(a); if (!seated) release(a); a.path = []; a.food = null; a.withCat = true; a.catThere = false; doTask(a, 'pose', 600, { pose: seated ? 'sit' : 'idle' }); return true; },
+      ok: (a) => byId[a.id] === a && a.withCat && !a.training && !a.talking,
+      go(a, x, y, yaw) { if (!folk.ok(a)) return; a.catThere = false; walkTo(a, x, clamp(y, LANE - 1, FLOOR_MAX), () => { a.catThere = true; a.facing = Math.sign(yaw); doTask(a, 'pose', 600, { pose: 'idle', yaw }); }); },
+      there: (a) => a.catThere,
+      pose(a, pose, o = {}) { if (!folk.ok(a)) return; const same = a.state === 'task' && a.task && a.task.pose === pose, t = a.anim; doTask(a, 'pose', 600, { pose, ...o }); if (same) a.anim = t; },
+      say(a, t) { if (!kitkat.cat.firm && Math.random() < 0.4) return; if (byId[a.id] === a) say(a, t, 'chat', readTime(t) + 0.3); },
+      emote: (a, t, d) => emote(a, t, d),
+      done(a) { if (a.withCat && byId[a.id] === a) stand(a); a.withCat = null; a.catThere = false; },
+    };
+    // whoever's near enough to see what he just did has something to say about it
+    function crowd(key, r) {
+      if (key !== 'mug' && !canRemark(18)) return;
+      const c = kitkat.cat, L = agents.filter((a) => a.state !== 'sleep' && !a.talking && !a.partner && !a.withCat && a.state !== 'walk' && Math.abs(a.x - c.x) < r).sort((p, q) => Math.abs(p.x - c.x) - Math.abs(q.x - c.x)).slice(0, key === 'mug' || key === 'cardio' ? 2 : 1);
+      L.forEach((a, i) => timer(0.25 + i * 1.7, () => {
+        if (byId[a.id] !== a || a.state === 'sleep' || a.partner || a.talking) return;
+        const t = lineBy(key, a); say(a, t, 'chat', readTime(t) + 0.4); a.faceOverride = { face: key === 'cardio' ? 'laugh' : key === 'mug' ? 'shock' : 'smug', until: S.t + 1.8 };
+        if (a.state === 'idle') { a.facing = a.x < c.x ? 1 : -1; a.yaw = a.facing * 40; a.stillFor = -2.4; a.wait = Math.max(a.wait, 2.6); }
+      }));
+    }
+    function clink(x, y) {
+      burst(x, y - 2, 'spark', 6); for (let i = 0; i < 9; i++) S.particles.push({ type: 'drop', x: x + Math.random() * 4 - 2, y: y - 3, vx: Math.random() * 40 - 20, vy: -26 - Math.random() * 26, life: 0.55, age: 0, c: rnd(['#6b4023', '#8a5632', '#4e2d17']) });
+      log('Kitkat knocked the mug off the table', 'cat', 'kitkat'); if (club.sfx) club.sfx('clink');
+    }
+    // somebody picks the mug up and puts it back
+    function pickMug(a) {
+      const m = S.mug; m.by = a.id; a.status = 'Picking up the mug';
+      const mine = () => m.by === a.id, lost = () => { if (m.at === 'hand') { m.at = 'table'; } m.by = null; };
+      a.mugJob = lost; const side = m.x > 300 ? -1 : 1, y = clamp(m.y + 1, LANE - 14, FLOOR_MAX);
+      walkTo(a, m.x + side * 12, Math.max(y, 143), () => {
+        if (!mine() || m.at !== 'floor') { stand(a); return; }
+        doTask(a, 'pose', 1.1, { pose: 'pet', yaw: -side * 60, status: 'Picking up the mug', onEnd: () => {
+          m.at = 'hand'; const t = lineBy('mugpick', a); say(a, t, 'chat', readTime(t) + 0.3);
+          walkTo(a, COUCH_X, 137, () => { doTask(a, 'pose', 0.9, { pose: 'reach', yaw: 74, status: 'Putting the mug back', onEnd: () => { if (mine()) { m.at = 'table'; m.by = null; m.r = 0; } a.mugJob = null; stand(a); } }); });
+        } });
+      });
+    }
+    // he's asleep on his window seat: go and look at him
+    function admire(a) {
+      const s = kitkat.SURF.seat; a.status = 'Checking on Kitkat';
+      walkTo(a, s.x + (a.x < s.x ? -13 : 15), LANE - 7, () => { a.facing = 0; if (!kitkat.asleep()) { stand(a); return; } const t = lineBy('asleep', a); doTask(a, 'pose', 4.2, { pose: 'idle', yaw: a.x < s.x ? 150 : -150, status: 'Watching Kitkat sleep', onEnd: () => stand(a) }); say(a, t, 'chat', readTime(t) + 0.8); emote(a, 'heart', 1.6); });
     }
     function snack(a) {
       if (claims.fridge) { const [x, y] = freeSpot(a); return walkTo(a, x, y, () => stand(a)); }
@@ -237,7 +426,7 @@ const CLUB = (() => {
       a.status = 'Getting a snack';
       walkTo(a, SPOTS.fridge.x, SPOTS.fridge.y, () => {
         // the door is hinged on the left: stand by the handle, turn into the fridge and reach in
-        S.fridgeOpenUntil = S.t + 2.3; a.facing = 0; kitkat.heardFridge(a);
+        S.fridgeOpenUntil = S.t + 2.3; a.facing = 0; kitkat.heardFridge(a); if (Math.random() < 0.5) mutter(a, 'fridge');
         doTask(a, 'pose', 2.2, { pose: 'reach', face: 'happy', yaw: -126, status: 'Raiding the fridge', onEnd: () => {
           a.food = rnd(FOODS);
           release(a);
@@ -250,7 +439,7 @@ const CLUB = (() => {
     }
     function eat(a, base) {
       const n = { banana: 'a banana', shake: 'a protein shake', apple: 'an apple', drum: 'a drumstick' }[a.food] || 'a snack';
-      a.status = `Eating ${n}`;
+      a.status = `Eating ${n}`; if (Math.random() < 0.3) timer(1.6, () => { if (a.state === 'task' && a.task && a.task.kind === 'eat') mutter(a, 'eat'); });
       doTask(a, 'eat', 5 + Math.random() * 3, { base, onEnd: () => { a.food = null; if (Math.random() < 0.4) emote(a, 'heart', 1.2); stand(a); } });
     }
     const claims = {};
@@ -264,38 +453,81 @@ const CLUB = (() => {
     }
     function couch(a) {
       const seat = openSeat(a); if (!seat) return walkTo(a, ...freeSpot(a), () => stand(a));
-      walkTo(a, seat.x, seat.y, () => { a.status = 'Watching TV'; doTask(a, 'sit', 8 + Math.random() * 6, { onEnd: () => stand(a) }); });
+      a.status = 'Off to the couch';
+      return walkTo(a, seat.x, seat.y, () => {
+        // somebody's already there: now and then they get talking
+        const o = agents.find((q) => q !== a && q.state === 'task' && q.task && q.task.kind === 'sit' && !q.withCat && !q.partner && onSeat(q)), k = Math.random();
+        if (o && k < 0.5 && S.t > nextTalk && !talkedOut(a) && !talkedOut(o) && roomToTalk(seat.x)) { watchTV(a, 14); nextTalk = S.t + 13 + Math.random() * 30; timer(1.4, () => { const sits = (q) => byId[q.id] === q && q.state === 'task' && q.task && q.task.kind === 'sit' && !q.withCat && !q.partner; if (sits(a) && sits(o) && roomToTalk(seat.x)) { a.partner = o; o.partner = a; converse(a, o, true); } }); return; }
+        if (k < 0.45) doTask(a, 'sit', R1(16, 28), { pose: 'read', status: 'Reading a book', onEnd: () => stand(a) });
+        else if (k < 0.65) doTask(a, 'sit', R1(12, 20), { pose: 'sitphone', status: 'On their phone', onEnd: () => stand(a) });
+        else { watchTV(a, R1(14, 26)); if (Math.random() < 0.3) timer(2, () => { if (a.state === 'task' && a.task && a.task.kind === 'sit') mutter(a, 'tv'); }); }
+      });
     }
-    function chat(a, b) {
-      a.partner = b; b.partner = a;
-      let my = clamp(Math.max(a.y, b.y, LANE + 10), LANE + 8, FLOOR_MAX - 4), mx = roomClamp((a.x + b.x) / 2, my, Math.random() < 0.5 ? a.x : b.x, 28);
-      // find a patch of floor nobody else is using
-      const clear = (x, y) => agents.every((o) => o === a || o === b || (Math.hypot(o.x - (x - 13), o.y - y) > 16 && Math.hypot(o.x - (x + 13), o.y - y) > 16 && (!o.path.length || Math.hypot(o.path[o.path.length - 1][0] - x, o.path[o.path.length - 1][1] - y) > 30)));
-      for (let k = 0; k < 24 && !clear(mx, my); k++) { my = clamp(LANE + 8 + Math.random() * (FLOOR_MAX - LANE - 12), LANE + 8, FLOOR_MAX - 4); mx = roomClamp(mx + (Math.random() * 80 - 40), my, k < 12 ? mx : Math.random() * W, 28); }
+    function watchTV(a, secs) { a.status = 'Watching TV'; doTask(a, 'sit', secs, { onEnd: () => stand(a) });
+    }
+    // two people meet somewhere nobody else is, well away from any other conversation. false: not now
+    function chat(a, b, force) {
+      if (!force && convos().length >= MAX_TALKS) return false;
+      let best = null;
+      for (let k = 0; k < 70; k++) {
+        const y = LANE + 9 + Math.random() * (FLOOR_MAX - LANE - 14), mid = (a.x + b.x) / 2, x = roomClamp(k < 40 ? mid + (Math.random() * 2 - 1) * (30 + k * 5) : X0 + Math.random() * W, y, mid, 30);
+        if (blocked(x - 13, y) || blocked(x + 13, y) || blocked(x, y) || inGame(a, x, y, 13)) continue;
+        if (convos().some((c) => Math.abs(c.x - x) < ROOM_TO_TALK && !c.who.includes(a) && !c.who.includes(b))) continue;
+        // (nobody else's spot, or on the way to being it)
+        if (agents.some((o) => { if (o === a || o === b) return false; const e = o.state === 'walk' && o.goal ? o.goal : [o.x, o.y]; return Math.abs(e[0] - x) < 40 && Math.abs(e[1] - y) < 13; })) continue;
+        const cost = Math.abs(a.x - x) + Math.abs(b.x - x) + Math.random() * 30; if (!best || cost < best[2]) best = [x, y, cost];
+      }
+      if (!best) return false;
+      const [mx, my] = best; if (b.state === 'task' || b.state === 'walk') interrupt(b);
+      a.partner = b; b.partner = a; a.meet = b.meet = [mx, my]; nextTalk = S.t + 13 + Math.random() * 30;
       let arrived = 0;
-      const go = () => { if (++arrived < 2 || a.partner !== b || b.partner !== a) return; converse(a, b); };
-      a.status = b.status = 'Chatting';
-      walkTo(a, mx - 13, my, go); walkTo(b, mx + 13, my, go);
+      const go = (o) => { doTask(o, 'pose', 99, { pose: 'idle', facing: o.x < mx ? 1 : -1 }); if (++arrived < 2 || a.partner !== b || b.partner !== a) return; converse(a, b); };
+      a.status = `Going to talk to ${b.id === 'you' ? 'you' : b.name}`; b.status = `Going to talk to ${a.id === 'you' ? 'you' : a.name}`;
+      const s = a.x <= b.x ? -1 : 1; walkTo(a, mx + s * 13, my, () => go(a)); walkTo(b, mx - s * 13, my, () => go(b));
+      return true;
     }
-    function converse(a, b) {
-      a.facing = 1; b.facing = -1;
-      const lines = [[a, rnd(SMALL)], [b, rnd(REPLY)]];
-      if (Math.random() < 0.5) lines.push([a, rnd(REPLY)]);
+    const nowSec = () => Math.round((clock ? clock() : new Date()).getTime() / 1000);
+    function converse(p, q, seated) {
+      p.facing = p.x <= q.x ? 1 : -1; q.facing = -p.facing; p.meet = q.meet = [(p.x + q.x) / 2, p.y];
+      for (const [o, w] of [[p, q], [q, p]]) o.status = `Talking to ${w.id === 'you' ? 'you' : w.name}`;
+      const coach = isCoach(p) ? p : isCoach(q) ? q : null, flip = Math.random() < 0.5, A = coach ? (coach === p ? q : p) : flip ? q : p, B = coach || (A === p ? q : p);
+      // somebody close enough to butt in (not you: they'd have to say your name)
+      const near = agents.find((o) => o !== p && o !== q && o.id !== 'you' && !isCoach(o) && !o.partner && !o.talking && !o.withCat && !o.training && !o.bubble && (o.state === 'idle' || (o.state === 'task' && o.task && (o.task.kind === 'sit' || o.task.kind === 'eat'))) && Math.abs(o.x - (p.x + q.x) / 2) < 96);
+      const liveOne = agents.find((o) => o.training && o !== p && o !== q && o.id !== 'you'), d = clock ? clock() : new Date(), now = nowSec(), last = (k) => (S[k] ? S.t - S[k] : 1e9);
+      const C = CHATTER.pick({ marcus: coach, seated: seated && !coach, fire: seated && !coach && Boolean(OUT.byFire(p)), c: near, A: CHATTER.view(A.facts, now), B: CHATTER.view(B.facts, now), hour: S.hour, dow: d.getDay(), month: d.getMonth(), day: d.getDate(), live: liveOne && liveOne.name, unit: opts.unit && opts.unit(), cat: { asleep: kitkat.asleep(), mug: last('mugAt'), cardio: last('cardioAt') }, names: { a: A.name, b: B.name, c: near && near.name }, seen: S.said });
+      const who = { a: A, b: B, m: coach, c: near }, lines = C ? C.lines : [];
+      if (C) { S.said.push(C.id); if (S.said.length > 220) S.said.splice(0, S.said.length - 220); if (opts.memory && opts.memory.save) opts.memory.save(S.said); }
+      S.lastChat = C && { id: C.id, who: [A.id, B.id], lines };
+      for (const o of [p, q]) doTask(o, 'chat', 99, seated ? { base: 'sit' } : {});
       let k = 0;
-      doTask(a, 'chat', 99); doTask(b, 'chat', 99);
       const next = () => {
-        if (a.partner !== b || b.partner !== a || !a.task || !b.task) return;
-        if (k < lines.length) { const [who, txt] = lines[k++]; say(who, txt, 'chat', 2.1); if (who.task) who.task.talkUntil = S.t + 1.4; timer(2.3, next); return; }
-        const five = Math.random() < 0.45;
-        if (five) { a.task = { kind: 'pose', until: S.t + 0.9, pose: 'five' }; b.task = { kind: 'pose', until: S.t + 0.9, pose: 'five', facing: -1 }; timer(0.35, () => burst((a.x + b.x) / 2, a.y - 44, 'spark', 8)); }
-        timer(five ? 1 : 0.2, () => { if (a.partner === b) { a.partner = b.partner = null; stand(a); stand(b); } });
+        if (p.partner !== q || q.partner !== p || !p.task || !q.task) return;
+        if (k < lines.length) {
+          const l = lines[k++], w = who[l.who], dur = readTime(l.text), hears = w === A ? B : A;
+          say(w, l.text, 'chat', dur + 0.25);
+          if (w === near) { w.faceOverride = { face: l.face || 'talk', until: S.t + dur }; if (w.state === 'idle') { w.facing = w.x < p.x ? 1 : -1; w.yaw = w.facing * 40; w.stillFor = -dur - 1; w.wait = Math.max(w.wait, dur + 1.6); } if (l.other) for (const o of [p, q]) if (o.task) o.task.mood = l.other; }
+          else if (w.task) { w.task.talkUntil = S.t + Math.min(dur * 0.8, 0.35 + l.text.length * 0.05); w.task.mood = l.face || 'normal'; if (l.other && hears.task) timer(dur * 0.7, () => { if (hears.task && hears.partner) hears.task.mood = l.other; }); else if (hears.task && hears.task.mood && k > 1) hears.task.mood = null; }
+          timer(dur + 0.12, next); return;
+        }
+        const five = !seated && !coach && C && C.kind !== 'g' && Math.random() < 0.3;
+        if (five) { p.task = { kind: 'pose', until: S.t + 3, pose: 'five' }; q.task = { kind: 'pose', until: S.t + 3, pose: 'five', facing: q.facing }; timer(0.35, () => burst((p.x + q.x) / 2, p.y - 44, 'spark', 8)); }
+        timer(five ? 1 : 0.8, () => { if (p.partner !== q) return; p.partner = q.partner = null; for (const o of [p, q]) { hushFor(o); if (seated && OUT.byFire(o)) OUT.sitOn(o); else if (seated) watchTV(o, 5 + Math.random() * 8); else stand(o); } });
       };
-      next();
+      timer(0.35, next);
     }
+    function tuckIn(a, i) { const B = LY.beds[i]; a.state = 'sleep'; a.sleepAt = { kind: 'bed', i }; BEDS[i].who = a.id; a.x = B.x; a.y = B.sortY; a.status = B.tent ? 'Asleep in the tent' : i > 1 ? 'Asleep in a bunk' : 'Sleeping'; }
+    // up the ladder between the bunks (or down it)
+    function climb(a, up, then) { const L = LY.ladder; a.x = L.x; a.y = L.y + 3; a.back = [L.x, L.y + 3]; a.z = up ? 0 : 58; hop(a, [L.x + 2, L.y + 3, up ? 58 : 0], 1.7, 0, { pose: 'climb', yaw: 180, status: up ? 'Climbing into bed' : 'Climbing down' }, then); }
     function goSleep(a) {
       a.status = 'Heading to bed';
       const s = a.sleepSpot;
-      if (s.startsWith('bed')) { const i = +s.slice(3); const spot = SPOTS.beds[i]; walkTo(a, spot.x, LANE, () => { a.state = 'sleep'; a.sleepAt = { kind: 'bed', i }; BEDS[i].who = a.id; a.x = spot.x; a.y = LY.beds[i].sortY; a.status = 'Sleeping'; }); }
+      if (s.startsWith('bed')) {
+        const i = +s.slice(3), B = LY.beds[i];
+        if (!B.up) walkTo(a, B.sx, B.sy, () => tuckIn(a, i));
+        // a top bunk: one at a time on the ladder
+        else if (claims.ladder && claims.ladder !== a.id) { const x = LY.ladder.x + (i > 3 ? 40 : -34); walkTo(a, x, LANE + 9, () => doTask(a, 'pose', 1.4, { pose: 'idle', yaw: 180, status: 'Waiting for the ladder', onEnd: () => (S.night > 0.5 ? goSleep(a) : stand(a)) })); }
+        else { claim(a, 'ladder'); walkTo(a, LY.ladder.x, LY.ladder.y + 3, () => { if (S.night < 0.5) return stand(a); return climb(a, true, () => { release(a); a.z = 0; a.back = null; tuckIn(a, i); }); }); }
+      }
       else if (s === 'bag' || s === 'mat') {
         const L = LY[s], label = s === 'mat' ? 'Asleep on his futon' : 'Sleeping';
         walkTo(a, L.x, s === 'mat' ? L.standY : L.sortY + 6, () => {
@@ -303,9 +535,9 @@ const CLUB = (() => {
           a.status = 'Rolling out the futon'; fbed[s] = Math.max(1, fbed[s]);
           for (const o of agents) {
             if (o === a) continue;
-            if (o.state === 'walk') o.path = detour(o.x, o.y, o.path);
+            if (o.state === 'walk') reroute(o);
             // (someone standing right where it goes steps out of the way)
-            else if (o.state === 'idle' && !o.partner && !o.talking && inside(LY.beddings[s], o.x, o.y)) { const [x, y] = freeSpot(o); walkTo(o, x, y, () => stand(o)); }
+            else if (o.state !== 'sleep' && !o.withCat && (inside(LY.solids[s], o.x, o.y) || blocked(o.x, o.y)) && !dockOf(o.x, o.y) && o.y > LANE - 8) { interrupt(o); const [x, y] = freeSpot(o); walkTo(o, x, y, () => stand(o)); }
           }
           doTask(a, 'pose', 0.8, { pose: 'reach', yaw: 180, status: 'Rolling out the futon', onEnd: () => {
             fbed[s] = 2;
@@ -321,7 +553,7 @@ const CLUB = (() => {
       interrupt(a);
       const s = a.sleepSpot;
       a.path = []; a.yaw = 0; a.yawT = 0;
-      if (s.startsWith('bed')) { const i = +s.slice(3); const spot = SPOTS.beds[i]; if (BEDS[i].who && BEDS[i].who !== a.id) { goSleep(a); return; } a.state = 'sleep'; a.sleepAt = { kind: 'bed', i }; BEDS[i].who = a.id; a.x = spot.x; a.y = LY.beds[i].sortY; a.status = 'Sleeping'; }
+      if (s.startsWith('bed')) { const i = +s.slice(3); if (BEDS[i].who && BEDS[i].who !== a.id) { goSleep(a); return; } tuckIn(a, i); }
       else if (s === 'bag' || s === 'mat') { const L = LY[s]; a.state = 'sleep'; a.sleepAt = { kind: s }; a.x = L.x; a.y = L.sortY; a.status = s === 'mat' ? 'Asleep on his futon' : 'Sleeping'; }
       else { const k = s === 'couch0' ? 0 : 1; const seat = SPOTS.couch[k]; const sitter = agents.find((o) => o !== a && claims['couch' + k] === o.id); if (sitter) interrupt(sitter); kitkat.shoo('couch' + k); claim(a, 'couch' + k); a.x = seat.x; a.y = seat.y; a.state = 'sleep'; a.sleepAt = { kind: 'couch' }; a.status = 'Asleep on the couch'; }
     }
@@ -334,10 +566,12 @@ const CLUB = (() => {
     function wake(a, groggy) {
       if (a.state !== 'sleep') return;
       release(a);
-      if (a.sleepAt.kind === 'bed') { BEDS[a.sleepAt.i].who = null; a.y = LANE; }
+      const B = a.sleepAt.kind === 'bed' ? LY.beds[a.sleepAt.i] : null; if (B) { BEDS[a.sleepAt.i].who = null; a.x = B.up ? LY.ladder.x : B.sx; a.y = B.up ? LY.ladder.y + 3 : B.sy; }
       const fb = a.sleepAt.kind === 'bag' || a.sleepAt.kind === 'mat' ? a.sleepAt.kind : null;
       if (fb) { a.y = fb === 'mat' ? LY.mat.standY : LY.bag.sortY + 6; if (groggy) rollUp(fb); else fbed[fb] = 2; }
       a.state = 'idle'; a.sleepAt = null;
+      // from a top bunk: down the ladder first (and wait your turn for it)
+      if (!groggy && B && B.up) { const down = () => { if (claims.ladder && claims.ladder !== a.id) { a.z = 58; a.back = [LY.ladder.x, LY.ladder.y + 3]; BEDS[a.bunk].who = a.id; a.state = 'sleep'; a.sleepAt = { kind: 'bed', i: a.bunk }; a.x = B.x; a.y = B.sortY; a.z = 0; return; } claim(a, 'ladder'); climb(a, false, () => { release(a); a.z = 0; a.back = null; doTask(a, 'pose', 1.6, { pose: 'stretch', face: 'blink', status: 'Waking up' }); if (canRemark(6)) { const t = lineBy('wake', a); say(a, t, 'chat', readTime(t)); } }); }; a.bunk = LY.beds.indexOf(B); down(); return; }
       if (!groggy) { doTask(a, 'pose', 1.6, { pose: 'stretch', face: 'blink', status: 'Waking up', onEnd: () => {
           if (!fb) return stand(a);
           // and the futon gets rolled up again
@@ -345,7 +579,7 @@ const CLUB = (() => {
             if (S.night > 0.5) { a.state = 'idle'; a.wait = 0.2; return; }
             fbed[fb] = 1; doTask(a, 'pose', 0.7, { pose: 'reach', yaw: 180, status: 'Rolling up the futon', onEnd: () => { if (S.night < 0.5) fbed[fb] = 0; stand(a); } });
           } });
-        } }); say(a, rnd(['*yawn*', 'morning squad', 'gm ☀️', 'up and at it']), 'chat', 2); }
+        } }); { const t = lineBy('wake', a); say(a, t, 'chat', readTime(t)); } }
     }
 
     // ---------------- timers
@@ -363,8 +597,8 @@ const CLUB = (() => {
 
     // ---------------- public events
     function interrupt(a) {
-      release(a); a.talking = null; a.hurry = 1;
-      if (a.partner) { const p = a.partner; a.partner = null; p.partner = null; if (p.state !== 'sleep') { p.path = []; stand(p); } }
+      offBox(a); release(a); a.talking = null; a.hurry = 1; a.withCat = null; a.catThere = false;
+      if (a.partner) { const p = a.partner; a.partner = null; p.partner = null; hushFor(a); hushFor(p); if (p.state !== 'sleep') { p.path = []; stand(p); } }
       if (a.state === 'sleep') wake(a, true);
       a.food = null; a.task = null; a.state = 'idle'; a.path = [];
     }
@@ -373,7 +607,7 @@ const CLUB = (() => {
     // If something pulls the speaker away on the way over, they set off again; the line always gets said.
     const talks = []; let cur = null;
     function talk(kind, fromId, toId, said) {
-      if (!TALK[kind] || !byId[fromId] || !byId[toId] || fromId === toId) return false;
+      if (!CHATTER.TALK[kind] || !byId[fromId] || !byId[toId] || fromId === toId) return false;
       talks.push({ kind, from: fromId, to: toId, said: said || '', at: S.t }); if (talks.length > 8) talks.shift();
       return true;
     }
@@ -381,8 +615,8 @@ const CLUB = (() => {
     // the person it's for stops what they're doing and waits (someone training or asleep just stays there)
     function holdFor(c, b) {
       if (b.talking === c || b.state === 'sleep' || b.training) return;
-      const seated = b.state === 'task' && b.task && (b.task.kind === 'sit' || (b.task.kind === 'eat' && b.task.base === 'sit')), held = b.claim;
-      interrupt(b); if (held && seated) claim(b, held);
+      const seated = b.state === 'task' && b.task && (b.task.kind === 'sit' || (b.task.kind === 'eat' && b.task.base === 'sit') || b.seatYaw !== undefined), held = b.claim, sy = b.seatYaw, lt = b.lit;
+      interrupt(b); if (held && seated) { claim(b, held); b.seatYaw = sy; b.lit = lt; }
       b.talking = c; c.seated = seated;
       doTask(b, 'pose', 600, { pose: seated ? 'sit' : 'idle', status: 'Hanging out' });
     }
@@ -394,8 +628,8 @@ const CLUB = (() => {
       const bx = b.training ? SPOTS[b.trainAt].x : b.x, by = b.training ? SPOTS[b.trainAt].y : b.y;
       const ty = clamp(b.state === 'sleep' || by < LANE ? Math.max(LANE + 4, by) : by, LANE, FLOOR_MAX), s0 = a.x < bx ? -1 : 1;
       let tx = null;
-      for (const [sd, dd] of [[s0, 25], [-s0, 25], [s0, 36], [-s0, 36], [s0, 50], [-s0, 50], [s0, 64], [-s0, 64]]) { const x = roomClamp(bx + sd * dd, ty, bx); if (Math.abs(x - bx) >= 18 && !blocked(x, ty) && !agents.some((o) => o !== a && o !== b && o.state !== 'walk' && Math.hypot(o.x - x, o.y - ty) < 13)) { tx = x; break; } }
-      if (tx === null) tx = roomClamp(bx + (bx < W / 2 ? 30 : -30), ty, bx);
+      for (const [sd, dd] of [[s0, 25], [-s0, 25], [s0, 36], [-s0, 36], [s0, 50], [-s0, 50], [s0, 64], [-s0, 64]]) { const x = roomClamp(bx + sd * dd, ty, bx); if (Math.abs(x - bx) >= 18 && !blocked(x, ty) && !agents.some((o) => o !== a && o !== b && o.state !== 'walk' && Math.hypot(o.x - x, (o.y - ty) * 1.4) < 18)) { tx = x; break; } }
+      if (tx === null) tx = roomClamp(bx + (bx < 270 ? 30 : -30), ty, bx);
       c.phase = 'go'; a.talking = c; a.hurry = 1.7;
       a.status = `Going to ${c.kind === 'mock' ? 'roast' : c.kind} ${nameTo(b)}`;
       focus(b.x, 2); S.follow = null; follow(a.id, b.id, 2, 20);
@@ -409,9 +643,9 @@ const CLUB = (() => {
     // there? then say it. They've wandered off in the meantime: after them
     function reach(c) { const a = byId[c.from], b = byId[c.to]; if (c.tries < 6 && Math.abs(a.x - b.x) > 72) setOff(c); else sayIt(c); }
     function sayIt(c) {
-      const a = byId[c.from], b = byId[c.to], kind = c.kind, T = TALK[kind], side = a.x < b.x ? -1 : 1;
+      const a = byId[c.from], b = byId[c.to], kind = c.kind, own = c.said ? null : CHATTER.talkLine(kind, isCoach(a)), side = a.x < b.x ? -1 : 1;
       holdFor(c, b); a.hurry = 1; a.talking = c; c.phase = 'say'; c.t0 = S.t; c.until = S.t + 4.4;
-      const line = c.said || rnd(T.lines).replace('{him}', b.cfg.gender === 'f' ? 'HER' : 'HIM'), secs = clamp(1.8 + line.length * 0.045, 3, 4.6); c.until = S.t + Math.max(4.4, secs + 0.8);
+      const line = c.said || own.text.replace('{him}', b.cfg.gender === 'f' ? 'HER' : 'HIM'), secs = clamp(1.8 + line.length * 0.045, 3, 4.6); c.until = S.t + Math.max(4.4, secs + 0.8);
       log(`${a.name} ${{ nudge: 'nudged', flex: 'flexed on', taunt: 'taunted', mock: 'roasted', glaze: 'glazed' }[kind]} ${nameTo(b)}`, kind, a.id);
       S.follow = null; focus((a.x + b.x) / 2, 2, 5); a.facing = -side;
       doTask(a, 'pose', 600, { pose: kind === 'flex' ? 'flex' : kind === 'glaze' ? 'clap' : kind === 'nudge' ? 'wave' : 'idle', face: { flex: 'smug', taunt: 'smug', mock: 'laugh', glaze: 'happy', nudge: 'talk' }[kind], talk: true, status: 'Talking that talk' });
@@ -427,13 +661,16 @@ const CLUB = (() => {
         if (b.training) b.faceOverride = { face: rface, until: S.t + 2.4 };
         else if (b.talking === c) doTask(b, 'pose', 600, { pose: c.seated ? 'sit' : 'idle', face: rface, status: 'Reacting' });
         emote(b, { nudge: '!', flex: '!', taunt: 'anger', mock: 'sweat', glaze: 'heart' }[kind], 2);
-        say(b, rnd(T.reply), 'chat', 2.6);
+        { const t = own ? rnd(own.replies) : CHATTER.talkReply(kind); say(b, t, 'chat', Math.max(2.4, readTime(t))); }
       });
     }
+    // a conversation too close to this one breaks up, and so does the longest one if there'd be a third
+    function endChat(c) { const [p, q] = c.who; if (p.partner !== q) return; p.partner = q.partner = null; for (const o of [p, q]) { const sat = o.task && o.task.base === 'sit'; o.bubble = null; hushFor(o); if (sat) watchTV(o, 8); else stand(o); } }
+    function makeRoom(x, but = []) { const L = convos().filter((c) => !c.talk && !c.who.some((o) => but.includes(o))); L.filter((c) => Math.abs(c.x - x) < ROOM_TO_TALK).forEach(endChat); const M = convos().filter((c) => !c.who.some((o) => but.includes(o))); if (M.length >= MAX_TALKS) { const c = M.find((q) => !q.talk); if (c) endChat(c); } }
     // back to whatever they were up to
     function doneTalking(a, c) {
       if (!a || a.talking !== c) return;
-      a.talking = null; a.hurry = 1;
+      a.talking = null; a.hurry = 1; hushFor(a);
       if (a.training) return backToTraining(a);
       if (S.night > 0.5) { a.task = null; a.state = 'idle'; a.wait = 0.4; return; }
       stand(a);
@@ -443,8 +680,9 @@ const CLUB = (() => {
         // nobody gets pulled out of a PR or their move-in for this
         const i = talks.findIndex((c) => !byId[c.from] || !byId[c.to] || !(byId[c.from].big > S.t || byId[c.to].big > S.t));
         if (i < 0) return;
-        const c = talks.splice(i, 1)[0]; if (!byId[c.from] || !byId[c.to]) return;
-        cur = c; setOff(c); return;
+        const c = talks[i], two = [byId[c.from], byId[c.to]];
+        if (convos().filter((q) => !q.who.some((o) => two.includes(o))).length >= MAX_TALKS && S.t - c.at < 14) return; // (two going already: when one of them's done)
+        talks.splice(i, 1); cur = c; makeRoom(two[1].x, two); setOff(c); return;
       }
       const c = cur, a = byId[c.from], b = byId[c.to];
       if (!a || !b) { cur = null; if (a) doneTalking(a, c); if (b) doneTalking(b, c); return; }
@@ -463,8 +701,8 @@ const CLUB = (() => {
     // a nudge gets you moving: a few seconds on the treadmill (not a workout: nothing's logged, no gains)
     function jog(id) {
       const a = byId[id]; if (!a || claims.tread || agents.some((o) => o.training && o.trainAt === 'tread')) return;
-      claim(a, 'tread'); a.status = 'Fine, a quick jog'; const sp = SPOTS.tread;
-      walkTo(a, sp.x, sp.y, () => { a.facing = 0; a.status = 'Quick jog'; doTask(a, 'jog', 8, { onEnd: () => stand(a) }); });
+      kitkat.shoo('tread'); claim(a, 'tread'); a.status = 'Fine, a quick jog'; const sp = SPOTS.tread;
+      walkTo(a, sp.x, sp.y, () => { a.facing = 0; a.status = 'Quick jog'; doTask(a, 'jog', 8, { onEnd: () => stand(a) }); timer(3, () => { if (a.task && a.task.kind === 'jog') mutter(a, 'jog', true); }); });
     }
     function train(id, ex = 'squat', secs = 12, quiet = false, label = '', since = 0) {
       const a = byId[id]; if (!a) return;
@@ -473,7 +711,7 @@ const CLUB = (() => {
       const holder = agents.find((o) => o !== a && o.training && o.trainAt === ex);
       if (holder) ex = ['squat', 'curl', 'tread'].find((e) => !agents.some((o) => o.training && o.trainAt === e)) || ex;
       const jogger = ex === 'tread' && agents.find((o) => o !== a && claims.tread === o.id); if (jogger) { interrupt(jogger); stand(jogger); }
-      const sp = SPOTS[ex];
+      const sp = SPOTS[ex]; if (ex === 'tread') kitkat.shoo('tread');
       a.training = true; a.trainAt = ex; a.status = `Training · ${label || sp.label}`;
       if (!quiet) log(`${a.name === 'You' ? 'You' : a.name} started a workout`, 'train', a.id);
       focus(sp.x, 2); follow(a.id, null, 2, 10);
@@ -498,11 +736,13 @@ const CLUB = (() => {
         timer(i * 0.25, () => {
           if (f.talking || f.training || f.state === 'sleep') return;
           if (f.partner || f.state !== 'idle') { if (!big) return; interrupt(f); }
-          f.facing = f.x < a.x ? 1 : -1; inPlace(f, () => { f.facing = f.x < a.x ? 1 : -1; doTask(f, 'pose', 2.4, { pose: big ? 'cheer' : 'clap', face: 'laugh', onEnd: () => stand(f) }); }); say(f, rnd(big ? ["LET'S GOOO", 'PR!!! 🔥', 'beast mode', 'HE’S HIM'] : ['LET’S GO', 'up up UP', 'light weight!', 'you got this']), 'chat', 2); });
+          f.facing = f.x < a.x ? 1 : -1; inPlace(f, () => { f.facing = f.x < a.x ? 1 : -1; doTask(f, 'pose', 2.4, { pose: big ? 'cheer' : 'clap', face: 'laugh', onEnd: () => stand(f) }); }); say(f, lineBy(big ? 'cheerbig' : 'cheer', f), 'chat', 2); });
       });
     }
     function finishTraining(a, toBuild) {
       a.training = false; a.trainAt = null; a._toBuild = undefined;
+      // what they did is something to talk about (for the regulars; the app says it for everybody else)
+      if (!a.facts || !a.facts.real) a.facts = { ...(a.facts || {}), workout: a.trainLabel || 'a workout', at: nowSec(), week: ((a.facts && a.facts.week) || 0) + 1 };
       // gains only once a day: a second workout that day finishes without growing
       const known = toBuild !== undefined && toBuild !== null, grows = a._fakeGains || (known && toBuild > a.build + 0.0015);
       a._fakeGains = false;
@@ -510,9 +750,10 @@ const CLUB = (() => {
       floatText(a.x, a.y - 20, grows ? '+GAINS' : 'DONE', grows ? '#4ade80' : '#e4e4e7'); a.flash = { t0: S.t, c: grows ? '#a3e635' : '#e4e4e7' }; burst(a.x, a.y - 30, 'spark', grows ? 16 : 8);
       log(`${a.name === 'You' ? 'You' : a.name} finished a workout${grows ? ' · +gains' : ''}`, grows ? 'gain' : 'train', a.id);
       emote(a, 'spark', 1.2);
-      doTask(a, 'pose', 1.4, { pose: 'flex', face: 'happy', onEnd: () => stand(a) });
+      doTask(a, 'pose', 1.9, { pose: 'flex', face: 'happy', onEnd: () => stand(a) });
     }
-    function pr(id, value, lift, toBuild) {
+    function pr(id, value, lift, toBuild) { if (S.twT > 0.4 && S.night < 0.5) timer(1.2, () => OUT.show(12, 7)); // (after dark, the whole lake hears about it)
+
       const a = byId[id]; if (!a) return;
       a.big = S.t + 18;
       const entry = S.pr.find((e) => (e.id ? e.id === a.id : e.name === a.name.toUpperCase())) || (S.pr.push({ id: a.id, name: a.name.toUpperCase(), v: 135 }), S.pr[S.pr.length - 1]);
@@ -524,8 +765,8 @@ const CLUB = (() => {
           burst(a.x, a.y - 30, 'confetti', 60);
           for (let i = 1; i < 5; i++) timer(i * 0.25, () => burst(a.x + (Math.random() * 60 - 30), a.y - 70, 'confetti', 24));
           for (let i = 0; i < 70; i++) S.particles.push({ type: 'confetti', x: a.x + (Math.random() * 180 - 90), y: 8 + Math.random() * 30, vx: Math.random() * 16 - 8, vy: 10 + Math.random() * 30, life: 3 + Math.random() * 1.5, age: 0, c: rnd(['#ef4444', '#f97316', '#fde047', '#22c55e', '#3b82f6', '#a855f7', '#f9a8d4', '#ffffff']) });
-          a.task = { kind: 'pose', until: S.t + 2.6, pose: 'flex', face: 'laugh', onEnd: () => finishTraining(a, toBuild) };
-          say(a, rnd(['NEW PR!!! 💥', `${nv}. let’s GO`, 'I’M HIM 🔥']), 'flex', 2.8);
+          a.task = { kind: 'pose', until: S.t + 3.8, pose: 'flex', face: 'laugh', onEnd: () => finishTraining(a, toBuild) };
+          say(a, rnd(['NEW PR!!! 💥', `${nv}. let’s GO`, a.cfg.gender === 'f' ? 'I’M HER 🔥' : 'I’M HIM 🔥']), 'flex', 2.8);
           kitkat.noise(a.x, true);
           log(`${a.name === 'You' ? 'You' : a.name} hit a ${lift ? `${lift} ` : 'squat '}PR · ${nv}`, 'pr', a.id);
           a.flash = { t0: S.t, c: '#fde047' };
@@ -563,7 +804,7 @@ const CLUB = (() => {
     // real gains, the race on the gym screen and the PR board from real numbers
     function addAgent(c) {
       if (byId[c.id]) return byId[c.id];
-      const a = mkAgent(c, agents.length); agents.push(a); byId[a.id] = a;
+      const a = inHouse(mkAgent(c, agents.length)); agents.push(a); byId[a.id] = a;
       if (S.night > 0.5) { a.wait = 0.2; }
       return a;
     }
@@ -602,12 +843,61 @@ const CLUB = (() => {
     function setCfg(id, cfg, quiet) { const a = byId[id]; if (a) { a.cfg = { ...cfg, build: a.build }; if (a.state !== 'sleep' && !quiet) { burst(a.x, a.y - 30, 'spark', 10); } } }
 
     // ---------------- the cat
-    const kitkat = CATLIFE.create({ S, agents, claims, SPOTS, LY, LANE, FLOOR_MAX, WORLD, BEDS, detour, blocked, timer });
+    const kitkat = CATLIFE.create({ has, S, agents, claims, SPOTS, LY, LANE, FLOOR_MAX, WORLD, BEDS, blocked, inBed: isOut, catWay: (x0, y0, x1, y1, mate) => nav.find(floorMap('cat'), x0, y0, x1, y1, agents.filter((o) => o !== mate && !off(o)).map((o) => ({ x: o.x, y: o.y, rx: girth(o), ry: 5.5 }))), catHits: (x0, y0, x1, y1, mate) => agents.find((o) => o !== mate && !off(o) && o.y > LANE - 14 && apart(x1, y1, o) < 0.85 && apart(x1, y1, o) < apart(x0, y0, o)), timer, folk, line: lineBy, clink: (x, y) => { S.mugAt = S.t; clink(x, y); }, crowd: (k, r) => { if (k === 'cardio') S.cardioAt = S.t; crowd(k, r); } });
+    // (nobody starts out in a yard that isn't theirs yet)
+    const inHouse = (a) => { if (!has('yard') && a.x > WORLD.wallX(clamp(a.y, 104, 204)) - 14) { const [x, y] = freeSpot(a); a.x = x; a.y = y; } return a; };
+    agents.forEach(inHouse);
     const left = { bag: 0, mat: 0 };
+    // ---------------- the yard
+    // through the air (or up a ladder): to [x, y, z] in so many seconds, `up` pixels high on the way
+    function hop(a, to, secs, up, o, then) { const t0 = S.t, [fx, fy, fz] = [a.x, a.y, a.z || 0]; doTask(a, 'pose', secs, { jump: true, ...o, move: () => { const u = clamp((S.t - t0) / secs, 0, 1); a.x = fx + (to[0] - fx) * u; a.y = fy + (to[1] - fy) * u; a.z = Math.max(0.01, fz + ((to[2] || 0) - fz) * u + Math.sin(u * Math.PI) * up); }, onEnd: () => { [a.x, a.y] = to; a.z = to[2] || 0; then(); } }); }
+    const inTrack = (x, y) => S.track && inside([S.track[0] - 7, S.track[1] - 3, S.track[2] + 7, S.track[3] + 3], x, y);
+    const PLANTS = [[-146, 192], [872, 166]];
+    const OUT = OUTINGS.create({ S, agents, byId, claims, claim, release, free2, act, doTask, walkTo, stand, interrupt, say, emote, burst, floatText, log, focus, timer, lineBy, readTime, canRemark, hop, crowdAt, blocked, LANE, talkedOut, eat, freeSpot,
+      talkTo: (a, o) => { if (S.t < nextTalk || !roomToTalk((a.x + o.x) / 2)) return false; nextTalk = S.t + 13 + Math.random() * 30; a.partner = o; o.partner = a; converse(a, o, true); return true; },
+      catNear: (x, y) => { const c = catBody(); return !!c && Math.abs(c.x - x) < 24 && Math.abs(c.y - y) < 10; },
+      // a race is on: whoever's on the lawn makes way, and everyone else goes round
+      clearTrack: (G) => { for (const o of agents) { if (G.who.includes(o) || o.state === 'sleep') continue; if (o.state === 'walk') { if (o.goal && inTrack(o.goal[0], o.goal[1])) { const f = o.after, [x, y] = freeSpot(o); void f; walkTo(o, x, y, () => stand(o)); } else reroute(o); } else if (inTrack(o.x, o.y) && !o.training && !o.talking && !off(o)) { interrupt(o); const [x, y] = freeSpot(o); walkTo(o, x, y, () => stand(o)); } } const c = kitkat.cat; if (c.surf === 'floor' && inTrack(c.x, c.y)) kitkat.noise(c.x, true); },
+      trackBusy: (G) => { const c = catBody(); return agents.some((o) => !G.who.includes(o) && !off(o) && inTrack(o.x, o.y)) || (!!c && inTrack(c.x, c.y)); },
+      light: () => lightNow, has, actor: (...q) => club.actor(...q) }); S.games = OUT.groups;
+    let lightNow = { nt: 0 };
+    // ---------------- what the squad has: the yard, and the things in it (and in the house)
+    const USES = { arcade: ['arcade'], record: ['dresser'], grill: ['grill', 'plate0', 'plate1', 'plate2', 'cooler'], tub: ['tub0', 'tub1'], hoop: ['hoop'], fire: ['fireL', 'fireR', 'fireB0', 'fireB1'], scope: ['scope'], rods: ['dock0'], disc: [] };
+    function setHave(set, o = {}) {
+      const was = S.have; S.have = new Set(set); if (o.quiet) { S.drops = S.drops.filter((d) => d.down); S.coming.clear(); maps = {}; } const opened = !was.has('yard') && has('yard'), shut = was.has('yard') && !has('yard'); WORLD.setHave(S.have);
+      if (opened) S.lockK = o.quiet ? 0 : 1; if (shut) { S.lockK = 1; S.doorK = 0; OUT.groups.slice().forEach((q) => { q.over = true; }); S.track = null; S.disc = null; S.ball = null; }
+      for (const a of agents) {
+        const out = a.x > WORLD.wallX(clamp(a.y, 104, 204)) || (a.state === 'walk' && a.goal && a.goal[0] > 520), gone = a.claim && Object.keys(USES).some((k) => was.has(k) && !has(k) && USES[k].includes(a.claim)) && !(a.claim === 'dock0' && has('yard'));
+        if (shut && out) { interrupt(a); if (a.state === 'sleep') wake(a, true); const [x, y] = freeSpot(a); a.x = x; a.y = y; stand(a); }
+        else if (gone && a.state !== 'sleep') { interrupt(a); stand(a); }
+        else if (a.state === 'walk') reroute(a);
+        // (standing where the new thing goes)
+        else if (inWay(a)) stepAside(a);
+      }
+      if (shut) kitkat.home && kitkat.home();
+      return { opened };
+    }
+    const inWay = (a) => a.state !== 'sleep' && !a.z && !a.dip && !a.training && a.y >= 104 && nav.isShut(floorMap(), a.x, a.y);
+    function stepAside(a) {
+      let best = null; for (let k = 0; k < 14; k++) { const q = freeSpot(a), d = Math.hypot(q[0] - a.x, (q[1] - a.y) * 1.6); if (!best || d < best[2]) best = [q[0], q[1], d]; }
+      interrupt(a); walkTo(a, best[0], best[1], () => stand(a)); a.hurry = 1.6;
+    }
+    // something new: everybody clears the spot, it comes down from above, lands with a bump, and somebody goes straight over to try it
+    function place(id, by) {
+      if (has(id)) return; if (!WORLD.ITEM[id]) { setHave([...S.have, id]); if (id !== 'yard') { const p = id === 'disc' ? [672, 176] : null; if (p) { burst(p[0], p[1] - 20, 'confetti', 40); focus(p[0], 4, 7); } } timer(1.4, () => OUT.start(OUT.FOR[id])); return; }
+      const q = WORLD.ITEM[id].main; focus(q[0] + q[2] / 2, 4, 9);
+      S.coming.add(id); maps = {}; for (const a of agents) { if (inWay(a)) stepAside(a); else if (a.state === 'walk') reroute(a); } kitkat.noise(q[0] + q[2] / 2, true);
+      S.drops.push({ id, by, wait: S.t + 3.2, from: S.t + 0.5, t0: Infinity, down: false });
+    }
+    function land(d) {
+      d.down = true; const q = WORLD.ITEM[d.id].main, cx = q[0] + q[2] / 2, y = q[1] + q[3]; S.coming.delete(d.id); setHave([...S.have, d.id]); S.bump = S.t;
+      for (let i = 0; i < 26; i++) S.particles.push({ type: 'dust', x: cx + R1(-0.5, 0.5) * q[2], y: y - R1(0, 4), vx: R1(-34, 34), vy: R1(-12, -2), life: R1(0.4, 0.9), age: 0, c: rnd(['#d8cbb0', '#b9ab90', '#efe6d2']) });
+      burst(cx, y - q[3] * 0.6, 'confetti', 44); burst(cx, y - q[3] * 0.5, 'spark', 14); kitkat.noise(cx, true); timer(1.3, () => OUT.start(OUT.FOR[d.id])); if (club.sfx) club.sfx('land');
+    }
 
     // ---------------- update
     function update(dt) {
-      S.t += dt;
+      S.t += dt; if (S.lights0 === undefined) S.lights0 = (clock ? clock() : new Date()).getDate() % 4 === 0 ? 0.85 : 0; // (northern lights, one night in four)
       if (clock) { const d = clock(); S.hour = d.getHours(); S.minute = d.getMinutes() + d.getSeconds() / 60; }
       else { S.minute += dt * 0.5; if (S.minute >= 60) { S.minute -= 60; S.hour = (S.hour + 1) % 24; } }
       S.nightT += (S.night - S.nightT) * Math.min(1, dt * 1.6);
@@ -625,8 +915,9 @@ const CLUB = (() => {
         if (a.state === 'walk') { yt = a.walkYaw; a.stillFor = 0; }
         else if (a.state === 'sleep') yt = 0;
         else if (a.state === 'task' && a.task && a.task.yaw !== undefined) yt = a.task.yaw;
+        else if (a.state === 'task' && a.task && a.task.sway) yt = Math.sin(S.t * 3.4) > 0 ? a.task.sway : -a.task.sway;
         else if (a.state === 'task' && a.task && (a.task.kind === 'train' || a.task.kind === 'jog')) yt = a.task.kind === 'jog' || a.task.pose === 'run' ? 72 : 0;
-        else if (a.state === 'task' && a.task && (a.task.kind === 'sit' || a.task.pose === 'sit' || a.task.base === 'sit')) yt = 0;
+        else if (a.state === 'task' && a.task && (a.task.kind === 'sit' || a.task.pose === 'sit' || a.task.base === 'sit')) yt = a.seatYaw || 0;
         else if (a.state === 'task' && a.task && a.task.facing) yt = a.task.facing * 40;
         else if (a.facing && (a.partner || (a.state === 'task' && a.task && (a.task.kind === 'chat' || a.task.kind === 'pose')))) yt = a.facing * 40;
         else { a.stillFor += dt; yt = a.stillFor < 0.9 ? a.yaw : a.stillFor < 6 ? Math.sign(a.yaw) * Math.min(Math.abs(a.yaw), 18) * (Math.abs(a.yaw) > 100 ? 0 : 1) : 0; }
@@ -638,24 +929,28 @@ const CLUB = (() => {
           const p = a.path[0];
           if (!p) {
             // arrived on top of someone who got there first: take the next free spot over, then carry on
-            if ((a.dodge || 0) < 2 && crowdAt(a, a.x, a.y, 8)) { a.dodge = (a.dodge || 0) + 1; const f0 = a.after; for (const dx of [16, -16, 28, -28]) { const x = roomClamp(a.x + dx, a.y, a.x); if (!crowdAt(a, x, a.y, 12)) { a.facing = dx > 0 ? -1 : 1; walkTo(a, x, a.y, f0); break; } } if (a.state === 'walk' && a.path.length) continue; }
+            if ((a.dodge || 0) < 2 && crowdAt(a, a.x, a.y, 8)) { a.dodge = (a.dodge || 0) + 1; const f0 = a.after; for (const dx of [16, -16, 28, -28]) { const x = roomClamp(a.x + dx, a.y, a.x); if (!crowdAt(a, x, a.y, 12) && !blocked(x, a.y)) { a.facing = dx > 0 ? -1 : 1; walkTo(a, x, a.y, f0); break; } } if (a.state === 'walk' && a.path.length) continue; }
             a.dodge = 0; a.state = 'idle'; const f = a.after; a.after = null; if (f) f(); else stand(a); continue;
           }
           const dx = p[0] - a.x, dy = p[1] - a.y, d = Math.hypot(dx, dy);
           const sp = a.speed * (a.hurry > 1 ? a.hurry : a.training ? 1.25 : 1);
-          if (d < sp * dt) { a.x = p[0]; a.y = p[1]; a.path.shift(); }
-          else { a.x += (dx / d) * sp * dt; a.y += (dy / d) * sp * dt; }
+          const nx = d < sp * dt ? p[0] : a.x + (dx / d) * sp * dt, ny = d < sp * dt ? p[1] : a.y + (dy / d) * sp * dt;
+          if (!mayStep(a, nx, ny, sp, dt)) continue;
+          a.x = nx; a.y = ny; if (d < sp * dt) a.path.shift();
           if (Math.abs(dx) > Math.abs(dy) * 0.6 && Math.abs(dx) > 0.5) { a.facing = dx > 0 ? 1 : -1; a.vert = false; } else if (Math.abs(dy) > 0.5) a.vert = true;
           if (d > 0.3) a.walkYaw = walkYaw(dx, dy);
+          // walking right past him: say hi (some of the time)
+          if (S.t > a.hiCat && !a.training && !a.talking && !a.withCat && !a.partner && !a.bubble) { const c = kitkat.cat; if (c.surf === 'floor' && !c.scene && c.pos !== 'curl' && Math.abs(c.x - a.x) < 20 && Math.abs(c.y - a.y) < 16) { a.hiCat = S.t + 150 + Math.random() * 150; if (canRemark(24)) { const t = lineBy('pass', a); say(a, t, 'chat', 1.9); a.faceOverride = { face: 'happy', until: S.t + 1.6 }; if (Math.random() < 0.6) timer(0.7, () => { if (!c.bubble) kitkat.mew('hi'); }); } } }
+        } else if (a.state === 'task' && a.task && a.task.move && a.task.until > S.t) { a.task.move();
         } else if (a.state === 'task' && a.task && a.task.until <= S.t) {
           const f = a.task.onEnd; a.task = null; a.state = 'idle';
           if (f) f(); else stand(a);
         } else if (a.state === 'idle' && a.partner && (a.partner.partner !== a || a.partner.state !== 'walk')) {
           // a chat that fell through: back to their own thing
-          const p = a.partner; a.partner = null; if (p.partner === a) { p.partner = null; if (p.state === 'idle') stand(p); } stand(a);
+          const p = a.partner; hushFor(a); a.partner = null; if (p.partner === a) { hushFor(p); p.partner = null; if (p.state === 'idle') stand(p); } stand(a);
         } else if (a.state === 'idle' && !a.partner) {
           // never loiter on top of someone (e.g. left standing on the treadmill or at the mirror when interrupted)
-          const crowd = crowdAt(a, a.x, a.y, 10);
+          const crowd = crowdAt(a, a.x, a.y, 10) || (!a.withCat && agents.some((o) => o !== a && !off(o) && o.state !== 'walk' && Math.abs(o.x - a.x) < 24 && Math.abs(o.y - a.y) < 9));
           if (crowd && S.night < 0.5) { const [x, y] = freeSpot(a); walkTo(a, x, y, () => stand(a)); }
           else { a.wait -= dt; if (a.wait <= 0) think(a); }
         } else if (a.state === 'sleep') {
@@ -672,47 +967,93 @@ const CLUB = (() => {
       for (let i = S.particles.length - 1; i >= 0; i--) {
         const p = S.particles[i]; p.age += dt;
         if (p.type === 'confetti') { p.vy += 120 * dt; p.vx *= 0.98; }
+        else if (p.type === 'drop') { p.vy += 190 * dt; }
         else if (p.type === 'fire') { p.vy -= 30 * dt; }
         else if (p.type === 'spark') { p.vx *= 0.9; p.vy *= 0.9; }
         p.x += p.vx * dt; p.y += p.vy * dt;
         if (p.age > p.life) S.particles.splice(i, 1);
       }
       for (let i = S.floaters.length - 1; i >= 0; i--) { const f = S.floaters[i]; f.age += dt; f.y -= dt * 6; if (f.age > f.life) S.floaters.splice(i, 1); }
-      tickTalk(); kitkat.update(dt);
+      tickTalk(); kitkat.update(dt); OUT.update(dt); tickDoor(dt); if (S.lockK > 0 && !WORLD.locked()) S.lockK = Math.max(0, S.lockK - dt / 2.6);
+      // (nobody's ever left outside a locked house)
+      if (!has('yard')) for (const a of agents) if (a.x > WORLD.wall(clamp(a.y, 104, 204))[1] + 1) { interrupt(a); if (a.state === 'sleep') wake(a, true); const [x, y] = freeSpot(a); a.x = x; a.y = y; stand(a); }
+      for (const d of S.drops) if (d.wait && S.t > d.from && (S.t > d.wait || !agents.some(inWay))) { d.wait = 0; d.t0 = S.t; }
+      for (const d of S.drops) if (!d.down && S.t - d.t0 > 0.5) land(d); if (S.drops.length) S.drops = S.drops.filter((d) => S.t - d.t0 < 1.2);
       // a futon left out by someone who was called away gets rolled up
       for (const k of ['bag', 'mat']) {
         const using = agents.some((a) => a.sleepSpot === k && (a.state === 'sleep' || S.night > 0.5 || (a.task && a.task.pose === 'reach')));
         left[k] = fbed[k] > 0 && !using ? left[k] + dt : 0; if (left[k] > 4) { left[k] = 0; fbed[k] = fbed[k] > 1 ? 1 : 0; if (fbed[k]) left[k] = 3.4; }
       }
+      // whoever was carrying the mug got called away: it's back on the table; and nobody leaves it on the floor for good
+      { const m = S.mug, w = m.by && byId[m.by]; if (m.by && (!w || w.training || w.talking || w.state === 'sleep' || w.state === 'idle')) { if (m.at === 'hand') m.at = 'table'; m.by = null; } if (m.at === 'floor' && !m.by && S.t - m.t > 90 && S.night > 0.5) m.at = 'table'; }
       if (S.prFlash && S.prFlash.until < S.t) S.prFlash = null;
       if (S.focus && S.focus.until < S.t) S.focus = null;
+      if (S.eye) { const o = byId[S.eye.id]; if (!o || S.eye.until < S.t) S.eye = null; else S.focus = { x: o.x, until: S.t + 0.6, prio: 4 }; }
+      if (S.catWatch > S.t) S.focus = { x: kitkat.cat.x, until: S.t + 0.6, prio: 4 };
       if (S.follow) { const f = byId[S.follow.id]; if (!f || S.follow.until < S.t || f.state !== 'walk') S.follow = null; else { const o = S.follow.to ? byId[S.follow.to] : null; S.focus = { x: o && Math.abs(o.x - f.x) < 120 ? (o.x + f.x) / 2 : f.x, until: S.t + 2, prio: S.follow.prio }; } }
     }
 
     // ---------------- pose resolution for drawing
+    const PER = { phone: 1.3, sitphone: 1.3, floorphone: 1.3, read: 6, floorread: 6, floor: 1, rope: 0.095, box: 1, floorzen: 1.05, water: 0.6, stir: 0.19, dance: 0.21, sweep: 0.3,
+      throw: 1, catch: 1, leap: 1, shoot: 1, fish: 1, ready: 1, held: 1, dribble: 0.3, roast: 1.4, guitar: 0.21, soak: 1.3, swim: 0.28, peer: 1.6, play: 0.16, pant: 0.42, flip: 0.34, climb: 0.17, run: 0.085, walk: 0.105 };
     function look(a) {
       let pose = 'idle', frame = 0, face = 'normal', facing = a.facing, food = a.food;
       const blink = (S.t % 4.2) > 4.05 + (a.id.length % 3) * 0.03;
-      if (a.state === 'walk') { pose = a.training ? 'run' : 'walk'; frame = Math.floor(a.anim / (a.training ? 0.085 : 0.105)) % 6; if (a.vert) facing = 0; else if (Math.abs(a.facing) !== 1) facing = 1; }
+      if (a.state === 'walk' && a.held > 0.06) { pose = SPOTS.couch.some((q) => Math.abs(q.x - a.x) < 3 && Math.abs(q.y - a.y) < 3) ? 'sit' : Math.floor((S.t + a.x * 0.01) / 0.75) % 2 ? 'breath' : 'idle'; facing = a.facing; }
+      else if (a.state === 'walk') { pose = a.training ? 'run' : 'walk'; frame = Math.floor(a.anim / (a.training ? 0.085 : 0.105)) % 6; if (a.vert) facing = 0; else if (Math.abs(a.facing) !== 1) facing = 1; }
       else if (a.state === 'sleep') { pose = a.sleepAt.kind === 'couch' ? 'sit' : 'idle'; face = 'sleep'; frame = Math.floor(S.t / 1.6) % 2 ? 3 : 0; facing = 0; }
       else if (a.state === 'task' && a.task) {
         const k = a.task;
         if (k.kind === 'jog') { pose = 'run'; frame = Math.floor(a.anim / 0.095) % 6; facing = 1; }
         else if (k.kind === 'train') { pose = k.pose; const per = pose === 'run' ? 0.085 : pose === 'squat' ? 0.75 : 0.6; frame = Math.floor(a.anim / per) % (pose === 'run' ? 6 : 2); face = frame % 2 ? 'strain' : 'normal'; if (pose === 'run') { face = 'normal'; facing = 1; } }
-        else if (k.kind === 'eat') { pose = k.base === 'sit' ? 'sit' : 'eat'; frame = Math.floor(a.anim / 0.55) % 2; face = frame ? 'happy' : 'talk'; if (k.base === 'sit') { pose = 'eat'; } }
-        else if (k.kind === 'sit') { pose = 'sit'; frame = 0; facing = 0; face = Math.sin(S.t * 0.7 + a.x) > 0.95 ? 'laugh' : 'normal'; }
-        else if (k.kind === 'chat') { pose = 'idle'; face = k.talkUntil > S.t ? (Math.floor(S.t / 0.16) % 2 ? 'talk' : 'normal') : 'happy'; frame = Math.floor(S.t / 0.8) % 2 ? 0 : 0; }
-        else if (k.kind === 'pose') { pose = k.pose || 'idle'; face = k.face || 'normal'; frame = Math.floor(a.anim / (pose === 'clap' ? 0.18 : pose === 'cheer' ? 0.26 : pose === 'wave' ? 0.22 : pose === 'reach' ? 0.55 : 0.45)) % (pose === 'reach' ? 2 : 4);
-          if (pose === 'flex') { const seq = [[0, 0.16], [1, 0.42], [2, 0.34], [1, 0.3], [2, 0.34], [4, 0.36], [5, 0.4], [4, 0.3], [5, 0.4], [1, 0.4]]; let tt = a.anim % seq.reduce((q, z) => q + z[1], 0), k2 = 0; while (tt > seq[k2][1]) { tt -= seq[k2][1]; k2++; } frame = seq[k2][0]; if (frame === 2 || frame === 5) face = 'strain'; else if (face === 'normal') face = 'smug'; } if (k.facing) facing = k.facing; if (k.talk && a.bubble && (S.t - a.bubble.born) < 1.6 && pose === 'idle') face = Math.floor(S.t / 0.16) % 2 ? 'talk' : face; }
+        else if (k.kind === 'eat') { const q = AV.eatAt(S.t - (k.t0 = k.t0 || S.t), a.food); pose = k.base === 'sit' ? 'siteat' : 'eat'; frame = q.f; face = q.face; food = q.food; if (k.base === 'sit') facing = 0; }
+        else if (k.kind === 'sit') { pose = k.pose && k.pose !== 'sit' ? k.pose : 'sit'; frame = PER[pose] ? Math.floor(a.anim / PER[pose]) % 2 : 0; facing = 0; face = Math.sin(S.t * 0.7 + a.x) > 0.95 ? 'laugh' : 'normal'; }
+        else if (k.kind === 'chat') { pose = k.base === 'sit' ? 'sit' : 'idle'; const rest = k.mood || 'happy'; face = k.talkUntil > S.t ? (Math.floor(S.t / 0.16) % 2 ? 'talk' : k.mood || 'normal') : rest; frame = 0; if (k.base === 'sit') facing = 0; }
+        else if (k.kind === 'pose' && PER[k.pose]) { pose = k.pose; face = k.face || 'normal'; frame = k.at != null ? k.at : Math.floor(a.anim / PER[pose]) % AV.FRAMES[pose]; if (pose === 'read' || pose === 'floorread') frame = a.anim % 6.4 > 5.9 ? 1 : 0; }
+        else if (k.kind === 'pose') { pose = k.pose || 'idle'; face = k.face || 'normal'; frame = Math.floor(a.anim / (pose === 'clap' ? 0.18 : pose === 'cheer' ? 0.26 : pose === 'wave' ? 0.22 : pose === 'reach' ? 0.55 : pose === 'pet' ? 0.2 : pose === 'rub' ? 0.13 : pose === 'lappet' ? 0.3 : pose === 'hold' ? 0.9 : pose === 'point' ? 0.24 : pose === 'stretch' ? 1.2 : 0.45)) % (pose === 'reach' || pose === 'hold' || pose === 'point' ? 2 : 4);
+          if (pose === 'flex' && Math.abs(a.yaw) > 40 && !k.facing) { pose = 'idle'; frame = 0; k.t0 = 0; } // (turn round first, then flex)
+          else if (pose === 'flex') { const q = AV.flexAt(S.t - (k.t0 = k.t0 || S.t), face === 'normal' ? 'smug' : face); frame = q.f; face = q.face; } if (k.facing) facing = k.facing; if (k.talk && a.bubble && (S.t - a.bubble.born) < 1.6 && pose === 'idle') face = Math.floor(S.t / 0.16) % 2 ? 'talk' : face; }
       } else { pose = Math.floor((S.t + a.x * 0.01) / 0.75) % 2 ? 'breath' : 'idle'; }
       if (a.faceOverride && a.faceOverride.until > S.t) face = a.faceOverride.face;
       if (blink && face === 'normal') face = 'blink';
-      if (pose === 'sit' && a.state !== 'sleep' && a.task && a.task.kind === 'eat') pose = 'eat';
       return { pose, frame, face, facing, food, yaw: Math.round(a.yaw / 18) * 18 };
     }
 
-    return { S, agents, byId, kitkat, fbed, talkQueue: () => talks.length + (cur ? 1 : 0), update, look, talk, train, pr, skip, setNight, setBuild, setCfg, focus, log, BEDS, SPOTS, burst, say, emote, on: (f) => S.listeners.push(f),
-      addAgent, removeAgent, finish, arrive, setSky, sleepNow: (id) => { const a = byId[id]; if (a) sleepNow(a); }, setRace, setPR, wakeAll, interrupt, stand: (id) => { const a = byId[id]; if (a) { interrupt(a); a.training = false; a.trainAt = null; a._toBuild = undefined; if (S.night > 0.5) goSleep(a); else stand(a); } } };
+    // what the app knows about somebody: { workout, at, pr, lift, prAt, week, goal, streak } (at / prAt: seconds since 1970)
+    function setFacts(id, f) { const a = byId[id]; if (a) a.facts = f ? { ...f, real: true } : null; }
+    // start a conversation between two people right now (the test page)
+    function gossip(x, y) { const a = byId[x], b = byId[y]; if (!a || !b || a === b || S.night > 0.5) return false; for (const o of [a, b]) { interrupt(o); o.training = false; o.trainAt = null; } { const L = convos().filter((c) => !c.talk); if (convos().length >= MAX_TALKS && L[0]) endChat(L[0]); } if (!chat(a, b, true)) return false; focus(a.meet[0], 3, 9); follow(a.id, b.id, 3, 9); return true; }
+    const club = { sfx: null, watchCat(secs = 12) { S.catWatch = S.t + secs; S.eye = null; },
+      // the test page: keep the camera on somebody; have them do a certain thing (whoever's using that spot makes way)
+      watch(id, secs = 12) { S.eye = byId[id] ? { id, until: S.t + secs } : null; S.catWatch = 0; },
+      doing: () => [...Object.keys(DO), ...Object.keys(OUT.DO)],
+      have(id, k) {
+        const a = byId[id], spot = { rug: 'rug0', box: 'box', meditate: 'mat', rope: 'floor0', cook: 'counter1', coffee: 'counter0', window: 'window0', plants: 'plants', mirror: 'mirror', snack: 'fridge', hoops: 'hoop', grill: 'grill', scope: 'scope', arcade: 'arcade', bean: 'bean', record: 'dresser', tub: 'tub0', fish: 'dock0', cannonball: 'lake', cooler: 'cooler' }[k], what = DO[k] || OUT.DO[k];
+        const need = { ...OUT.NEEDS, dock: 'yard', lawn: 'yard', cooler: 'grill' }[k];
+        if (!a || !what || S.night > 0.5 || (need && !has(need))) return false; interrupt(a); a.training = false; a.trainAt = null; stand(a);
+        if (k === 'couch' && claims.couch0 && claims.couch1) { kitkat.shoo('couch0'); kitkat.shoo('couch1'); const o = byId[claims.couch1] || byId[claims.couch0]; if (o && o !== a) { interrupt(o); stand(o); } }
+        const h = spot && claims[spot] && byId[claims[spot]]; if (h && h !== a) { interrupt(h); h.training = false; stand(h); } if (spot === 'box' && kitkat.on('box')) kitkat.act('wander');
+        if (k === 'cannonball' || k === 'fish') for (const q of ['dock0', 'dock1', 'lake']) { const o = byId[claims[q]]; if (o && o !== a) { interrupt(o); stand(o); } }
+        if (k === 'record') S.musicT = 0; if (k === 'fire' && ['fireL', 'fireR', 'fireB0', 'fireB1'].every((q) => claims[q])) { const o = byId[claims.fireL]; interrupt(o); stand(o); }
+        a.last = [k, ...(a.last || [])].slice(0, 4); what.go(a); return true;
+      },
+      // onto the couch, and then
+// (he waits for them: nobody else gets him meanwhile, and if they're called away they try again)
+      seat(id, then) {
+        kitkat.shoo('couch0'); kitkat.shoo('couch1'); const cat = kitkat.cat, T0 = S.t; let done = false; cat.firm = true;
+        const sit = () => {
+          const a = byId[id]; if (!a || done) return; if (S.t - T0 > 62) { cat.firm = false; return; } if (a.state === 'walk' && a.claim && a.claim.startsWith('couch') && S.t - T0 > 1) { timer(6, sit); return; } // (nearly there)
+          interrupt(a); let q = openSeat(a);
+          // (both seats taken: one of them gives theirs up, and goes)
+          if (!q) { const o = agents.find((x) => x !== a && claims.couch0 === x.id); if (o) { interrupt(o); const [x, y] = freeSpot(o); walkTo(o, x, y, () => stand(o)); } q = openSeat(a); if (!q) { claim(a, 'couch0'); q = SPOTS.couch[0]; } }
+          a.hurry = 1.7; walkTo(a, q.x, q.y, () => { a.hurry = 1; watchTV(a, 40); done = true; cat.firm = false; if (then) then(); }); timer(20, sit);
+        };
+        sit();
+      } };
+    // somebody for a staged picture (they don't live here)
+    const actor = (cfg, x, y, o = {}) => { const a = mkAgent({ id: 'x' + Math.round(x * 7 + y), name: '', cfg, x, y, color: '#fff' }, 0); a.state = 'task'; a.task = { kind: 'pose', until: 1e9, pose: 'idle', yaw: 0, ...o.task }; a.yaw = a.task.yaw; return Object.assign(a, o.is || {}); };
+    return Object.assign(club, { actor, setHave, place, has, send: (a, x, y) => { interrupt(a); walkTo(a, x, y, () => stand(a)); }, S, agents, byId, kitkat, OUT, outing: (k) => OUT.start(k), setLight: (l) => { lightNow = l; }, setFacts, gossip, folk, fbed, talkQueue: () => talks.length + (cur ? 1 : 0), update, look, talk, train, pr, skip, setNight, setBuild, setCfg, focus, log, BEDS, SPOTS, burst, say, emote, on: (f) => S.listeners.push(f),
+      addAgent, removeAgent, finish, arrive, setSky, sleepNow: (id) => { const a = byId[id]; if (a) sleepNow(a); }, setRace, setPR, wakeAll, interrupt, stand: (id) => { const a = byId[id]; if (a) { interrupt(a); a.training = false; a.trainAt = null; a._toBuild = undefined; if (S.night > 0.5) goSleep(a); else stand(a); } } });
   }
 
   // ------------------------------------------------------------------ renderer
@@ -791,10 +1132,13 @@ const CLUB = (() => {
     return Ks;
   }
   // write the lit sprite into dst (ImageData) using the per-row band factors
-  function relight(e, rows, dst, y0 = 0, y1 = AV.H) {
-    const d = e.data, tone = e.tone, o = dst.data; o.fill(0);
+  // (occ: { x, y, row } where the sprite's corner goes in the world and the row its owner stands at: pixels behind
+  // something nearer than that are left out, so nobody's ever drawn over what's in front of them)
+  function relight(e, rows, dst, y0 = 0, y1 = AV.H, occ = null) {
+    const d = e.data, tone = e.tone, o = dst.data, Z = WORLD.DEPTH, lim = occ ? occ.row + 1.5 : 0; o.fill(0);
     for (let y = y0; y < y1; y++) for (let x = 0; x < AV.W; x++) {
       const i = y * AV.W + x, p = i * 4; if (!d[p + 3]) continue;
+      if (occ) { const X = occ.x + x - X0, Y = occ.y + y; if (X >= 0 && X < W && Y >= 0 && Y < H && Z[Y * W + X] > lim) continue; }
       const t = tone[i] < 0 ? 3 : tone[i], f = (y * 5 + t) * 3;
       o[p] = L2S[Math.min(4096, (S2L[d[p]] * rows[f] * 4096) | 0)];
       o[p + 1] = L2S[Math.min(4096, (S2L[d[p + 1]] * rows[f + 1] * 4096) | 0)];
@@ -803,10 +1147,23 @@ const CLUB = (() => {
     }
   }
 
+  // somebody further off: the same picture, smaller. Each pixel is the average of the ones it stands for (and there or not, never half)
+  function shrink(src, k, dst, sw, sh) {
+    const s = src.data, o = dst.data, AX = AV.AX, AY = AV.AY, ax = Math.round(AX * k), ay = Math.round(AY * k); o.fill(0);
+    for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
+      const x0 = (i - ax) / k + AX, x1 = (i + 1 - ax) / k + AX, y0 = (j - ay) / k + AY, y1 = (j + 1 - ay) / k + AY; let r = 0, g = 0, b = 0, w = 0, all = 0;
+      for (let y = Math.max(0, Math.floor(y0)); y < Math.min(AV.H, y1); y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(AV.W, x1); x++) { const c = (Math.min(x + 1, x1) - Math.max(x, x0)) * (Math.min(y + 1, y1) - Math.max(y, y0)), p = (y * AV.W + x) * 4; if (c <= 0) continue; all += c; if (s[p + 3]) { r += s[p] * s[p] * c; g += s[p + 1] * s[p + 1] * c; b += s[p + 2] * s[p + 2] * c; w += c; } }
+      if (w < all * 0.46 || !w) continue; const p = (j * sw + i) * 4; o[p] = Math.sqrt(r / w); o[p + 1] = Math.sqrt(g / w); o[p + 2] = Math.sqrt(b / w); o[p + 3] = 255;
+    }
+  }
+  function hideIn(im, w, h, ox, oy, row) { const Z = WORLD.DEPTH, d = im.data; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = ox + x - X0, Y = oy + y; if (X >= 0 && X < W && Y >= 0 && Y < H && Z[Y * W + X] > row + 1.5) d[(y * w + x) * 4 + 3] = 0; } }
+  // how big they look where they are (in steps, so walking down the dock doesn't make them shimmer)
+  const sizeOf = (y) => { const k = WORLD.scaleAt(y); return k >= 0.985 ? 1 : Math.round(k * 24) / 24; };
+
   function makeRenderer(club) {
-    const { S, agents } = club;
+    const { S } = club; let agents = club.agents, staged = false;
     const buf = document.createElement('canvas'); buf.width = W; buf.height = H;
-    const g = buf.getContext('2d');
+    const g = buf.getContext('2d'); g.translate(TX, 0);
     const FRONT_EDGE = WORLD.rowOf(0);
     // per-agent scratch: lit sprite canvas, its pixels, band table, current shading direction
     function slot(a) {
@@ -829,11 +1186,12 @@ const CLUB = (() => {
       const sl = slot(a), want0 = viewLight(K, look.yaw);
       const base = { face: look.face, yaw: look.yaw, food: look.food };
       if (!sl.LL) sl.LL = qLight(want0);
-      if (angBetween(sl.LL, want0) > Q * 0.75) {
+      const long = cfg.cat && CAT.FRAMES[look.pose] > 60; // (a long one keeps the light it started in)
+      if (!long && angBetween(sl.LL, want0) > Q * 0.75) {
         const nx = qLight(want0);
         if (!sl.next || angBetween(sl.next, nx) > 1) sl.next = nx;
         const n = cfg.cat ? CAT.FRAMES[look.pose] : (AV.FRAMES && AV.FRAMES[look.pose]) || 1; let ready = true;
-        for (let f = 0; f < n; f++) if (!wantEntry(cfg, look.pose, f, { face: f === look.frame ? look.face : base.face, yaw: look.yaw, food: look.food, light: sl.next }, true)) ready = false;
+        for (let f = 0; f < n; f++) if (!wantEntry(cfg, look.pose, f, { face: f === look.frame ? look.face : base.face, yaw: look.yaw, food: look.food, light: sl.next }, 1)) ready = false;
         if (ready) { sl.LL = sl.next; sl.next = null; }
       } else sl.next = null;
       const hold = (e) => { sl.lastE = e; sl.lastCfg = cfg; return e; };
@@ -849,34 +1207,35 @@ const CLUB = (() => {
       return hold(entry(cfg, look.pose, look.frame, { ...base, light: sl.LL }));
     }
     // the shape someone's silhouette throws on the floor (feet at sprite row `ay`, standing at cx, y); returns its strength
-    function castShadow(sl, e, K, cx, y, ay) {
+    const hs = document.createElement('canvas'); hs.width = W; hs.height = H; const hg = hs.getContext('2d');
+    function castShadow(sl, e, K, cx, y, ay, k = 1) {
       // only hard light (sun, lamps) throws a shape; soft window/sky light just leaves the contact shadow
       const hl = K.h, ly = Math.max(0.22, hl[1]);
       const z = WORLD.floorZ(y), kx = Math.max(-1.6, Math.min(1.6, -hl[0] / ly)), ky = Math.max(-0.9, Math.min(1.15, (hl[2] / ly) * (23.85 / (z + 30))));
-      const alpha = Math.min(0.66, (0.85 * K.hn * Math.max(0, hl[1])) / K.floor) * Math.min(1, hl[1] / 0.2);
+      const alpha = Math.min(cx > 545 ? 0.5 : 0.66, (0.85 * K.hn * Math.max(0, hl[1])) / K.floor) * Math.min(1, hl[1] / 0.2);
       if (alpha > 0.04) {
         const col = [1 - alpha * 0.95, 1 - alpha * 0.92, 1 - alpha * 0.84]; // shadows stay neutral, a touch cool
         sl.sx.globalCompositeOperation = 'copy'; sl.sx.drawImage(silOf(e), 0, 0);
         sl.sx.globalCompositeOperation = 'source-in'; sl.sx.fillStyle = `rgb(${col.map((v) => Math.round(255 * Math.max(0, Math.min(1, v)))).join(',')})`; sl.sx.fillRect(0, 0, AV.W, AV.H);
-        g.save(); g.beginPath(); g.rect(0, 0, W, FRONT_EDGE); g.clip();
-        g.imageSmoothingEnabled = false; g.globalCompositeOperation = 'multiply';
-        const fx = cx, fy = y + 0.5;
-        g.setTransform(1, 0, -kx, -ky, fx - AV.AX + kx * ay, fy + ky * ay);
-        g.drawImage(sl.sc, 0, 0);
-        g.restore();
+        const fx = cx, fy = y + 0.5, wide = Math.ceil(70 * Math.abs(kx) * k + 40), bx = Math.max(0, Math.round(TX + fx - (kx > 0 ? 34 : wide))), bw = Math.min(W - bx, wide + 34), by = Math.max(0, Math.round(fy - Math.max(0, -ky) * 70 * k) - 4), bh = Math.max(1, Math.min(FRONT_EDGE, Math.round(fy + Math.max(0.02, ky) * 70 * k) + 6) - by);
+        // (cut out on a sheet of its own first: it falls on the ground, not up the side of whatever's standing there)
+        hg.setTransform(1, 0, 0, 1, 0, 0); hg.globalCompositeOperation = 'source-over'; hg.save(); hg.beginPath(); hg.rect(bx, by, bw, bh); hg.clip(); hg.clearRect(bx, by, bw, bh);
+        hg.imageSmoothingEnabled = false; hg.setTransform(k, 0, -kx * k, -ky * k, TX + fx - (AV.AX - kx * ay) * k, fy + ky * ay * k); hg.drawImage(sl.sc, 0, 0);
+        hg.setTransform(1, 0, 0, 1, 0, 0); hg.globalCompositeOperation = 'destination-in'; hg.drawImage(WORLD.ground(), 0, 0); hg.restore();
+        g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(hs, bx, by, bw, bh, bx + X0, by, bw, bh); g.restore();
       }
       return alpha;
     }
     // shadow the person casts on the floor from the key light, and the soft contact shadow under the feet
-    function shadows(a, e, K, x, feetY) {
+    function shadows(a, e, K, x, feetY, k = 1) {
       const sl = slot(a), y = feetY;
-      const alpha = castShadow(sl, e, K, x + AV.AX, y, AV.AY);
+      const alpha = castShadow(sl, e, K, x, y, AV.AY, k);
       // contact shadow: darkest right under the feet, a little wider than the stance
       const ao = 0.4 - 0.12 * Math.min(1, alpha / 0.5);
       g.save(); g.globalCompositeOperation = 'multiply';
-      const cx = x + AV.AX, cy = Math.round(y);
+      const cx = x, cy = Math.round(y);
       const rowsAO = [[-1, 8, 0.5], [0, 11, 0.55], [0, 8, 0.5], [1, 9, 0.5], [1, 6, 0.3], [2, 6, 0.28]];
-      for (const [dy, hw, k] of rowsAO) { const v = Math.round(255 * (1 - ao * k)); g.fillStyle = `rgb(${v},${v},${Math.round(255 * (1 - ao * k * 0.85))})`; g.fillRect(cx - hw, cy + dy, hw * 2, 1); }
+      for (const [dy, hw0, q] of rowsAO) { const v = Math.round(255 * (1 - ao * q)), hw = Math.round(hw0 * k); if (k < 1 && dy * k > 1.2) continue; g.fillStyle = `rgb(${v},${v},${Math.round(255 * (1 - ao * q * 0.85))})`; let x0 = null; for (let i = cx - hw; i <= cx + hw; i++) { const no = i === cx + hw || WORLD.hides(i, cy + dy, y); if (!no && x0 === null) x0 = i; else if (no && x0 !== null) { g.fillRect(x0, cy + dy, i - x0, 1); x0 = null; } } }
       g.restore();
     }
     // the gym mirror shows whoever stands in front of it: the back of them, flipped, further away, in their own light
@@ -915,37 +1274,51 @@ const CLUB = (() => {
     const inKitchen = (a) => WORLD.zoneAt(a.x, a.y) === 2;
     const mmss = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
     let st = null;
-    function frame() {
-      syncLeft = 1;
+    // view: [x0, x1], the stretch of the world the camera can see (nothing else gets drawn)
+    function frame(view = null) {
+      syncLeft = 1; const [V0, V1] = view || [X0, X1], seen = (x, m = 30) => x > V0 - m && x < V1 + m;
       // dark outside (evening, before sunrise) or lights out: the lamps are on
       const tw = Math.max(S.twT, S.nightT), nt = Math.max(S.nightT, sstep(0.3, 0.86, S.twT));
       const trainer = agents.find((a) => a.training && a.state === 'task' && a.task && a.task.kind === 'train');
-      const someoneTread = agents.some((a) => a.state === 'task' && a.task && (a.task.kind === 'jog' || (a.training && a.trainAt === 'tread' && a.task.kind === 'train')));
+      const someoneTread = S.catTread || agents.some((a) => a.state === 'task' && a.task && (a.task.kind === 'jog' || (a.training && a.trainAt === 'tread' && a.task.kind === 'train')));
       const squatting = agents.some((a) => a.training && a.trainAt === 'squat' && a.state === 'task' && a.task && a.task.kind !== 'pose');
       const floorBed = (k) => (agents.some((a) => a.state === 'sleep' && a.sleepAt.kind === k) ? 3 : club.fbed[k]);
       const tvOn = nt > 0.15 && agents.some((a) => inKitchen(a) && ((a.state === 'sleep' && a.sleepAt.kind === 'couch') || (a.task && (a.task.kind === 'sit' || a.task.base === 'sit'))));
       const tvK = 0.72 + 0.28 * Math.abs(Math.sin(S.t * 3.1)) - (Math.sin(S.t * 13) > 0.8 ? 0.18 : 0);
       const race = agents.filter((a) => S.race && S.race[a.id] !== undefined).map((a) => ({ color: a.color, v: S.race[a.id] })).sort((p, q) => q.v - p.v);
-      st = { t: S.t, now: S.t, nt, tw, beds: club.BEDS.map((b) => !!b.who), bag: floorBed('bag'), mat: floorBed('mat'), squatting, treadmill: someoneTread, fridgeOpen: S.fridgeOpenUntil > S.t,
+      const task = (p) => agents.some((a) => a.state === 'task' && a.task && a.task.pose === p);
+      st = { view: [V0, V1], out: S.nightT, door: S.doorK, lock: S.lockK, fire: !club.has('fire') ? 0 : S.night > 0.5 ? 0.6 : nt > 0.12 || S.fireT > S.t ? 1 : 0, fireK: 1 + 0.12 * Math.sin(S.t * 7.3) + 0.07 * Math.sin(S.t * 13.7 + 1) + 0.06 * Math.sin(S.t * 2.1), grill: S.grillT > S.t, tub: agents.filter((a) => a.dip && a.dip.clip > 100).length, arcade: task('play'), arcadeT: S.t - (S.arcadeT0 || 0), music: S.musicT > S.t, bf: S.bf, aurora: S.aurora != null ? S.aurora : S.lights0 || 0, t: S.t, now: S.t, nt, tw, mug: S.mug.at === 'hand' ? null : S.mug, beds: club.BEDS.map((b) => !!b.who), bag: floorBed('bag'), mat: floorBed('mat'), squatting, treadmill: someoneTread, boxClear: S.boxClear, behind: [...agents.filter((a) => a.state !== 'sleep' && !(a.z > 0)).map((a) => [a.x, a.y]), [club.kitkat.cat.x, club.kitkat.cat.y]], fridgeOpen: S.fridgeOpenUntil > S.t,
         tv: tvOn, tvK, prs: S.pr, prFlash: S.tvFlash > S.t && S.prFlash ? { name: S.prFlash.name, v: (S.pr.find((e) => e.name === S.prFlash.name) || {}).v, t: S.tvFlash - 4 } : null,
         hour: S.hour, minute: S.minute, training: !!trainer, timer: trainer ? mmss(trainer.liveSince ? Math.max(0, (Date.now() - trainer.liveSince) / 1000) : trainer.anim) : `${String(S.hour).padStart(2, '0')}:${String(S.minute).padStart(2, '0')}`, race };
+      club.setLight(st);
       WORLD.drawBase(g, st);
-      reflections();
-      WORLD.fx(g, S.t, nt);
+      if (V0 < 360 && V1 > 180) reflections();
+      WORLD.fx(g, S.t, nt, S.lockK);
       // people and the furniture that can stand in front of them, back to front
       const ents = [];
-      for (const a of agents) ents.push({ y: a.state === 'sleep' && a.sleepAt.kind === 'bed' ? LY.beds[a.sleepAt.i].sortY : a.state === 'sleep' && a.sleepAt.kind === 'bag' ? LY.bag.sortY : a.y, a });
-      ents.push({ y: club.kitkat.cat.y, cat: 1 });
+      for (const a of agents) if (seen(a.x)) ents.push({ y: a.state === 'sleep' && a.sleepAt.kind === 'bed' ? LY.beds[a.sleepAt.i].sortY : a.state === 'sleep' && a.sleepAt.kind === 'bag' ? LY.bag.sortY : a.y, a });
+      if (!staged && seen(club.kitkat.cat.x)) ents.push({ y: club.kitkat.cat.y, cat: 1 });
       for (const f of WORLD.fronts(st)) ents.push(f);
+      if (V1 > 540 && S.lockK < 1) club.OUT.toys(ents, agents);
+      // something new, on its way down
+      for (const d of S.drops) if (!d.down) { const q = WORLD.ITEM[d.id].box, mn = WORLD.ITEM[d.id].main, u = clamp((S.t - d.t0) / 0.5, 0, 1), y = q[1] - (1 - u * u) * (q[1] + q[3] + 10); if (u > 0) ents.push({ y: q[1] + q[3], draw: (o) => { o.globalAlpha = 0.28 * u; o.fillStyle = '#0a0c10'; o.fillRect(Math.round(mn[0] + mn[2] * 0.5 * (1 - u)), mn[1] + mn[3] - 3, Math.round(mn[2] * u), 3); o.globalAlpha = 1; for (const [nm, al] of [['day', 1], ['night', nt]]) if (al > 0) { o.globalAlpha = al; o.drawImage(WORLD.CUT[d.id + nm], q[0], Math.round(y)); } o.globalAlpha = 1; } }); }
       ents.sort((p, q) => p.y - q.y);
       for (const e of ents) { if (e.a) drawAgent(e.a); else if (e.cat) drawCat(); else e.draw(g); }
+      if (!staged) warmCat();
+      OUTDOORS.air(g, st, V0, V1);
       WORLD.grade(g, S.twT, S.nightT);
+      // the laser's dot on the floor
+      if (S.laser && S.laser.on) { const x = Math.round(S.laser.x + Math.sin(S.t * 31) * 0.5), y = Math.round(S.laser.y); g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,40,40,0.22)'; g.fillRect(x - 2, y - 1, 5, 3); g.fillRect(x - 1, y - 2, 3, 5); g.restore(); g.fillStyle = '#ff3b3b'; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); g.fillStyle = '#ffd9d9'; g.fillRect(x, y, 1, 1); }
       // particles
       for (const p of S.particles) {
-        const k = 1 - p.age / p.life;
+        if (!seen(p.x) || (p.row && WORLD.hides(p.x, p.y, p.row))) continue; const k = 1 - p.age / p.life;
         if (p.type === 'confetti') { g.fillStyle = p.c; g.fillRect(Math.round(p.x), Math.round(p.y), 1, Math.floor(p.age * 10) % 2 ? 2 : 1); }
         else if (p.type === 'spark') { g.fillStyle = k > 0.5 ? '#fff7c2' : '#fde047'; const x = Math.round(p.x), y = Math.round(p.y); g.fillRect(x, y, 1, 1); if (k > 0.6) { g.fillRect(x - 1, y, 1, 1); g.fillRect(x + 1, y, 1, 1); g.fillRect(x, y - 1, 1, 1); g.fillRect(x, y + 1, 1, 1); } }
         else if (p.type === 'fire') { g.fillStyle = k > 0.6 ? '#fde047' : k > 0.3 ? '#f97316' : '#ef4444'; g.fillRect(Math.round(p.x), Math.round(p.y), k > 0.5 ? 2 : 1, k > 0.5 ? 2 : 1); }
+        else if (p.type === 'drop') { g.fillStyle = p.c; g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
+        else if (p.type === 'dust') { g.globalAlpha = k * 0.8; g.fillStyle = p.c; g.fillRect(Math.round(p.x), Math.round(p.y), 2, 1); g.globalAlpha = 1; }
+        else if (p.type === 'steam') { g.globalAlpha = 0.4 * k; g.fillStyle = p.c; const q = k > 0.6 ? 1 : 2; g.fillRect(Math.round(p.x + Math.sin(p.age * 6) * 1.5), Math.round(p.y), q, q); g.globalAlpha = 1; }
+        else if (p.type === 'note') { const x = Math.round(p.x + Math.sin(p.age * 5) * 2), y = Math.round(p.y); g.globalAlpha = Math.min(1, k * 2); g.fillStyle = '#14161c'; g.fillRect(x - 1, y + 2, 4, 4); g.fillRect(x + 1, y - 2, 4, 5); g.fillStyle = p.c; g.fillRect(x, y + 3, 2, 2); g.fillRect(x + 2, y - 1, 1, 5); g.fillRect(x + 3, y - 1, 1, 1); g.globalAlpha = 1; }
         else if (p.type === 'heart') drawIcon(g, EMOTES.heart.m, Math.round(p.x) - 3, Math.round(p.y), '#f472b6');
         else if (p.type === 'z') { g.globalAlpha = Math.min(1, k * 2); FONT3.draw(g, 'Z', Math.round(p.x), Math.round(p.y), p.c); g.globalAlpha = 1; }
         else if (p.type === 'twinkle') {
@@ -956,7 +1329,7 @@ const CLUB = (() => {
         }
       }
       for (const f of S.floaters) { const k = f.age / f.life; if (k > 0.85 && Math.floor(f.age * 12) % 2) continue; const w = FONT3.width(f.text); g.fillStyle = '#0b0b10'; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1]]) FONT3.draw(g, f.text, Math.round(f.x - w / 2) + dx, Math.round(f.y) + dy, '#0b0b10'); FONT3.draw(g, f.text, Math.round(f.x - w / 2), Math.round(f.y), f.color); }
-      { const c = club.kitkat.cat; if (c.emote && EMOTES[c.emote.type]) { const e = EMOTES[c.emote.type], age = S.t - c.emote.born, pop = age < 0.15 ? -2 : age < 0.3 ? 1 : 0; drawIcon(g, e.m, Math.round(c.x + 5), Math.round(c.y - c.z - 25 + pop + Math.sin(S.t * 6) * 0.6), e.c); } }
+      if (!staged) { const c = club.kitkat.cat; if (c.emote && EMOTES[c.emote.type]) { const e = EMOTES[c.emote.type], age = S.t - c.emote.born, pop = age < 0.15 ? -2 : age < 0.3 ? 1 : 0; drawIcon(g, e.m, Math.round(c.x + 5), Math.round(c.y - c.z - 25 + pop + Math.sin(S.t * 6) * 0.6), e.c); } }
       for (const a of agents) {
         if (!a.emote) continue;
         const e = EMOTES[a.emote.type]; if (!e) continue;
@@ -966,9 +1339,17 @@ const CLUB = (() => {
       }
       return buf;
     }
+    // a staged picture: these people doing this, at this time of day, whatever's going on in the house (the shop's
+    // previews, and the yard before it's yours). sc: { t, tw, cast, S: anything else that's happening }
+    function scene(view, sc) {
+      const over = { t: sc.t, twT: sc.tw || 0, nightT: 0, lockK: 0, doorK: 0, drops: [], particles: [], floaters: [], disc: null, ball: null, jet: null, laser: null, bf: null, fireT: 0, grillT: 0, musicT: 0, ...(sc.S || {}) }, keep = Object.fromEntries(Object.keys(over).map((k) => [k, S[k]]));
+      Object.assign(S, over); agents = sc.cast; staged = true; try { return frame(view); } finally { Object.assign(S, keep); agents = club.agents; staged = false; }
+    }
     function headY(a) {
+      const k = a.isCat ? 1 : WORLD.scaleAt(a.y); if (a.dip) return a.dip.y - (a.swim ? 56 : 48) * k;
+      if (a.isCat) return a.y - a.z - (a.pos === 'curl' ? 9 : a.pos === 'loaf' || a.pos === 'belly' ? 11 : 15);
       if (a.state === 'sleep') return a.sleepAt.kind === 'bed' ? LY.beds[a.sleepAt.i].bubbleY : a.sleepAt.kind === 'bag' ? LY.bag.headY + 4 : a.sleepAt.kind === 'mat' ? LY.mat.headY + 4 : a.y - 52;
-      return a.y - 54;
+      return a.y - (a.z || 0) - (a.state === 'task' && a.task && a.task.pose && a.task.pose.startsWith('floor') ? 42 : 54) * k;
     }
     // light where this person is: the floor grid under their feet, or a named point (pillow, sleeping bag, couch seat)
     function lightFor(a) {
@@ -977,12 +1358,13 @@ const CLUB = (() => {
       if (a.state === 'sleep' && a.sleepAt.kind === 'bed') at = LY.beds[a.sleepAt.i].probe;
       else if (a.state === 'sleep' && a.sleepAt.kind === 'bag') at = LY.bag.probe;
       else if (a.state === 'sleep' && a.sleepAt.kind === 'mat') at = LY.mat.probe;
+      else if (a.lit && a.state !== 'walk') at = a.lit;
       else { const seat = LY.couch.find((c) => Math.abs(c.x - a.x) < 3 && Math.abs(c.y - a.y) < 3); if (seat && a.state !== 'walk') at = seat.probe; }
-      return WORLD.light(a.x, a.y, { nt: s.nt, tv: s.tv, tvK: s.tvK, fridgeOpen: s.fridgeOpen }, at);
+      return WORLD.light(a.x, a.y, { nt: s.nt, tv: s.tv, tvK: s.tvK, fridgeOpen: s.fridgeOpen, fireK: s.fireK }, at);
     }
     function drawAgent(a) {
       const L = club.look(a), sl = slot(a);
-      const cfg = a.pump > 0.02 ? { ...a.cfg, build: Math.min(2, Math.round((a.cfg.build + a.pump) * 20) / 20) } : a.cfg;
+      const cfg = a.dip && a.dip.ring ? swimwear(a) : a.pump > 0.02 ? { ...a.cfg, build: Math.min(2, Math.round((a.cfg.build + a.pump) * 20) / 20) } : a.cfg;
       const LT = lightFor(a); if (!LT) return;
       const K = keyAt(LT, 1); a._K = K;
       const e = litEntry(a, cfg, L, K);
@@ -997,35 +1379,62 @@ const CLUB = (() => {
         g.drawImage(sl.c, 0, 0, AV.W, hh, x, top, AV.W, hh);
         return;
       }
-      relight(e, sl.rows, sl.img); sl.x.putImageData(sl.img, 0, 0);
-      const seated = a.state !== 'walk' && LY.couch.some((c) => Math.abs(c.x - a.x) < 3 && Math.abs(c.y - a.y) < 3);
-      if (!seated) shadows(a, e, keyAt(LT, 0), x, Math.round(a.y));
-      if (a.flash && S.t - a.flash.t0 < 1.1) {
-        const k = (S.t - a.flash.t0) / 1.1, on = Math.floor((S.t - a.flash.t0) * 12) % 2 === 0 || k > 0.5;
-        if (on) { const sil = silhouette(canvasOf(e), a.flash.c); g.globalAlpha = 1 - k * 0.7; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.drawImage(sil, x + ox, Math.round(a.y) - AV.AY + oy); g.globalAlpha = 1; }
+      const k = sizeOf(a.y), ax = Math.round(AV.AX * k), ay = Math.round(AV.AY * k), px = Math.round(a.x);
+      // feet at row `fy`, as somebody standing at row a.y; `clip`: nothing below this row (the water's there)
+      const put = (fy, clip) => {
+        const X = px - ax, Y = fy - ay;
+        if (k === 1) { const hh = clip == null ? AV.H : Math.max(0, Math.min(AV.H, clip - Y)); if (!hh) return; relight(e, sl.rows, sl.img, 0, hh, { x: X, y: Y, row: a.y }); sl.x.putImageData(sl.img, 0, 0); g.drawImage(sl.c, X, Y); return; }
+        const w = Math.ceil(AV.W * k), h = Math.ceil(AV.H * k), hh = clip == null ? h : Math.max(0, Math.min(h, clip - Y)); if (!hh) return;
+        relight(e, sl.rows, sl.img); if (!sl.far || sl.far.width !== w || sl.far.height !== h) { sl.far = new ImageData(w, h); sl.fc = document.createElement('canvas'); sl.fc.width = w; sl.fc.height = h; }
+        shrink(sl.img, k, sl.far, w, h); hideIn(sl.far, w, h, X, Y, a.y); sl.fc.getContext('2d').putImageData(sl.far, 0, 0); g.drawImage(sl.fc, 0, 0, w, hh, X, Y, w, hh);
+      };
+      // in the water (or sitting on the end of the dock): only what's above it
+      if (a.dip) {
+        put(Math.round(a.dip.y), a.dip.clip);
+        if (a.dip.ring) { const r = a.dip.ring, q = (S.t * 0.8 + a.x) % 1; g.fillStyle = (st && st.nt > 0.5) ? '#aef1f7' : '#ffffff'; for (const [m, al] of [[1, 0.75], [1.25 + q * 0.5, 0.5 * (1 - q)]]) for (let i = 0; i < 26; i++) { const an = (i / 26) * 6.283; if (Math.sin(an) < -0.25) continue; const rx = Math.round(a.x + Math.cos(an) * r * m), ry = Math.round(a.dip.clip + Math.sin(an) * r * m * 0.26); if (WORLD.hides(rx, ry, a.dip.clip > 100 ? 250 : a.y)) continue; g.globalAlpha = al * (0.6 + 0.4 * Math.sin(S.t * 4 + i)); g.fillRect(rx, ry, 1, 1); } g.globalAlpha = 1; }
+        return;
       }
-      g.drawImage(sl.c, x, Math.round(a.y) - AV.AY);
+      const seated = a.state !== 'walk' && LY.couch.some((c) => Math.abs(c.x - a.x) < 3 && Math.abs(c.y - a.y) < 3);
+      const fy = Math.round(a.y - (a.z || 0)); // (up on the box, or on the way: drawn higher than where they count as being)
+      if (!seated && !(a.task && a.task.jump && a.task.at === 1)) shadows(a, e, keyAt(LT, 0), px, fy, k);
+      if (a.flash && k === 1 && S.t - a.flash.t0 < 1.1) {
+        const u = (S.t - a.flash.t0) / 1.1, on = Math.floor((S.t - a.flash.t0) * 12) % 2 === 0 || u > 0.5;
+        if (on) { const sil = silhouette(canvasOf(e), a.flash.c); g.globalAlpha = 1 - u * 0.7; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.drawImage(sil, px - ax + ox, fy - ay + oy); g.globalAlpha = 1; }
+      }
+      put(fy);
     }
     // Kitkat: lit by the same probes as everyone, his shadow on the floor even when he's in the air above it
+    // he's on his way to bed: draw every picture of him settling down (in the light of that spot) before he gets there
+    let warmed = null, warmLL = null;
+    function warmCat() {
+      const c = club.kitkat.cat, k = c.soon; if (!k || k === warmed) return; warmed = k;
+      const q = club.kitkat.SURF[k.surf], s = st || { nt: 0 }, LT = WORLD.light(q.x, Math.max(q.sortY, 100), { nt: s.nt, tv: s.tv, tvK: s.tvK, fridgeOpen: false }, q.light); if (!LT) { warmed = null; return; }
+      warmLL = qLight(viewLight(keyAt(LT, 0), 0));
+      for (let f = 0; f < CAT.FRAMES[k.pose]; f++) wantEntry(c.cfg, k.pose, f, { face: 'half', yaw: 0, food: undefined, light: warmLL });
+    }
     function drawCat() {
       const c = club.kitkat.cat, L = club.kitkat.look(), sl = slot(c), at = club.kitkat.light();
-      const s = st || { nt: 0 }, LT = WORLD.light(c.x, Math.max(c.y, 100), { nt: s.nt, tv: s.tv, tvK: s.tvK, fridgeOpen: s.fridgeOpen }, at); if (!LT) return;
-      const K = keyAt(LT, 0), e = litEntry(c, c.cfg, L, K), x = Math.round(c.x), y = Math.round(c.y - c.z);
+      const s = st || { nt: 0 }, LT = WORLD.light(c.x, Math.max(c.y, 100), { nt: s.nt, tv: s.tv, tvK: s.tvK, fridgeOpen: s.fridgeOpen, fireK: s.fireK }, at); if (!LT) return;
+      const settling = L.pose.startsWith('settle'); if (settling && warmLL && !sl.settling) { sl.LL = warmLL; sl.next = null; } sl.settling = settling;
+      const K = keyAt(LT, c.surf === 'arms' ? 1 : 0), e = litEntry(c, c.cfg, L, K), mv = settling ? CAT.offset(L.pose, L.frame) : [0, 0], x = Math.round(c.x), y = Math.round(c.y - c.z);
       bandRows(LT, 1 / WORLD.pxPerM(Math.min(Math.max(c.y, 100), WORLD.FLOOR_MAX)), -CAT.LIFT, sl.rows);
-      relight(e, sl.rows, sl.img); sl.x.putImageData(sl.img, 0, 0);
-      const low = L.pose === 'sleep' || L.pose === 'twitch' || L.pose === 'loaf' || c.pos === 'curl', side = Math.abs(Math.sin((L.yaw * Math.PI) / 180));
+      const k = c.surf === 'floor' ? sizeOf(c.y) : 1; relight(e, sl.rows, sl.img, 0, AV.H, k === 1 && c.surf === 'floor' ? { x: x - AV.AX, y: y - AV.AY + CAT.LIFT, row: c.y } : null); sl.x.putImageData(sl.img, 0, 0);
+      const low = settling || L.pose === 'belly' || L.pose === 'sleep' || L.pose === 'twitch' || L.pose === 'loaf' || c.pos === 'curl', side = Math.abs(Math.sin((L.yaw * Math.PI) / 180));
       const floor = c.surf === 'floor' || c.air, gy = floor ? Math.round(c.y) : y;
-      if (floor && !c.air) castShadow(sl, e, K, x, gy, AV.AY - CAT.LIFT);
+      if (floor && !c.air) castShadow(sl, e, K, x, gy, AV.AY - CAT.LIFT, k);
       // the soft dark patch right under him (on whatever he's standing on)
-      const k0 = (c.air ? 0.22 : 0.36) * (floor ? 1 : 0.8), hw = Math.round((low ? 8 : 4 + 4 * side) * (c.air ? 0.8 : 1));
-      if (!c.air || c.surf === 'floor') {
+      const k0 = (c.air ? 0.22 : 0.36) * (floor ? 1 : 0.8), hw = Math.round((low ? 8 : 4 + 4 * side) * (c.air ? 0.8 : 1) * k);
+      if (c.surf !== 'arms' && (!c.air || c.surf === 'floor')) {
         g.save(); g.globalCompositeOperation = 'multiply';
-        for (const [dy, dw, k] of [[-2, -2, 0.5], [-1, 0, 0.8], [0, 1, 1], [1, 0, 0.9], [2, -2, 0.5]]) { const v = Math.round(255 * (1 - k0 * k)), w = Math.max(2, hw + dw); g.fillStyle = `rgb(${v},${v},${Math.round(255 * (1 - k0 * k * 0.85))})`; g.fillRect(x - w, gy + dy, w * 2, 1); }
+        for (const [dy, dw, k] of [[-2, -2, 0.5], [-1, 0, 0.8], [0, 1, 1], [1, 0, 0.9], [2, -2, 0.5]]) { const v = Math.round(255 * (1 - k0 * k)), w = Math.max(2, hw + dw); g.fillStyle = `rgb(${v},${v},${Math.round(255 * (1 - k0 * k * 0.85))})`; g.fillRect(x - w + Math.round(mv[0]), gy + dy + Math.round(mv[1]), w * 2, 1); }
         g.restore();
       }
-      g.drawImage(sl.c, x - AV.AX, y - AV.AY + CAT.LIFT);
+      if (k < 1) { const w = Math.ceil(AV.W * k), h = Math.ceil(AV.H * k); if (!sl.far || sl.far.width !== w) { sl.far = new ImageData(w, h); sl.fc = document.createElement('canvas'); sl.fc.width = w; sl.fc.height = h; } shrink(sl.img, k, sl.far, w, h); const X = x - Math.round(AV.AX * k), Y = y - Math.round((AV.AY - CAT.LIFT) * k); sl.fc.getContext('2d').putImageData(sl.far, 0, 0); g.drawImage(sl.fc, X, Y); }
+      else g.drawImage(sl.c, x - AV.AX, y - AV.AY + CAT.LIFT);
       if (L.face === 'sleep' && !c.lock && S.t - (c.zAt || 0) > 2.6) { c.zAt = S.t; S.particles.push({ type: 'z', x: x - 5, y: y - 14, vx: -2, vy: -6, life: 2, age: 0, c: '#fbd9b0' }); }
     }
+    // for the water: a tank instead of whatever's on top, hats and coats left on the dock
+    function swimwear(a) { const k = a.cfg; if (a._wet && a._wet.of === k) return a._wet.cfg; const cfg = { ...k, top: k.gender === 'f' ? 'crop' : 'tank', topColor: k.gender === 'f' ? k.accent || '#e85d8a' : k.topColor, outer: undefined, acc: { ...(k.acc || {}), hat: undefined, cap: undefined, crown: undefined, bag: undefined, phones: undefined } }; a._wet = { of: k, cfg }; return cfg; }
     const silCache = new Map();
     function silhouette(img, c) {
       const key = c; let entry = silCache.get(img); if (entry && entry[key]) return entry[key];
@@ -1039,9 +1448,9 @@ const CLUB = (() => {
       const K = keyAt(LT, a.state === 'sleep' && a.sleepAt.kind !== 'couch' ? 0 : 2);
       return [0, 1, 2].map((c) => Math.max(0, K.A[c] + 0.6 * Math.abs(K.b[c])) / (A_REF * 1.6));
     }
-    return { frame, headY, buf, headLight, keyOf: (a) => a._K };
+    return { frame, scene, headY, buf, headLight, keyOf: (a) => a._K };
   }
 
-  return { create, makeRenderer, sprite, want, when, pump, SPOTS, entry, wantEntry, threaded: () => !!worker };
+  return { create, makeRenderer, sprite, want, when, pump, SPOTS, entry, wantEntry, threaded: () => !!worker, backlog: () => queue.length + pending.size };
 })();
 if (typeof module !== 'undefined') module.exports = CLUB;

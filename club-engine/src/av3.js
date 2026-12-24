@@ -87,12 +87,35 @@ const AV = (() => {
   // the cranium is shared; the jaw differs: guys get a wider, squarer jaw and a firmer chin, girls a softer, narrower one
   const CRX = [[-51.7, 0], [-51.2, 4.6], [-50.4, 7.0], [-49.2, 8.6], [-48, 9.4], [-46.6, 9.85], [-45, 10], [-41.5, 10]];
   const CRF = [[-51.7, 0], [-51.2, 4.2], [-50.4, 6.4], [-49.2, 7.8], [-48, 8.5], [-46.6, 8.85], [-44, 9.0], [-41.5, 9.0]];
-  const HEADS = {
-    m: { RX: knots([...CRX, [-40.2, 9.85], [-39, 9.35], [-38, 8.55], [-37, 7.4], [-36.2, 5.5], [-35.6, 0]]), RF: knots([...CRF, [-40, 8.85], [-39, 8.6], [-38, 8.2], [-37, 7.45], [-36.2, 5.9], [-35.6, 0]]) },
-    f: { RX: knots([...CRX, [-40.2, 9.45], [-39, 8.45], [-38, 7.25], [-37, 5.7], [-36.2, 3.7], [-35.6, 0]]), RF: knots([...CRF, [-40, 8.8], [-39, 8.45], [-38, 7.8], [-37, 6.7], [-36.2, 4.7], [-35.6, 0]]) },
+  // Face shapes. Each is the jaw from the cheekbones down: half widths at y = -40.2, -39, -38, -37, -36.2 and where the chin
+  // ends, then the same for its depth. w widens or slims the whole head a touch; hollow shades in under the cheekbones.
+  // The skull stays close to the shared one, so every hairstyle, hat and pair of glasses sits the same on all of them.
+  const SHAPES = {
+    m: {
+      classic: { n: 'Classic', x: [9.85, 9.35, 8.55, 7.4, 5.5], z: [8.85, 8.6, 8.2, 7.45, 5.9], end: -35.6 },
+      round: { n: 'Round', x: [10.4, 10.4, 9.95, 8.8, 6.6], z: [9.0, 8.95, 8.6, 7.8, 6.1], end: -35.6, w: 1.03 },
+      oval: { n: 'Oval', x: [9.2, 8.55, 7.7, 6.7, 5.5], z: [8.8, 8.5, 8.1, 7.5, 6.5], end: -34.5, w: 0.95, mouth: 0.3 },
+      square: { n: 'Square', x: [9.8, 9.8, 9.7, 9.3, 8.3], z: [8.85, 8.75, 8.6, 8.3, 7.6], end: -34.9, w: 0.985 },
+      sharp: { n: 'Sharp', x: [9.7, 8.6, 7.1, 5.5, 4.2], z: [8.9, 8.6, 8.1, 7.3, 6.1], end: -34.6, hollow: 1 },
+      long: { n: 'Long', x: [8.95, 8.8, 8.45, 7.8, 6.8], z: [8.75, 8.6, 8.35, 7.9, 7.2], end: -33.9, w: 0.91, mouth: 0.75, up: 1 },
+    },
+    f: {
+      classic: { n: 'Soft', x: [9.45, 8.45, 7.25, 5.7, 3.7], z: [8.8, 8.45, 7.8, 6.7, 4.7], end: -35.6 },
+      round: { n: 'Round', x: [10.3, 10.1, 9.3, 7.7, 5.4], z: [8.95, 8.75, 8.2, 7.0, 5.0], end: -35.6, w: 1.025 },
+      oval: { n: 'Oval', x: [8.95, 8.2, 7.2, 6.1, 4.9], z: [8.75, 8.4, 7.8, 7.0, 5.8], end: -34.6, w: 0.95, mouth: 0.3 },
+      square: { n: 'Defined', x: [9.5, 9.25, 8.75, 7.6, 5.5], z: [8.8, 8.55, 8.2, 7.4, 5.9], end: -35.1, w: 0.985, hollow: 1 },
+      sharp: { n: 'Heart', x: [10.05, 8.6, 6.6, 4.7, 3.0], z: [8.9, 8.4, 7.5, 6.2, 4.4], end: -35.1, w: 1.01 },
+      long: { n: 'Long', x: [8.75, 8.4, 7.8, 6.8, 5.5], z: [8.7, 8.45, 8.1, 7.4, 6.3], end: -34.0, w: 0.91, mouth: 0.7, up: 1 },
+    },
   };
-  let HG = HEADS.m;
-  const setHead = (g) => { HG = g === 'f' ? HEADS.f : HEADS.m; };
+  const HEADS = {};
+  for (const g of ['m', 'f']) for (const [k, q] of Object.entries(SHAPES[g])) {
+    const w = q.w || 1, ys = [-40.2, -39, -38, -37, -36.2], jaw = (v) => [...ys.map((y, i) => [y, v[i]]), ...(q.end > -35.4 ? [[-35.5, v[4] * 0.74]] : []), [q.end, 0]];
+    HEADS[g + k] = { RX: knots([...CRX.map(([y, v]) => [y, v * (1 + (w - 1) * Math.max(0.35, Math.min(1, (y + 51.7) / 6)))]), ...jaw(q.x)]), RF: knots([...CRF, ...jaw(q.z)]), end: q.end, hollow: q.hollow || 0, mouth: q.mouth || 0, up: q.up || 0 };
+  }
+  let HG = HEADS.mclassic;
+  const setHead = (g, shape) => { const f = g === 'f' ? 'f' : 'm'; HG = HEADS[f + shape] || HEADS[f + 'classic']; };
+  const headNow = () => HG;
   const headRX = (y) => HG.RX(y);
   const headRF = (y) => HG.RF(y);
   const headRB = knots([[-51.7, 0], [-51.2, 4.8], [-50.4, 7.3], [-49.2, 8.8], [-48, 9.5], [-46, 9.9], [-43, 9.8], [-41.5, 9.2], [-40.2, 8.2], [-39, 6.6], [-38, 5.0], [-37, 3.6], [-36.2, 2.4], [-35.6, 0]]);
@@ -119,8 +142,9 @@ const AV = (() => {
   // ------------------------------------------------------------------ raster
   function raster(prims, view) {
     const N = W * H;
-    const B = { tt: new Float32Array(N), z: new Float32Array(N).fill(-1e9), prim: new Int16Array(N).fill(-1), nx: new Float32Array(N), ny: new Float32Array(N), nz: new Float32Array(N), mx: new Float32Array(N), my: new Float32Array(N), mz: new Float32Array(N) };
-    prims.forEach((p, idx) => {
+    const B = { code: new Uint8Array(N), tt: new Float32Array(N), z: new Float32Array(N).fill(-1e9), prim: new Int16Array(N).fill(-1), nx: new Float32Array(N), ny: new Float32Array(N), nz: new Float32Array(N), mx: new Float32Array(N), my: new Float32Array(N), mz: new Float32Array(N) };
+    // (`late` ones go on once everything they lie over is there)
+    const draw = (p, idx) => {
       if (p.t === 'sph') {
         const c = view.to(p.c), r = p.r;
         const x0 = Math.max(0, Math.floor(c[0] - r + AX)), x1 = Math.min(W - 1, Math.ceil(c[0] + r + AX)), y0 = Math.max(0, Math.floor(c[1] - r + AY)), y1 = Math.min(H - 1, Math.ceil(c[1] + r + AY));
@@ -200,6 +224,14 @@ const AV = (() => {
           B.z[i] = zf; B.prim[i] = idx; B.nx[i] = n0 / nl; B.ny[i] = n1 / nl; B.nz[i] = n2 / nl;
           B.mx[i] = vx * view.c - zf * view.s; B.my[i] = vy; B.mz[i] = vx * view.s + zf * view.c; B.tt[i] = tc;
         }
+      } else if (p.t === 'stamp') {
+        // pixel art set into the picture: it decides its own pixels for this view, each with a depth and a colour code
+        for (const [X, Y, z, code] of p.paint(view)) {
+          if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const i = Y * W + X, k = B.prim[i];
+          if (k < 0 ? p.on && p.on(code) : z <= B.z[i] && !p.over(prims[k])) continue; // (`on`: lines that only go where something already is)
+          const vx = X + 0.5 - AX, vy = Y + 0.5 - AY; B.z[i] = z; B.prim[i] = idx; B.code[i] = code; B.nx[i] = 0; B.ny[i] = 0; B.nz[i] = 1;
+          B.mx[i] = vx * view.c - z * view.s; B.my[i] = vy; B.mz[i] = vx * view.s + z * view.c;
+        }
       } else if (p.t === 'loft') {
         const y0 = Math.max(0, Math.floor(p.y0 + AY)), y1 = Math.min(H - 1, Math.ceil(p.y1 + AY));
         const NT = 240, TW = (2 * Math.PI) / NT, tab = new Float32Array(NT + 1);
@@ -238,10 +270,12 @@ const AV = (() => {
           function insideRow(ax0, az0, z) { const mx = ax0 - z * vs, mz = az0 + z * vc; const rho = Math.sqrt(mx * mx + mz * mz); if (rho > rmax) return false; const f = (Math.atan2(mx, mz) + Math.PI) / TW, k = Math.min(NT - 1, Math.floor(f)), t = f - k; return rho <= tab[k] + (tab[k + 1] - tab[k]) * t; }
         }
       }
-    });
+    };
+    prims.forEach((p, i) => { if (!p.late) draw(p, i); });
+    prims.forEach((p, i) => { if (p.late) draw(p, i); });
     return B;
   }
 
-  return { W, H, AX, AY, R, P, ramp, mix, SKINS, FIXED, spec, HEAD, headR, headRX, headRF, headRB, setHead, ell2, knots, makeView, sph, ell, loft, limb, chain, raster, L, hex2, rgb2hsl };
+  return { W, H, AX, AY, R, P, ramp, mix, SKINS, FIXED, spec, HEAD, headR, headRX, headRF, headRB, setHead, headNow, SHAPES, ell2, knots, makeView, sph, ell, loft, limb, chain, raster, L, hex2, rgb2hsl };
 })();
 if (typeof module !== 'undefined') module.exports = AV;

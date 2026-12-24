@@ -5,7 +5,7 @@ const GEAR = (() => {
   const A = (typeof AV !== 'undefined') ? AV : require('./av3.js');
   const F = (typeof FIG !== 'undefined') ? FIG : require('./fig.js');
   const { R, P, W, H, AX, AY } = A; const V = F.V;
-  const GR = { HAT: 50, HAT2: 51, HAT3: 52, WB: 53, FRAME: 54, LENSX: 55, BEAD1: 56, BEAD2: 57, BEAD3: 58, PEARL: 59, PHONE: 60, PHONE2: 61, BAG: 62, BAG2: 63, METAL: 64, METAL2: 65, WATCH: 66, OPEN: 67, FLK1: 68, FLK2: 69, FLK3: 76,
+  const GR = { HAT: 50, HAT2: 51, HAT3: 52, WB: 53, FRAME: 54, LENSX: 55, BEAD1: 56, BEAD2: 57, BEAD3: 58, PEARL: 59, PHONE: 60, PHONE2: 61, BAG: 62, BAG2: 63, METAL: 64, METAL2: 65, WATCH: 66, OPEN: 67, FLK1: 68, FLK2: 69, FLK3: 76, HB: 77,
     // the crown: its gold, the bezels the stones sit in, the stones, and the velvet cap inside
     CG: 77, CGD: 78, RUBY: 79, SAPH: 80, EMER: 81, AMET: 82, DIAM: 83 };
   // the crown's stones, front first and round: a big ruby in front, then sapphire, emerald, amethyst...
@@ -36,6 +36,9 @@ const GEAR = (() => {
     a.metal = a.metal || 'gold';
     return a;
   }
+  // gold or silver, piece by piece (an older look had one metal for everything)
+  const isSilver = (acc, id) => (acc['ag_' + id] != null ? !!acc['ag_' + id] : acc.metal === 'silver');
+  const PIECE = { cuban: 'chain', thin: 'cross', cross: 'cross', ring: 'rings', stud: 'studs', hoop: 'hoops', face: 'watch' };
   // where a hat's rim sits on the head, by angle (0 = front)
   function rimOf(hat) {
     const f = (fr, sd, bk) => (ph) => { const c = Math.cos(ph); return c >= 0 ? sd + (fr - sd) * c * c : sd + (bk - sd) * c * c; };
@@ -149,6 +152,8 @@ const GEAR = (() => {
   // ================================================================== BUILD (called from the figure builder)
   function build(prims, X) {
     const { cfg, J, s, hy, hz, by, hair, lean, Wk, BKu } = X, acc = norm(cfg.acc);
+    // hood up: earrings are under it, and headphones come down round the neck
+    if (Wk && Wk.hoodUp) { acc.ears = null; if (acc.phonesOn === 'head') acc.phonesOn = 'neck'; }
     const cs = (hair && hair.capScale) || 1, hat = acc.hat;
     const yb = (y) => y + hy;
     const meta = (piece, extra = {}) => ({ gp: piece, ...extra });
@@ -204,9 +209,12 @@ const GEAR = (() => {
     }
     if (hat === 'crown') crown(prims, X);
     // ---------------- ears
-    const metal = acc.metal === 'silver' ? 'silver' : 'gold';
-    if (acc.ears === 'studs') for (const d of [-1, 1]) { prims.push(A.sph([d * 9.75, yb(-39.3), -0.6 + hz], 0.6, P.ACC, 'g', meta('stud'))); }
-    if (acc.ears === 'hoops') for (const d of [-1, 1]) for (let k = 0; k < 10; k++) { const a = (k / 10) * 2 * Math.PI; prims.push(A.sph([d * 9.85, yb(-37.6 + 1.05 * Math.cos(a)), -0.5 + hz + 1.05 * Math.sin(a)], 0.36, P.ACC, 'g', meta('hoop'))); }
+    if (acc.ears === 'studs') {
+      // a stud on each lobe. Straight on, the lobe is right at the edge of the face, so there it comes round to the front
+      const ex = A.headRX(-39.3) + (cfg.gender !== 'f' && cfg.beard === 'full' ? 0.95 : 0), w = Math.max(0, Math.min(1, (Math.cos(((X.J.yaw || 0) * Math.PI) / 180) - 0.9) / 0.08));
+      for (const d of [-1, 1]) prims.push(A.sph([d * (ex + 0.3 * (1 - w) + (Math.floor(ex - 0.5) + 0.5 - ex) * w), yb(-39.3), hz - 0.6 + 5.2 * w], 0.66, P.ACC, 'g', meta('stud')));
+    }
+    if (acc.ears === 'hoops') for (const d of [-1, 1]) for (let k = 0; k < 10; k++) { const a = (k / 10) * 2 * Math.PI; prims.push(A.sph([d * (A.headRX(-41.4) - 0.15), yb(-37.6 + 1.05 * Math.cos(a)), -0.5 + hz + 1.05 * Math.sin(a)], 0.36, P.ACC, 'g', meta('hoop'))); }
     // ---------------- necklaces (each rides on whatever the outermost layer is there)
     const lift = (yy, x, z, gap = 0.42) => { if (!Wk) return [x, z]; const cz = lean(yy), ph = Math.atan2(x, z - cz), rr = Math.hypot(x, z - cz), sr = Wk.surfR(yy, ph) + gap; if (sr <= rr) return [x, z]; return [Math.sin(ph) * sr, cz + Math.cos(ph) * sr]; };
     // the mall beanie's long flat knit flaps: from over the ears, down past the jaw, then lying on the chest
@@ -251,8 +259,42 @@ const GEAR = (() => {
       prims.push(A.ell([x, yy + by + 0.9, z + 0.1], [0.42, 1.55, 0.32], I3, P.ACC, 'g', meta('cross')));
       prims.push(A.ell([x, yy + by + 0.4, z + 0.12], [1.05, 0.38, 0.32], I3, P.ACC, 'g', meta('cross')));
     }
+    // ---------------- headphones on: the band runs over the top of whatever's there (hair, cap, beanie) and the cups sit over
+    // the ears. Under a crown the band goes underneath, so only its sides show.
+    if (acc.phones && acc.phonesOn === 'head') {
+      const zb = hz - 0.5, over = prims.filter((p) => (p.part === P.HAIR || p.part === P.HEAD || (p.part === P.ACC && p.gp === 'dome')) && !p.nose);
+      // half the width of the head and everything on it at one height, in the plane of the band
+      const wide = (yl) => {
+        const y = yl + hy; let w = 0, cw = 0;
+        for (const p of over) {
+          if (p.t === 'loft') { if (y < p.y0 || y > p.y1) continue; const sl = p.slice(y); if (sl && sl.r) w = Math.max(w, sl.r(Math.PI / 2) + (sl.cx || 0), sl.r(-Math.PI / 2) - (sl.cx || 0)); }
+          else if (p.fit) { for (const [x, fy, z, r] of p.fit) if (Math.abs(y - fy) < r && Math.abs(z - zb) < 3.2) w = Math.max(w, Math.abs(x) + Math.sqrt(r * r - (y - fy) ** 2) * 0.8); }
+          else if (p.t === 'limb' && p.curl) for (const t of [0.25, 0.6, 1]) { const c = V.lerp(p.a, p.b, t), r = p.rf(t), dy = y - c[1], dz = zb - c[2], q = r * r - dy * dy - dz * dz; if (q > 0) cw = Math.max(cw, Math.abs(c[0]) + Math.sqrt(q)); }
+        }
+        return cw > w ? w + (cw - w) * 0.55 : w; // (it sinks into curls a bit)
+      };
+      const YE = -41.6, ear = A.headRX(-41.4) + 0.4, side = Math.max(ear, wide(YE), wide(YE - 1.5), wide(YE + 1.5)), prof = [];
+      let topY = -51.6; for (let y = -61; y < -43; y += 0.5) { const w = wide(y); if (w > 2.2) { topY = Math.min(topY, y); prof.push([y, w]); } }
+      // a flattened arch, let out until it clears all of it
+      let a0 = side + 0.5, b0 = YE - 1.4 - topY + 0.5; const N2 = 2.7, YC = YE - 1.4;
+      for (let q = 0; q < 14; q++) { const bad = prof.some(([y, w]) => y < YC && Math.pow(Math.min(1, w / a0), N2) + Math.pow(Math.min(1, (YC - y) / b0), N2) > 1.03); if (!bad) break; a0 += 0.12; b0 += 0.14; }
+      const pt = (t) => { const c = Math.cos(t), q = Math.sin(t); return [Math.sign(c) * a0 * Math.pow(Math.abs(c), 2 / N2), YC - b0 * Math.pow(Math.abs(q), 2 / N2)]; };
+      for (let k = 0; k <= 64; k++) { const [x, y] = pt((k / 64) * Math.PI), pad = Math.abs(k - 32) < 15; prims.push(A.sph([x, yb(y), zb], pad ? 0.92 : 0.72, P.ACC, 'g', meta(pad ? 'pband2' : 'pband', { cloth: 'phones', piece: 'band' }))); }
+      // big loose hair is pressed down under the band: whatever would stick out past it at the front goes, and the rest puffs up behind
+      const past = (x, y) => (y > YC ? Math.abs(x) / a0 : Math.pow(Math.pow(Math.abs(x) / a0, N2) + Math.pow((YC - y) / b0, N2), 1 / N2));
+      for (let i = prims.length - 1; i >= 0; i--) {
+        const p = prims[i]; if (p.part !== P.HAIR || p.t !== 'limb' || !p.curl) continue;
+        if ([0, 0.5, 1].some((t) => { const c = V.lerp(p.a, p.b, t), y = c[1] - hy, r = p.rf(t); return c[2] + r > zb - 3.4 && y < YE + 3.2 && past(Math.abs(c[0]) + r * 0.85, y - (y < YC ? r * 0.85 : 0)) > 0.99; })) prims.splice(i, 1);
+      }
+      // the cups: a soft pad against the head, and a round shell outside it with a flat face
+      const disc = (cx, rx, R0, soft, m) => A.loft(yb(YE - R0), yb(YE + R0), (y) => { const v = (y - yb(YE)) / R0; if (Math.abs(v) > 1) return null; const rz = R0 * Math.sqrt(1 - v * v), x = Math.abs(v) > soft ? rx * 0.55 : rx; return { cx, cz: zb + 0.2, R: R0 + 1, r: (ph) => Math.min(x / Math.max(1e-3, Math.abs(Math.sin(ph))), rz / Math.max(1e-3, Math.abs(Math.cos(ph)))) }; }, P.ACC, 'g', m);
+      for (const d of [-1, 1]) {
+        prims.push(disc(d * (a0 - 0.2), 1.15, 3.0, 0.8, meta('pad', { cloth: 'phones', piece: 'pad' })));
+        prims.push(disc(d * (a0 + 0.95), 0.95, 2.6, 0.72, meta('shell', { d, cc: [d * (a0 + 0.95), yb(YE), zb + 0.2], cloth: 'phones', piece: 'shell', seam: [GR.PHONE2, 1] })));
+      }
+    }
     // ---------------- headphones resting round the neck
-    if (acc.phones) {
+    if (acc.phones && acc.phonesOn !== 'head') {
       // big over-ear cups resting on the collarbones, turned a little outward, sitting in front of any collar or hood
       const cup = (d) => { const yy = -31.6, x0 = d * (s.neck + 1.9), [x, z] = lift(yy, x0, s.chestD * 0.7 + lean(-32), 1.15); return [x, yy, z]; };
       for (const d of [-1, 1]) { const [x, yy, z] = cup(d); const ry = 0.42 * d; prims.push(A.ell([x, yy + by, z], [1.95, 2.1, 1.15], [[Math.cos(ry), 0, -Math.sin(ry)], [0, 1, 0], [Math.sin(ry), 0, Math.cos(ry)]], P.ACC, 'g', meta('cup', { d, cc: [x, yy + by, z], ry }))); }
@@ -296,7 +338,7 @@ const GEAR = (() => {
   // ================================================================== MATERIAL
   function material(pr, m, ctx) {
     const acc = norm(ctx.cfg.acc), J = ctx.J, hz = J.lean * 1.2, yl = m[1] - J.hy;
-    const metalR = acc.metal === 'silver' ? R.STEEL : R.GOLD;
+    const metalR = PIECE[pr.gp] && isSilver(acc, PIECE[pr.gp]) ? R.STEEL : R.GOLD;
     const knit = acc.knit !== false;
     switch (pr.gp) {
       case 'dome': {
@@ -325,14 +367,17 @@ const GEAR = (() => {
       case 'flap': { const u = V.dot(V.sub(m, pr.c), pr.ac); const f = fleck(m, ctx, acc); if (f) return [f, 0]; return [GR.HAT, knit && Math.floor(u * 1.5 + 10) % 2 ? 1 : 0]; }
       case 'ear': { const f = fleck(m, ctx, acc); if (f) return [f, 0]; const rib = Math.floor((m[0] * pr.d + 10) * 1.5) % 2; return [GR.HAT, knit && rib ? 1 : 0]; }
       case 'tail': case 'knot': return [GR.HAT, 0];
-      case 'band': return [GR.WB, 0];
+      case 'band': return [GR.HB, 0];
       case 'wrist': return [GR.WB, 0];
-      case 'stud': return [acc.metal === 'silver' ? R.STEEL : R.GOLD, -1];
+      case 'stud': return [metalR, -1];
       case 'hoop': case 'cuban': case 'thin': case 'cross': case 'ring': return [metalR, pr.gp === 'cuban' && pr.k % 2 ? 1 : 0];
       case 'pearl': return [GR.PEARL, 0];
       case 'bead': return [[GR.BEAD1, GR.BEAD2, GR.BEAD1, GR.BEAD3][pr.k % 4], 0];
       case 'cup': { const rel = V.sub(m, pr.cc), fw = [Math.sin(pr.ry), 0, Math.cos(pr.ry)], rad = Math.hypot(rel[0] * Math.cos(pr.ry) - rel[2] * Math.sin(pr.ry), rel[1]); return [rad > 1.45 || V.dot(rel, fw) < 0.1 ? GR.PHONE2 : GR.PHONE, rad > 1.45 ? 1 : 0]; }
       case 'pband': return [GR.PHONE2, 0];
+      case 'pband2': return [GR.PHONE, 0];
+      case 'pad': return [GR.PHONE2, 1];
+      case 'shell': { const r = Math.hypot(m[1] - pr.cc[1], m[2] - pr.cc[2]); return r < 0.95 && Math.abs(m[0] - pr.cc[0]) > 0.6 ? [GR.PHONE2, 0] : [GR.PHONE, 0]; }
       case 'strap': return [GR.BAG2, 0];
       case 'pouch': { const zipLine = Math.abs(m[1] - (pr.c[1] - 0.6)) < 0.35; return [zipLine ? R.STEEL : GR.BAG, 0]; }
       case 'strap2': return [GR.WATCH, 0];
@@ -363,7 +408,8 @@ const GEAR = (() => {
     pal[GR.BEAD1] = ramp('#6b4229'); pal[GR.BEAD2] = ramp('#efe6d2'); pal[GR.BEAD3] = ramp('#2f9e9a');
     pal[GR.PHONE] = ramp(PHONECOL[(acc.phoneCol | 0) % PHONECOL.length].m); pal[GR.PHONE2] = ramp(F.shade(PHONECOL[(acc.phoneCol | 0) % PHONECOL.length].m, A.rgb2hsl(A.hex2(PHONECOL[(acc.phoneCol | 0) % PHONECOL.length].m))[2] > 0.5 ? -0.12 : 0.1));
     const bc = BAGCOL[(acc.bagCol | 0) % BAGCOL.length].m; pal[GR.BAG] = ramp(bc); pal[GR.BAG2] = ramp(F.shade(bc, -0.08));
-    pal[GR.WATCH] = ramp(acc.metal === 'silver' ? '#9aa1ad' : '#2a2421');
+    pal[GR.HB] = ramp(BANDCOL[(acc.hbCol != null ? acc.hbCol : acc.bandCol != null ? acc.bandCol : 3) % BANDCOL.length].m);
+    pal[GR.WATCH] = ramp(isSilver(acc, 'watch') ? '#9aa1ad' : '#2a2421');
     if (acc.hat === 'crown') {
       pal[GR.CG] = { spec: '#fffbe3', hi: '#ffe27a', base: '#f5b72e', sh: '#c9851c', deep: '#8d5512', line: '#3b2206' };
       pal[GR.CGD] = { spec: '#b57a1c', hi: '#9a6314', base: '#7a4a0e', sh: '#5e370a', deep: '#452707', line: '#2a1604' };
@@ -378,9 +424,24 @@ const GEAR = (() => {
   // ================================================================== FACE PIECES (eyewear, nose stud): pixels at face anchors
   function face(out, B, prims, ctx, pal, put, anchor, opts) {
     const acc = norm(ctx.cfg.acc), fem = ctx.cfg.gender === 'f';
-    if (acc.nose) {
-      const a = anchor(15, -40.0);
-      if (a.nz > 0.25) put(Math.round(a.x - 0.5), Math.round(a.y - 0.5), acc.metal === 'silver' ? '#f4f6fa' : '#ffe27a', true);
+    // NOSE: a stud or a ring only looks right on a nose, so with one in you get the soft shadow of a nose tip, and the
+    // piercing sits on the wing of it: the stud a bright dot with its own small shadow, the ring hugging the nostril
+    if (acc.nose || acc.nring) {
+      const S = pal[R.SKIN], sd = acc.noseL ? -1 : 1, rad = (ctx.view.yaw * Math.PI) / 180, sn = Math.sin(rad), cs = Math.cos(rad), t = anchor(0, -39.6), y = Math.round(t.y - 0.5);
+      const fairS = A.rgb2hsl(A.hex2(S.base))[2] > 0.62, sv = isSilver(acc, acc.nring ? 'nring' : 'nose'), wing = A.mix(S.sh, S.deep, 0.65);
+      const M = sv ? (fairS ? ['#a9b5c9', '#8794ab', '#66728a'] : ['#dfe6f0', '#b3bccb', '#868fa1']) : fairS ? ['#f0b62e', '#d9971c', '#a4691a'] : ['#ffe27a', '#efb733', '#b67a1e'];
+      // (dx: which way along the nose the piercing is from its middle)
+      const wear = (x, dx) => { if (acc.nring) { put(x, y - 1, M[0]); put(x, y, M[1]); put(x - dx, y, M[2]); } else put(x, y, M[0]); };
+      if (cs > 0.42) {
+        const c0 = Math.round(t.x - 1), near = sn > 0.28 ? -1 : sn < -0.28 ? 1 : 0; // (the side turned to us)
+        put(c0, y - 2, S.hi); put(c0, y - 1, S.hi); put(c0, y, S.sh); put(c0 + 1, y, S.sh);
+        if (near >= 0) put(c0 + 2, y, wing); if (near <= 0) put(c0 - 1, y, wing);
+        if (near === 0 || near === sd || cs > 0.72) wear(sd > 0 ? c0 + 2 : c0 - 1, sd);
+      } else if (cs > -0.35 && (sn > 0) === (sd < 0)) {
+        // from the side: on the wing, just behind the tip
+        const d = sn > 0 ? 1 : -1; let x = Math.round(t.x - 0.5), g = 0; while (!put.on(x, y - 1) && g++ < 6) x -= d; while (put.on(x + d, y - 1) && g++ < 10) x += d;
+        x -= d; put(x, y, wing); if (acc.nring) { put(x - d, y - 1, M[0]); put(x - d, y, M[1]); put(x, y, M[2]); } else { put(x - d, y, wing); put(x, y, M[0]); }
+      }
     }
     if (!acc.eyes) return;
     const tint = TINTS[(acc.tint | 0) % TINTS.length].m, frame = FRAMES[(acc.frame | 0) % FRAMES.length].m;
@@ -425,7 +486,7 @@ const GEAR = (() => {
     void lastY; void opts; void B; void prims; void out; void pal; void W; void H; void AY;
   }
 
-  const api = { build, arm, material, palette, face, norm, rimOf, covers, GR, HATS, EYES, NECKS, HATCOL, BANDCOL, TINTS, FRAMES, PHONECOL, BAGCOL };
+  const api = { build, arm, material, palette, face, norm, isSilver, rimOf, covers, GR, HATS, EYES, NECKS, HATCOL, BANDCOL, TINTS, FRAMES, PHONECOL, BAGCOL };
   F.HOOK.gear = api;
   return api;
 })();
