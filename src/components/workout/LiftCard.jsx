@@ -11,6 +11,7 @@ import { setText } from '../../lib/records.js';
 import { isTimed, measureOf } from '../../lib/exerciseData.js';
 import { CoachSays } from '../Marcus.jsx';
 import { Haptic } from '../Haptic.jsx';
+import { HowToButton } from '../HowTo.jsx';
 import { Tick } from '../ink.jsx';
 import { SetOpen, SetRow, targetSetFor } from './SetEditor.jsx';
 
@@ -92,7 +93,7 @@ export const LiftCard = memo(function LiftCard({
           ) : (
             talk && (quiet ? (
               <p className="text-[15px] font-bold accent-text px-1">{talk.title}: {targetText(meta, ex.coach)}</p>
-            ) : <CoachSays className="flat" size={74} mood={{ up: 'grin', twice: 'smug', return: 'wave', new: 'smile', miss: 'chill', light: 'chill' }[talk.kind] || 'smile'} title={`${talk.title}: ${targetText(meta, ex.coach)}`} line={talk.line} why={talk.why} type={done === 0} />)
+            ) : <CoachSays className="flat" size={74} mood={{ up: 'grin', climbup: 'grin', setupup: 'grin', twice: 'smug', past: 'smug', back: 'smug', meet: 'chill', stay: 'chill', return: 'wave', new: 'smile', miss: 'chill', light: 'chill' }[talk.kind] || 'smile'} title={`${talk.title}: ${targetText(meta, ex.coach)}`} line={talk.line} why={talk.why} type={done === 0} />)
           )}
 
           {note && <p className="ws-sticky">{note}</p>}
@@ -138,11 +139,12 @@ export const LiftCard = memo(function LiftCard({
             );
           })}
 
-          <div className="flex items-center justify-between pt-0.5">
+          <div className="flex items-center gap-2 pt-0.5">
             <button type="button" onClick={onAddSet} className="chip forge-tap">
               <Plus className="w-4 h-4" strokeWidth={2.6} /> Set
             </button>
-            <span className="text-[13px] font-semibold text-zinc-500">{ss && !ss.last ? `No rest, straight into ${nextSS?.label}` : `${ex.restSec >= 60 ? `${Math.floor(ex.restSec / 60)}:${String(ex.restSec % 60).padStart(2, '0')}` : `${ex.restSec}s`} rest`}</span>
+            <HowToButton meta={meta} />
+            <span className="flex-1 text-right text-[13px] font-semibold text-zinc-500">{ss && !ss.last ? `No rest, straight into ${nextSS?.label}` : `${ex.restSec >= 60 ? `${Math.floor(ex.restSec / 60)}:${String(ex.restSec % 60).padStart(2, '0')}` : `${ex.restSec}s`} rest`}</span>
           </div>
         </div>
       )}

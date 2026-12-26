@@ -21,6 +21,16 @@ self.addEventListener('push', (event) => {
   };
   event.waitUntil(
     (async () => {
+      // Rest's up while you're looking at the app: normally this is never even sent (the app calls it off first). If one
+      // slips through on a slow connection, it goes by without a sound and is cleared straight away.
+      if (data.kind === 'rest') {
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        if (windows.some((w) => w.visibilityState === 'visible')) {
+          await self.registration.showNotification(title, { ...options, silent: true, renotify: false });
+          (await self.registration.getNotifications({ tag: options.tag })).forEach((n) => n.close());
+          return;
+        }
+      }
       await self.registration.showNotification(title, options);
       if (typeof data.badge === 'number' && self.navigator && self.navigator.setAppBadge) {
         try {

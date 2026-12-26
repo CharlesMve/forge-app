@@ -8,7 +8,8 @@ import { triggerHaptic } from '../../lib/feedback.js';
 import { MIN_MINUTES, MIN_SETS } from '../../lib/rules.js';
 import { setVolume } from '../../lib/records.js';
 import { say } from '../../lib/coachLines.js';
-import { useCountUp } from '../../hooks/useCountUp.js';
+import { Count } from '../Count.jsx';
+import { shortNum } from '../../lib/textFormat.js';
 import { useElapsed } from '../../app/clock.js';
 import { Sheet } from '../Sheet.jsx';
 import { Toggle } from '../ui.jsx';
@@ -73,9 +74,6 @@ export function FinishWorkoutModal({ activeWorkout, metaOf, profile, bw = 0, bus
   }, [activeWorkout.exercises, metaOf, bw]);
   const short = mins < MIN_MINUTES || sum.sets < MIN_SETS;
 
-  const cMin = useCountUp(Math.max(1, mins), { duration: 700, delay: 150 });
-  const cSets = useCountUp(sum.sets, { duration: 800, delay: 220 });
-  const cVol = useCountUp(sum.vol, { duration: 1000, delay: 290 });
   const left = sum.per.filter((e) => e.total > 0 && e.done < e.total).length;
   const seed = `${activeWorkout.startedAt}`;
 
@@ -129,9 +127,9 @@ export function FinishWorkoutModal({ activeWorkout, metaOf, profile, bw = 0, bus
 
           <div className="grid grid-cols-3 gap-2">
             {[
-              [Clock, `${Math.round(cMin)}m`, 'Time'],
-              [Layers, Math.round(cSets), sum.sets === 1 ? 'Set' : 'Sets'],
-              [Weight, cVol >= 10000 ? `${(cVol / 1000).toFixed(1)}k` : Math.round(cVol).toLocaleString(), profile.unit],
+              [Clock, <Count key="m" to={Math.max(1, mins)} duration={700} delay={150} show={(v) => `${Math.round(v)}m`} />, 'Time'],
+              [Layers, <Count key="s" to={sum.sets} duration={800} delay={220} />, sum.sets === 1 ? 'Set' : 'Sets'],
+              [Weight, <Count key="v" to={sum.vol} duration={1000} delay={290} show={shortNum} />, profile.unit],
             ].map(([Icon, v, l]) => (
               <div key={l} className="rounded-2xl bg-[#1C1C21] py-3 text-center">
                 <Icon className="w-4 h-4 accent-text mx-auto" />

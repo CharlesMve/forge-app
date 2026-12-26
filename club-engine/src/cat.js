@@ -356,12 +356,17 @@ const CAT = (() => {
   }
 
   // ================================================================== RENDER
-  const view0 = A.makeView(0);
+  // (the last few shapes he was in are kept: only the light on him changes from one step to the next)
+  const view0 = A.makeView(0), KEEP = 40, kept = new Map();
   function render(cfg, pose = 'idle', frame = 0, opts = {}) {
+    const key = `${pose}|${frame}|${opts.yaw || 0}`; let g = kept.get(key); if (g) kept.delete(key); else { g = shape(pose, frame, opts.yaw || 0); if (kept.size >= KEEP) kept.delete(kept.keys().next().value); } kept.set(key, g);
+    return paint(g, opts);
+  }
+  function shape(pose, frame, yaw0) {
     const an = ANIM[pose] || ANIM.idle, p = an[1](((frame % an[0]) + an[0]) % an[0]);
     const { prims, hp, HZ } = build(p);
     // turn him (yaw), tip the view down (pitch), stand him on the anchor
-    const yaw = ((opts.yaw || 0) + p.yaw) * D2R, yc = Math.cos(yaw), ys = Math.sin(yaw);
+    const yaw = (yaw0 + p.yaw) * D2R, yc = Math.cos(yaw), ys = Math.sin(yaw);
     const rc = Math.cos(p.roll * D2R), rs = Math.sin(p.roll * D2R), RY = -4;                       // rolled about a line through his middle
     const dirV = (v) => { const a = v[0] * rc - v[1] * rs, b = v[0] * rs + v[1] * rc, x = a * yc + v[2] * ys, z = -a * ys + v[2] * yc; return [x, b * PC + z * PS, z * PC - b * PS]; };
     const off = [p.wx, p.wz * PS - LIFT, p.wz * PC];
@@ -371,13 +376,23 @@ const CAT = (() => {
     const B = A.raster(seen, view0);
     const reg = new Int8Array(N), part = new Int8Array(N);
     for (let i = 0; i < N; i++) { const k = B.prim[i]; if (k < 0) continue; const m = fromV(B.mx[i], B.my[i], B.mz[i]); part[i] = prims[k].part; reg[i] = material(prims[k], m); }
-    const LL = opts.light ? opts.light : [-0.5, -0.64, 0.58], ln = Math.hypot(...LL) || 1, L = LL.map((v) => v / ln);
-    const tone = new Int8Array(N).fill(-1), out = new Array(N).fill(null);
+    const nx = new Float64Array(N), ny = new Float64Array(N), nz = new Float64Array(N);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x; if (B.prim[i] < 0) continue;
       let ax = 0, ay = 0, az = 0;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (B.prim[j] < 0 || part[j] !== part[i] || Math.abs(B.z[j] - B.z[i]) > 1.4) continue; const w = dx || dy ? 1 : 2.5; ax += B.nx[j] * w; ay += B.ny[j] * w; az += B.nz[j] * w; }
-      const l = Math.hypot(ax, ay, az) || 1, I = (ax * L[0] + ay * L[1] + az * L[2]) / l;
+      nx[i] = ax; ny[i] = ay; nz[i] = az;
+    }
+    return { B, reg, part, nx, ny, nz, hp, HZ, dirV, toV };
+  }
+  const nbr = (i, x, y, q) => (q === 0 ? (x + 1 < W ? i + 1 : -1) : q === 1 ? (x > 0 ? i - 1 : -1) : q === 2 ? (y + 1 < H ? i + W : -1) : y > 0 ? i - W : -1);
+  function paint(g, opts) {
+    const { B, reg, part, nx, ny, nz, hp, HZ, dirV, toV } = g;
+    const LL = opts.light ? opts.light : [-0.5, -0.64, 0.58], ln = Math.hypot(...LL) || 1, L = LL.map((v) => v / ln);
+    const tone = new Int8Array(N).fill(-1), out = new Array(N).fill(null);
+    for (let i = 0; i < N; i++) {
+      if (B.prim[i] < 0) continue;
+      const ax = nx[i], ay = ny[i], az = nz[i], l = Math.hypot(ax, ay, az) || 1, I = (ax * L[0] + ay * L[1] + az * L[2]) / l;
       tone[i] = I > 0.93 ? 0 : I > 0.68 ? 1 : I > 0.22 ? 2 : I > -0.2 ? 3 : 4;
     }
     // no lonely pixels in the shading
@@ -390,8 +405,8 @@ const CAT = (() => {
     // where one part passes in front of another, the one behind takes a dark edge
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x; if (tone[i] < 0) continue;
-      for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-        if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (tone[j] < 0) continue;
+      for (let q = 0; q < 4; q++) {
+        const j = nbr(i, x, y, q); if (j < 0 || tone[j] < 0) continue;
         const dz = B.z[j] - B.z[i], a = part[i], b = part[j];
         if (a === PT.COLLAR || (a === PT.HEAD && b === PT.EAR) || (a === PT.EAR && b === PT.HEAD)) continue;
         if (a !== b && dz > 1.0) { const q = PAL[reg[i]]; out[i] = b === PT.HEAD || b === PT.EAR || dz > 2.4 ? A.mix(q.deep, q.line, 0.5) : q.deep; tone[i] = Math.max(tone[i], 3); break; }
@@ -402,7 +417,7 @@ const CAT = (() => {
     const T0 = tone.slice();
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x; if (T0[i] >= 0) continue; let best = -1, bz = -1e9, lit = false;
-      for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (T0[j] >= 0 && B.z[j] > bz) { bz = B.z[j]; best = j; lit = (x - X) * L[0] + (y - Y) * L[1] > 0.15; } }
+      for (let q = 0; q < 4; q++) { const j = nbr(i, x, y, q); if (j >= 0 && T0[j] >= 0 && B.z[j] > bz) { bz = B.z[j]; best = j; lit = (q === 0 ? -1 : q === 1 ? 1 : 0) * L[0] + (q === 2 ? -1 : q === 3 ? 1 : 0) * L[1] > 0.15; } }
       if (best >= 0) { const q = PAL[reg[best]]; out[i] = lit ? A.mix(q.line, q.deep, 0.35) : q.line; }
     }
     // ---------------- face: placed where the head says, drawn as pixels so it stays crisp at any turn

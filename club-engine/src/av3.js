@@ -3,7 +3,8 @@
    and clean outlines. Every view comes from the same model, so front, 3/4,
    side and back always agree, and turning is just a rotation (yaw). */
 const AV = (() => {
-  const W = 44, H = 66, AX = 22, AY = 62; // feet touch row AY, body centred on column AX
+  // feet touch row AY, body centred on column AX (the how-to stage runs its own copy of all this on a bigger canvas)
+  const { W, H, AX, AY } = typeof STAGE_SIZE !== 'undefined' && STAGE_SIZE ? STAGE_SIZE : { W: 44, H: 66, AX: 22, AY: 62 };
   const R = { SKIN: 1, HAIR: 2, TOP: 3, TRIM: 4, BOT: 5, STRIPE: 6, SOCK: 7, SHOE: 8, SOLE: 9, BAND: 10, GOLD: 11, STEEL: 12, PLATE: 13, LENS: 14, CAP: 15, WAIST: 16, LACE: 17, LIP: 18 };
   const P = { BACK: 1, LEGF: 2, ARMF: 3, LEGN: 4, BODY: 5, NECK: 6, HEAD: 7, HAIR: 8, ARMN: 9, ACC: 10, PROP: 11, ARML: 12, ARMR: 13, LEGL: 14, LEGR: 15,
     // garment layers: seat of the pants, top, jacket, their sleeves (L/R) and the trouser legs (L/R)
@@ -83,7 +84,8 @@ const AV = (() => {
 
   // ------------------------------------------------------------------ head shape (model space, y down, ground 0)
   const HEAD = { top: -51.6, bottom: -35.6 };
-  const knots = (pts) => { const Y = Float64Array.from(pts.map((p) => p[0])), Vv = Float64Array.from(pts.map((p) => p[1])), n = pts.length; return (y) => { if (y <= Y[0]) return Vv[0]; for (let i = 1; i < n; i++) if (y <= Y[i]) { const t = (y - Y[i - 1]) / (Y[i] - Y[i - 1]); const s = t * t * (3 - 2 * t); return Vv[i - 1] + (Vv[i] - Vv[i - 1]) * (0.5 * t + 0.5 * s); } return Vv[n - 1]; }; };
+  // (asked for the same height hundreds of times in a row, all the way round the head: it remembers the last one)
+  const knots = (pts) => { const Y = Float64Array.from(pts.map((p) => p[0])), Vv = Float64Array.from(pts.map((p) => p[1])), n = pts.length; let ly = NaN, lv = 0; const at = (y) => { if (y <= Y[0]) return Vv[0]; for (let i = 1; i < n; i++) if (y <= Y[i]) { const t = (y - Y[i - 1]) / (Y[i] - Y[i - 1]); const s = t * t * (3 - 2 * t); return Vv[i - 1] + (Vv[i] - Vv[i - 1]) * (0.5 * t + 0.5 * s); } return Vv[n - 1]; }; return (y) => { if (y === ly) return lv; ly = y; return (lv = at(y)); }; };
   // the cranium is shared; the jaw differs: guys get a wider, squarer jaw and a firmer chin, girls a softer, narrower one
   const CRX = [[-51.7, 0], [-51.2, 4.6], [-50.4, 7.0], [-49.2, 8.6], [-48, 9.4], [-46.6, 9.85], [-45, 10], [-41.5, 10]];
   const CRF = [[-51.7, 0], [-51.2, 4.2], [-50.4, 6.4], [-49.2, 7.8], [-48, 8.5], [-46.6, 8.85], [-44, 9.0], [-41.5, 9.0]];
@@ -120,7 +122,9 @@ const AV = (() => {
   const headRF = (y) => HG.RF(y);
   const headRB = knots([[-51.7, 0], [-51.2, 4.8], [-50.4, 7.3], [-49.2, 8.8], [-48, 9.5], [-46, 9.9], [-43, 9.8], [-41.5, 9.2], [-40.2, 8.2], [-39, 6.6], [-38, 5.0], [-37, 3.6], [-36.2, 2.4], [-35.6, 0]]);
   // superellipse radius toward angle phi (0 = front/+z, +90deg = +x)
-  function ell2(phi, rx, rf, rb) { const s = Math.sin(phi), c = Math.cos(phi); const rz = c >= 0 ? rf : rb; if (rx < 1e-3 || rz < 1e-3) return 0; return 1 / Math.sqrt((s / rx) ** 2 + (c / rz) ** 2); }
+  // (nearly every angle asked for is one of the 241 the raster goes round in: their sines are looked up)
+  const NT = 240, TW = (2 * Math.PI) / NT, TPH = Float64Array.from({ length: NT + 1 }, (_, k) => -Math.PI + k * TW), TSN = TPH.map(Math.sin), TCS = TPH.map(Math.cos);
+  function ell2(phi, rx, rf, rb) { const k = Math.round((phi + Math.PI) / TW), on = k >= 0 && k <= NT && TPH[k] === phi, s = on ? TSN[k] : Math.sin(phi), c = on ? TCS[k] : Math.cos(phi); const rz = c >= 0 ? rf : rb; if (rx < 1e-3 || rz < 1e-3) return 0; return 1 / Math.sqrt((s / rx) ** 2 + (c / rz) ** 2); }
   const headR = (phi, y) => ell2(phi, headRX(y), headRF(y), headRB(y));
 
   // ------------------------------------------------------------------ view math
@@ -140,7 +144,9 @@ const AV = (() => {
   }
 
   // ------------------------------------------------------------------ raster
-  function raster(prims, view) {
+  // keep: these same shapes are about to be looked at from other sides too, so how far out each row of them reaches (the
+  // slowest thing to work out, and the same from every side) is kept on them
+  function raster(prims, view, keep = false) {
     const N = W * H;
     const B = { code: new Uint8Array(N), tt: new Float32Array(N), z: new Float32Array(N).fill(-1e9), prim: new Int16Array(N).fill(-1), nx: new Float32Array(N), ny: new Float32Array(N), nz: new Float32Array(N), mx: new Float32Array(N), my: new Float32Array(N), mz: new Float32Array(N) };
     // (`late` ones go on once everything they lie over is there)
@@ -197,6 +203,10 @@ const AV = (() => {
           if (clips) for (let q = 0; q < clips.length; q++) { const cl = clips[q], v = (px - cl.c[0]) * cl.n[0] + (py - cl.c[1]) * cl.n[1] + (pz - cl.c[2]) * cl.n[2]; if (v > dd) { dd = v; fcl = q; } }
           return dd;
         };
+        // how fast the distance to the tube can possibly change along the way: from far off, that many steps can't have reached
+        // it yet, and are taken in one go
+        let lip = 0; for (let k = 0; k < 64; k++) lip = Math.max(lip, Math.abs(RT[k + 1] - RT[k]) * 64); if (offs) { let q = 0; for (let k = 0; k < NO; k++) q = Math.max(q, Math.hypot(OF[k * 3 + 3] - OF[k * 3], OF[k * 3 + 4] - OF[k * 3 + 1], OF[k * 3 + 5] - OF[k * 3 + 2]) * NO); lip += q; }
+        const leap = 1 / (0.3 * (1.001 + lip / Ln));
         const l2s = ab[0] * ab[0] + ab[1] * ab[1], r2m = rmax * rmax;
         for (let Y = y0; Y <= y1; Y++) for (let X = x0; X <= x1; X++) {
           const vx = X + 0.5 - AX, vy = Y + 0.5 - AY, i = Y * W + X;
@@ -212,8 +222,10 @@ const AV = (() => {
           const zEnd = Math.max(zBot, B.z[i]);
           for (let z = zs, prev = zs + 0.3; ; prev = z, z -= 0.3) {
             if (z < zEnd) z = zEnd + 1e-4;
-            if (field(vx, vy, z) <= 0) { let lo = z, hi = Math.max(prev, z + 1e-3); for (let k = 0; k < 6; k++) { const mid = (lo + hi) / 2; if (field(vx, vy, mid) <= 0) lo = mid; else hi = mid; } zf = lo; break; }
+            const v = field(vx, vy, z);
+            if (v <= 0) { let lo = z, hi = Math.max(prev, z + 1e-3); for (let k = 0; k < 6; k++) { const mid = (lo + hi) / 2; if (field(vx, vy, mid) <= 0) lo = mid; else hi = mid; } zf = lo; break; }
             if (z <= zEnd + 2e-4) break;
+            for (let n = Math.floor((v - 1e-5) * leap); n > 0 && z - 0.3 >= zEnd; n--) z -= 0.3;
           }
           if (zf === null || zf <= B.z[i]) continue;
           field(vx, vy, zf);
@@ -234,14 +246,18 @@ const AV = (() => {
         }
       } else if (p.t === 'loft') {
         const y0 = Math.max(0, Math.floor(p.y0 + AY)), y1 = Math.min(H - 1, Math.ceil(p.y1 + AY));
-        const NT = 240, TW = (2 * Math.PI) / NT, tab = new Float32Array(NT + 1);
+        const tab0 = new Float32Array(NT + 1);
         const vc = view.c, vs = view.s, d = 0.35;
         for (let Y = y0; Y <= y1; Y++) {
-          const yy = Y + 0.5 - AY; const sl = p.slice(yy, true); if (!sl) continue;
-          // radius table for this row (fast inside test)
-          let rmax = 0; for (let k = 0; k <= NT; k++) { const v = sl.r(-Math.PI + k * TW); tab[k] = v; if (v > rmax) rmax = v; }
-          if (rmax <= 0.01) continue;
-          const scx = sl.cx, scz = sl.cz;
+          const yy = Y + 0.5 - AY; let row = p.rows && p.rows.get(Y);
+          if (!row) {
+            const sl = p.slice(yy, true); row = { on: !!sl, tab: tab0, rmax: 0, cx: 0, cz: 0 };
+            // radius table for this row (fast inside test)
+            if (sl) { const t = keep ? new Float32Array(NT + 1) : tab0; let m = 0; for (let k = 0; k <= NT; k++) { const v = sl.r(TPH[k]); t[k] = v; if (v > m) m = v; } row.tab = t; row.rmax = m; row.cx = sl.cx; row.cz = sl.cz; }
+            if (keep) (p.rows || (p.rows = new Map())).set(Y, row);
+          }
+          const { tab, rmax } = row; if (!row.on || rmax <= 0.01) continue;
+          const scx = row.cx, scz = row.cz;
           const ccx = scx * vc + scz * vs, ccz = -scx * vs + scz * vc;
           const x0 = Math.max(0, Math.floor(ccx - rmax + AX)), x1 = Math.min(W - 1, Math.ceil(ccx + rmax + AX));
           // the slices just above and below this row (for the normal), fetched once per row

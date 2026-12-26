@@ -9,11 +9,12 @@ import { masteryOf } from '../../lib/dayIdentity.js';
 import { MiniBody } from '../MuscleMap.jsx';
 import { Haptic } from '../Haptic.jsx';
 import { DayList } from './DayList.jsx';
+import { dateText } from '../../lib/textFormat.js';
 
 const ago = (iso) => {
   if (!iso) return 'Not done yet';
   const d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86400000);
-  return d <= 0 ? 'Done today' : d === 1 ? 'Done yesterday' : d < 14 ? `Done ${d} days ago` : `Done ${new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+  return d <= 0 ? 'Done today' : d === 1 ? 'Done yesterday' : d < 14 ? `Done ${d} days ago` : `Done ${dateText(new Date(iso), 'en-US', { month: 'short', day: 'numeric' })}`;
 };
 
 export function DayPeek({ r, identity, isNext, lastDate, sessions, targets, getExerciseMeta, onEdit, onStart }) {

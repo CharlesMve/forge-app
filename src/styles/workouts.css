@@ -207,3 +207,11 @@
 .plans-card .w-note { display: block; font-size: 19px; line-height: 1.15; margin-top: 1px; }
 /* an arrow somebody drew instead of a chevron */
 .w-arrow { width: 40px; height: 26px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- leaving the editor with changes that aren't saved ---------- */
+.ask-card { border-radius: 16px; animation: forgePopIn 420ms var(--spring) backwards; }
+.forge-head-btn.save { transition: opacity 180ms ease, filter 180ms ease; }
+.forge-head-btn.save:disabled { opacity: 0.42; filter: saturate(0.35); box-shadow: none; }
+.forge-head-btn.save.due { animation: saveDue 460ms var(--spring); }
+@keyframes saveDue { 0% { transform: scale(0.94); } 55% { transform: scale(1.07); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ask-card, .forge-head-btn.save.due { animation: none; } }

@@ -7,7 +7,7 @@ import { Target, X, Check, Minus, Plus, Sparkles } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { Sheet } from './Sheet.jsx';
 import { muscleLabel } from '../lib/muscleNames.js';
-import { useCountUp } from '../hooks/useCountUp.js';
+import { Count } from './Count.jsx';
 import { useSticky, HOUR } from '../hooks/useSticky.js';
 import {
   GOAL_PRESETS,
@@ -458,7 +458,6 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
 
   const onTarget = tracked.filter((m) => ['hit', 'over'].includes(muscleStatus(view.sets[m] || 0, targets[m]))).length;
   const score = tracked.length ? Math.round((onTarget / tracked.length) * 100) : 0;
-  const scoreCount = useCountUp(revealed ? score : 0, { duration: 1000, delay: 300 });
   const totalSets = Object.values(view.sets).reduce((a, b) => a + b, 0);
 
   // Who needs love: tracked muscle not trained for the longest
@@ -573,7 +572,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
             />
           </svg>
           <span className="absolute inset-0 flex items-center justify-center text-[15px] font-black tabular-nums text-zinc-50">
-            {Math.round(scoreCount)}%
+            <Count to={revealed ? score : 0} duration={1000} delay={300} />%
           </span>
         </div>
         <div className="min-w-0 space-y-0.5">

@@ -7,6 +7,7 @@ import { useMemo, useRef, useState, useEffect } from 'react';
 import { X, Search, Plus, Sparkles, Check } from 'lucide-react';
 import { Sheet } from '../Sheet.jsx';
 import { MuscleTags } from '../MuscleTags.jsx';
+import { HowToButton } from '../HowTo.jsx';
 import { triggerHaptic } from '../../lib/feedback.js';
 import { searchExercises, guessExercise, ALL_MUSCLES, ALL_EQUIPMENT, normalizeName, titleCase } from '../../lib/exerciseLibrary.js';
 import { musclesOf } from '../../lib/exerciseData.js';
@@ -64,19 +65,17 @@ export function ExercisePickerModal({ title, exercises, onClose, onSelect, onAdd
   };
 
   const renderRow = ({ ex, via, i, key }) => (
-    <button
-      key={key}
-      onClick={() => pick(ex)}
-      className="w-full min-h-[56px] text-left px-3.5 py-2.5 rounded-2xl bg-[#1C1C21]/70 forge-tap forge-list-in flex items-center gap-3"
-      style={{ animationDelay: `${Math.min(i, 12) * 22}ms` }}
-    >
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold text-[15px] text-zinc-100 truncate">{highlight(ex.name, q)}</span>
-        {via && !ex.name.toLowerCase().includes(via.toLowerCase()) && <span className="block text-[13px] text-zinc-400 truncate">aka “{highlight(via, q)}”</span>}
-        <MuscleTags ex={ex} small className="mt-1" />
-      </span>
-      <span className="mus-gear flex-shrink-0">{ex.equipment}</span>
-    </button>
+    <div key={key} className="rounded-2xl bg-[#1C1C21]/70 forge-list-in flex items-center pr-2" style={{ animationDelay: `${Math.min(i, 12) * 22}ms` }}>
+      <button onClick={() => pick(ex)} className="flex-1 min-w-0 min-h-[56px] text-left pl-3.5 pr-1.5 py-2.5 forge-tap flex items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-[15px] text-zinc-100 truncate">{highlight(ex.name, q)}</span>
+          {via && !ex.name.toLowerCase().includes(via.toLowerCase()) && <span className="block text-[13px] text-zinc-400 truncate">aka “{highlight(via, q)}”</span>}
+          <MuscleTags ex={ex} small className="mt-1" />
+        </span>
+        <span className="mus-gear flex-shrink-0">{ex.equipment}</span>
+      </button>
+      <HowToButton meta={ex} kind="dot" />
+    </div>
   );
 
   return (

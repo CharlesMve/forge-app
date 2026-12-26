@@ -3,7 +3,8 @@ import { Trophy, Flame, Check, ArrowRight } from 'lucide-react';
 import { playPRFanfare, playCoin, playTone, playWheelClick } from '../lib/feedback.js';
 import { PLATE_SVG } from '../club/plateIcon.js';
 import { formatDuration } from '../lib/utils.js';
-import { useCountUp } from '../hooks/useCountUp.js';
+import { Count } from './Count.jsx';
+import { shortNum } from '../lib/textFormat.js';
 import { prFigure, prLabel, scoredPRs } from '../lib/records.js';
 import { MIN_MINUTES, MIN_SETS } from '../lib/rules.js';
 import { Haptic } from './Haptic.jsx';
@@ -17,12 +18,8 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
   const big = scoredPRs(data.prs);
   const hasPR = big.length > 0;
   const counts = data.counts !== false;
-  const secs = useCountUp(data.durationSec, { duration: 1100, delay: 350 });
-  const sets = useCountUp(data.sets, { duration: 900, delay: 450 });
-  const vol = useCountUp(data.volume, { duration: 1300, delay: 550 });
   // Plates this workout earned (null: the wallet isn't set up yet, so say nothing)
   const hasPlates = typeof data.plates === 'number';
-  const platesNow = useCountUp(hasPlates ? data.plates : 0, { duration: 900, delay: 1150 });
 
   // a streak paid extra: say so (not how much), with some fire
   const fire = hasPlates && data.plates > 0 && data.streakBonus > 0;
@@ -49,8 +46,6 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
     const t = setTimeout(playPRFanfare, 420);
     return () => clearTimeout(t);
   }, [hasPR, soundEnabled]);
-
-  const volLabel = vol >= 10000 ? `${(vol / 1000).toFixed(1)}k` : Math.round(vol).toLocaleString();
 
   return (
     <div className="fixed inset-0 z-[75] flex items-center justify-center p-4 forge-backdrop-in">
@@ -93,9 +88,9 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
 
           <div className="screen fin-read mx-[5px]">
             {[
-              [formatDuration(secs), 'TIME'],
-              [Math.round(sets), 'SETS'],
-              [volLabel, unit.toUpperCase()],
+              [<Count key="t" to={data.durationSec} duration={1100} delay={350} show={formatDuration} />, 'TIME'],
+              [<Count key="s" to={data.sets} duration={900} delay={450} />, 'SETS'],
+              [<Count key="v" to={data.volume} duration={1300} delay={550} show={shortNum} />, unit.toUpperCase()],
             ].map(([v, l]) => (
               <p key={l}>
                 <b>{v}</b>
@@ -135,7 +130,7 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
               {data.plates > 0 ? (
                 <span className="forge-plates-fire">
                   <span className={`forge-plates-earned${fire ? ' fire' : ''}`} aria-label={`Plus ${data.plates} Plates`}>
-                    <span className="ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PLATE_SVG }} />+{Math.round(platesNow)} Plates
+                    <span className="ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PLATE_SVG }} />+<Count to={hasPlates ? data.plates : 0} duration={900} delay={1150} /> Plates
                   </span>
                   {fire && (
                     <span className="forge-plates-flames" aria-hidden="true">

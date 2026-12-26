@@ -9,7 +9,9 @@
 // ============================================================================
 import { MIN_MINUTES, MIN_SETS } from '../../lib/rules.js';
 import { housePrice, SQUAD_ROOM } from '../../club/house.js';
-import { CalendarArt, ClubArt, CountsArt, FitsArt, LeagueArt, LeverArt, LooksArt, NumbersArt, SignArt, SlideArt, StakesArt, YardArt } from './art.jsx';
+import { TOUR } from '../../club/tour.js';
+import { HOWTO_IDS } from '../../lib/howTo.js';
+import { CalendarArt, ChipInArt, ClubArt, CollectionArt, CountsArt, DemoArt, FitsArt, LeagueArt, LeverArt, LooksArt, NumbersArt, SaveArt, SignArt, SlideArt, StakesArt, YardArt } from './art.jsx';
 
 export const UPDATES = [
   {
@@ -75,7 +77,7 @@ export const UPDATES = [
     date: 'December 23',
     name: 'The Club got bigger',
     line: `A bunk room, a yard to unlock together, and room for up to ${SQUAD_ROOM.yard} of you.`,
-    also: 'Also new: more hair, beards, piercings and jackets, outfits you can save, Customize in full screen, and people actually talk to each other. Somebody finally pets Kitkat, too.',
+    also: 'Also new: more hair, beards, piercings and jackets, outfits you can save, Customize in full screen, and more going on around the house.',
     art: (on) => <YardArt on={on} price={housePrice('yard')} />,
     pages: (me) => [
       { k: 'house', bleed: true, title: 'The Club got bigger', body: `There’s a bunk room now, so ${SQUAD_ROOM.house} of you fit. And something’s behind the kitchen door.`, art: (on) => <ClubArt on={on} /> },
@@ -84,11 +86,34 @@ export const UPDATES = [
         bleed: true,
         tone: '#22C55E',
         title: 'Unlock the yard',
-        body: me.inSquad ? 'One of you pays in Plates, everybody gets it. Then add a hot tub, a hoop or a campfire.' : 'Save up your Plates and it’s yours. Then add a hot tub, a hoop or a campfire.',
+        body: me.inSquad ? 'Pay for it with your Plates, and everybody gets it. Then add a hot tub, a hoop or a campfire.' : 'Save up your Plates and it’s yours. Then add a hot tub, a hoop or a campfire.',
         art: (on) => <YardArt on={on} price={housePrice('yard')} />,
       },
       { k: 'looks', tone: '#A855F7', title: 'New looks', body: 'Hair, beards, piercings, shoes and jackets. All the hair is free.', art: (on) => <LooksArt on={on} /> },
       { k: 'fits', tone: '#3B82F6', title: 'Save your outfits', body: 'Keep up to nine and switch with one tap.', art: (on) => <FitsArt on={on} /> },
+    ],
+    cta: (me) => ({ label: me.hasAvatar ? 'Go to the Club' : 'Make my avatar', go: 'club' }),
+  },
+  {
+    id: 'group',
+    key: 'group',
+    date: 'December 25',
+    name: 'Chip in together',
+    line: `Build the Club as a squad, watch how a lift’s done, and save your days when you’re happy with them.`,
+    also: 'Also improved: faster loading, more precise workout times, and advice drawn from your own training.',
+    art: (on) => <ChipInArt on={on} price={housePrice('yard')} />,
+    pages: (me) => [
+      { k: 'demo', tone: '#3B82F6', title: 'See how it’s done', body: `${HOWTO_IDS.length} lifts have a video now, with ${me.hasAvatar ? 'your own avatar' : 'an avatar'} doing it. Look for How to.`, art: (on) => <DemoArt on={on} look={me.look} /> },
+      { k: 'coll', tone: '#F59E0B', title: 'Your lift collection', body: 'Every lift in the app, in one place. Do one and it’s yours. It’s in Progress.', art: (on) => <CollectionArt on={on} /> },
+      { k: 'save', tone: '#10B981', title: 'Days have a Save button', body: 'Change a workout as much as you like. Nothing counts until you save it.', art: (on) => <SaveArt on={on} /> },
+      {
+        k: 'group',
+        bleed: true,
+        tone: '#22C55E',
+        title: 'Build the Club together',
+        body: `${me.inSquad ? 'Your whole squad can put Plates toward the yard and everything else now.' : 'Pay for the yard and everything else a little at a time.'}${me.gift ? ` We’ve got ${TOUR.gift} for you to start with. Go and get them.` : ' Go and have a look.'}`,
+        art: (on) => <ChipInArt on={on} price={housePrice('yard')} />,
+      },
     ],
     cta: (me) => ({ label: me.hasAvatar ? 'Go to the Club' : 'Make my avatar', go: 'club' }),
   },

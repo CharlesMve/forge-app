@@ -13,12 +13,13 @@ import { canEdit, countsFull, editableUntil, isWorking, leftText, setsOf } from 
 import { prFigure, prLabel, scoredPRs, setText } from '../lib/records.js';
 import { EFFORTS } from '../lib/coach.js';
 import { FEEL_EMOJI } from './modals/FinishWorkoutModal.jsx';
+import { dateText, numText } from '../lib/textFormat.js';
 
-const fmtVol = (v) => (v >= 10000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toLocaleString());
+const fmtVol = (v) => (v >= 10000 ? `${(v / 1000).toFixed(1)}k` : numText(Math.round(v)));
 // "until 2 AM" / "until midnight": how long an auto-completed workout can still be resumed
 export const resumeUntil = (w) => {
   const d = new Date(Number(w.autoFinished?.resumeBy) || 0);
-  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: d.getMinutes() ? '2-digit' : undefined });
+  return dateText(d, 'en-US', { hour: 'numeric', minute: d.getMinutes() ? '2-digit' : undefined });
 };
 
 // "185 × 8, 8, 7" when the weight stays put, every set otherwise
@@ -68,7 +69,7 @@ export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResu
             )}
           </span>
           <span className="block text-[13.5px] font-medium text-zinc-400 mt-0.5">
-            {showDay ? d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' : w.late ? '' : `${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, `}{Math.round((w.durationSec || 0) / 60)} min, {setsOf(w)} sets
+            {showDay ? dateText(d, 'en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' : w.late ? '' : `${dateText(d, 'en-US', { hour: 'numeric', minute: '2-digit' })}, `}{Math.round((w.durationSec || 0) / 60)} min, {setsOf(w)} sets
             {tag && (
               <span className={`font-bold ${tag.cls}`}>
                 {' · '}

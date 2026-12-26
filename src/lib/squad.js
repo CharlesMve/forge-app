@@ -12,7 +12,7 @@
 // ============================================================================
 import { collection, getDocs, query, where, doc, deleteDoc, setDoc, writeBatch, deleteField } from 'firebase/firestore';
 import { db, appId } from './firebase.js';
-import { hasHouse, houseMissing, mergeHouse, roomFor, SQUAD_ROOM } from '../club/house.js';
+import { chipsMissing, hasHouse, houseMissing, mergeChips, mergeHouse, roomFor, SQUAD_ROOM } from '../club/house.js';
 
 const STALE_MS = 45 * 86400000;
 
@@ -67,15 +67,16 @@ export async function squadHasRoom(code, myUid) {
 }
 
 // Leaving takes you off the squad's leaderboard, duel and feed targets
-// (what the squad has in the Club stays with them: handed on first if nobody else has it on their list yet)
+// (what the squad has in the Club, and what you put toward the rest, stays with them: handed on first if nobody else has it on their list yet)
 export function handOnHouse(code, uid, list) {
   if (!db || !code || !uid) return Promise.resolve();
   const rest = (list || []).filter((m) => m.uid && m.uid !== uid && !isRemoved(m));
   if (!rest.length) return Promise.resolve();
   const add = houseMissing(mergeHouse(rest.map((m) => m.house), code), mergeHouse((list || []).map((m) => m.house), code));
-  if (!Object.keys(add).length) return Promise.resolve();
+  const put = chipsMissing(mergeChips(rest.map((m) => m.chips)), mergeChips((list || []).map((m) => m.chips)));
+  if (!Object.keys(add).length && !Object.keys(put).length) return Promise.resolve();
   const to = rest.find((m) => m.uid === squadOwnerOf(rest)) || rest[0];
-  return setDoc(memberRef(code, to.uid), { house: add }, { merge: true }).catch(() => {});
+  return setDoc(memberRef(code, to.uid), { house: add, chips: put }, { merge: true }).catch(() => {});
 }
 export function removeMembership(code, uid) {
   if (!db || !code || !uid) return Promise.resolve();

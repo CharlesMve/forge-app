@@ -13,6 +13,7 @@ import {
   saveBackupFile,
   readBackupFile,
 } from '../../lib/backup.js';
+import { dateText } from '../../lib/textFormat.js';
 
 const ago = (ts) => {
   if (!ts) return 'never';
@@ -24,7 +25,7 @@ const ago = (ts) => {
   const d = Math.round(h / 24);
   return `${d} ${d === 1 ? 'day' : 'days'} ago`;
 };
-const fmtDate = (d) => (d ? d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
+const fmtDate = (d) => (d ? dateText(d, undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
 
 // Typing "forge7k2m..." turns into FORGE-7K2M-...
 const formatCodeInput = (raw) => {
@@ -240,7 +241,7 @@ export function BackupSheet({ profile, workouts, bodyweightLogs, user, updatePro
       showToast('Backed up 🛡️ Save your code somewhere safe');
     } catch (err) {
       console.error(err);
-      showToast(String(err?.code || '').includes('permission') ? "Firestore rules blocked the cloud backup. Save a file instead." : "Backup didn't go through. Try again with signal.");
+      showToast(String(err?.code || '').includes('permission') ? "That backup didn't go through. You can save a file instead." : "Backup didn't go through. Try again with signal.");
     } finally {
       setBusy(false);
     }

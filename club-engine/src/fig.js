@@ -261,6 +261,8 @@ const FIG = (() => {
     const WR = HOOK.wear;
     // ---------------- torso loft
     const lean = (y) => J.lean * Math.max(0, (-y - 17)) / 15;
+    // (on the lift stage the spine bends: `bow` is how far the middle of the back moves off the line from hips to shoulders. Minus rounds it, plus arches it)
+    const bow = (y) => (J.bow ? J.bow * 4 * ((y + 31.2) / 14) * (1 - (y + 31.2) / 14) : 0);
     const K = [
         [-33.6, s.neck + 0.6, 2.6, 2.6], [-32.8, s.neck + 1.6 + s.trap * 0.6, s.m ? 3.9 + s.b * 0.25 : 3.3, BKu * 0.85], [-31.9, s.sh - 1.4, s.m ? s.chestD * 0.93 : 3.75, BKu], [-31.0, s.sh - 0.4, s.chestD * (s.m ? 0.98 : 0.88), BKu],
         [-29.6, s.sh + s.lat * 0.2, s.chestD, BK], [-28, s.sh + s.lat * 0.55 + J.latFlare * 0.9, s.chestD * (s.m ? 0.99 : 1), BK], [-26.4, s.sh - 0.5 + s.lat * 0.6 + J.latFlare * 1.2, s.chestD * (s.m ? 0.965 : 0.93), BK * 0.95],
@@ -275,8 +277,9 @@ const FIG = (() => {
       const [y0, rx0, rf0, rb0] = k[i - 1], [y1, rx1, rf1, rb1] = k[i];
       const t = Math.max(0, Math.min(1, (yy - y0) / (y1 - y0))), e = t * t * (3 - 2 * t);
       const rx = rx0 + (rx1 - rx0) * e, rf = rf0 + (rf1 - rf0) * e, rb = rb0 + (rb1 - rb0) * e;
-      return { cx: 0, cz: lean(yy) + (yy > -17 ? J.hipZ * (yy + 17) / -2.4 * -1 : 0), R: Math.max(rx, rf, rb) + 0.5, r: (phi) => A.ell2(phi, rx, rf, rb) };
+      return { cx: 0, cz: lean(yy) + bow(yy) + (yy > -17 ? J.hipZ * (yy + 17) / -2.4 * -1 : 0), R: Math.max(rx, rf, rb) + 0.5, r: (phi) => A.ell2(phi, rx, rf, rb) };
     };
+    const noBody = J.only === 'head', noHead = J.only === 'body', bodyFrom = prims.length;
     prims.push(A.loft(-34 + by, -14.4 + by, sl, P.BODY, 'torso'));
     // muscle forms
     if (s.pec > 0.3) {
@@ -294,14 +297,16 @@ const FIG = (() => {
         prims.push(A.ell(c, [hw, 1.75 + s.pec * 0.15, rz], [xa, ya, za], P.BODY, 'torso', { pec: d, muscle: 'pec' }));
       }
     }
-    if (s.bust > 0.05) for (const d of [-1, 1]) prims.push(A.ell([d * 2.5, -28.0 + by, s.chestD - 1.2 + s.bust * 0.7], [2.1, 1.9, 1.5], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], P.BODY, 'torso', { bust: d }));
-    if (s.trap > 0.2) for (const d of [-1, 1]) prims.push(A.ell([d * (s.neck + 1.2), -32.8 + by, -0.6], [2.2, 1.0 + s.trap * 0.45, 2.0], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], P.BODY, 'torso'));
-    if (s.abs > 0.05) for (const ay of [-25.4, -23.6, -21.8]) for (const d of [-1, 1]) prims.push(A.ell([d * 1.45, ay + by, s.waistD - 0.75 + s.abs * 0.55], [1.25, 0.82, 0.8], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], P.BODY, 'torso', { abs: 1, muscle: 'abs' }));
+    if (s.bust > 0.05) for (const d of [-1, 1]) prims.push(A.ell([d * 2.5, -28.0 + by, s.chestD - 1.2 + s.bust * 0.7 + bow(-28)], [2.1, 1.9, 1.5], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], P.BODY, 'torso', { bust: d }));
+    if (s.trap > 0.2) for (const d of [-1, 1]) prims.push(A.ell([d * (s.neck + 1.2), -32.8 + by, -0.6 + bow(-32.8)], [2.2, 1.0 + s.trap * 0.45, 2.0], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], P.BODY, 'torso'));
+    if (s.abs > 0.05) for (const ay of [-25.4, -23.6, -21.8]) for (const d of [-1, 1]) prims.push(A.ell([d * 1.45, ay + by, s.waistD - 0.75 + s.abs * 0.55 + bow(ay)], [1.25, 0.82, 0.8], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], P.BODY, 'torso', { abs: 1, muscle: 'abs' }));
+    if (noBody) prims.length = bodyFrom;
     // ---------------- wardrobe plan: garment layers around this body (and arms nudged out of bulky clothes)
     const Wk = WR ? WR.plan(cfg, J, s, { sl, by, BK, BKu, lean }) : null;
     if (rctx) rctx.wear = Wk;
     // ---------------- neck + head
     const hy = J.hy, hz = J.lean * 1.2;
+    const headFrom = prims.length;
     prims.push(A.limb([0, -36.6 + hy, -1.0 + hz], [0, -31.6 + by, -0.7 + lean(-31.6)], () => s.neck, P.NECK, 'skin'));
     if (s.m) prims.push(A.sph([0, -34.5 + (hy + by) / 2, -0.85 + s.neck - 0.28 + hz * 0.6], 0.6, P.NECK, 'skin'));
     const headOff = [0, hy, hz];
@@ -322,6 +327,8 @@ const FIG = (() => {
     if (up) Wk.tuckHair(prims, h0, hy, hz);
     // ---------------- worn accessories (hats, jewellery, headphones, bag): gear.js
     if (GE) GE.build(prims, { cfg, J, s, hy, hz, by, hair, lean, Wk, BKu });
+    if (noHead) prims.length = headFrom;
+    if (noBody) return prims;
     // ---------------- arms
     const arms = [[J.armL, -1, P.ARML], [J.armR, 1, P.ARMR]];
     for (const [arm, d, part] of arms) buildArm(prims, arm, d, part, s, J, cfg, Wk);
@@ -384,9 +391,9 @@ const FIG = (() => {
     fold = peak ? V.norm(V.add(V.norm(fold), [0, 0, 0.45])) : bend > 0.3 ? V.norm(fold) : V.norm(V.sub([0, 0, 1], V.mul(ua, ua[2])));
     const outward = V.norm(V.cross(ua, fold)); const outSign = Math.sign(outward[0] * d || 1);
     const outv = V.mul(outward, outSign);
-    const flexK = arm.calm ? 0.1 : J.flex ? J.flex + bend * 0.8 : bend * 0.3; // (a bent arm isn't a flexed one)
+    const flexK = arm.calm ? 0.1 + (arm.bi || 0) : J.flex ? J.flex + bend * 0.8 : bend * 0.3; // (a bent arm isn't a flexed one)
     const bb = (t) => s.bicep * (1 + flexK * 0.85) * bump(t, bend > 0.3 ? 0.6 : 0.55, 0.21) * (peak ? 0.35 : 1);
-    const tb = (t) => s.tricep * bump(t, 0.42, 0.24);
+    const tb = (t) => (s.tricep + (arm.tri || 0)) * bump(t, 0.42, 0.24);
     const upR = (t) => s.upper * (1 - 0.22 * t ** 1.4) + 0.6 * bb(t) + 0.45 * tb(t);
     const upOff = (t) => V.add(V.mul(fold, 0.55 * bb(t) - 0.45 * tb(t)), V.mul(outv, 0.12 * tb(t)));
     prims.push(A.limb(S0, E, upR, part, 'arm', { arm: d, seg: 'up', muscle: 'up' }, upOff));
@@ -440,9 +447,11 @@ const FIG = (() => {
     if (Wk) Wk.legs(prims, { leg, d, part, Hp, K, Ak, thR, calfR, q });
     if (bottom === 'shorts') {
       // (sitting or kneeling, they ride out over the thigh, so there's cloth to see from the front)
-      const flat = Math.abs(K[1] - Hp[1]) < 2.2 && K[2] - Hp[2] > 2.5, cut = flat ? 0.94 : s.b < 0.6 ? 0.58 : 0.52, extra = (s.b < 0.6 ? 0.75 : 0.5) + (flat ? 0.45 : 0);
+      // (doing a lift they stay the same pair of shorts all the way through, whatever the legs do)
+      const flat = !leg.lying && Math.abs(K[1] - Hp[1]) < 2.2 && K[2] - Hp[2] > 2.5, cut = flat ? 0.94 : s.b < 0.6 ? 0.58 : 0.52, extra = (s.b < 0.6 ? 0.75 : 0.5) + (flat ? 0.45 : 0);
       prims.push(A.limb(V.add(Hp, [0, -0.4, 0]), V.lerp(Hp, K, cut), (t) => thR(t * cut) + extra + (t < 0.2 ? 0.3 : 0), part, 'shorts', { leg: d, seg: 'shorts' }, (t) => V.mul(fwd, 0.35 * q(t * cut))));
     }
+    if (leg.lying) return; // (on the lift stage the shoes are the stage's own)
     // shoes (kicks.js): built in the foot's frame; high-top shafts clear the calf
     if (HOOK.kicks) { HOOK.kicks.build(prims, { cfg: ctxCfg, s, leg, d, part, Ak, calfAt: (y) => calfR(Math.max(0, Math.min(1, (y - K[1]) / ((Ak[1] - K[1]) || 1)))) }); return; }
     // sneaker: heel->toe upper, then a sole slab; pitch tips the toe down when the heel lifts
@@ -479,7 +488,7 @@ const FIG = (() => {
     pal[R.TRIM] = A.ramp(cfg.trimColor || shade(topC, -0.12));
     pal[R.BOT] = A.ramp(cfg.bottomColor || '#30364a');
     pal[R.WAIST] = A.ramp(shade(cfg.bottomColor || '#30364a', -0.07));
-    pal[R.STRIPE] = A.ramp(cfg.accent || '#3b82f6');
+    pal[R.STRIPE] = A.ramp(cfg.stripe || cfg.accent || '#3b82f6');
     pal[R.SHOE] = A.ramp(cfg.shoeColor || '#3b82f6');
     pal[R.BAND] = A.ramp(cfg.accent || '#3b82f6');
     pal[R.CAP] = A.ramp((cfg.acc && cfg.acc.capColor) || '#1f2430');
@@ -504,6 +513,7 @@ const FIG = (() => {
     const yy = m[1] - J.by;
     // garments, and whatever body surface they cover (so a muscle poking through a shell reads as cloth, never skin)
     const Wk = ctx.wear;
+    if (pr.mat === 'gym') return pr.tex ? pr.tex(m, pr) : [pr.reg, 0];
     if (pr.mat === 'g' && HOOK.gear) return HOOK.gear.material(pr, m, ctx);
     if (pr.mat === 'k' && HOOK.kicks) return HOOK.kicks.material(pr, m, ctx);
     if (Wk) { if (pr.mat === 'w') return Wk.material(pr, m, ctx); const cov = Wk.covered(pr, m, ctx); if (cov) return cov; }
@@ -535,7 +545,7 @@ const FIG = (() => {
       case 'leg': {
         if (bottom === 'leggings') { if (m[1] < -5.0) { if (pr.t !== 'limb') return [R.BOT, 0]; const [c, r] = axisAt(pr, m); const dx = (m[0] - c[0]) * pr.leg; return [dx > r * 0.76 && Math.abs(m[2] - c[2]) < r * 0.45 ? R.STRIPE : R.BOT, 0]; } return [R.SKIN, 0]; }
         // cross-legged the shins lie along the floor: the sock is still only the bit by the ankle
-        if ((pr.leg < 0 ? J.legL : J.legR).tuck) { const t = pr.seg === 'calf' ? axisT(pr, m) : 0; return t > 0.66 ? [t < 0.76 ? R.STRIPE : R.SOCK, 0] : [R.SKIN, 0]; }
+        if ((pr.leg < 0 ? J.legL : J.legR).tuck || (pr.leg < 0 ? J.legL : J.legR).lying) { const t = pr.seg === 'calf' ? axisT(pr, m) : 0; return t > 0.66 ? [t < 0.76 ? R.STRIPE : R.SOCK, 0] : [R.SKIN, 0]; }
         const sk = Wk ? Wk.sockTop : -7.2;
         if (m[1] > sk) return [m[1] < sk + 1.0 ? R.STRIPE : R.SOCK, 0];
         return [R.SKIN, 0];
@@ -565,31 +575,55 @@ const FIG = (() => {
   const grp = (p) => (p.muscle === 'delt' ? 'delt' : p.seg === 'bi' ? 'bi' : p.seg === 'up' ? 'up' : p.seg === 'fore' ? 'fore' : p.seg === 'thigh' ? 'thigh' : p.seg === 'knee' ? 'knee' : p.seg === 'calf' ? 'calf' : p.muscle === 'pec' ? 'pec' : p.muscle === 'abs' ? 'abs' : p.mat === 'torso' ? 'torso' : 'x');
   const CREASE = { 'up|delt': 1, 'fore|up': 1, 'up|bi': 1, 'delt|bi': 1, 'bi|delt': 1, 'fore|bi': 2, 'bi|fore': 1, 'torso|pec': 1, 'torso|abs': 1 };
   // ================================================================== RENDER
-  const cache = { last: null }, ARMPIT = -29.0; // (above the armpit a shoulder seam is only a soft line)
+  // Two steps. `shape` builds the figure and works out what every pixel is (the slow part); `paint` puts the light, the
+  // outlines and the face on it. The last few shapes are kept: walking past a lamp only changes the light, so it only
+  // paints again.
+  const ARMPIT = -29.0; // (above the armpit a shoulder seam is only a soft line)
+  let KEEP = 40, MODELS = 20; const kept = new Map();
+  // how many to remember (the drawing threads share a clubhouse full of people between them)
+  const room = (shapes, figures) => { KEEP = shapes; MODELS = figures; };
   function render(cfg, poseName = 'idle', frame = 0, opts = {}) {
+    const yaw = opts.yaw != null ? opts.yaw : opts.facing ? opts.facing * 90 : 0;
+    if (opts.J || opts.debug) return paint(shape(cfg, poseName, frame, yaw, opts.J), opts);
+    const key = JSON.stringify([cfg, poseName, frame, yaw]); let g = kept.get(key);
+    if (g) { kept.delete(key); A.setHead(cfg.gender, cfg.head); } else { g = shape(cfg, poseName, frame, yaw); if (kept.size >= KEEP) kept.delete(kept.keys().next().value); }
+    kept.set(key, g);
+    return paint(g, opts);
+  }
+  // the smallest box round everything that's been drawn (nothing outside it needs looking at)
+  function boxOf(prim) { let x0 = W, x1 = -1, y0 = H, y1 = -1; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (prim[y * W + x] >= 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } return [Math.max(0, x0 - 1), Math.max(0, y0 - 1), Math.min(W - 1, x1 + 1), Math.min(H - 1, y1 + 1)]; }
+  // the pieces somebody's made of, in this pose. They're the same from every side (all but a beard and studs, which are
+  // set for the angle), so the last few are kept too: turning round only draws them again
+  const models = new Map();
+  function model(cfg, poseName, frame, yaw, J0) {
+    const front = Math.cos((yaw * Math.PI) / 180) > 0.2, acc = cfg.acc || {}, set = !!cfg.beard || !!acc.ears || !!J0;
+    const key = set ? '' : JSON.stringify([cfg, poseName, frame, front]), was = set ? null : models.get(key);
+    if (was) { models.delete(key); models.set(key, was); return was; }
     const s = A.spec(cfg.gender, cfg.build);
-    A.setHead(cfg.gender, cfg.head);
-    const J = pose(s, poseName, frame); J.pose = poseName; J.hy -= A.headNow().up; // (a longer face sits a touch higher)
-    let yaw = opts.yaw != null ? opts.yaw : opts.facing ? opts.facing * 90 : 0;
+    const J = J0 || pose(s, poseName, frame); J.pose = poseName; J.hy -= A.headNow().up; // (a longer face sits a touch higher)
     J.yaw = yaw;
-    const view = A.makeView(yaw);
-    const rctx = { front: Math.cos((yaw * Math.PI) / 180) > 0.2 };
-    const prims = build(cfg, J, s, rctx);
-    const B = A.raster(prims, view);
+    const rctx = { front }, prims = build(cfg, J, s, rctx), m = { s, J, prims, wear: rctx.wear, keep: !set };
+    if (!set) { if (models.size >= MODELS) { const [k0, m0] = models.entries().next().value; models.delete(k0); m0.keep = false; for (const q of m0.prims) q.rows = null; } models.set(key, m); }
+    return m;
+  }
+  function shape(cfg, poseName, frame, yaw, J0) {
+    A.setHead(cfg.gender, cfg.head);
+    const { s, J, prims, wear, keep } = model(cfg, poseName, frame, yaw, J0), view = A.makeView(yaw), B = A.raster(prims, view, keep);
     const hairDef = HAIRS[cfg.hair] || HAIRS.crop;
-    const ctx = { cfg, s, J, view, hairDef, yaw, wear: rctx.wear };
-    const N = W * H, pal = palette(cfg);
+    return finish(prims, B, { cfg, s, J, view, hairDef, yaw, wear });
+  }
+  // the shapes are down: what every pixel is made of, the seams, the smoothed surfaces, the creases
+  function finish(prims, B, ctx) {
+    const { cfg, s, J } = ctx, N = W * H, np = prims.length, prim = B.prim, BZ = B.z, pal = palette(cfg);
     // where a sleeve's rounded elbow or fold only just reaches the next column it would leave one pixel sticking out of the outline: trim those
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-      const i = y * W + x, k = B.prim[i]; if (k < 0 || !prims[k].wl || prims[k].piece === 'string' || prims[k].piece === 'knot' || prims[k].wp === 'toggle') continue;
-      if (B.prim[i - W] < 0 && B.prim[i + W] < 0 && (B.prim[i - 1] < 0) !== (B.prim[i + 1] < 0)) B.prim[i] = -1;
+      const i = y * W + x, k = prim[i]; if (k < 0 || !prims[k].wl || prims[k].piece === 'string' || prims[k].piece === 'knot' || prims[k].wp === 'toggle') continue;
+      if (prim[i - W] < 0 && prim[i + W] < 0 && (prim[i - 1] < 0) !== (prim[i + 1] < 0)) prim[i] = -1;
     }
-    // light from the upper left of the camera, swinging toward whichever way the face points so faces stay lit
-    const sy = Math.sin((yaw * Math.PI) / 180), cy0 = Math.cos((yaw * Math.PI) / 180);
-    // opts.light: where the room's key light comes from, in the sprite's view space (x right, y down, z toward us);
-    // by default the light sits up-left of the camera, swinging toward whichever way the face points so faces stay lit
-    const LL = opts.light ? (() => { const v = opts.light, n = Math.hypot(...v) || 1; return v.map((a) => a / n); })()
-      : (() => { const v = [-0.5 + 0.95 * Math.max(0, sy), -0.64, 0.6 + 0.15 * Math.abs(sy) - 0.2 * Math.max(0, -cy0)]; const n = Math.hypot(...v); return v.map((a) => a / n); })();
+    // what each shape is like, as plain numbers (asked for every pixel)
+    const F = new Uint16Array(np), lay = new Float32Array(np);
+    for (let k = 0; k < np; k++) { const q = prims[k]; F[k] = (q.curl ? 1 : 0) | (q.crisp ? 2 : 0) | (q.sharp ? 4 : 0) | (q.t === 'stamp' ? 8 : 0) | (q.nohem ? 16 : 0) | (q.thin ? 32 : 0) | (q.fly ? 64 : 0) | (q.leather ? 128 : 0) | (q.sheen ? 256 : 0) | (q.snug ? 512 : 0); lay[k] = q.lay || 0; }
+    const box = boxOf(prim), [X0, Y0, X1, Y1] = box;
     const reg = new Int8Array(N), shift = new Int8Array(N), part = new Int8Array(N), soft = new Uint8Array(N);
     // a texture may also hand back a strand id (+ the shade of the gap): wherever two strands meet on screen we
     // draw exactly one pixel of gap, so braids get crisp partings at any angle instead of patchy painted stripes
@@ -598,135 +632,155 @@ const FIG = (() => {
     // vs back) also get a seam where they meet on screen.
     const tone = new Int8Array(N).fill(-1);
     const NF = 3, sid = new Int16Array(N * NF).fill(-1), gapR = new Int8Array(N * NF), gapSh = new Int8Array(N * NF);
-    for (let i = 0; i < N; i++) { const k = B.prim[i]; if (k < 0) continue; const pr = prims[k]; part[i] = pr.part; soft[i] = pr.soft === 2 ? 2 : pr.soft ? 1 : 0; if (pr.t === 'stamp') { const c = pr.codes[B.code[i]]; reg[i] = c[0]; tone[i] = c[1]; continue; } const res = material(pr, [B.mx[i], B.my[i], B.mz[i]], ctx); reg[i] = res[0]; shift[i] = res[1]; for (let f = 0; f < NF && res.length > 2 + f * 3; f++) { sid[i * NF + f] = res[2 + f * 3]; gapR[i * NF + f] = res[3 + f * 3]; gapSh[i * NF + f] = res[4 + f * 3] || 0; } }
+    for (let i = 0; i < N; i++) { const k = prim[i]; if (k < 0) continue; const pr = prims[k]; part[i] = pr.part; soft[i] = pr.soft === 2 ? 2 : pr.soft ? 1 : 0; if (F[k] & 8) { const c = pr.codes[B.code[i]]; reg[i] = c[0]; tone[i] = c[1]; continue; } const res = material(pr, [B.mx[i], B.my[i], B.mz[i]], ctx); reg[i] = res[0]; shift[i] = res[1]; for (let f = 0; f < NF && res.length > 2 + f * 3; f++) { sid[i * NF + f] = res[2 + f * 3]; gapR[i * NF + f] = res[3 + f * 3]; gapSh[i * NF + f] = res[4 + f * 3] || 0; } }
     const r0 = reg.slice(), s0 = shift.slice(), minT = new Int8Array(N);
     // gap -2: keep the cloth colour but sink the pixel into shadow (tone 2+gs at least), so seams read on any colour
-    const paint = (i, gr, gs) => { if (gr === -1) return false; if (gr === -2) { reg[i] = r0[i]; shift[i] = s0[i]; minT[i] = 2 + gs; } else { reg[i] = gr; shift[i] = gs; } return true; };
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x, ki = B.prim[i]; if (ki < 0) continue; const pi = prims[ki];
+    const line = (i, gr, gs) => { if (gr === -1) return false; if (gr === -2) { reg[i] = r0[i]; shift[i] = s0[i]; minT[i] = 2 + gs; } else { reg[i] = gr; shift[i] = gs; } return true; };
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+      const i = y * W + x, ki = prim[i]; if (ki < 0) continue; const pi = prims[ki];
       let done = false;
       for (let q = 0; q < 2 && !done; q++) {
         const j = q === 0 ? (x + 1 < W ? i + 1 : -1) : (y + 1 < H ? i + W : -1);
-        if (j < 0) continue; const kj = B.prim[j]; if (kj < 0) continue;
-        if (kj === ki) { for (let f = 0; f < NF; f++) { const a = sid[i * NF + f], b = sid[j * NF + f]; if (a >= 0 && b >= 0 && a !== b && paint(i, gapR[i * NF + f], gapSh[i * NF + f])) { done = true; break; } } }
-        else { const pj = prims[kj]; if (pi.cloth && pi.cloth === pj.cloth && pi.piece !== pj.piece && pi.seam && Math.abs(B.z[j] - B.z[i]) < 1.6 && paint(i, pi.seam[0], pi.seam[0] === -2 && pi.cloth !== 'bot' && B.my[i] - J.by < ARMPIT ? Math.min(1, pi.seam[1]) : pi.seam[1])) done = true; }
+        if (j < 0) continue; const kj = prim[j]; if (kj < 0) continue;
+        if (kj === ki) { for (let f = 0; f < NF; f++) { const a = sid[i * NF + f], b = sid[j * NF + f]; if (a >= 0 && b >= 0 && a !== b && line(i, gapR[i * NF + f], gapSh[i * NF + f])) { done = true; break; } } }
+        else { const pj = prims[kj]; if (pi.cloth && pi.cloth === pj.cloth && pi.piece !== pj.piece && pi.seam && Math.abs(BZ[j] - BZ[i]) < 1.6 && line(i, pi.seam[0], pi.seam[0] === -2 && pi.cloth !== 'bot' && B.my[i] - J.by < ARMPIT ? Math.min(1, pi.seam[1]) : pi.seam[1])) done = true; }
       }
     }
     // smooth normals inside each surface group so bands stay clean
-    const nx = new Float32Array(N), ny = new Float32Array(N), nz = new Float32Array(N);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x; if (B.prim[i] < 0) continue;
-      if (prims[B.prim[i]].sharp) { nx[i] = B.nx[i]; ny[i] = B.ny[i]; nz[i] = B.nz[i]; continue; }
-      let ax = 0, ay = 0, az = 0;
-      const rad = reg[i] === R.SKIN && part[i] !== P.HEAD ? 2 : 1;
-      for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (B.prim[j] < 0 || part[j] !== part[i] || reg[j] !== reg[i] || Math.abs(B.z[j] - B.z[i]) > 1.2) continue; if (B.prim[j] !== B.prim[i] && (prims[B.prim[j]].curl || prims[B.prim[i]].curl)) continue; const wgt = dx === 0 && dy === 0 ? 3 : Math.abs(dx) + Math.abs(dy) > 2 ? 0.5 : 1; ax += B.nx[j] * wgt; ay += B.ny[j] * wgt; az += B.nz[j] * wgt; }
+    const nx = new Float32Array(N), ny = new Float32Array(N), nz = new Float32Array(N), BX = B.nx, BY = B.ny, BN = B.nz;
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+      const i = y * W + x, ki = prim[i]; if (ki < 0) continue;
+      if (F[ki] & 4) { nx[i] = BX[i]; ny[i] = BY[i]; nz[i] = BN[i]; continue; }
+      let ax = 0, ay = 0, az = 0; const ri = reg[i], pa = part[i], zi = BZ[i], ci = F[ki] & 1;
+      const rad = ri === R.SKIN && pa !== P.HEAD ? 2 : 1;
+      for (let dy = -rad; dy <= rad; dy++) { const Y = y + dy; if (Y < 0 || Y >= H) continue; for (let dx = -rad; dx <= rad; dx++) { const X = x + dx; if (X < 0 || X >= W) continue; const j = Y * W + X, kj = prim[j]; if (kj < 0 || part[j] !== pa || reg[j] !== ri) continue; const dz = BZ[j] - zi; if (dz > 1.2 || dz < -1.2) continue; if (kj !== ki && (ci || F[kj] & 1)) continue; const far = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy), wgt = far === 0 ? 3 : far > 2 ? 0.5 : 1; ax += BX[j] * wgt; ay += BY[j] * wgt; az += BN[j] * wgt; } }
       const l = Math.hypot(ax, ay, az) || 1; nx[i] = ax / l; ny[i] = ay / l; nz[i] = az / l;
-    }
-    // cel tones
-    for (let i = 0; i < N; i++) {
-      if (B.prim[i] < 0 || prims[B.prim[i]].t === 'stamp') continue;
-      const I = nx[i] * LL[0] + ny[i] * LL[1] + nz[i] * LL[2], r = reg[i], pr = prims[B.prim[i]];
-      // nylon (windbreakers, bombers) catches a bright sheen; everything else tops out at the highlight tone
-      const th = r === R.SKIN ? [2, 0.72, 0.25, -0.22] : isHairR(r) ? [0.8, 0.6, 0.2, -0.22] : r === R.SOLE || r === R.LACE || r === R.SOCK ? [2, 0.55, 0.0, -0.5] : pr.leather ? [0.93, 0.7, 0.24, -0.2] : pr.sheen ? [0.84, 0.6, 0.2, -0.22] : [2, 0.66, 0.22, -0.2];
-      let t = I > th[0] ? 0 : I > th[1] ? 1 : I > th[2] ? 2 : I > th[3] ? 3 : 4;
-      const fl = pr.flatten; if (fl != null) t = 2 + Math.round((t - 2) * fl); // patterned surfaces: their own pattern carries the light
-      if (r === R.SKIN && t === 0) t = 1;
-      // coily hair: in shadow only the light clumps show, so the dark side never turns into a black hole
-      const sft = soft[i] === 1 && t >= 3 && shift[i] > 0 ? 0 : shift[i];
-      t = Math.max(isHairR(r) || (pr.sheen && t + sft === 0) ? 0 : 1, Math.min(4, t + sft));
-      if (soft[i] === 2 && t > 3) t = 3;
-      if (minT[i] && t < minT[i]) t = Math.min(4, minT[i]);
-      tone[i] = t;
-    }
-    // remove lonely pixels
-    for (let pass = 0; pass < 2; pass++) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x; if (tone[i] < 0 || prims[B.prim[i]].crisp) continue; // crisp surfaces (braids) keep every pixel of their pattern
-      const cnt = {}; let same = 0, n = 0;
-      for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (tone[j] < 0 || reg[j] !== reg[i] || part[j] !== part[i]) continue; n++; if (tone[j] === tone[i]) same++; else cnt[tone[j]] = (cnt[tone[j]] || 0) + 1; }
-      if (same === 0 && n >= 3) { const best = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (cnt[best] >= 2) tone[i] = best; }
-    }
-    for (let y = 0; y < H; y++) for (let x = 1; x < W - 1; x++) {
-      const i = y * W + x, l = i - 1, r2 = i + 1; if (tone[i] < 0 || tone[l] < 0 || tone[r2] < 0) continue;
-      if (tone[l] === tone[r2] && tone[i] !== tone[l] && reg[l] === reg[i] && reg[r2] === reg[i] && part[l] === part[i] && part[r2] === part[i] && reg[i] === R.SKIN) tone[i] = tone[l];
-    }
-    // hair hanging beside the jaw doesn't catch a stray highlight along the edge of the face
-    for (let y = 1; y < H; y++) for (let x = 1; x < W - 1; x++) {
-      const i = y * W + x; if (tone[i] < 0 || tone[i] > 1 || part[i] !== P.HAIR || !isHairR(reg[i]) || prims[B.prim[i]].curl || B.my[i] - J.hy < -42) continue;
-      const nx1 = part[i - 1] === P.HEAD && tone[i - 1] >= 0 ? i + 1 : part[i + 1] === P.HEAD && tone[i + 1] >= 0 ? i - 1 : part[i - W] === P.HEAD && tone[i - W] >= 0 ? i + W : -1;
-      if (nx1 >= 0 && nx1 < N && part[nx1] === P.HAIR && tone[nx1] >= 2) tone[i] = 2;
-    }
-    // each curl is its own little ball: shade the edge where one tucks behind another
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x; if (tone[i] < 0 || !prims[B.prim[i]].curl) continue;
-      for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (tone[j] < 0 || B.prim[j] === B.prim[i] || !prims[B.prim[j]].curl) continue; if (B.z[j] > B.z[i] + 0.35) { tone[i] = Math.min(4, Math.max(tone[i] + 1, 3)); break; } }
     }
     // creases between muscle forms (delt/biceps, pecs, abs, elbow) for anyone with some size
     // (a crease is an unbroken line: it starts where two forms meet at a clear angle, follows the join from there, and
-    // a lone pixel is dropped)
+    // a lone pixel is dropped). They're where the forms are, whatever the light: worked out here, drawn in `paint`
+    let crease = null;
     if (s.b > 0.55 || J.flex > 0) {
-      const cr = new Int8Array(N), sure = new Uint8Array(N);
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const i = y * W + x; if (tone[i] < 0 || reg[i] !== R.SKIN) continue;
-        const gi = grp(prims[B.prim[i]]);
-        for (const [X, Y] of [[x, y - 1], [x - 1, y], [x + 1, y]]) {
-          if (X < 0 || Y < 0 || X >= W) continue; const j = Y * W + X; if (tone[j] < 0 || part[j] !== part[i] || reg[j] !== R.SKIN) continue;
-          const gj = grp(prims[B.prim[j]]); if (gi === gj) continue;
-          const lv = CREASE[gi + '|' + gj]; if (!lv || B.z[i] >= B.z[j] + 0.2) continue;
-          const dot = B.nx[i] * B.nx[j] + B.ny[i] * B.ny[j] + B.nz[i] * B.nz[j];
+      const cr = new Int8Array(N), sure = new Uint8Array(N), gr = prims.map(grp), NB = [-W, -1, 1];
+      for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+        const i = y * W + x; if (prim[i] < 0 || reg[i] !== R.SKIN) continue;
+        const gi = gr[prim[i]];
+        for (let q = 0; q < 3; q++) {
+          if ((q === 0 && y === 0) || (q === 1 && x === 0) || (q === 2 && x === W - 1)) continue; const j = i + NB[q]; if (prim[j] < 0 || part[j] !== part[i] || reg[j] !== R.SKIN) continue;
+          const gj = gr[prim[j]]; if (gi === gj) continue;
+          const lv = CREASE[gi + '|' + gj]; if (!lv || BZ[i] >= BZ[j] + 0.2) continue;
+          const dot = BX[i] * BX[j] + BY[i] * BY[j] + BN[i] * BN[j];
           cr[i] = Math.max(cr[i], lv); if (dot < 0.86) sure[i] = 1;
         }
       }
       const near = (x, y) => { let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H && sure[(y + dy) * W + x + dx]) n++; return n; };
-      for (let q = 0; q < 2; q++) { const add = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (cr[i] && !sure[i] && near(x, y)) add.push(i); } for (const i of add) sure[i] = 1; }
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (sure[i] && near(x, y)) tone[i] = Math.max(tone[i], 2 + cr[i]); }
+      for (let q = 0; q < 2; q++) { const add = []; for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const i = y * W + x; if (cr[i] && !sure[i] && near(x, y)) add.push(i); } for (const i of add) sure[i] = 1; }
+      crease = []; for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const i = y * W + x; if (sure[i] && near(x, y)) crease.push(i, 2 + cr[i]); }
     }
+    return { prims, B, ctx, pal, F, lay, box, reg, shift, part, soft, stamps: tone, minT, nx, ny, nz, crease, snug: F.some((v) => v & 512), mixes: new Map() };
+  }
+  // the light on it, the creases and outlines, the face
+  const SKIN_TH = [2, 0.72, 0.25, -0.22], HAIR_TH = [0.8, 0.6, 0.2, -0.22], SOLE_TH = [2, 0.55, 0.0, -0.5], LEATHER_TH = [0.93, 0.7, 0.24, -0.2], SHEEN_TH = [0.84, 0.6, 0.2, -0.22], CLOTH_TH = [2, 0.66, 0.22, -0.2];
+  function paint(g, opts) {
+    const { prims, B, ctx, pal, F, lay, box, reg, shift, part, soft, minT, nx, ny, nz } = g, { J, yaw } = ctx, N = W * H, prim = B.prim, BZ = B.z, [X0, Y0, X1, Y1] = box;
+    const tone = g.stamps.slice();
+    // (the same few mixes, over and over)
+    const mix = (a, b, t) => { const k = a + b + t; let v = g.mixes.get(k); if (!v) g.mixes.set(k, (v = A.mix(a, b, t))); return v; };
+    // light from the upper left of the camera, swinging toward whichever way the face points so faces stay lit
+    const sy = Math.sin((yaw * Math.PI) / 180), cy0 = Math.cos((yaw * Math.PI) / 180);
+    // opts.light: where the room's key light comes from, in the sprite's view space (x right, y down, z toward us);
+    // by default the light sits up-left of the camera, swinging toward whichever way the face points so faces stay lit
+    const LL = opts.light ? (() => { const v = opts.light, n = Math.hypot(...v) || 1; return v.map((a) => a / n); })()
+      : (() => { const v = [-0.5 + 0.95 * Math.max(0, sy), -0.64, 0.6 + 0.15 * Math.abs(sy) - 0.2 * Math.max(0, -cy0)]; const n = Math.hypot(...v); return v.map((a) => a / n); })();
+    const L0 = LL[0], L1 = LL[1], L2 = LL[2];
+    // cel tones
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+      const i = y * W + x, ki = prim[i]; if (ki < 0) continue; const fk = F[ki]; if (fk & 8) continue;
+      const I = nx[i] * L0 + ny[i] * L1 + nz[i] * L2, r = reg[i], pr = prims[ki], hr = isHairR(r);
+      // nylon (windbreakers, bombers) catches a bright sheen; everything else tops out at the highlight tone
+      const th = r === R.SKIN ? SKIN_TH : hr ? HAIR_TH : r === R.SOLE || r === R.LACE || r === R.SOCK ? SOLE_TH : fk & 128 ? LEATHER_TH : fk & 256 ? SHEEN_TH : CLOTH_TH;
+      let t = I > th[0] ? 0 : I > th[1] ? 1 : I > th[2] ? 2 : I > th[3] ? 3 : 4;
+      if (pr.toneOf) { tone[i] = pr.toneOf(nx[i], ny[i], nz[i], I, B.mx[i], B.my[i], B.mz[i], shift[i]); continue; } // (gym equipment: every face its own flat tone)
+      const fl = pr.flatten; if (fl != null) t = 2 + Math.round((t - 2) * fl); // patterned surfaces: their own pattern carries the light
+      if (r === R.SKIN && t === 0) t = 1;
+      // coily hair: in shadow only the light clumps show, so the dark side never turns into a black hole
+      const sft = soft[i] === 1 && t >= 3 && shift[i] > 0 ? 0 : shift[i];
+      t = Math.max(hr || (fk & 256 && t + sft === 0) ? 0 : 1, Math.min(4, t + sft));
+      if (soft[i] === 2 && t > 3) t = 3;
+      if (minT[i] && t < minT[i]) t = Math.min(4, minT[i]);
+      tone[i] = t;
+    }
+    // (every pixel's four neighbours, always in this order: right, left, below, above. -1: off the edge)
+    const nbr = (i, x, y, q) => (q === 0 ? (x + 1 < W ? i + 1 : -1) : q === 1 ? (x > 0 ? i - 1 : -1) : q === 2 ? (y + 1 < H ? i + W : -1) : y > 0 ? i - W : -1);
+    // remove lonely pixels
+    const cnt = new Uint8Array(8);
+    for (let pass = 0; pass < 2; pass++) for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+      const i = y * W + x, ti = tone[i]; if (ti < 0 || F[prim[i]] & 2) continue; // crisp surfaces (braids) keep every pixel of their pattern
+      let same = 0, n = 0; cnt.fill(0);
+      for (let q = 0; q < 4; q++) { const j = nbr(i, x, y, q); if (j < 0 || tone[j] < 0 || reg[j] !== reg[i] || part[j] !== part[i]) continue; n++; if (tone[j] === ti) same++; else cnt[tone[j]]++; }
+      if (same === 0 && n >= 3) { let best = 0; for (let k = 1; k < 8; k++) if (cnt[k] > cnt[best]) best = k; if (cnt[best] >= 2) tone[i] = best; }
+    }
+    for (let y = Y0; y <= Y1; y++) for (let x = Math.max(1, X0); x <= Math.min(W - 2, X1); x++) {
+      const i = y * W + x, l = i - 1, r2 = i + 1; if (tone[i] < 0 || tone[l] < 0 || tone[r2] < 0) continue;
+      if (tone[l] === tone[r2] && tone[i] !== tone[l] && reg[l] === reg[i] && reg[r2] === reg[i] && part[l] === part[i] && part[r2] === part[i] && reg[i] === R.SKIN) tone[i] = tone[l];
+    }
+    // hair hanging beside the jaw doesn't catch a stray highlight along the edge of the face
+    for (let y = Math.max(1, Y0); y <= Y1; y++) for (let x = Math.max(1, X0); x <= Math.min(W - 2, X1); x++) {
+      const i = y * W + x; if (tone[i] < 0 || tone[i] > 1 || part[i] !== P.HAIR || !isHairR(reg[i]) || F[prim[i]] & 1 || B.my[i] - J.hy < -42) continue;
+      const nx1 = part[i - 1] === P.HEAD && tone[i - 1] >= 0 ? i + 1 : part[i + 1] === P.HEAD && tone[i + 1] >= 0 ? i - 1 : part[i - W] === P.HEAD && tone[i - W] >= 0 ? i + W : -1;
+      if (nx1 >= 0 && nx1 < N && part[nx1] === P.HAIR && tone[nx1] >= 2) tone[i] = 2;
+    }
+    // each curl is its own little ball: shade the edge where one tucks behind another
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+      const i = y * W + x; if (tone[i] < 0 || !(F[prim[i]] & 1)) continue;
+      for (let q = 0; q < 4; q++) { const j = nbr(i, x, y, q); if (j < 0 || tone[j] < 0 || prim[j] === prim[i] || !(F[prim[j]] & 1)) continue; if (BZ[j] > BZ[i] + 0.35) { tone[i] = Math.min(4, Math.max(tone[i] + 1, 3)); break; } }
+    }
+    if (g.crease) for (let k = 0; k < g.crease.length; k += 2) { const i = g.crease[k]; if (g.crease[k + 1] > tone[i]) tone[i] = g.crease[k + 1]; }
     // hems cast a one-pixel shadow on whatever layer they hang over (tee over jeans, jacket over hoodie, sleeve over arm)
-    for (let y = H - 1; y > 0; y--) for (let x = 0; x < W; x++) {
+    for (let y = Y1; y > Math.max(0, Y0); y--) for (let x = X0; x <= X1; x++) {
       const i = y * W + x, j = i - W; if (tone[i] < 0 || tone[j] < 0) continue;
-      const li = prims[B.prim[i]].lay || 0, lj = prims[B.prim[j]].lay || 0;
-      if (lj > li && B.z[j] > B.z[i] + 0.12 && !prims[B.prim[i]].nohem) tone[i] = Math.min(4, Math.max(tone[i] + 1, 3));
+      if (lay[prim[j]] > lay[prim[i]] && BZ[j] > BZ[i] + 0.12 && !(F[prim[i]] & 16)) tone[i] = Math.min(4, Math.max(tone[i] + 1, 3));
     }
     const out = new Array(N).fill(null);
     for (let i = 0; i < N; i++) if (tone[i] >= 0) out[i] = (pal[reg[i]] || pal[R.SKIN])[TN[tone[i]]] || pal[reg[i]].base;
     // contour lines where one part passes in front of another
-    const isLimbish = (p) => p !== P.HEAD && p !== P.NECK && p !== P.HAIR;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x; if (tone[i] < 0) continue;
-      for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-        if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (tone[j] < 0) continue;
-        const dz = B.z[j] - B.z[i];
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+      const i = y * W + x; if (tone[i] < 0) continue; const a = part[i], ri = reg[i];
+      for (let q = 0; q < 4; q++) {
+        const j = nbr(i, x, y, q); if (j < 0 || tone[j] < 0) continue;
+        const b = part[j]; if (b === a && ri !== R.SKIN) continue;
+        const dz = BZ[j] - BZ[i];
         // the two trouser legs: a crease runs between them even where they touch side by side
-        if (((part[i] === P.LGL && part[j] === P.LGR) || (part[i] === P.LGR && part[j] === P.LGL)) && (dz > 0.35 || (dz > -0.35 && (X > x || Y > y)))) { const rp = pal[reg[i]] || pal[R.SKIN]; out[i] = A.mix(rp.deep, rp.line, 0.45); break; }
-        if (part[j] !== part[i] && dz > 1.1) {
-          const a = part[i], b = part[j];
+        if (((a === P.LGL && b === P.LGR) || (a === P.LGR && b === P.LGL)) && (dz > 0.35 || (dz > -0.35 && (q === 0 || q === 2)))) { const rp = pal[ri] || pal[R.SKIN]; out[i] = mix(rp.deep, rp.line, 0.45); break; }
+        if (b !== a && dz > 1.1) {
           if ((a === P.HEAD && b === P.NECK) || (a === P.NECK && b === P.HEAD)) continue;
-          if (b === P.HAIR && prims[B.prim[j]].thin) continue; // (a single curl on the skin stays a clean line)
-          if (a === P.HEAD && b === P.HAIR) { out[i] = pal[reg[i]].sh; break; }
-          if (a === P.NECK && b === P.HAIR) { out[i] = pal[reg[i]].sh; break; }
+          if (b === P.HAIR && F[prim[j]] & 32) continue; // (a single curl on the skin stays a clean line)
+          if (a === P.HEAD && b === P.HAIR) { out[i] = pal[ri].sh; break; }
+          if (a === P.NECK && b === P.HAIR) { out[i] = pal[ri].sh; break; }
           if (a === P.BODY && b === P.NECK) continue;
-          const rp = pal[reg[i]] || pal[R.SKIN];
+          const rp = pal[ri] || pal[R.SKIN];
           // over the shoulder the sleeve and the body are one run of cloth, and a raised arm pulls its sleeve and the body of the shirt into one sweep of cloth: only a soft fold between them
-          { const pi = prims[B.prim[i]], pj = prims[B.prim[j]], q = pi.cloth && pi.cloth === pj.cloth ? pi.arm || pj.arm : 0; if (q && (pi.piece === 'body' || pj.piece === 'body') && (B.my[i] - J.by < ARMPIT || (q < 0 ? J.armL : J.armR).e[1] - J.by < -26.9)) { out[i] = rp.sh; break; } }
-          out[i] = isHairR(reg[i]) || reg[i] === R.BOT || reg[i] === R.PLATE || reg[i] === R.SHOE || (reg[i] >= 70 && reg[i] <= 75) || reg[i] === RS.STUB || reg[i] === RS.FADE ? rp.line : rp.deep;
+          { const pi = prims[prim[i]], pj = prims[prim[j]], c = pi.cloth && pi.cloth === pj.cloth ? pi.arm || pj.arm : 0; if (c && (pi.piece === 'body' || pj.piece === 'body') && (B.my[i] - J.by < ARMPIT || (c < 0 ? J.armL : J.armR).e[1] - J.by < -26.9)) { out[i] = rp.sh; break; } }
+          out[i] = isHairR(ri) || ri === R.BOT || ri === R.PLATE || ri === R.SHOE || (ri >= 70 && ri <= 75) || ri === RS.STUB || ri === RS.FADE ? rp.line : rp.deep;
           break;
         }
-        if (part[j] === part[i] && reg[i] === R.SKIN && (reg[j] === R.TOP || reg[j] === R.TRIM || reg[j] === R.BOT) && dz > 0.25 && Y < y + 1) { out[i] = pal[R.SKIN].sh; break; }
+        if (b === a && ri === R.SKIN && (reg[j] === R.TOP || reg[j] === R.TRIM || reg[j] === R.BOT) && dz > 0.25 && q !== 2) { out[i] = pal[R.SKIN].sh; break; }
       }
     }
     // silhouette outline (soft on the lit side)
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
       const i = y * W + x; if (tone[i] >= 0) continue;
       let best = -1, bz = -1e9, lit = false;
       // the outline softens on whichever side faces the light
-      for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (tone[j] >= 0 && B.z[j] > bz && !prims[B.prim[j]].fly) { bz = B.z[j]; best = j; lit = (x - X) * LL[0] + (y - Y) * LL[1] > 0.15; } }
-      if (best >= 0) { const rp = pal[reg[best]] || pal[R.SKIN]; out[i] = lit && !isHairR(reg[best]) && reg[best] !== RS.STUB && reg[best] !== RS.FADE ? A.mix(rp.line, rp.deep, 0.32) : rp.line; }
+      for (let q = 0; q < 4; q++) { const j = nbr(i, x, y, q); if (j >= 0 && tone[j] >= 0 && BZ[j] > bz && !(F[prim[j]] & 64)) { bz = BZ[j]; best = j; lit = (q === 0 ? -1 : q === 1 ? 1 : 0) * L0 + (q === 2 ? -1 : q === 3 ? 1 : 0) * L1 > 0.15; } }
+      if (best >= 0) { const rp = pal[reg[best]] || pal[R.SKIN]; out[i] = lit && !isHairR(reg[best]) && reg[best] !== RS.STUB && reg[best] !== RS.FADE ? mix(rp.line, rp.deep, 0.32) : rp.line; }
     }
     // (hair made of separate ropes: a pinhole right through it, one or two pixels, closes up)
-    if (prims.some((p) => p.snug)) for (let i = W; i < N - W; i++) {
+    if (g.snug) for (let i = W; i < N - W; i++) {
       if (out[i]) continue; const x = i % W; if (!x || x > W - 3) continue; const nb = (j) => [j - 1, j + 1, j - W, j + W].filter((k) => !out[k]), a = nb(i);
       if (!a.length || (a.length === 1 && a[0] > i && nb(a[0]).length === 1)) { let near = false; for (const j of [i - W, i - 1, i + 1, i + W]) for (const k of [j, j - 1, j + 1, j - W, j + W]) if (B.prim[k] >= 0 && prims[B.prim[k]].snug) near = true; if (near) { out[i] = pal[RS.COIL].line; if (a.length) out[a[0]] = out[i]; } }
     }
-    face(out, B, prims, ctx, pal, opts);
+    if (!opts.noFace) face(out, B, prims, ctx, pal, opts);
     out.tone0 = tone; overlays(out, B, prims, ctx, pal, opts); delete out.tone0;
     if (typeof EXTRA !== 'undefined') EXTRA(out, B, prims, ctx, pal, opts);
     if (opts.debug) { out.part = part; out.reg = reg; out.prim = B.prim; out.prims = prims; out.B = B; }
@@ -750,7 +804,7 @@ const FIG = (() => {
   // ================================================================== OVERLAYS (logo, drawstrings, shades)
   function overlays(out, B, prims, ctx, pal, opts) {
     const { J, view, cfg, s } = ctx;
-    const proj = (p) => { const v = view.to(p); return [Math.round(v[0] + AX - 0.5), Math.round(v[1] + AY - 0.5), v[2]]; };
+    const proj = (p) => { const v = view.to(p); return [Math.round(v[0] + (view.tx || 0) + AX - 0.5), Math.round(v[1] + (view.ty || 0) + AY - 0.5), v[2]]; };
     const regAt = (X, Y) => { if (X < 0 || Y < 0 || X >= W || Y >= H) return -1; const k = B.prim[Y * W + X]; return k; };
     const facing = (n) => view.to(n)[2];
     // the F on the plain tee: placed pixel by pixel, a narrower one when the chest is turned, so it never breaks up
@@ -958,7 +1012,7 @@ const FIG = (() => {
     // eyewear and the nose stud sit on top of the features
     if (HOOK.gear) HOOK.gear.face(out, B, prims, ctx, pal, put, anchor, opts);
   }
-  const api = { HAIRS, TN, FRAMES, flexAt, eatAt, pose, build, V, bump, basis, render, palette, RS, isHairR, R, HOOK, shade, hslHex, EXPR, EXPR_NAMES };
+  const api = { HAIRS, TN, FRAMES, flexAt, eatAt, pose, build, V, bump, basis, render, room, paint: (prims, B, ctx, opts) => paint(finish(prims, B, ctx), opts), palette, RS, isHairR, R, HOOK, shade, hslHex, EXPR, EXPR_NAMES };
   return api;
 })();
 if (typeof module !== 'undefined') module.exports = FIG;

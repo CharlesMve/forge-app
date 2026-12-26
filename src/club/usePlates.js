@@ -12,7 +12,8 @@ import {
   balanceOf, ownedOf, workoutCredits, startWallet, lifetimeStats, milestoneList, weekFacts, weeklyQuests, squadFacts, squadQuests, weekKeyOf, PLATES_V, countedWorkouts,
 } from './plates.js';
 import { priceOf } from './shop.js';
-import { housePrice, houseBlock, houseTwice, HOUSE_BY } from './house.js';
+import { backKey, chipLeft, chipperId, chippers, myChips, houseBlock, houseTwice, owedBack, theThing } from './house.js';
+import { TOUR } from './tour.js';
 import { avatarOf } from './clubData.js';
 import { goalAt } from '../lib/trainPlan.js';
 
@@ -23,13 +24,17 @@ const mergePlates = (cur = {}, patch = {}) => ({
   done: { ...(cur.done || {}), ...(patch.done || {}) },
   marks: { ...(cur.marks || {}), ...(patch.marks || {}) },
   ...(cur.house || patch.house ? { house: { ...(cur.house || {}), ...(patch.house || {}) } } : {}),
+  ...(cur.puts || patch.puts ? { puts: { ...(cur.puts || {}), ...(patch.puts || {}) } } : {}),
+  ...(cur.tut || patch.tut ? { tut: { ...(cur.tut || {}), ...(patch.tut || {}) } } : {}),
 });
 
 // workouts: the ones that count (countsFull). streakWorkouts: the ones the streak counts. plan: goals and pauses.
 export function usePlates({
-  user, db, appId, profile, setProfile, localProfileKey, ready, workouts, streakWorkouts, plan, todayKey, squadOthers, feedItems, activeWorkout, showToast, quiet = false, house = null, onHouse = null,
+  user, db, appId, profile, setProfile, localProfileKey, ready, workouts, streakWorkouts, plan, todayKey, squadOthers, feedItems, activeWorkout, showToast, quiet = false, house: squadHouse = null, onHouse = null,
 }) {
   const plates = profile.plates || null;
+  const house = squadHouse?.have || null; // what the squad has, and what's been put toward the rest
+  const chips = squadHouse?.chips || null;
   const ledger = plates?.ledger || null;
   const done = plates?.done || null;
   const goal = goalAt(plan, new Date(`${todayKey}T12:00:00`));
@@ -121,8 +126,8 @@ export function usePlates({
 
   // ---- milestones (lifetime; the first two workouts of a day count)
   const life = useMemo(
-    () => lifetimeStats({ workouts, streakWorkouts, goal: plan, hasAvatar, inSquad, gainsSince: started ? sinceDay : null, now: new Date(`${todayKey}T12:00:00`) }),
-    [workouts, streakWorkouts, plan, hasAvatar, inSquad, started, sinceDay, todayKey]
+    () => lifetimeStats({ workouts, streakWorkouts, goal: plan, hasAvatar, inSquad, gainsSince: started ? sinceDay : null, ledger, now: new Date(`${todayKey}T12:00:00`) }),
+    [workouts, streakWorkouts, plan, hasAvatar, inSquad, started, sinceDay, ledger, todayKey]
   );
   const milestones = useMemo(() => milestoneList(life, ledger), [life, ledger]);
 
@@ -181,25 +186,87 @@ export function usePlates({
     },
     [started, owned, balance, write]
   );
-  // something for the whole squad (house.js): your Plates pay for it, and it's kept with the squad so everybody has it
-  const buyHouse = useCallback(
-    (id) => {
-      if (!started || houseBlock(id, house, balance)) return false;
-      write({ ledger: { [`h:${id}`]: -housePrice(id) }, house: { [id]: { at: Date.now(), sq: profile.squadCode || '' } } });
-      onHouse?.(id);
-      return true;
+  // put something toward a thing for the whole squad (house.js). `stamp`: names this one, so doing it twice is the same as
+  // once. Gives back { n: how much went in, done: that paid it off }, or null
+  const code = profile.squadCode || '';
+  const me = chipperId(plates, myUid);
+  const chip = useCallback(
+    (id, amount, stamp = Date.now().toString(36)) => {
+      const key = `${id}:${stamp}`;
+      if (!started || houseBlock(id, house, balance) || ledger[`c:${key}`] !== undefined) return null;
+      const left = chipLeft(chips, id);
+      const n = Math.min(Math.floor(Number(amount) || 0), left, balance);
+      if (n < 1) return null;
+      const now = Date.now();
+      const others = chippers(chips, id).filter((c) => c.uid !== me);
+      const had = Number(chips?.[id]?.[me]?.n) || 0;
+      const base = had > (Number(myChips(plates, { uid: myUid, code })[id]?.[me]?.n) || 0) ? had : 0;
+      const paid = n >= left;
+      write({
+        ledger: { [`c:${key}`]: -n },
+        puts: { [key]: { sq: code, at: now, ...(base ? { base } : {}) } },
+        ...(plates.pid ? {} : { pid: me }),
+        // (all of it out of your own pocket: it's yours to keep, too)
+        ...(paid && !others.length ? { house: { [id]: { at: now, sq: code, own: 1 } } } : {}),
+      });
+      if (paid) onHouse?.(id, others.map((c) => c.name).filter(Boolean));
+      return { n, done: paid };
     },
-    [started, house, onHouse, balance, write, profile.squadCode]
+    [started, house, chips, plates, ledger, balance, write, code, me, myUid, onHouse]
   );
-  // somebody had already got it, and neither of you knew: theirs counts, and yours is paid back
+  // what you put in while you were on your own comes along to the squad you've joined...
+  useEffect(() => {
+    if (!started || !ready || !code) return;
+    const mine = Object.keys(ledger).filter((k) => k.startsWith('c:') && !plates.puts?.[k.slice(2)]?.sq && !plates.house?.[k.split(':')[1]]?.own);
+    if (mine.length) write({ puts: Object.fromEntries(mine.map((k) => [k.slice(2), { sq: code, at: Date.now() }])) });
+  }, [started, ready, code, ledger]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ...and comes with you again if you leave a squad with nobody else in it
+  const takeAlong = useCallback(
+    (from) => {
+      const mine = Object.keys(plates?.puts || {}).filter((k) => plates.puts[k]?.sq === from && !plates.house?.[k.split(':')[0]]?.own);
+      if (mine.length) write({ puts: Object.fromEntries(mine.map((k) => [k, { sq: '', at: plates.puts[k].at, base: 0 }])) });
+    },
+    [plates, write]
+  );
+  // more went in than it cost (two of you put in the last of it at once), or somebody already owned one: the rest comes back
   useEffect(() => {
     if (!started || !ready || !house) return;
-    const twice = houseTwice(plates, house, { uid: myUid, code: profile.squadCode || '' });
+    const pay = {};
+    const own = {};
+    let sum = 0;
+    let what = '';
+    for (const [id, n] of Object.entries(owedBack({ chips, have: house, me, code }))) {
+      const key = backKey(id, code);
+      const more = n - (Number(ledger[key]) || 0);
+      if (more <= 0) continue;
+      pay[key] = n;
+      if (plates.house?.[id]?.own) own[id] = { own: 0 };
+      sum += more;
+      what = id;
+    }
+    if (!sum) return;
+    write({ ledger: pay, ...(Object.keys(own).length ? { house: own } : {}) });
+    showToast?.(`${theThing(what).replace(/^t/, 'T')} didn’t need all of it. You have ${sum} Plates back`);
+  }, [started, ready, house, chips, ledger, code]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (from when one person paid for everything) somebody had already got it: theirs counts, and yours is paid back
+  useEffect(() => {
+    if (!started || !ready || !house) return;
+    const twice = houseTwice(plates, house, { uid: myUid, code });
     if (!twice.length) return;
-    write({ ledger: Object.fromEntries(twice.map((id) => [`h:${id}`, 0])) });
     const id = twice[0];
-    showToast?.(`${house[id].name || 'Somebody'} got ${id === 'yard' ? 'the yard' : `the ${HOUSE_BY[id].n.toLowerCase()}`} first. You have your ${housePrice(id)} Plates back`);
-  }, [started, ready, house, ledger, profile.squadCode]); // eslint-disable-line react-hooks/exhaustive-deps
+    const was = -Number(ledger[`h:${id}`]) || 0;
+    write({ ledger: Object.fromEntries(twice.map((q) => [`h:${q}`, 0])) });
+    showToast?.(`${house[id].name || 'Somebody'} got ${theThing(id)} first. You have your ${was} Plates back`);
+  }, [started, ready, house, ledger, code]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- the tour of all that (tour.js): what it's up to, and the 400 it hands out, once
+  const setTour = useCallback((patch) => write({ tut: patch }), [write]);
+  const tourGift = useCallback(() => {
+    if (!started || ledger.tut !== undefined) return 0;
+    write({ ledger: { tut: TOUR.gift } });
+    return TOUR.gift;
+  }, [started, ledger, write]);
+
   // the welcome card: the 500 everyone starts with, plus back pay
   const welcomeOpen = started && ledger.gift === undefined;
   const gift = welcomeOpen ? Number(plates.gift) || 0 : 0;
@@ -257,7 +324,11 @@ export function usePlates({
     countsToday,
     claim,
     buy,
-    buyHouse,
+    chip,
+    takeAlong,
+    tour: plates?.tut || null,
+    setTour,
+    tourGift,
     unpay,
     plan,
     collectBackPay,

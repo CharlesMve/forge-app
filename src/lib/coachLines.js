@@ -57,16 +57,15 @@ const TARGET = {
     why: 'You did {worst} or more on every set with just your bodyweight. Adding {to} keeps it hard.',
   },
   level: {
-    title: 'Even them out',
+    title: 'A bit more each set',
     lines: [
-      '{vals} last time. Get {r} on all of them.',
-      'Last one dipped. Bring them all to {r}.',
-      '{r} across the board today. No stragglers.',
-      'Don\'t change the weight. Just make the last set look like the first.',
-      '{vals}. That last one owes me. {r} everywhere.',
-      'Breathe a little longer before the last set. All {r}s.',
+      'Last time: {vals}. Today: {r}.',
+      '{r}. Same weight, little more in every set.',
+      'You did {vals}. I want {r}. That\'s not even mean.',
+      'You always fade a bit. Fine. Fade to {r}.',
+      '{r} today. The last one\'s where it counts.',
     ],
-    why: 'You did {vals}. Getting {r} on every set is the next step before adding weight.',
+    why: 'You did {vals}. Everybody drops a rep or two as the sets go on, so I\'m adding to each set from where it really was. Get them all to {hi} and the weight goes up.',
   },
   reps: {
     title: 'One more rep',
@@ -80,6 +79,67 @@ const TARGET = {
       '{r}. Then you can tell people about it.',
     ],
     why: 'You did {vals}. Adding reps inside {lo}–{hi} builds just as much as adding weight, and it earns the next jump.',
+  },
+  // you went heavier than he said, and it held up
+  past: {
+    title: 'Your weight now',
+    lines: [
+      'I said {said}. You did {from}. Okay then, {from}. {r}.',
+      'You ignored me and it worked. {from} again, {r}.',
+      '{from} wasn\'t my idea, but I\'ll take credit. {r} today.',
+      'You picked {from}, so now it\'s yours. {r}.',
+    ],
+    why: 'I said {said}, you did {did}. What you really lifted is what counts, so I\'m building from {from} now.',
+  },
+  // heavier than he said, and it was too much
+  meet: {
+    title: 'Meet in the middle',
+    lines: ['{from} was a bit rude to you. {to}, all your reps.', 'You jumped the gun. {to} is right in between.', '{from} soon. {to} first.', 'I like the ambition. {to} today.'],
+    why: 'I said {said}, you did {did}. That\'s a jump too far for {lo} reps, so {to} sits between the two.',
+  },
+  // lighter than he said, with reps to spare
+  back: {
+    title: 'It\'s there',
+    lines: ['{did}? That\'s {to} for {lo}, easy. Trust me.', 'You went light and it showed. {to} today.', 'Those reps say {to}. The reps don\'t lie.', '{to}. You talked yourself out of it last time.'],
+    why: 'I said {said}, you did {did}. Do the math on those reps and {to} for {lo} is already in you.',
+  },
+  // told to go up twice, stayed both times
+  stay: {
+    title: 'Your call',
+    lines: ['You like it at {from}. Fine. {r} then.', 'Not moving up? Okay. More reps. {r}.', '{from} again, {r}. I can wait.'],
+    why: 'I\'ve said to go up twice and you stayed at {from}. That works too: more reps at the same weight still builds. Go up whenever you want and I\'ll follow.',
+  },
+  // sets that climb (or come down) on purpose
+  climb: {
+    title: 'Same climb, one more',
+    lines: ['{did} last time. Same climb, one more rep up top.', 'Same steps up. Find one more at {from}.', 'I like how you build up to it. One more at {from} today.'],
+    why: 'You did {did}. You work up to your heavy set, so I kept your steps and added a rep where it\'s heaviest.',
+  },
+  climbup: {
+    title: 'The whole climb moves up',
+    lines: ['{plan}. Same climb, bigger hill.', 'Everything goes up a step. {to} at the top.', 'You topped out {from}. {to} up there today.', '{plan}. You know how this goes.'],
+    why: 'You did {did}. That earned the next one, so your steps stay the same and all of it moves up.',
+  },
+  // not a climb, but still different weights on purpose (heavy first, then lighter)
+  setup: {
+    title: 'Same setup, one more',
+    lines: ['Same sets as last time. One more rep on the heavy one.', 'I kept your setup. Find one more at {from}.', '{from} gets one more rep today. The rest stays.'],
+    why: 'You did {did}. That\'s how you do this one, so I kept it and added a rep on your heaviest set.',
+  },
+  setupup: {
+    title: 'Same setup, heavier',
+    lines: ['{plan}. Same setup, all of it up a step.', '{to} on the heavy one today. The rest follows.', 'You topped out {from}. Everything moves up.'],
+    why: 'You did {did}. That earned the next one, so the setup stays the same and all of it moves up.',
+  },
+  setupown: {
+    title: 'Same setup again',
+    lines: ['Run it back exactly. Make {from} look boring.', 'Same sets, less drama at {from}.'],
+    why: 'You did {did} and called it brutal. Same thing once more, then it moves up.',
+  },
+  climbown: {
+    title: 'Same climb again',
+    lines: ['Same steps. Make {from} look boring.', 'Run the same climb back. Less drama at {from}.'],
+    why: 'You did {did} and called it brutal. Same thing once more, then it moves up.',
   },
   one: {
     title: 'One rep, one set',
@@ -108,18 +168,19 @@ const TARGET = {
   },
   miss: {
     title: 'Get your reps',
-    lines: ['{from} won last time. Rematch. Get {lo} on every set.', 'Same weight. {lo} each set, no matter how long you rest.', 'We\'re not adding a thing till {from} behaves. {lo}s.', 'Rest longer if you need. I\'m not going anywhere. {lo} each.'],
-    why: 'You came in under {lo} on most sets. Same weight until every set gets there.',
+    lines: ['{from} won last time. Rematch. {r}.', 'Same weight, {r}. Rest as long as you need.', 'We\'re not adding a thing till {from} behaves. {r}.', 'Rest longer if you need. I\'m not going anywhere. {r}.'],
+    why: 'You did {vals}, and most of that is under {lo}. Same weight until every set gets there.',
   },
   drop: {
     title: 'Back it up',
     lines: ['{from} beat us twice. {to}, then we come back meaner.', 'Ego in the locker. {to} today, clean reps.', 'One step back, on purpose. {to}.'],
     why: 'Two sessions in a row came up short at {from}. A lighter weight gets the reps back, and you usually pass it within a few weeks.',
+    whyWay: 'You did {did}. That\'s a long way from {lo}, so {to} fits you better right now. It climbs fast from there.',
   },
   reset: {
     title: 'Fresh run at it',
-    lines: ['Three times at {from} and it won\'t budge. Fine. {to}, build speed, run it over.', 'We\'re stuck, so we cheat. Lighter now, heavier later. {to}.', '{from} has been a wall. Walk back to {to} and get a running start.'],
-    why: 'Three sessions at {from} without gaining a rep. Dropping about 10% and climbing back is the quickest way through.',
+    lines: ['{n} times now and it won\'t budge. Fine. {to}, build speed, run it over.', 'We\'re stuck, so we cheat. Lighter now, heavier later. {to}.', '{from} has been a wall. Walk back to {to} and get a running start.'],
+    why: '{n} sessions without getting stronger here. Dropping about 10% and climbing back is the quickest way through.',
   },
   return: {
     title: 'Welcome back',
@@ -138,7 +199,20 @@ const TARGET = {
   },
 };
 
-const kindOf = (t) => (t.kind === 'up' && t.why.measure === 'assist' ? 'lesshelp' : t.kind === 'up' && t.why.twice ? 'twice' : t.kind === 'reps' ? (t.why.one ? 'one' : t.why.level ? 'level' : 'reps') : t.kind);
+const kindOf = (t) => {
+  const y = t.why || {};
+  if (y.climb) return (y.shape === 'climb' ? { up: 'climbup', reps: 'climb', own: 'climbown' } : { up: 'setupup', reps: 'setup', own: 'setupown' })[t.kind] || t.kind;
+  if (t.kind === 'up') return y.measure === 'assist' ? 'lesshelp' : y.twice ? 'twice' : 'up';
+  if (t.kind === 'reps') return y.one ? 'one' : y.level ? 'level' : 'reps';
+  return t.kind;
+};
+// "205 × 7, 6, 6", or every step of a climb: "135 × 10, 155 × 8, 175 × 6"
+const setsLine = (all, v) => {
+  if (!all?.length) return '';
+  if (all.every((s) => s.w === all[0].w)) return `${all[0].w ? `${fmtW(all[0].w)} × ` : ''}${all.slice(0, 6).map((s) => v(s.v)).join(', ')}`;
+  return all.slice(0, 6).map((s) => `${s.w ? `${fmtW(s.w)} × ` : ''}${v(s.v)}`).join(', ');
+};
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // Marcus on a target: { title, line, why }
 export function onTarget(t, ex, unit = 'lbs', seed = '') {
   if (!t) return null;
@@ -151,7 +225,11 @@ export function onTarget(t, ex, unit = 'lbs', seed = '') {
     lift: shortLift(ex?.name),
     from: wt(y.w),
     to: y.measure === 'assist' ? `${wt(y.to)} of help` : wt(y.to),
-    r: y.r !== undefined ? v(y.r) : v(y.lo),
+    r: y.r === undefined ? v(y.lo) : typeof y.r === 'string' ? y.r.split(', ').map((n) => v(Number(n))).join(', ') : v(y.r),
+    said: y.said ? `${y.said.w ? `${wt(y.said.w)} × ` : ''}${v(y.said.v)}` : '',
+    did: setsLine(y.all, v),
+    plan: (t.sets || []).slice(0, 6).map((s) => fmtW(s.weight)).join(', '),
+    n: { 3: 'three', 4: 'four' }[y.sessions] || 'a few',
     lo: v(y.lo),
     hi: v(y.hi),
     worst: y.vals?.length ? v(Math.min(...y.vals)) : '',
@@ -163,9 +241,16 @@ export function onTarget(t, ex, unit = 'lbs', seed = '') {
   };
   const lastDipped = y.vals?.length > 1 && y.vals[y.vals.length - 1] === Math.min(...y.vals);
   // nothing to compare against by weight (a pure bodyweight lift): lines that name a weight don't fit
-  const lines = pack.lines.filter((l) => (slots.from || !l.includes('{from}')) && (slots.to || !l.includes('{to}')) && (k !== 'level' || !/last (one|set)/i.test(l) || lastDipped));
+  const lines = pack.lines.filter((l) => (slots.from || !l.includes('{from}')) && (slots.to || !l.includes('{to}')) && (k !== 'level' || !/last (one|set)|fade/i.test(l) || lastDipped) && (k !== 'reps' || !/\bone (more|extra)/i.test(l) || Number(y.r) - Math.min(...(y.vals || [0])) === 1));
   const s = `${seed}|${ex?.id}|${k}`;
-  const why = y.shape && k === 'up' ? 'Your top set hit {hi}, so every set moves up a step.' : y.lo === y.hi ? pack.why.replace('{lo}–{hi}', '{hi}').replace(' That\'s the top of the range, so the weight goes up and the reps start back at {lo}.', ' That earns more weight.') : pack.why;
+  let why = k === 'drop' && y.way ? pack.whyWay : y.lo === y.hi ? pack.why.replace('{lo}–{hi}', '{hi}').replace(' That\'s the top of the range, so the weight goes up and the reps start back at {lo}.', ' That earns more weight.') : pack.why;
+  // your first sets were past the range and the last one a rep short: that counts as there
+  if (k === 'up' && y.vals?.length && Math.min(...y.vals) < y.hi) why = 'You did {vals} at {from}. That averages out past {hi}, so the weight goes up.';
+  // the way you do it, noticed
+  if (y.own && ['up', 'reps', 'level', 'one', 'past'].includes(k)) why += ' (You always land around {lo} to {hi} on this one, so that\'s the range I\'m using.)';
+  if (y.extra) why += ' And {sets} sets, since that\'s what you keep doing.';
+  if (y.since && ['up', 'twice', 'climbup', 'setupup', 'reps', 'level', 'past'].includes(k)) why += ' You\'re up {gain} {unit} on this since {since}.';
+  Object.assign(slots, { sets: t.sets?.length, gain: y.since ? fmtW(y.since.up) : '', since: y.since ? MONTHS[new Date(y.since.date).getMonth()] : '' });
   return { kind: k, title: pack.title, line: fillIn(choose(lines.length ? lines : pack.lines, s), slots, s), why: fillIn(why, slots, s) };
 }
 

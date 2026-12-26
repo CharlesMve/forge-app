@@ -3,8 +3,9 @@
 // stretch of the same wall. Swipe anywhere (that isn't already something you slide)
 // and the page gives a little that way, then turns into the next; see pager.js.
 // ============================================================================
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PaneContext, Frozen } from './pane.jsx';
+import { useSteady } from './steady.js';
 import { Wall } from './Wall.jsx';
 
 // Things you already slide or drag sideways keep their own gesture
@@ -20,11 +21,27 @@ const slidesItself = (el, stop, dx) => {
   return false;
 };
 
-function Pane({ index, id, active, fresh, pager, children, render, scrollers }) {
+// Whose turn it is to catch up: give(id) tells that one tab, and nobody else
+export function makeTurns() {
+  const who = {};
+  return { give: (id) => who[id]?.(), on: (id, fn) => (who[id] = fn) };
+}
+
+// (a browser that can put a page away keeps you out of it by itself; `inert` would be passed down to everything on it)
+const PUTS_AWAY = typeof CSS !== 'undefined' && Boolean(CSS.supports?.('content-visibility', 'hidden'));
+
+function Pane({ index, id, active, covered, turns, pager, node, scrollers }) {
   const outer = useRef(null);
   const inner = useRef(null);
   const things = useRef(null);
   const wall = useRef(null);
+  const seen = useRef(0);
+  const steady = useSteady(node);
+  const [fresh, setFresh] = useState(0);
+  useLayoutEffect(() => {
+    turns.on(id, () => setFresh((n) => n + 1));
+    return () => turns.on(id, null);
+  }, [turns, id]);
   useLayoutEffect(() => {
     pager.setPane(index, { outer: outer.current, inner: inner.current, things: things.current, lamps: wall.current.lamps });
     return () => pager.setPane(index, null);
@@ -46,15 +63,13 @@ function Pane({ index, id, active, fresh, pager, children, render, scrollers }) 
     return () => ro.disconnect();
   }, []);
   return (
-    <section ref={outer} className="forge-pane" data-tab={id} data-off="" data-shut="" aria-hidden={!active} inert={active ? undefined : ''}>
+    <section ref={outer} className="forge-pane" data-tab={id} data-off="" data-shut="" aria-hidden={!active} inert={active || PUTS_AWAY ? undefined : ''}>
       <div ref={inner} className="forge-pane-scroll">
         <div className="forge-pane-in">
           <Wall ref={wall} />
           <div ref={things} className="forge-pane-body">
             <PaneContext.Provider value={ctx}>
-              <Frozen active={active} fresh={fresh}>
-                {render ? children : null}
-              </Frozen>
+              <Frozen active={active && !covered} fresh={fresh} node={steady} seen={seen} />
             </PaneContext.Provider>
           </div>
         </div>
@@ -63,8 +78,9 @@ function Pane({ index, id, active, fresh, pager, children, render, scrollers }) 
   );
 }
 
-// pages: [{ id, node, render }]. canSwipe(): false while something else owns the screen
-export function PagerView({ pages, active, fresh, pager, scrollers, canSwipe }) {
+// pages: [{ id, node }] (no node yet: not drawn yet). turns: see makeTurns.
+// covered: something full-screen is over the tabs. canSwipe(): false while something else owns the screen
+export function PagerView({ pages, active, covered = false, turns, pager, scrollers, canSwipe }) {
   const root = useRef(null);
   const canRef = useRef(canSwipe);
   canRef.current = canSwipe;
@@ -152,9 +168,7 @@ export function PagerView({ pages, active, fresh, pager, scrollers, canSwipe }) 
   return (
     <main ref={root} className="forge-pages">
       {pages.map((p, i) => (
-        <Pane key={p.id} index={i} id={p.id} active={p.id === active} fresh={fresh} pager={pager} scrollers={scrollers} render={p.render}>
-          {p.node}
-        </Pane>
+        <Pane key={p.id} index={i} id={p.id} active={p.id === active} covered={covered} turns={turns} pager={pager} scrollers={scrollers} node={p.node} />
       ))}
     </main>
   );

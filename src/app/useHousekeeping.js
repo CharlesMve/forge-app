@@ -13,8 +13,19 @@ import { stampUnits } from '../lib/units.js';
 import { activePause } from '../lib/trainPlan.js';
 import { placeWeek } from '../lib/league.js';
 import { tidyProfile } from './useCloud.js';
+import { dateText } from '../lib/textFormat.js';
 
 const HOUR = 3600000;
+const REST_QUIET = 6000; // still in the app this close to the end of a rest: your phone doesn't need to buzz too
+
+// what's in a backup, as one number
+const sigOf = ({ profile, rawWorkouts, rawWeighIns }) =>
+  hashText(
+    JSON.stringify([
+      rawWorkouts, rawWeighIns, profile.routines, profile.customExercises, profile.pinnedNotes, profile.displayName, profile.goalLog, profile.pauses, profile.unit,
+      profile.muscleGoal, profile.squadCode, profile.avatar, profile.plates, profile.leagueWeeks, profile.trophies, profile.goalWeight,
+    ])
+  );
 
 // Automatic and silent: a recovery code is made the first time the app opens; after that the cloud copy follows your
 // data (a few seconds after anything changes, and at least twice a day)
@@ -35,22 +46,15 @@ export function useBackups({ cloud, onRestored }) {
     return () => clearTimeout(t);
   }, [settled, profile.onboarded, b?.code, updateProfile]);
 
-  const sig = useMemo(
-    () =>
-      hashText(
-        JSON.stringify([
-          rawWorkouts, rawWeighIns, profile.routines, profile.customExercises, profile.pinnedNotes, profile.displayName, profile.goalLog, profile.pauses, profile.unit,
-          profile.muscleGoal, profile.squadCode, profile.avatar, profile.plates, profile.leagueWeeks, profile.trophies, profile.goalWeight,
-        ])
-      ),
-    [rawWorkouts, rawWeighIns, profile]
-  );
+  // (whether anything's different from the last backup means reading through every workout there is: done once things have
+  // been quiet for a bit, not every time something changes)
   useEffect(() => {
     if (!settled || !profile.onboarded || !b?.code || b.auto === false) return undefined;
-    if (Date.now() - (b.lastCloudAt || 0) <= 12 * HOUR && b.sig === sig) return undefined;
     const t = setTimeout(
       () => {
         const s = src.current;
+        const sig = sigOf(s);
+        if (Date.now() - (b.lastCloudAt || 0) <= 12 * HOUR && b.sig === sig) return;
         cloudBackup(b.code, buildBackup({ uid: user?.uid, profile: s.profile, workouts: s.rawWorkouts, bodyweight: s.rawWeighIns }))
           .then(() => updateProfile({ backup: { ...(src.current.profile.backup || b), lastCloudAt: Date.now(), sig } }))
           .catch(() => {});
@@ -58,7 +62,7 @@ export function useBackups({ cloud, onRestored }) {
       b.lastCloudAt ? 12000 : 2500
     );
     return () => clearTimeout(t);
-  }, [sig, settled, profile.onboarded, b?.code, b?.auto, b?.lastCloudAt, b?.sig, user]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rawWorkouts, rawWeighIns, profile, settled, user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return useCallback(
     async (data, mode, onProgress) => {
@@ -125,7 +129,7 @@ export function usePushSync({ user, profile, stats, workouts, counted, league, p
     const end = new Date(now.getFullYear(), now.getMonth(), 1);
     const list = workouts.filter((w) => new Date(w.date) >= start && new Date(w.date) < end);
     return {
-      name: start.toLocaleDateString('en-US', { month: 'long' }),
+      name: dateText(start, 'en-US', { month: 'long' }),
       sessions: new Set(list.map((w) => getDateKey(w.date))).size,
       prs: list.reduce((n, w) => n + (Number(w.prsCount) || 0), 0),
     };
@@ -161,19 +165,20 @@ export function usePushSync({ user, profile, stats, workouts, counted, league, p
     return () => clearTimeout(t);
   }, [on, user, prefs, profile.displayName, profile.squadCode, profile.unit, stats, league, lastMonth, place, pause?.to, counted]);
 
-  // Rest's up: always sent, even with the app open (your phone may be on silent, and then it's the only thing you'd feel)
-  const alarm = useRef(null);
-  const { rest, awRef } = workout;
+  // Rest's up: only for when you're not in the app. The server holds an alarm from the start of the rest, in case the phone
+  // gets locked. If you're still looking at the app a few seconds before the end, the alarm is called off (the app tells you
+  // itself), and it's set again if you leave in those last seconds.
+  const alarm = useRef(null); // { id, endsAt }: the one the server is holding
+  const { awRef } = workout;
+  const endsAt = workout.aw ? workout.rest.endsAt : null; // (finished or dropped: no more alarms)
+  const callOff = useCallback(() => {
+    // (when it simply ran out there's nothing to call off)
+    if (alarm.current && alarm.current.endsAt > Date.now() + 400) cancelRestAlarm(user, alarm.current.id);
+    alarm.current = null;
+  }, [user]);
+  const { unit } = profile;
   useEffect(() => {
-    if (!on || !user || prefs.rest === false) return;
-    const id = rest.endsAt ? String(rest.endsAt) : null;
-    if (alarm.current && alarm.current !== id) {
-      // (when it simply ran out there's nothing to call off)
-      if (Number(alarm.current) > Date.now() + 400) cancelRestAlarm(user, alarm.current);
-      alarm.current = null;
-    }
-    if (!id || alarm.current === id) return;
-    alarm.current = id;
+    if (!on || !user || prefs.rest === false || !endsAt) return undefined;
     let next = null;
     (awRef.current?.exercises || []).some((ex) => {
       const sets = (ex.sets || []).filter((s) => s.type !== 'W');
@@ -182,12 +187,26 @@ export function usePushSync({ user, profile, stats, workouts, counted, league, p
       next = { exercise: metaOf(ex.id).name, setLabel: `set ${i + 1} of ${sets.length}`, weight: sets[i].weight || '', reps: sets[i].secs ? '' : sets[i].reps || '' };
       return true;
     });
-    scheduleRestAlarm(user, { id, endsAt: rest.endsAt, unit: profile.unit, ...(next || {}) });
-  }, [rest.endsAt, on, user, prefs.rest]); // eslint-disable-line react-hooks/exhaustive-deps
-  // finished or dropped: no more alarms
-  useEffect(() => {
-    if (workout.aw || !alarm.current || !user) return;
-    cancelRestAlarm(user, alarm.current);
-    alarm.current = null;
-  }, [workout.aw, user]);
+    const set = () => {
+      const id = `${endsAt}-${Date.now().toString(36)}`; // (each one its own, so one that was called off stays off)
+      alarm.current = { id, endsAt };
+      scheduleRestAlarm(user, { id, endsAt, unit, ...(next || {}) });
+    };
+    const looking = () => document.visibilityState === 'visible';
+    const nearlyUp = () => looking() && alarm.current?.endsAt === endsAt && callOff();
+    const onVis = () => {
+      const left = endsAt - Date.now();
+      if (!looking() && !alarm.current && left > 500) set();
+      else if (left <= REST_QUIET) nearlyUp();
+    };
+    if (!looking() || endsAt - Date.now() > REST_QUIET) set();
+    const t = setTimeout(nearlyUp, Math.max(0, endsAt - Date.now() - REST_QUIET));
+    document.addEventListener('visibilitychange', onVis);
+    // skipped, changed, or the workout's over: whatever was set for this rest is off
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('visibilitychange', onVis);
+      callOff();
+    };
+  }, [endsAt, on, user, prefs.rest, unit, callOff]); // eslint-disable-line react-hooks/exhaustive-deps
 }

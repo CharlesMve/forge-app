@@ -14,9 +14,11 @@ import { monthKeyOf } from '../lib/recap.js';
 import { isLive } from '../components/LiveTraining.jsx';
 import { avatarOf, faceOfDoc, toLbs, AVATAR_V } from '../club/clubData.js';
 import { myHouse } from '../club/house.js';
+import { docsFrom, perItem, sameList, useSame } from '../lib/same.js';
 
 const CHEERS_SEEN_KEY = 'forge_cheers_seen';
 const squadCol = (name) => collection(db, 'artifacts', appId, 'public', 'data', name);
+const read = (d) => ({ id: d.id, ...d.data() });
 const first = (m) => String(m?.name || 'They').split(' ')[0];
 
 export function useSquad({ user, profile, updateProfile, showToast, settled, counted, plan, todayKey }) {
@@ -32,6 +34,7 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
   const [retry, setRetry] = useState({ n: 0, wait: 2000 });
   const onFeedRef = useRef(() => {});
   const onCheersRef = useRef(() => {});
+  const onAloneRef = useRef(() => {}); // (you left a squad with nobody else in it)
 
   // ---- live members and feed
   useEffect(() => {
@@ -49,14 +52,19 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
       clearTimeout(timer);
       timer = setTimeout(() => setRetry((q) => ({ n: q.n + 1, wait: Math.min(60000, q.wait * 2) })), retry.wait);
     };
+    let was = []; // everybody as of the last time, and the feed
+    let fed = [];
     const offMembers = onSnapshot(
       query(squadCol('squad_members'), where('squadCode', '==', code)),
       (snap) => {
-        const all = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const all = docsFrom(snap, was, read);
+        was = all;
         removedRef.current = new Set(all.filter(isRemoved).map((m) => m.uid));
-        setDocs({ code, list: all, fromServer: !snap.metadata.fromCache });
+        const fromServer = !snap.metadata.fromCache;
+        setDocs((d) => (d.code === code && d.fromServer === fromServer && sameList(d.list, all) ? d : { code, list: all, fromServer }));
         // people who left, were removed, or have been gone 45+ days don't count
-        setMembers(all.filter((m) => !isRemoved(m) && isActiveMember(m, user.uid)));
+        const active = all.filter((m) => !isRemoved(m) && isActiveMember(m, user.uid));
+        setMembers((q) => (sameList(q, active) ? q : active));
       },
       (err) => {
         console.error('Squad members error:', err);
@@ -67,7 +75,8 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
       query(squadCol('squad_feed'), where('squadCode', '==', code)),
       (snap) => {
         setFeedDown(false);
-        const all = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((f) => !removedRef.current.has(f.uid));
+        fed = docsFrom(snap, fed, read);
+        const all = fed.filter((f) => !removedRef.current.has(f.uid));
         onFeedRef.current(all);
         // cheers for me: a pop-up, never a feed item, and gone once delivered
         const seen = new Set(readLocalJSON(CHEERS_SEEN_KEY, []) || []);
@@ -128,11 +137,14 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
     showToast(`Squad ${c} is yours. Send your friends the code`);
   }, [user, myUid, updateProfile, showToast, profile.displayName, profile.avatarColor, setLocalSquad]);
   const leave = useCallback(() => {
-    if (docsRef.current.code === code) handOnHouse(code, user?.uid, docsRef.current.list);
+    if (docsRef.current.code === code) {
+      handOnHouse(code, user?.uid, docsRef.current.list);
+      if (!docsRef.current.list.some((m) => m.uid !== myUid && !isRemoved(m))) onAloneRef.current(code);
+    }
     removeMembership(code, user?.uid);
     updateProfile({ squadCode: '' });
     showToast('Left the squad');
-  }, [code, user, updateProfile, showToast]);
+  }, [code, user, myUid, updateProfile, showToast]);
 
   // ---- the owner
   const here = docs.code === code;
@@ -198,11 +210,11 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
 
   // ---- people
   // everyone's streak as of today (theirs only syncs when they open the app)
-  const members = useMemo(
-    () => membersRaw.map((m) => (m.streak ? { ...m, streak: streakNow(m.streak, m.lastWorkoutAt, m.weeklyTarget || 5, new Date(), Array.isArray(m.pauses) ? m.pauses : []) } : m)),
-    [membersRaw, todayKey] // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  const others = useMemo(() => members.filter((m) => m.uid !== myUid), [members, myUid]);
+  // (somebody whose entry hasn't changed is the same person as before: only whoever did something is worked out again)
+  const [asOf] = useState(() => perItem((m, _day) => (m.streak ? { ...m, streak: streakNow(m.streak, m.lastWorkoutAt, m.weeklyTarget || 5, new Date(), Array.isArray(m.pauses) ? m.pauses : []) } : m)));
+  const [inLeague] = useState(() => perItem((m, week, _day) => leaguePerson(m, week)));
+  const members = useMemo(() => membersRaw.map((m) => asOf(m, todayKey)), [membersRaw, asOf, todayKey]);
+  const others = useSame(useMemo(() => members.filter((m) => m.uid !== myUid), [members, myUid]));
   const livePeople = useMemo(() => others.filter((m) => isLive(m.live)).map((m) => ({ uid: m.uid, name: m.name || 'Athlete', avatarColor: m.avatarColor, live: m.live })), [others]);
 
   // ---- the league
@@ -215,17 +227,15 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
   }, [settled, league, profile.leagueWeeks, updateProfile]);
   const weekKey = league.current.weekKey;
   const pausedNow = activePause(profile.pauses);
-  const people = useMemo(
-    () => [
-      {
-        uid: myUid, name: profile.displayName || 'You', avatarColor: profile.avatarColor, isMe: true,
-        trophies: profile.trophies || [], pausedUntil: pausedNow?.to || null,
-        history: league.history, satOut: league.satOut, current: league.current,
-      },
-      ...others.map((m) => leaguePerson(m, weekKey)),
-    ],
-    [myUid, profile.displayName, profile.avatarColor, profile.trophies, pausedNow?.to, league, others, weekKey]
+  const meInIt = useMemo(
+    () => ({
+      uid: myUid, name: profile.displayName || 'You', avatarColor: profile.avatarColor, isMe: true,
+      trophies: profile.trophies || [], pausedUntil: pausedNow?.to || null,
+      history: league.history, satOut: league.satOut, current: league.current,
+    }),
+    [myUid, profile.displayName, profile.avatarColor, profile.trophies, pausedNow?.to, league]
   );
+  const people = useMemo(() => [meInIt, ...others.map((m) => inLeague(m, weekKey, todayKey))], [meInIt, others, inLeague, weekKey, todayKey]);
   // a month ended: did you win the season?
   const [seasonNews, setSeasonNews] = useState(null);
   useEffect(() => {
@@ -243,7 +253,7 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
   }, [settled, weekKey, people, docs.fromServer, docs.local, profile.seasonSeen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
-    code, myUid, members, others, livePeople, docs, feedDown, onFeedRef, onCheersRef,
+    code, myUid, members, others, livePeople, docs, feedDown, onFeedRef, onCheersRef, onAloneRef,
     ownerUid, removed, iOwn, people, league, weekKey, prevWeekKey: league.prevWeekKey, seasonNews, clearSeasonNews: () => setSeasonNews(null),
     join, create, leave, remove, readmit, claim, handOver, setLocalSquad, localEdit,
   };

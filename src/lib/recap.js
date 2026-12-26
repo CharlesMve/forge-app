@@ -2,13 +2,14 @@ import { countsStreak } from './rules.js';
 import { goalAt } from './trainPlan.js';
 import { measureOf } from './exerciseData.js';
 import { getDateKey, getStartOfWeek, addDays, safe1RM, formatDuration } from './utils.js';
+import { dateText } from './textFormat.js';
 
 // ============================================================================
 // MONTHLY RECAP
 // ============================================================================
 export const monthKeyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-export const monthLabel = (d) => d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-export const monthName = (d) => d.toLocaleDateString('en-US', { month: 'long' });
+export const monthLabel = (d) => dateText(d, 'en-US', { month: 'long', year: 'numeric' });
+export const monthName = (d) => dateText(d, 'en-US', { month: 'long' });
 
 const LBS_OBJECTS = [
   { key: 'whale', name: 'blue whale', plural: 'blue whales', lbs: 300000 },

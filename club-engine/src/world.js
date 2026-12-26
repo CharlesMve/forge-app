@@ -55,7 +55,9 @@ const WORLD = (() => {
   const LAYOUT = {
     squat: P(ST.squat, { pose: 'squat', label: 'Squats' }), curl: P(ST.curl, { pose: 'curl', label: 'Curls' }),
     mirror: P(ST.mirror, { pose: 'flex', label: 'Mirror check' }), tread: P(ST.tread, { pose: 'run', label: 'Treadmill' }),
-    fridge: P(ST.fridge), counter: [P(ST.counter0), P(ST.counter1)], couch: [P(ST.couch0, { probe: 'couch0' }), P(ST.couch1, { probe: 'couch1' })],
+    fridge: P(ST.fridge), counter: [P(ST.counter0), P(ST.counter1)], couch: [P(ST.couch0, { probe: 'couch0' }), P(ST.couch1, { probe: 'couch1' })].map((q) => ({ ...q, y: q.y + 2 })), // (feet on the floor, right in front of it)
+    // the couch from the front: whoever's at it (sitting, or just getting there) is in front of its cushions, never in them
+    sofa: (() => { const f = frontOf('couch'); return { x0: f.x, x1: f.x + f.w, y0: ST.couch0[1] - 6, row: f.sortY }; })(),
     // 0, 1: the beds. 2..5: the bunks (first one low, up; second one low, up). 6..8: the sleeping bags in the tent
     beds: [
       ...LY0.beds.map((b, i) => ({ b, k: 'bed' + i, base: 'bed' + i + ':base', occ: `bed${i}occ:occ${i}`, patch: `bed${i}occ`, probe: 'bed' + i, lit: 'bedfoot' + i })),

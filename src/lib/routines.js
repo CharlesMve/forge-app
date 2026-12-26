@@ -12,6 +12,8 @@ export const sanitizeRoutine = (r) => ({
   ...(r?.emoji ? { emoji: String(r.emoji).slice(0, 8) } : {}),
   ...(r?.color && /^#[0-9a-f]{6}$/i.test(r.color) ? { color: r.color } : {}),
 });
+// Anything in it at all? A day with no lifts, no warm-up and no stretches is never kept
+export const dayHasWork = (r) => Boolean(r && ((r.exercises || []).length || (r.warmup || []).length || (r.cooldown || []).length));
 // ============================================================================
 // FLEXIBLE WORKOUT JSON IMPORTER (FILES, RAW JSON, FENCED MD, OR SHARE CODES)
 // ============================================================================
@@ -36,13 +38,13 @@ export const SAMPLE_WORKOUT_JSON = JSON.stringify(
 );
 export const parseWorkoutJSONImport = (rawInput, existingExercises = []) => {
   if (rawInput === null || rawInput === undefined) {
-    throw new Error('Empty input');
+    throw new Error('Nothing to read yet');
   }
 
   let parsed = rawInput;
   if (typeof rawInput === 'string') {
     const trimmed = rawInput.trim();
-    if (!trimmed) throw new Error('Paste JSON or upload a .json file');
+    if (!trimmed) throw new Error('Paste your plan or pick a file');
 
     let cleaned = trimmed;
     const btFence = '\x60\x60\x60';
@@ -68,10 +70,10 @@ export const parseWorkoutJSONImport = (rawInput, existingExercises = []) => {
         const start = cleaned.search(/[[{]/);
         const end = Math.max(cleaned.lastIndexOf(']'), cleaned.lastIndexOf('}'));
         try {
-          if (start === -1 || end <= start) throw new Error('No JSON');
+          if (start === -1 || end <= start) throw new Error('No plan');
           parsed = JSON.parse(cleaned.slice(start, end + 1));
         } catch {
-          throw new Error('Invalid JSON or split code');
+          throw new Error('That plan didn’t read right. Copy all of it and try again');
         }
       }
     }
@@ -93,7 +95,7 @@ export const parseWorkoutJSONImport = (rawInput, existingExercises = []) => {
   }
 
   if (!Array.isArray(rawRoutines) || rawRoutines.length === 0) {
-    throw new Error('No workout days found in JSON');
+    throw new Error('No workout days in that one');
   }
 
   const knownExercises = [...existingExercises];

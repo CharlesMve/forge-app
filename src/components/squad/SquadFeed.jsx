@@ -4,6 +4,7 @@ import { talkMode } from '../../lib/trashTalk.js';
 import { SparkBurst } from '../fx.jsx';
 import { FaceIcon } from '../FaceIcon.jsx';
 import { OnWall } from '../../app/Wall.jsx';
+import { dateText } from '../../lib/textFormat.js';
 
 const firstName = (n) => String(n || '').split(' ')[0];
 const PAGE = 4;
@@ -19,7 +20,7 @@ export const timeAgo = (iso, now = Date.now()) => {
   if (h < 24) return `${h}h ago`;
   const d = Math.round(h / 24);
   if (d < 7) return `${d}d ago`;
-  return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return dateText(new Date(t), undefined, { month: 'short', day: 'numeric' });
 };
 
 const JOKE_REACTIONS = [

@@ -126,11 +126,12 @@ async function post(user, path, body) {
 // Social pings: nudges, trash talk, reactions, stakes, live, finished
 export const notifyServer = (user, payload) => post(user, '/api/notify', payload);
 
-// Rest timer for when the app is closed or the phone is locked
+// Rest timer for when the app is closed or the phone is locked (usePushSync decides when to set one and when to call it off)
 export function scheduleRestAlarm(user, alarm) {
   if (!user || !db) return;
-  setDoc(pushDocRef(user.uid), { restAlarm: { ...alarm, cancelled: false } }, { merge: true }).catch(() => {});
-  post(user, '/api/rest-alarm', alarm);
+  const a = { ...alarm, at: Date.now() };
+  setDoc(pushDocRef(user.uid), { restAlarm: { ...a, cancelled: false } }, { merge: true }).catch(() => {});
+  post(user, '/api/rest-alarm', a);
 }
 export function cancelRestAlarm(user, id) {
   if (!user || !db) return;

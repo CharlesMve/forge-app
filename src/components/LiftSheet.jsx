@@ -10,12 +10,14 @@ import { LineChart } from './LineChart.jsx';
 import { TIERS, tierOf, repMax } from '../lib/dayIdentity.js';
 import { isTimed, measureOf } from '../lib/exerciseData.js';
 import { MuscleTags } from './MuscleTags.jsx';
+import { HowToButton } from './HowTo.jsx';
 import { setText, fmtSecs, prLabel, prFigure } from '../lib/records.js';
 import { EFFORTS } from '../lib/coach.js';
 import { triggerHaptic } from '../lib/feedback.js';
+import { dateText, numText } from '../lib/textFormat.js';
 
-export const fmtVol = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 10000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toLocaleString());
-export const shortDate = (d) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+export const fmtVol = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 10000 ? `${(v / 1000).toFixed(1)}k` : numText(Math.round(v)));
+export const shortDate = (d) => dateText(new Date(d), 'en-US', { month: 'short', day: 'numeric' });
 export const chartPoints = (lift, meta) => {
   const stars = new Set((lift?.prs || []).filter((p) => !p.first).map((p) => p.date));
   return (lift?.history || []).map((h) => ({ t: new Date(h.date).getTime(), v: h.e1rm, label: setText(meta, h), star: stars.has(h.date) }));
@@ -54,6 +56,8 @@ export function LiftSheet({ lift, meta, unit, onClose, onLoadBar = null }) {
               <X className="w-5 h-5" />
             </button>
           </div>
+
+          <HowToButton meta={meta} kind="row" />
 
           {!lift ? (
             <p className="text-[15px] text-zinc-400 leading-relaxed py-6 text-center">Nothing logged yet. Do it once and its story starts here.</p>

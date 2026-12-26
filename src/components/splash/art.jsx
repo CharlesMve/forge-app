@@ -19,6 +19,8 @@ import { MIN_MINUTES, MIN_SETS } from '../../lib/rules.js';
 import club from '../../assets/club.webp';
 import looks from '../../assets/looks.webp';
 import yard from '../../assets/yard.webp';
+import { dateText } from '../../lib/textFormat.js';
+import { filmLift, frameFor, howTo, repAt } from '../../lib/howTo.js';
 
 const plate = { __html: PLATE_SVG };
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -268,6 +270,163 @@ export function YardArt({ on, price }) {
   );
 }
 
+// the same yard with a bar under it: everybody puts some in, and the color comes back into it as it fills up
+const CHIPS = [['Dre', 0, 0.16], ['Maya', 1, 0.38], ['You', 2, 0.52], ['Jo', 4, 0.8], ['Lena', 5, 1]];
+export function ChipInArt({ on, price }) {
+  const k = useSteps(on, 18, 640);
+  const n = Math.max(0, Math.min(CHIPS.length, Math.floor(k / 2)));
+  const [name, x, got] = n ? CHIPS[n - 1] : ['', 0, 0];
+  const put = n ? Math.round(((got - (CHIPS[n - 2]?.[2] || 0)) * price) / 50) * 50 : 0;
+  const sum = Math.round((got * price) / 10) * 10;
+  return (
+    <div className="a-yard a-chip">
+      <img className="shut" src={yard} alt="" draggable="false" />
+      <img className="lit" src={yard} alt="" draggable="false" style={{ clipPath: `inset(0 ${100 - got * 100}% 0 0)` }} />
+      <span className="a-chip-bar">
+        <i style={{ width: `${got * 100}%` }} />
+        <em>{got === 1 ? 'Unlocked!' : `${sum.toLocaleString('en-US')} of ${price.toLocaleString('en-US')}`}</em>
+      </span>
+      {n > 0 && k < 13 && (
+        <span key={n} className="a-chip-who" style={{ left: `calc(50% - 134px + ${Math.max(52, Math.min(216, got * 268))}px)` }}>
+          <i>
+            <Person x={x} y={0} k={1} />
+          </i>
+          <b>{name}</b>
+          <u dangerouslySetInnerHTML={plate} />
+          {put}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// five of you in a row, each tossing Plates into the same bar
+const TOSS = [[0, 0.2], [4, 0.42], [2, 0.6], [1, 0.8], [5, 1]];
+export function TossArt({ on }) {
+  const k = useSteps(on, 13, 620);
+  const n = Math.max(0, Math.min(TOSS.length, k - 1));
+  const got = n ? TOSS[n - 1][1] : 0;
+  return (
+    <div className="a-toss">
+      <span className={`a-toss-bar ${n === TOSS.length ? 'full' : ''}`}>
+        <i style={{ width: `${got * 100}%` }} />
+      </span>
+      <span className="a-toss-row">
+        {TOSS.map(([x], i) => (
+          <span key={x} className={i < n ? 'in' : ''} style={{ '--d': (2 - i) * 58 + (TOSS[i][1] - 0.5) * 210 }}>
+            <Person x={x} y={i === n - 1 || n === TOSS.length ? 1 : 0} k={1.5} />
+            <b dangerouslySetInnerHTML={plate} />
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+// Plates dropping into a stack, and what they come to
+export function GiftArt({ on, n }) {
+  const again = useReplay(on);
+  return (
+    <div className="a-gift" key={again}>
+      <span className="a-gift-pile" aria-hidden="true">
+        {Array.from({ length: 9 }, (_, i) => (
+          <i key={i} style={{ '--i': i, '--x': [-34, 34, 0, -18, 18, -2, -52, 52, 2][i], '--y': [0, 0, 0, 1, 1, 2, 0, 0, 3][i] }} dangerouslySetInnerHTML={plate} />
+        ))}
+      </span>
+      <b>+{n}</b>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the videos: you, doing the lift
+const DEMOS = ['bb-back-squat', 'pullups', 'bb-hip-thrust', 'db-lat-raise'].filter((id) => howTo(id));
+export function DemoArt({ on, look }) {
+  const [k, setK] = useState(0);
+  const id = DEMOS[k % DEMOS.length];
+  const [x0, y0, x1, y1] = howTo(id).box;
+  const w = x1 - x0;
+  const h = y1 - y0;
+  const cv = useRef(null);
+  const [there, setThere] = useState('');
+  useEffect(() => {
+    if (!on || !look) return undefined;
+    let raf = 0;
+    let t0 = 0;
+    const { film, stop } = filmLift(id, look, () => setThere(id));
+    const step = (now) => {
+      raf = requestAnimationFrame(step);
+      if (!film.about) return;
+      t0 = t0 || now;
+      const t = (now - t0) / 1000;
+      const img = frameFor(film, repAt(film.about, t));
+      const g = cv.current?.getContext('2d');
+      if (img && g) {
+        g.clearRect(0, 0, w, h);
+        g.putImageData(img, -x0, -y0);
+      }
+      const rep = film.about.loop || film.about.beat.reduce((a, b) => a + b, 0);
+      if (t > Math.max(4, rep * 2)) setK((q) => q + 1);
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+      stop();
+    };
+  }, [on, id, look]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scale = Math.max(1, Math.floor(Math.min(300 / w, 200 / h) * 2) / 2);
+  return (
+    <div className="a-demo">
+      <canvas ref={cv} key={id} width={w} height={h} className={there === id ? 'on' : ''} style={{ width: w * scale, height: h * scale }} />
+      <b key={`n${id}`}>{LIBRARY_BY_ID[id]?.name}</b>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the lift collection: one more goes from locked to yours
+const TILES = [['Back squat', '🥇'], ['Bench press', '🥈'], ['Deadlift', '🥉'], ['Hip thrust', ''], ['Pull-up', '🥈'], ['Face pull', '']];
+export function CollectionArt({ on }) {
+  const k = useSteps(on, 7, 700);
+  return (
+    <div className="a-coll">
+      {TILES.map(([name, medal], i) => {
+        const got = medal || (i === 3 && k > 2);
+        return (
+          <span key={name} className={`${got ? 'got' : ''} ${i === 3 && k === 3 ? 'new' : ''}`}>
+            <i>{medal || (got ? '🥉' : <Lock strokeWidth={2.4} />)}</i>
+            <b>{name}</b>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- editing a day: nothing counts until you press Save
+export function SaveArt({ on }) {
+  const k = useSteps(on, 9, 620);
+  const added = k > 1;
+  const saved = k > 5;
+  return (
+    <div className="a-save">
+      <span className="a-save-h">
+        <b>Push day</b>
+        <em className={saved ? 'ok' : added ? 'due' : ''}>{saved ? <Check strokeWidth={3} /> : 'Save'}</em>
+      </span>
+      {['Bench press', 'Overhead press'].map((n) => (
+        <span key={n} className="a-save-r">
+          <Dumbbell strokeWidth={2.2} />
+          {n}
+        </span>
+      ))}
+      <span className={`a-save-r add ${added ? 'on' : ''}`}>
+        <Plus strokeWidth={2.6} />
+        Lateral raise
+      </span>
+      {(k === 4 || k === 5) && <u className="a-save-tap" />}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- people from the clubhouse, standing on a sheet of 7 across, 3 down
 const Person = ({ x, y, k = 3, className = '' }) => (
   <i className={`a-person ${className}`} style={{ width: 44 * k, height: 66 * k, backgroundImage: `url(${looks})`, backgroundSize: `${308 * k}px ${198 * k}px`, backgroundPosition: `${-44 * k * x}px ${-66 * k * y}px` }} aria-hidden="true" />
@@ -491,7 +650,7 @@ export function CalendarArt() {
   return (
     <div className="a-cal inked">
       <div className="paper a-cal-page">
-        <p className="a-cal-head">{new Date().toLocaleDateString('en-US', { month: 'long' })}</p>
+        <p className="a-cal-head">{dateText(new Date(), 'en-US', { month: 'long' })}</p>
         <div className="a-cal-grid">
           {HEAT.map((h, i) => (
             <span key={i} className={i === 23 ? 'pick' : ''}>
@@ -648,7 +807,7 @@ export function TalkArt({ on }) {
   return (
     <div className="a-talk">
       <span className="a-lock">
-        <small>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</small>
+        <small>{dateText(new Date(), 'en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</small>
         <b>9:41</b>
       </span>
       <span key={k} className="a-push">

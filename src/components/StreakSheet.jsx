@@ -9,8 +9,9 @@ import { Haptic } from './Haptic.jsx';
 import { triggerHaptic } from '../lib/feedback.js';
 import { activePause, dayFromKey, pauseDaysLeft, pausesLeft, shiftKey, keyOf, PAUSE_MAX_DAYS, PAUSES_PER_YEAR } from '../lib/trainPlan.js';
 import { MIN_MINUTES, MIN_SETS } from '../lib/rules.js';
+import { dateText } from '../lib/textFormat.js';
 
-const dayName = (key) => dayFromKey(key).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+const dayName = (key) => dateText(dayFromKey(key), 'en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
 export function StreakSheet({ stats, pauses, onPause, onBack, onClose, startOpen = false }) {
   const now = activePause(pauses);

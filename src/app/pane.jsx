@@ -4,16 +4,24 @@
 //   usePane()  → { active, scroller() } for anything inside a tab
 //   <Layer>    → draws sheets above everything, whichever tab opened them
 // ============================================================================
-import { createContext, memo, useContext, useEffect, useState } from 'react';
+import { cloneElement, createContext, memo, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 export const PaneContext = createContext({ active: true, scroller: () => null });
 export const usePane = () => useContext(PaneContext);
 
-// A tab you can't see doesn't re-render with every change; it catches up when the app is idle (or you head for it)
+// A tab is drawn again when something it's given is new (see steady.js), and only while you can see it: one you can't
+// see catches up when the app is idle, or when you head for it. (`seen`: after a minute it's drawn again anyway, for
+// the things that go by the clock.)
 export const Frozen = memo(
-  ({ children }) => children,
-  (was, next) => !(next.active || next.fresh !== was.fresh)
+  function Frozen({ node, seen }) {
+    seen.current = performance.now();
+    return node ? cloneElement(node) : null;
+  },
+  (was, next) => {
+    if (!next.active && next.fresh === was.fresh) return Boolean(was.node) === Boolean(next.node);
+    return was.node === next.node && performance.now() - next.seen.current < 60000;
+  }
 );
 
 const layerRoot = () => document.getElementById('forge-layers');

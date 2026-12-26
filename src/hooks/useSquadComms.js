@@ -363,10 +363,10 @@ export function useSquadComms({
       .catch(() => {});
   };
 
-  // you bought something for the Club: it goes up on the wall, so everybody knows to go and look
+  // you put in the last of what something for the Club cost: it goes up on the wall, so everybody knows to go and look
   const postHouse = useCallback(
-    (id) => {
-      if (inRealSquad) postStakesItem({ type: 'house', thing: id, ...houseNews(id), reactions: { fire: [], fist: [], trophy: [] } }, null);
+    (id, names = []) => {
+      if (inRealSquad) postStakesItem({ type: 'house', thing: id, ...houseNews(id, names), reactions: { fire: [], fist: [], trophy: [] } }, null);
     },
     [profile.squadCode, profile.displayName, profile.avatarColor, user, inRealSquad] // eslint-disable-line react-hooks/exhaustive-deps
   );

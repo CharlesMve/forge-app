@@ -1,6 +1,7 @@
 // POST /api/rest-alarm: "my rest ends at T". Waits until then (Vercel functions
-// can run up to 5 minutes), checks the rest wasn't skipped or finished in the
-// app, then sends the "Rest's up" push. Longer rests hand off to a second call.
+// can run up to 5 minutes), checks the rest wasn't skipped and that you're not
+// looking at the app (it calls the alarm off itself a few seconds before the end),
+// then sends the "Rest's up" push. Longer rests hand off to a second call.
 import { admin, paths, callerUid } from './_lib/firebase.js';
 import { sendToUser, sendJson } from './_lib/send.js';
 import { buildNotification } from '../src/lib/notifyContent.js';
@@ -18,6 +19,19 @@ export default async function handler(req, res) {
     const id = String(body.id || '');
     const endsAt = Number(body.endsAt) || 0;
     if (!id || !endsAt || endsAt < Date.now() - 5000 || endsAt > Date.now() + 15 * 60 * 1000) return sendJson(res, 400, { error: 'bad alarm' });
+
+    // Set in the last moment before the phone was locked, this call can get out when the app's own note about it didn't.
+    // Only ever a newer alarm over an older one, so one that's been called off stays off.
+    const at = Number(body.at) || 0;
+    if (!internal && at) {
+      const { db } = admin();
+      const ref = db.doc(paths.push(uid));
+      await db.runTransaction(async (tx) => {
+        const cur = (await tx.get(ref)).data()?.restAlarm;
+        if (cur && (cur.id === id || (Number(cur.at) || 0) >= at)) return;
+        tx.set(ref, { restAlarm: { id, endsAt, at, cancelled: false } }, { merge: true });
+      });
+    }
 
     const wait = endsAt - Date.now();
     if (wait > MAX_WAIT) {

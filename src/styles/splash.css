@@ -145,6 +145,69 @@
 .a-ylock em svg { width: 17px; height: 17px; display: block; }
 .a-yard.open .a-ylock { transform: scale(.4) translateY(-30px); opacity: 0; }
 .a-touch { position: absolute; left: 50%; top: 5px; width: 54px; height: 54px; margin-left: -27px; border-radius: 50%; border: 3px solid #fff; animation: aPress .8s ease-out both; }
+/* the same yard, paid for by everybody: the color runs in as far as the bar has got */
+.a-chip .lit { transition: clip-path .7s cubic-bezier(.3, .9, .3, 1) .22s; }
+.a-chip-who { position: absolute; bottom: 66px; display: inline-flex; align-items: center; gap: 5px; height: 38px; margin-left: -56px; padding: 0 13px 0 4px; border-radius: 99px; font-size: 14.5px; font-weight: 850; font-variant-numeric: tabular-nums; color: #FDE68A; background: rgba(16,16,21,0.92); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.16), 0 10px 20px -8px #000; animation: aWho 1.28s cubic-bezier(.3, 1.3, .4, 1) both; }
+.a-chip-who i { width: 30px; height: 30px; border-radius: 99px; overflow: hidden; background: #3a4256; display: block; }
+.a-chip-who i .a-person { margin: -1px 0 0 -7px; }
+.a-chip-who b { margin-right: 3px; color: #fff; }
+.a-chip-who u { width: 17px; height: 17px; }
+.a-chip-who u svg { width: 100%; height: 100%; display: block; }
+@keyframes aWho { 0% { opacity: 0; transform: translateY(-14px) scale(.8); } 24%, 76% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(24px) scale(.7); } }
+/* ---------- everybody tossing Plates into the same bar */
+.a-toss { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; align-self: stretch; flex: 1; gap: 58px; padding-bottom: 12px; }
+.a-toss-bar { position: relative; width: 268px; height: 30px; border-radius: 99px; overflow: hidden; background: rgba(10,10,14,0.8); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.18), 0 10px 22px -10px #000; }
+.a-toss-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, #f59e0b, #fde68a); transition: width .5s cubic-bezier(.3, 1.2, .4, 1) .34s; }
+.a-toss-bar.full { animation: aNew .7s cubic-bezier(.3, 1.6, .4, 1) .7s; }
+.a-toss-row { display: flex; gap: 0; }
+.a-toss-row > span { position: relative; width: 58px; display: flex; justify-content: center; }
+.a-toss-row b { position: absolute; left: 50%; top: 4px; width: 24px; height: 24px; margin-left: -12px; opacity: 0; }
+.a-toss-row b svg { width: 100%; height: 100%; display: block; }
+.a-toss-row > span.in b { animation: aToss .6s cubic-bezier(.25, .6, .5, 1) both; }
+@keyframes aToss { 0% { opacity: 0; transform: translate(0, 12px) scale(.5); } 18% { opacity: 1; } 62% { opacity: 1; transform: translate(calc(var(--d) * .7px), -112px) rotate(160deg) scale(1.1); } 88% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--d) * 1px), -76px) rotate(260deg) scale(.7); } }
+.a-chip-bar { position: absolute; left: 50%; bottom: 24px; width: 268px; height: 30px; margin-left: -134px; border-radius: 99px; overflow: hidden; background: rgba(10,10,14,0.82); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.2), 0 10px 22px -10px #000; }
+.a-chip-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, #f59e0b, #fde68a); transition: width .6s cubic-bezier(.3, 1.1, .4, 1) .3s; }
+.a-chip-bar em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 14px; font-weight: 850; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.85), 0 0 5px rgba(0,0,0,0.6); }
+/* ---------- a stack of Plates, dropping in */
+.a-gift { display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 22px; }
+.a-gift-pile { position: relative; width: 190px; height: 112px; }
+.a-gift-pile i { position: absolute; left: 50%; bottom: 0; width: 58px; height: 58px; margin-left: -29px; --at: translate(calc(var(--x) * 1px), calc(var(--y) * -21px)); transform: var(--at); animation: aDrop .56s cubic-bezier(.4, 1.5, .5, 1) both; animation-delay: calc(140ms + var(--i) * 95ms); filter: drop-shadow(0 5px 5px rgba(0,0,0,0.45)); }
+.a-gift-pile i svg { width: 100%; height: 100%; display: block; }
+@keyframes aDrop { from { transform: translate(calc(var(--x) * 1px), -170px) rotate(-60deg); opacity: 0; } }
+.a-gift > b { font-size: 50px; line-height: 1; font-weight: 900; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; color: #FDE68A; text-shadow: 0 3px 0 rgba(0,0,0,0.4); animation: aRise .5s var(--spring) .95s backwards; }
+.forge-light .a-gift > b { color: #A9690A; text-shadow: 0 2px 0 rgba(255,255,255,0.7); }
+/* ---------- a lift, done by you */
+.a-demo { align-self: stretch; flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 9px; padding-bottom: 14px; }
+.a-demo canvas { image-rendering: pixelated; opacity: 0; transition: opacity .25s; }
+.a-demo canvas.on { opacity: 1; }
+.a-demo b { height: 28px; padding: 0 14px; border-radius: 99px; display: flex; align-items: center; font-size: 14px; font-weight: 850; color: #fff; background: color-mix(in srgb, var(--tone) 78%, #000); animation: aLookName .34s cubic-bezier(.3, 1.3, .4, 1) both; }
+/* ---------- the collection */
+.a-coll { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; width: 316px; padding-top: 10px; }
+.a-coll span { height: 96px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; background: rgba(20,20,25,0.78); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.09); color: #8b8b95; transition: background .3s, color .3s, box-shadow .3s; }
+.a-coll span.got { color: #f4f4f5; background: #232329; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tone) 62%, transparent); }
+.a-coll span.new { animation: aNew .7s cubic-bezier(.3, 1.6, .4, 1); }
+@keyframes aNew { 0% { transform: scale(1); } 40% { transform: scale(1.16) rotate(-2deg); } 100% { transform: none; } }
+.a-coll i { font-style: normal; font-size: 27px; line-height: 30px; height: 30px; display: grid; place-items: center; }
+.a-coll i svg { width: 21px; height: 21px; }
+.a-coll b { font-size: 13px; font-weight: 750; }
+.forge-light .a-coll span { background: rgba(251,246,234,0.7); color: #7a6b54; box-shadow: inset 0 0 0 1px rgba(84,62,32,0.12); }
+.forge-light .a-coll span.got { background: #FFFDF6; color: #251F18; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tone) 70%, transparent), 0 8px 16px -12px rgba(84,62,32,0.6); }
+/* ---------- saving a day */
+.a-save { position: relative; width: 288px; display: grid; gap: 7px; padding: 14px 13px 13px; border-radius: 18px; background: #1A1A1F; box-shadow: 0 18px 34px -18px #000, inset 0 0 0 1px rgba(255,255,255,0.08); }
+.forge-light .a-save { background: #FBF6EA; box-shadow: 0 14px 28px -18px rgba(84,62,32,0.7), inset 0 0 0 1px rgba(84,62,32,0.09); }
+.a-save-h { display: flex; align-items: center; justify-content: space-between; padding: 0 3px 4px 5px; }
+.a-save-h b { font-size: 19px; font-weight: 880; letter-spacing: -0.02em; }
+.a-save-h em { min-width: 68px; height: 36px; border-radius: 11px; display: grid; place-items: center; font-style: normal; font-size: 15px; font-weight: 850; color: #8b8b95; background: rgba(140,140,150,0.17); transition: background .25s, color .25s; }
+.a-save-h em.due { color: #fff; background: var(--tone); animation: aNew .5s cubic-bezier(.3, 1.6, .4, 1); }
+.a-save-h em.ok { color: #fff; background: color-mix(in srgb, var(--tone) 70%, #000); }
+.a-save-h em svg { width: 19px; height: 19px; }
+.a-save-r { height: 40px; padding: 0 13px; border-radius: 12px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; background: rgba(140,140,150,0.13); }
+.a-save-r svg { width: 17px; height: 17px; opacity: .7; }
+.a-save-r.add { opacity: 0; transform: translateY(12px) scale(.96); transition: opacity .3s, transform .4s cubic-bezier(.3, 1.4, .4, 1); }
+.a-save-r.add.on { opacity: 1; transform: none; box-shadow: inset 0 0 0 1.5px var(--tone); }
+.a-save-r.add svg { color: var(--tone); opacity: 1; }
+.a-save-tap { position: absolute; right: 22px; top: 7px; width: 48px; height: 48px; border-radius: 50%; border: 3px solid #fff; animation: aPress .9s ease-out both; }
+.forge-light .a-save-tap { border-color: #3B3226; }
 /* ---------- people from the clubhouse */
 .a-person { display: block; image-rendering: pixelated; background-repeat: no-repeat; }
 .a-looks { align-self: stretch; flex: 1; }

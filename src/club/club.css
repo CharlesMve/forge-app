@@ -311,6 +311,26 @@ html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavio
 .club-sheet .bb-p { height: 32px; padding: 0 9px 0 6px; border-radius: 11px; display: inline-flex; align-items: center; gap: 4px; background: rgba(58, 36, 4, 0.18); font-variant-numeric: tabular-nums; }
 .club-sheet .bb-go.short .bb-p { background: rgba(255,255,255,.06); color: #d4d4d8; }
 .club-sheet .bb-p svg { width: 16px; height: 16px; }
+.club-sheet .bb-p[hidden], .club-sheet .bb-buy[hidden] { display: none; }
+/* in the Club tab: a bit at a time, or all of it, next to each other */
+.club-sheet .bb-buy { height: 46px; padding: 0 7px 0 14px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; font-weight: 850; font-size: 15px; white-space: nowrap; color: #3a2404; background: linear-gradient(160deg, #fde68a, #f59e0b); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 10px 22px -10px #f59e0b; transition: transform .2s var(--c-spring); }
+.club-sheet .bb-buy:active { transform: scale(.95); }
+.club-sheet .bb-buy.short { background: #2a2a31; color: #a1a1aa; box-shadow: none; }
+.club-sheet .bb-buy.short .bb-p { background: rgba(255,255,255,.06); color: #d4d4d8; }
+.club-sheet .bb-buy.nope { animation: clubNope .4s ease both; }
+.club-sheet .bb-buy.paid { padding: 0 14px; background: linear-gradient(160deg, #a7f3c4, #34c77b); color: #06301a; box-shadow: none; }
+.club-sheet .bb-buy.paid .bb-p { display: none; }
+.club-sheet .buybar.two { gap: 8px; }
+.club-sheet .buybar.two .bb-t { margin-right: 2px; }
+.club-sheet .buybar.two .bb-go { padding: 0 14px; white-space: nowrap; color: #fde68a; background: rgba(245, 158, 11, 0.16); box-shadow: inset 0 0 0 1.5px rgba(245, 158, 11, 0.55); }
+@media (max-width: 400px) {
+  .club-sheet .buybar.two { gap: 7px; padding-left: 13px; }
+  .club-sheet .buybar.two .bb-k { font-size: 10px; letter-spacing: .03em; }
+  .club-sheet .buybar.two .bb-n { font-size: 13.5px; letter-spacing: -0.02em; }
+  .club-sheet .buybar.two .bb-go { padding: 0 11px; font-size: 14px; }
+  .club-sheet .buybar.two .bb-buy { padding: 0 6px 0 11px; gap: 6px; font-size: 14px; }
+  .club-sheet .buybar.two .bb-buy .bb-p { padding: 0 7px 0 5px; }
+}
 @keyframes clubNope { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 .club-sheet .cta { display: none; position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, transparent, #101013 30%); }
 .club-sheet.making .cta { display: block; }
@@ -496,6 +516,9 @@ html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavio
 .club .ylock { position: absolute; left: 0; top: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 10px; color: #fff; transform-origin: 50% 40%; will-change: transform; }
 .club .ylock[hidden] { display: none; }
 .club .yl-disc { width: 62px; height: 62px; border-radius: 99px; display: grid; place-items: center; background: linear-gradient(180deg, rgba(70,72,84,0.72), rgba(26,27,34,0.78)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), inset 0 0 0 1px rgba(255,255,255,0.14), 0 12px 26px -10px #000; transition: transform .22s var(--c-spring); }
+.club .yl-disc { position: relative; }
+.club .yl-disc i { position: absolute; inset: -5px; border-radius: 99px; opacity: 0; background: conic-gradient(#fbbf24 var(--p, 0deg), rgba(255,255,255,0.22) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); }
+.club .ylock.going .yl-disc i { opacity: 1; }
 .club .yl-disc svg.i { width: 27px; height: 27px; stroke-width: 2.1; }
 .club .yl-price { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px 0 8px; border-radius: 99px; font-size: 14.5px; font-variant-numeric: tabular-nums; color: #3a2404; background: linear-gradient(160deg, #fde68a, #f59e0b); box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 8px 18px -8px #000; }
 .club .yl-price b { font-weight: 850; }
@@ -509,7 +532,7 @@ html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavio
 .club .yard-shut .zone .zlk { display: block; width: 12px; height: 12px; stroke-width: 2.6; margin: -1px -1px 0 -1px; opacity: .85; }
 .club .yard-shut .zone[data-z='yard'] i { display: none; }
 
-.club-sheet .ypop { position: absolute; left: 14px; right: 14px; top: 50%; margin: 0 auto; max-width: 412px; max-height: calc(100% - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 30px; background: #141418; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1), 0 30px 70px -20px #000; opacity: 0; visibility: hidden; transform: translateY(-50%) scale(0.94); transition: opacity .2s, transform .34s var(--c-spring), visibility 0s .24s; pointer-events: none; }
+.club-sheet .ypop { position: absolute; z-index: 6; left: 14px; right: 14px; top: 50%; margin: 0 auto; max-width: 412px; max-height: calc(100% - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 30px; background: #141418; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1), 0 30px 70px -20px #000; opacity: 0; visibility: hidden; transform: translateY(-50%) scale(0.94); transition: opacity .2s, transform .34s var(--c-spring), visibility 0s .24s; pointer-events: none; }
 .club-sheet .ypop.on { opacity: 1; visibility: visible; transform: translateY(-50%); transition: opacity .16s, transform .42s var(--c-spring); pointer-events: auto; }
 .club-sheet .yp-view { position: relative; flex: 1 1 212px; min-height: 150px; max-height: 212px; background: #0b0c10; }
 .club-sheet .yp-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -519,6 +542,7 @@ html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavio
 .club-sheet .yp-body::-webkit-scrollbar { display: none; }
 .club-sheet .ypop h2 { margin: 0; font-size: 25px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.1; color: #fff; }
 .club-sheet .yp-lead { margin: 5px 0 0; font-size: 14.5px; line-height: 1.4; color: #c4c4cc; }
+.club-sheet .ypop ul:empty, .club-sheet .yp-more[hidden] { display: none; }
 .club-sheet .ypop ul { list-style: none; margin: 15px 0 0; padding: 0; display: grid; gap: 12px; }
 .club-sheet .ypop li { display: flex; gap: 12px; align-items: flex-start; }
 .club-sheet .ypop li i { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: #8fe0b4; background: rgba(94, 214, 150, 0.14); }
@@ -528,7 +552,7 @@ html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavio
 .club-sheet .yp-more { margin: 15px 0 6px; font-size: 13px; line-height: 1.45; color: #a9a9b3; }
 .club-sheet .yp-more b { font-weight: 700; color: #dcdce2; }
 .club-sheet .yp-foot { flex: none; padding: 4px 16px 14px; }
-.club-sheet .yp-go { width: 100%; height: 54px; padding: 0 10px 0 20px; border-radius: 18px; display: flex; align-items: center; justify-content: space-between; font-size: 16.5px; font-weight: 850; color: #3a2404; background: linear-gradient(160deg, #fde68a, #f59e0b); box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 12px 24px -12px #f59e0b; transition: transform .2s var(--c-spring); }
+.club-sheet .yp-go { flex: 1; min-width: 0; height: 54px; padding: 0 10px 0 20px; border-radius: 18px; display: flex; align-items: center; justify-content: space-between; font-size: 16.5px; font-weight: 850; color: #3a2404; background: linear-gradient(160deg, #fde68a, #f59e0b); box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 12px 24px -12px #f59e0b; transition: transform .2s var(--c-spring); }
 .club-sheet .yp-go:active { transform: scale(0.97); }
 .club-sheet .yp-go .bb-p { height: 36px; padding: 0 11px 0 8px; font-size: 15px; }
 .club-sheet .yp-go.short { background: #2a2a31; color: #a1a1aa; box-shadow: none; cursor: default; }
@@ -537,9 +561,45 @@ html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavio
 .club-sheet .yp-go.paid { background: linear-gradient(160deg, #a7f3c4, #34c77b); color: #06301a; }
 .club-sheet .yp-go.nope { animation: clubNope .4s ease both; }
 .club-sheet .yp-bal { margin: 9px 0 0; text-align: center; font-size: 13px; color: #a1a1aa; font-variant-numeric: tabular-nums; }
-.club-sheet .yp-bar { height: 7px; margin: 0 4px 12px; border-radius: 9px; background: rgba(255,255,255,0.1); overflow: hidden; }
-.club-sheet .yp-bar[hidden] { display: none; }
-.club-sheet .yp-bar i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #f59e0b, #fde68a); }
+.club-sheet .yp-prog { margin: 14px 0 2px; padding: 13px 14px 12px; border-radius: 18px; background: rgba(255,255,255,0.055); }
+.club-sheet .yp-nums { margin: 0 0 8px; display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.club-sheet .yp-nums b { font-size: 21px; font-weight: 900; letter-spacing: -0.03em; color: #fde68a; }
+.club-sheet .yp-nums span { font-size: 13.5px; font-weight: 650; color: #a9a9b3; }
+.club-sheet .yp-bar { position: relative; height: 12px; border-radius: 9px; background: rgba(0,0,0,0.42); overflow: hidden; }
+.club-sheet .yp-bar.forge-bump { animation: ypBump .42s var(--c-spring); }
+@keyframes ypBump { 0% { transform: scaleY(1); } 35% { transform: scaleY(1.65); } 100% { transform: scaleY(1); } }
+.club-sheet .yp-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 9px; background: linear-gradient(90deg, #f59e0b, #fde68a); transition: width .8s cubic-bezier(.2,.9,.25,1) .5s; z-index: 1; }
+.club-sheet .yp-bar u { position: absolute; top: 0; bottom: 0; min-width: 5px; border-radius: 0 9px 9px 0; background: repeating-linear-gradient(-45deg, rgba(253,230,138,0.62) 0 4px, rgba(253,230,138,0.3) 4px 8px); transition: width .22s cubic-bezier(.2,.9,.25,1); }
+.club-sheet .ypop.just .yp-bar u { opacity: 0; } /* (what you're about to put in: not while the last lot's landing) */
+.club-sheet .yp-who { display: flex; gap: 7px; margin: 11px -14px 0; padding: 0 14px; overflow-x: auto; scrollbar-width: none; }
+.club-sheet .yp-who::-webkit-scrollbar { display: none; }
+.club-sheet .yp-who p { margin: 0; font-size: 13px; color: #a9a9b3; }
+.club-sheet .yp-who span { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 3px; border-radius: 99px; background: rgba(255,255,255,0.075); font-size: 12.5px; color: #e4e4e7; }
+.club-sheet .ypop .yp-who span { margin: 0; line-height: 1; }
+.club-sheet .yp-who span.me { box-shadow: inset 0 0 0 1.5px rgba(245,158,11,0.62); }
+.club-sheet .yp-who i { width: 24px; height: 24px; border-radius: 99px; display: grid; place-items: center; overflow: hidden; font-style: normal; font-size: 11px; font-weight: 850; color: #fff; }
+.club-sheet .yp-who i img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.club-sheet .yp-who em { font-style: normal; font-weight: 700; }
+.club-sheet .yp-who b { font-weight: 850; color: #fde68a; font-variant-numeric: tabular-nums; }
+.club-sheet .yp-amts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 7px; margin-bottom: 9px; }
+.club-sheet .yp-amts[hidden] { display: none; }
+.club-sheet .yp-amts button { height: 40px; border-radius: 13px; font-size: 14.5px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; color: #e4e4e7; background: rgba(255,255,255,0.08); transition: transform .18s var(--c-spring), background .16s, color .16s; }
+.club-sheet .yp-amts button:active { transform: scale(.94); }
+.club-sheet .yp-amts button.on { background: #fde68a; color: #3a2404; }
+.club-sheet .yp-amts button:disabled { opacity: .36; }
+.club-sheet .yp-row { display: flex; gap: 8px; }
+.club-sheet .yp-st { flex: none; width: 54px; height: 54px; border-radius: 18px; display: grid; place-items: center; color: #f4f4f5; background: rgba(255,255,255,0.08); touch-action: manipulation; transition: transform .18s var(--c-spring); }
+.club-sheet .yp-st[hidden] { display: none; }
+.club-sheet .yp-st svg.i { width: 21px; height: 21px; stroke-width: 2.6; }
+.club-sheet .yp-st:active { transform: scale(.92); }
+.club-sheet .yp-st:disabled { opacity: .34; }
+.club-sheet .yp-go .bb-p[hidden] { display: none; }
+.club-sheet .yveil { position: absolute; inset: 0; z-index: 5; background: rgba(0,0,0,0.6); opacity: 0; pointer-events: none; transition: opacity .24s; }
+.club-sheet .yveil.on { opacity: 1; pointer-events: auto; }
+.club-sheet .along { position: absolute; left: 9px; right: 9px; bottom: 5px; height: 4px; border-radius: 9px; background: rgba(0,0,0,0.4); overflow: hidden; text-decoration: none; }
+.club-sheet .along i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #f59e0b, #fde68a); }
+.club-sheet .yardcard .along { position: static; display: block; height: 5px; margin-top: 8px; }
+.club-sheet .tile.thing:has(.along) { padding-bottom: 13px; }
 @media (prefers-reduced-motion: reduce) { .club-sheet .ypop, .club-sheet .ypop.on { transition: opacity .16s; transform: translateY(-50%); } }
 
 /* the stage: the thing in use, where your avatar is on the other tabs */
@@ -575,7 +635,16 @@ html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavio
 .club-sheet.light .ypop li i { color: #1d7a4b; background: rgba(40, 150, 90, 0.14); }
 .club-sheet.light .yp-go.short { background: #EADFC9; color: #6B5F4E; }
 .club-sheet.light .yp-go.short .bb-p { background: rgba(84,62,32,0.1); color: #5E5344; }
-.club-sheet.light .yp-bar { background: rgba(84,62,32,0.15); }
+.club-sheet.light .yp-prog { background: rgba(84,62,32,0.07); }
+.club-sheet.light .yp-nums b, .club-sheet.light .yp-who b { color: #8a5205; }
+.club-sheet.light .yp-nums span, .club-sheet.light .yp-who p { color: #5E5344; }
+.club-sheet.light .yp-bar { background: rgba(84,62,32,0.17); }
+.club-sheet.light .yp-bar u { background: repeating-linear-gradient(-45deg, rgba(245,158,11,0.62) 0 4px, rgba(245,158,11,0.3) 4px 8px); }
+.club-sheet.light .yp-who span { background: rgba(84,62,32,0.09); color: #3B3226; }
+.club-sheet.light .yp-amts button, .club-sheet.light .yp-st { background: rgba(84,62,32,0.1); color: #3B3226; }
+.club-sheet.light .yp-amts button.on { background: #f59e0b; color: #3a2404; }
+.club-sheet.light .yveil { background: rgba(84,62,32,0.5); }
+.club-sheet.light .along { background: rgba(84,62,32,0.2); }
 .club-sheet.light .yardcard { background: #FBF6EA; border-color: rgba(84,62,32,0.104); }
 .club-sheet.light .yardcard b { color: #251F18; }
 .club-sheet.light .yardcard div span { color: #5E5344; }
@@ -588,6 +657,11 @@ html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavio
   .club .yard-shut .zone .zlk { display: none; }
   .club-sheet .buybar .bb-go.short .bb-p { display: none; }
   .club-sheet .buybar .bb-k { white-space: nowrap; }
+  /* (the name's on the picture already) */
+  .club-sheet .buybar.two { flex-wrap: wrap; padding: 10px; }
+  .club-sheet .buybar.two .bb-t { display: none; }
+  .club-sheet .buybar.two.tell .bb-t { display: block; flex: 1 0 100%; padding: 0 3px; }
+  .club-sheet .buybar.two .bb-go, .club-sheet .buybar.two .bb-buy { flex: 1 1 auto; justify-content: center; }
 }
 
 /* a phone on its side: your avatar (or the thing you're looking at) on the left, everything to pick from on the right */

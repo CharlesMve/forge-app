@@ -1,0 +1,50 @@
+/* HOW TO DO IT: the stage your avatar lifts on, the line you can drag, the tips */
+.ht-stage { position: relative; margin-top: 14px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+/* (lit like a gym wall, so black shorts and dark hair stand out from it) */
+.ht-stage::before { content: ''; position: absolute; inset: 0; background: radial-gradient(75% 70% at 50% 46%, color-mix(in srgb, var(--accent) 14%, #565E72), #343947 62%, #262A34); }
+.forge-light .ht-stage::before { background: radial-gradient(62% 58% at 50% 48%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 76%); }
+.ht-stage canvas { position: relative; pointer-events: none; image-rendering: pixelated; opacity: 0; transition: opacity 220ms ease; }
+.ht-stage canvas.on { opacity: 1; }
+.ht-tap { position: absolute; inset: 0; }
+.ht-off { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 44px; text-align: center; font-size: 15px; font-weight: 600; color: #E4E4E7; }
+.forge-light .ht-off { color: #6B5B40; }
+.ht-paused { position: absolute; left: 12px; bottom: 12px; pointer-events: none; color: #FFFFFF; }
+.ht-paused svg { width: 18px; height: 18px; }
+.forge-light .ht-paused { color: #4A3D28; }
+.ht-under { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.ht-slow { flex: none; min-height: 40px; padding: 0 15px; border-radius: 12px; font-size: 14px; font-weight: 700; color: #D4D4D8; background: rgba(255, 255, 255, 0.08); }
+.forge-light .ht-slow { color: #4A3D28; background: rgba(84, 62, 32, 0.12); }
+.ht-slow.on { background: var(--accent); color: var(--accent-fg); }
+
+.ht-rep { flex: 1; padding: 20px 14px 20px 12px; touch-action: none; cursor: grab; }
+.ht-rep > div { position: relative; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); }
+.forge-light .ht-rep > div { background: rgba(84, 62, 32, 0.2); }
+.ht-rep i { position: absolute; left: -8px; top: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-muted); will-change: transform; }
+
+.ht-tips { margin-top: 4px; }
+.ht-tips li { position: relative; padding: 9px 0 9px 20px; font-size: 16px; line-height: 1.4; font-weight: 600; color: #E4E4E7; }
+.ht-tips li::before { content: ''; position: absolute; left: 3px; top: 17px; width: 7px; height: 7px; border-radius: 2px; background: var(--accent); }
+.forge-light .ht-tips li { color: #2B2417; }
+.ht-foot { margin-top: 10px; }
+.ht-foot p { margin-top: 12px; font-size: 13.5px; line-height: 1.45; color: #A1A1AA; }
+.forge-light .ht-foot p { color: #6B5B40; }
+
+/* the ways in */
+.ht-dot { flex: none; width: 44px; height: 44px; margin: -6px -8px -6px -2px; display: grid; place-items: center; }
+.ht-dot i, .ht-row i { display: grid; place-items: center; border-radius: 50%; background: var(--accent-muted); color: var(--accent-soft); }
+.ht-dot i { width: 30px; height: 30px; }
+.ht-dot svg, .ht-row svg { width: 13px; height: 13px; margin-left: 2px; fill: currentColor; }
+.ht-row { width: 100%; min-height: 58px; padding: 9px 14px; display: flex; align-items: center; gap: 13px; text-align: left; }
+.ht-row i { width: 36px; height: 36px; flex: none; }
+.ht-row b { display: block; font-size: 15px; font-weight: 700; line-height: 1.25; }
+.ht-row small { display: block; font-size: 13px; color: #A1A1AA; }
+.forge-light .ht-row small { color: #6B5B40; }
+
+/* a lift you haven't done yet, in the collection */
+.lift-locked { width: 100%; min-height: 58px; padding: 9px 12px 9px 14px; display: flex; align-items: center; gap: 12px; text-align: left; }
+.lift-more { width: 100%; min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 700; }
+.lift-locked .lk { width: 16px; height: 16px; flex: none; color: #71717A; }
+.lift-locked > span > b { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.lift-locked > i { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-muted); color: var(--accent-soft); }
+.lift-locked > i svg { width: 13px; height: 13px; margin-left: 2px; fill: currentColor; }
+.forge-light .lift-locked .lk { color: #8A7A5E; }

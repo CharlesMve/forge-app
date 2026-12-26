@@ -7,6 +7,7 @@ import { Segmented, Toggle } from '../ui.jsx';
 import { NotificationSettings } from './NotificationSettings.jsx';
 import { faceOfDoc } from '../../club/clubData.js';
 import { activePause, dayFromKey, goalLogOf, pauseDaysLeft, pausesLeft, upcomingGoal, withGoal } from '../../lib/trainPlan.js';
+import { dateText } from '../../lib/textFormat.js';
 
 function Group({ title, children, delay = 0 }) {
   return (
@@ -83,7 +84,7 @@ export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBa
                       updateProfile({ avatarColor: c });
                     }}
                     className={`w-8 h-8 rounded-full flex items-center justify-center forge-tap ${c} ${on ? 'scale-110 ring-2 ring-white/80 ring-offset-2 ring-offset-[#131316]' : 'opacity-75'}`}
-                    aria-label="Avatar colour"
+                    aria-label="Avatar color"
                   >
                     {on && <Check className="w-4 h-4 forge-pop-in" />}
                   </button>
@@ -141,7 +142,7 @@ export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBa
               <Segmented size="sm" value={goal} onChange={setGoal} options={[3, 4, 5, 6, 7].map((n) => ({ value: n, label: String(n) }))} />
               {coming ? (
                 <p key={coming.goal} className="text-[13.5px] font-semibold accent-text forge-pop-in">
-                  Starts {dayFromKey(coming.from).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}. This week stays at {profile.weeklyTarget || 5}.
+                  Starts {dateText(dayFromKey(coming.from), 'en-US', { weekday: 'long', month: 'short', day: 'numeric' })}. This week stays at {profile.weeklyTarget || 5}.
                 </p>
               ) : asked !== null ? (
                 <p className="text-[13.5px] font-semibold text-zinc-400">Past weeks keep the goal they had.</p>

@@ -9,6 +9,7 @@
 // ============================================================================
 import { prOfLift, scoredPRs, setVolume } from './records.js';
 import { RULES_V, isWorking, meetsRules } from './rules.js';
+import { askedOf } from './coach.js';
 
 export const IDLE_MS = 90 * 60 * 1000;
 export const IDLE_MIN = 90;
@@ -110,6 +111,8 @@ export function buildWorkoutDoc(aw, { bests = {}, metaOf, bw = 0, unit = 'lbs', 
         id: ex.id,
         supersetGroup: ex.supersetGroup || null,
         ...(ex.effort ? { effort: ex.effort } : {}),
+        // what Marcus had said, so he can compare next time
+        ...(askedOf(ex.coach) ? { asked: askedOf(ex.coach) } : {}),
         sets: (ex.sets || []).filter((s) => s.completed).map(cleanSet),
       }))
       .filter((ex) => ex.sets.length),

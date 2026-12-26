@@ -9,11 +9,12 @@ import { averages, weightTrend } from '../lib/weight.js';
 import { LineChart } from './LineChart.jsx';
 import { Haptic } from './Haptic.jsx';
 import { Sheet } from './Sheet.jsx';
+import { dateText } from '../lib/textFormat.js';
 
 const f1 = (n) => (Number(n) % 1 ? Number(n).toFixed(1) : String(Number(n)));
 const when = (d) => {
   const n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
-  return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : new Date(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : dateText(new Date(d), 'en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 };
 
 // Big number with a − and a +, and you can type it
@@ -181,7 +182,7 @@ export function WeightCard({ weighIns, unit, goal, onOpen }) {
       )}
       {t.eta && !t.there && (
         <p className="text-[14.5px] text-zinc-400">
-          At this pace you&apos;re at {f1(goal)} around <b className="text-zinc-100">{t.eta.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}</b>.
+          At this pace you&apos;re at {f1(goal)} around <b className="text-zinc-100">{dateText(t.eta, 'en-US', { month: 'long', day: 'numeric' })}</b>.
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">

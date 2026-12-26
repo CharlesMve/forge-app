@@ -4,7 +4,8 @@
 // ============================================================================
 import { Flame, Plus, Play, Check, ChevronRight, Sparkles, Snowflake, Users, Dumbbell, Zap, Megaphone, Moon } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
-import { useCountUp, useMounted } from '../hooks/useCountUp.js';
+import { useMounted } from '../hooks/useCountUp.js';
+import { Count } from './Count.jsx';
 import { Roll } from './Roll.jsx';
 import { LeagueMini } from './LeagueCard.jsx';
 import { LiveTrainingCard } from './LiveTraining.jsx';
@@ -17,6 +18,7 @@ import { FEEL_EMOJI } from './modals/FinishWorkoutModal.jsx';
 import { prFigure, prLabel } from '../lib/records.js';
 import { countsFull } from '../lib/rules.js';
 import { activePause, pauseDaysLeft } from '../lib/trainPlan.js';
+import { dateText } from '../lib/textFormat.js';
 
 // The week: ring, streak, and seven lamps
 function WeekCard({ stats, pause, workouts, onStreak, onCalendar }) {
@@ -24,7 +26,6 @@ function WeekCard({ stats, pause, workouts, onStreak, onCalendar }) {
   const r = 47;
   const circ = 2 * Math.PI * r;
   const mounted = useMounted(80);
-  const week = useCountUp(stats.uniqueWeekDays, { duration: 800, delay: 150 });
   const done = pct >= 1;
   const note = pause
     ? `Frozen, ${pauseDaysLeft(pause)} day${pauseDaysLeft(pause) === 1 ? '' : 's'} left`
@@ -58,7 +59,7 @@ function WeekCard({ stats, pause, workouts, onStreak, onCalendar }) {
           </svg>
           <div className="absolute text-center">
             <p className="text-[27px] font-black leading-none tabular-nums tracking-tight">
-              {Math.round(week)}
+              <Count to={stats.uniqueWeekDays} duration={800} delay={150} />
               <span className="text-zinc-500 font-bold text-[19px]">/{stats.goal}</span>
             </p>
             <p className="text-[13px] text-zinc-400 font-semibold mt-1">this week</p>
@@ -156,7 +157,7 @@ export function TodayTab({
         synced={isCloudSynced}
         eyebrow={
           <>
-            <span>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</span>
+            <span>{dateText(now, 'en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</span>
             <span aria-hidden="true">·</span>
             <span>
               {hello}, <b>{(profile.displayName || 'Athlete').split(' ')[0]}</b>
@@ -255,7 +256,7 @@ export function TodayTab({
                   <b>{pr.name}</b>
                   <em>{f.big}</em>
                   <span>
-                    {prLabel(pr)}, {new Date(pr.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    {prLabel(pr)}, {dateText(new Date(pr.date), 'en-US', { month: 'short', day: 'numeric' })}
                   </span>
                   <span>{f.small}</span>
                 </div>

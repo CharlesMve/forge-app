@@ -1,3 +1,4 @@
+import { dateText } from './textFormat.js';
 // ============================================================================
 // TRASH TALK ENGINE
 // Lines are written for what's actually happening in the squad this week:
@@ -556,7 +557,7 @@ export function buildTalkContext({ me, them, duel = {}, unit = 'lbs', now = new 
       hour: now.getHours(),
       weekday,
       dayName: WEEKDAYS[weekday],
-      clock: now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase(),
+      clock: dateText(now, undefined, { hour: 'numeric', minute: '2-digit' }).toLowerCase(),
     },
   };
 }

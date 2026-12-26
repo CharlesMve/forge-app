@@ -30,6 +30,7 @@ import { CoachSays, Marcus } from '../Marcus.jsx';
 import { MuscleTags } from '../MuscleTags.jsx';
 import { LiftSheet } from '../LiftSheet.jsx';
 import { LiftCard } from './LiftCard.jsx';
+import { HowToButton } from '../HowTo.jsx';
 import { Phases } from './Phases.jsx';
 import { ReorderList, moved } from './ReorderList.jsx';
 import { SET_TYPES, targetSetFor } from './SetEditor.jsx';
@@ -174,6 +175,7 @@ function LiftMenu({ meta, ex, note, onClose, onPlates, onRamp, onSwap, onOrder, 
               <X className="w-5 h-5" />
             </button>
           </div>
+          <HowToButton meta={meta} kind="row" before={close} />
           <div className="rounded-2xl bg-[#1C1C21] divide-y divide-white/[0.06] overflow-hidden">
             {opts.map(([label, sub, Icon, fn]) => (
               <button key={label} onClick={fn} className="w-full min-h-[58px] px-4 flex items-center gap-3.5 text-left active:bg-white/5">
@@ -332,10 +334,11 @@ export function WorkoutSheet({
       const vs = set.type === 'W' || !ex.coach?.last ? null : versusTarget(meta, set, targetSetFor(ex, set));
       Object.assign(set, got ? { pr: got } : { pr: undefined }, vs ? { vs } : {});
       const sets = ex.sets.map((x, j) => (j === s ? set : x));
-      // a heavier (or lighter) set than planned carries on to the ones after it
+      // a heavier (or lighter) set than planned carries on to the ones after it (not when they're meant to differ)
       const planned = ex.sets[s];
+      const oneWeight = new Set((ex.coach?.sets || []).map((x) => Number(x.weight) || 0)).size <= 1;
       const nextSets = sets.map((x, j) =>
-        j > s && !x.completed && x.type === set.type && measureOf(meta) !== 'time' && Number(x.weight) === Number(targetSetFor(ex, x)?.weight ?? x.weight) && Number(set.weight) !== Number(targetSetFor(ex, planned)?.weight ?? set.weight)
+        oneWeight && j > s && !x.completed && x.type === set.type && measureOf(meta) !== 'time' && Number(x.weight) === Number(targetSetFor(ex, x)?.weight ?? x.weight) && Number(set.weight) !== Number(targetSetFor(ex, planned)?.weight ?? set.weight)
           ? { ...x, weight: set.weight }
           : x
       );

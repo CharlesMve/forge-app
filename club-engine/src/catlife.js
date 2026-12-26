@@ -541,12 +541,14 @@ const CATLIFE = (() => {
     // how far one full cycle of steps carries him: the paws on the floor don't slide
     const CYCLE = { walk: 8.44, strut: 7.8, rub: 5.15, run: 21 };
     // what to draw
-    function look() {
+    // (`ah`: how he'll look that many seconds from now, if he carries on)
+    function look(ah = 0) {
       const n = FR[cat.anim]; let f;
-      if (cat.gait) f = Math.floor((cat.dist / (CYCLE[cat.anim] || 8.4)) * n) % n;
-      else { f = Math.floor(cat.t * cat.fps); const once = !LOOPS[cat.anim]; f = once ? Math.min(n - 1, f) : f % n; if (cat.rev) f = n - 1 - f; }
-      const face = cat.face === 'normal' && cat.blink < 0 ? 'blink' : cat.face;
-      let yaw = Math.round(cat.yaw / 15) * 15; if (yaw > 180) yaw -= 360; if (yaw <= -180) yaw += 360;
+      if (cat.gait) f = Math.floor(((cat.dist + ((cat.gait && cat.gait.v) || 0) * ah) / (CYCLE[cat.anim] || 8.4)) * n) % n;
+      else { f = Math.floor((cat.t + ah) * cat.fps); const once = !LOOPS[cat.anim]; f = once ? Math.min(n - 1, f) : f % n; if (cat.rev) f = n - 1 - f; }
+      const face = cat.face === 'normal' && cat.blink - ah < 0 ? 'blink' : cat.face;
+      const dd = angDiff(cat.yaw, cat.yawT), turned = Math.abs(dd) <= cat.turn * ah ? dd : Math.sign(dd) * cat.turn * ah;
+      let yaw = Math.round((cat.yaw + (ah ? turned : 0)) / 15) * 15; if (yaw > 180) yaw -= 360; if (yaw <= -180) yaw += 360;
       return cat.anim.startsWith('settle') ? { pose: cat.anim, frame: f, face: 'half', yaw: 0 } : { pose: cat.anim, frame: f, face, yaw };
     }
     const LOOPS = Object.fromEntries(['idle', 'walk', 'strut', 'run', 'sit', 'look', 'groom', 'scratch', 'wiggle', 'loaf', 'sleep', 'twitch', 'arch', 'eat', 'beg', 'rub', 'petted', 'belly', 'held'].map((k) => [k, 1]));

@@ -27,7 +27,7 @@ export function BigStepper({ value, onChange, step, min = 0, max = 2500, label, 
   const hold = useRef({});
   const val = useRef(value);
   val.current = value;
-  const [bump, setBump] = useState(0);
+  const [bump, setBump] = useState({ dir: 0, n: 0 }); // the way it last rolled, and how many times it has
   const go = (dir) => {
     const cur = Number(val.current) || 0;
     // onto the step's own grid first (102 + 2.5 → 102.5, then 105)
@@ -36,7 +36,7 @@ export function BigStepper({ value, onChange, step, min = 0, max = 2500, label, 
     if (next === cur) return;
     val.current = next;
     triggerHaptic(4);
-    setBump(dir);
+    setBump((b) => ({ dir, n: b.n + 1 }));
     onChange(next);
   };
   const stop = () => {
@@ -77,7 +77,8 @@ export function BigStepper({ value, onChange, step, min = 0, max = 2500, label, 
           {label}
           {trend && <i className={`ws-trend ${trend}`} aria-hidden="true" />}
         </span>
-        <span key={typing === null ? `${value}` : 'typing'} className={`ws-step-num ${bump && typing === null ? (bump > 0 ? 'up' : 'down') : ''}`}>
+        {/* (the same box throughout: a new one, even just to roll the number, takes the keyboard away from under your finger) */}
+        <span className={`ws-step-num ${bump.n && typing === null ? `${bump.dir > 0 ? 'up' : 'down'} ${bump.n % 2 ? '' : 'again'}` : ''}`}>
           <input
             type="text"
             inputMode={decimal ? 'decimal' : 'numeric'}

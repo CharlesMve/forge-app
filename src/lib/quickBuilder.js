@@ -7,6 +7,7 @@ import { muscleWeeks, resolveTargets, normalizeMuscle, daysAgo, MUSCLE_ORDER } f
 import { isCompound } from './exerciseLibrary.js';
 import { creditsOf, isTimed } from './exerciseData.js';
 import { MIN_MINUTES, MIN_SETS } from './rules.js';
+import { realTime } from './dayIdentity.js';
 
 export const FOCUS = [
   { id: 'auto', label: 'Smart', emoji: '🧭', pool: null },
@@ -22,7 +23,9 @@ const BIG = new Set(['Chest', 'Back', 'Quads', 'Hamstrings/Glutes', 'Shoulders']
 
 export const exerciseSeconds = (sets, rest, supersetted = false) =>
   sets * (supersetted ? 40 : 45) + Math.max(0, sets - 1) * rest * (supersetted ? 0.5 : 1) + 60;
-const sumMin = (items) => Math.round(items.reduce((a, it) => a + exerciseSeconds(it.sets, it.rest, Boolean(it.superset)), 0) / 60);
+// in real gym time, like everywhere else the app says how long something takes
+const secondsOf = (items) => realTime(items.reduce((a, it) => a + exerciseSeconds(it.sets, it.rest, Boolean(it.superset)), 0), items.length);
+const sumMin = (items) => Math.round(secondsOf(items) / 60);
 
 // Few lifts, done properly: 3 or 4 when you're short on time, 4 or 5 most days, never more than 6.
 // More time buys sets, heavier reps and rest, not another machine.
@@ -156,20 +159,22 @@ export function planSmartSession({
   });
 
   // Then the time goes into sets, wherever they're needed most. Never hand out a session too short to count.
-  const seconds = () => items.reduce((x, it) => x + exerciseSeconds(it.sets, it.rest), 0);
+  const seconds = () => secondsOf(items);
   const setCount = () => items.reduce((x, it) => x + it.sets, 0);
   const most = (it) => (it.light ? 3 : isCompound(it.ex) ? (minutes >= 75 ? 6 : 5) : minutes >= 60 ? 5 : 4);
   const owed = (it) => it.sets - (it.claim || 0) - (isCompound(it.ex) ? 1 : 0) - (it === lead ? 0.5 : 0);
   for (let guard = 0; guard < 60; guard++) {
     const must = setCount() < MIN_SETS || seconds() < MIN_MINUTES * 60;
     const next = items
-      .filter((it) => it.sets < (must ? Math.max(5, most(it)) : most(it)) && (must || seconds() + 45 + it.rest <= budget * 1.03))
+      .filter((it) => it.sets < (must ? Math.max(5, most(it)) : most(it)) && (must || seconds() + realTime(45 + it.rest, items.length) <= budget * 1.03))
       .sort((x, y) => owed(x) - owed(y))[0];
     if (!next) break;
     next.sets += 1;
   }
   // A focus with few lifts can run out of sets to add: then you simply rest longer
   for (let guard = 0; guard < 8 && seconds() < budget * 0.93; guard++) items.forEach((it) => (it.rest = Math.min(isCompound(it.ex) ? 210 : 120, it.rest + 15)));
+  // and when the sets that have to be there run past it, a little less rest
+  for (let guard = 0; guard < 8 && seconds() > budget * 1.06; guard++) items.forEach((it) => (it.rest = Math.max(isCompound(it.ex) ? 75 : 45, it.rest - 15)));
   items.forEach((it) => {
     delete it.kept;
     delete it.light;
@@ -208,7 +213,7 @@ export function squeezeRoutine(routine, minutes, getExerciseMeta) {
       superset: null,
     };
   });
-  const total = () => items.reduce((a, it) => a + exerciseSeconds(it.sets, it.rest, Boolean(it.superset)), 0);
+  const total = () => secondsOf(items);
   const cut = [];
   const fullMin = Math.round(total() / 60);
 

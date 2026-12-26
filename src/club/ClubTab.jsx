@@ -17,7 +17,8 @@ import { getClubView, RESIDENT, faceOf } from './ClubView.js';
 import { usePane } from '../app/pane.jsx';
 import { memberGains, avatarOf, myDefaultAvatar, avatarHex, fromLbs, toLbs, shortLift, talkFacts } from './clubData.js';
 import { earnFor } from './plates.js';
-import { roomFor, hasHouse } from './house.js';
+import { roomFor, hasHouse, chipperId } from './house.js';
+import { useFaces } from '../components/FaceIcon.jsx';
 import { isLive } from '../components/LiveTraining.jsx';
 import { ClubQuests, Plate } from './ClubQuests.jsx';
 import { ClubSplash } from './ClubSplash.jsx';
@@ -97,7 +98,7 @@ export default function ClubTab({
   theme,
   onSaveAvatar,
   plates,
-  house = null,
+  house: squadHouse = null, // { have, chips }: see app/useHouse.js
   splashSeen,
   onSplashSeen,
   goTab,
@@ -112,6 +113,9 @@ export default function ClubTab({
   const hasAvatar = Boolean(myAvatar);
   const inSquad = Boolean(profile.squadCode);
   const pane = usePane();
+  const faces = useFaces();
+  const house = squadHouse?.have || null;
+  const chips = squadHouse?.chips || null;
 
   // ---- who's in the club, in the shape the clubhouse wants
   const data = useMemo(() => {
@@ -192,7 +196,11 @@ export default function ClubTab({
   dataRef.current = data;
   // what the squad has bought for the Club, and what a workout pays you these days
   const houseRef = useRef(null);
-  houseRef.current = [house || {}, { perWorkout: earnFor({ completedSets: 16, durationSec: 3000 }, Math.max(1, myStreak)), me: myUid, scope: profile.squadCode || 'me' }];
+  const people = useMemo(
+    () => Object.fromEntries([[myUid, { name: first(profile.displayName), face: faces.me || faces[myUid], hex: avatarHex(profile.avatarColor) }], ...members.map((m) => [m.uid, { name: first(m.name), face: faces[m.uid], hex: avatarHex(m.avatarColor) }])]),
+    [myUid, profile.displayName, profile.avatarColor, members, faces]
+  );
+  houseRef.current = [house || {}, { perWorkout: earnFor({ completedSets: 16, durationSec: 3000 }, Math.max(1, myStreak)), me: myUid, who: chipperId(profile.plates, myUid), chips: chips || {}, people, scope: profile.squadCode || 'me' }];
   useEffect(() => {
     let alive = true;
     let r2 = 0;
@@ -229,7 +237,7 @@ export default function ClubTab({
 
   useEffect(() => {
     if (ready) viewRef.current?.house.setHouse(...houseRef.current);
-  }, [ready, house, myStreak, profile.squadCode]);
+  }, [ready, squadHouse, people, myStreak, profile.squadCode]);
 
   useEffect(() => {
     if (ready) viewRef.current?.setData(data);
@@ -262,7 +270,7 @@ export default function ClubTab({
     v.onSave = (look, face) => onSaveAvatar(look, face, false);
     v.onCreate = (look, face) => onSaveAvatar(look, face, true);
     v.onBuy = (id) => platesRef.current.buy(id);
-    v.onBuyHouse = (id) => platesRef.current.buyHouse?.(id) || false;
+    v.onChip = (id, n, stamp) => platesRef.current.chip(id, n, stamp);
   }, [ready, onSaveAvatar]);
 
   // coins fly to whichever balance is on screen (the big header, or the bar once you've scrolled)

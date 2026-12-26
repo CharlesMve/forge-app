@@ -1,14 +1,15 @@
 // ============================================================================
 // STRENGTH: how tall each lift has got, marked on a plank on the wall (or a plain
 // graph if you like that better), and the collection of every lift you've ever
-// done (tap any of them for its whole story).
+// done (tap any of them for its whole story), with the locked ones a tap away.
 // ============================================================================
-import { useMemo, useState } from 'react';
-import { Search, X, ChevronRight, TrendingUp, TrendingDown, Minus, Lock, Ruler, ChartSpline } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Search, X, ChevronRight, ChevronDown, TrendingUp, TrendingDown, Minus, Lock, Play, Ruler, ChartSpline } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { useSticky, FOREVER } from '../hooks/useSticky.js';
 import { TIERS, tierOf } from '../lib/dayIdentity.js';
-import { isCompound } from '../lib/exerciseLibrary.js';
+import { isCompound, searchExercises } from '../lib/exerciseLibrary.js';
+import { howTo } from '../lib/howTo.js';
 import { measureOf } from '../lib/exerciseData.js';
 import { muscleLabel, normalizeMuscle, muscleSort } from '../lib/muscleNames.js';
 import { shortLift } from '../lib/coachLines.js';
@@ -16,6 +17,8 @@ import { LineChart } from './LineChart.jsx';
 import { HeightMarks } from './HeightMarks.jsx';
 import { OnWall } from '../app/Wall.jsx';
 import { LiftSheet, Medal, chartPoints, yardstick } from './LiftSheet.jsx';
+import { MuscleTags } from './MuscleTags.jsx';
+import { useHowTo } from './HowTo.jsx';
 import { Sheet } from './Sheet.jsx';
 
 const cap = (t) => t.replace(/^./, (c) => c.toUpperCase());
@@ -64,23 +67,84 @@ function LiftTile({ s, meta, unit, onOpen, index }) {
   );
 }
 
+// one you haven't done: the video if there is one, its (empty) story if there isn't
+function LockedRow({ ex, onOpen, index }) {
+  const watch = useHowTo();
+  const video = Boolean(howTo(ex.id));
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (video) return watch(ex);
+        triggerHaptic(8);
+        return onOpen(ex.id);
+      }}
+      className="lift-locked rounded-2xl bg-[#1C1C21]/70 forge-tap forge-list-in"
+      style={{ animationDelay: `${(index % STEP) * 22}ms` }}
+      aria-label={`${ex.name}, locked${video ? ', watch how to do it' : ''}`}
+    >
+      <Lock className="lk" />
+      <span className="flex-1 min-w-0">
+        <b>{ex.name}</b>
+        <MuscleTags ex={ex} small className="mt-1" />
+      </span>
+      <span className="mus-gear flex-shrink-0">{ex.equipment}</span>
+      {video && (
+        <i>
+          <Play />
+        </i>
+      )}
+    </button>
+  );
+}
+
+const STEP = 10; // how many locked ones come in at a time
 function CollectionSheet({ lifts, allExercises, getExerciseMeta, unit, onOpen, onClose }) {
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState('All');
+  const [unlocked, setUnlocked] = useState(false); // are the locked ones showing
+  const [count, setCount] = useState(STEP);
   const total = allExercises.length;
   const got = Object.values(lifts);
-  const muscles = useMemo(() => ['All', ...[...new Set(got.map((s) => normalizeMuscle(getExerciseMeta(s.id).muscle)))].sort(muscleSort)], [got, getExerciseMeta]);
-  const fits = (e) => (muscle === 'All' || normalizeMuscle(e.muscle) === muscle) && (!query || e.name.toLowerCase().includes(query.toLowerCase()));
+  const muscles = useMemo(
+    () => ['All', ...[...new Set([...allExercises, ...Object.keys(lifts).map(getExerciseMeta)].map((e) => normalizeMuscle(e.muscle)))].sort(muscleSort)],
+    [allExercises, lifts, getExerciseMeta]
+  );
+  const q = query.trim();
+  // what the search finds, best first (nicknames count too: "rdl", "db incline")
+  const found = useMemo(() => {
+    if (!q) return null;
+    const all = searchExercises(allExercises, q, allExercises.length);
+    const good = all.some((r) => r.score >= 60) ? all.filter((r) => r.score >= 60) : all;
+    return new Map(good.map((r, i) => [r.ex.id, { i, exact: r.score >= 100 }]));
+  }, [allExercises, q]);
+  const fits = (e) => (muscle === 'All' || normalizeMuscle(e.muscle) === muscle) && (!found || found.has(e.id) || e.name.toLowerCase().includes(q.toLowerCase()));
   const owned = got.filter((s) => fits(getExerciseMeta(s.id))).sort((a, b) => b.sessions - a.sessions || new Date(b.last) - new Date(a.last));
-  const locked = query ? allExercises.filter((e) => !lifts[e.id] && fits(e)).slice(0, 12) : [];
+  // locked: the ones with a video come first (after the very lift you typed), then the rest
+  const locked = allExercises
+    .filter((e) => !lifts[e.id] && fits(e))
+    .map((e, n) => ({ e, n, hit: found?.get(e.id) }))
+    .sort((a, b) => Number(b.hit?.exact || 0) - Number(a.hit?.exact || 0) || Number(Boolean(howTo(b.e.id))) - Number(Boolean(howTo(a.e.id))) || (a.hit?.i ?? 999) - (b.hit?.i ?? 999) || a.n - b.n);
+  const showing = q || unlocked;
+  // tapping "Show Locked Exercises" brings the list up to where you can see it
+  const lockedRef = useRef(null);
+  const reveal = useRef(false);
+  useEffect(() => {
+    if (!unlocked || !reveal.current) return;
+    reveal.current = false;
+    const el = lockedRef.current;
+    const box = el?.parentElement;
+    if (box) box.scrollTo({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top, behavior: 'smooth' });
+  }, [unlocked]);
+  const rows = showing ? locked.slice(0, count) : [];
   return (
-    <Sheet onClose={onClose} label="Your lifts" className="h-[92dvh] flex flex-col pt-6">
+    <Sheet onClose={onClose} label="Lift Collection" className="h-[92dvh] flex flex-col pt-6">
       {(close) => (
         <>
           <div className="px-5 space-y-4">
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="font-extrabold text-[20px]">Lift collection</h3>
+                <h3 className="font-extrabold text-[20px]">Lift Collection</h3>
                 <p className="text-[14px] font-medium text-zinc-400">
                   {got.length} of {total} collected
                 </p>
@@ -103,32 +167,51 @@ function CollectionSheet({ lifts, allExercises, getExerciseMeta, unit, onOpen, o
             </div>
             <div className="relative">
               <Search className="w-[18px] h-[18px] text-zinc-500 absolute left-4 top-1/2 -translate-y-1/2" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search lifts" className="w-full bg-[#1C1C21] rounded-2xl pl-11 pr-4 py-3 text-base outline-none" />
+              <input value={query} onChange={(e) => { setQuery(e.target.value); setCount(STEP); }} placeholder="Search" aria-label="Search lifts" className="w-full bg-[#1C1C21] rounded-2xl pl-11 pr-4 py-3 text-base outline-none" />
             </div>
           </div>
-          <div className="flex gap-1.5 overflow-x-auto px-5 py-3 no-scrollbar flex-shrink-0">
+          <div className="flex gap-1.5 overflow-x-auto px-5 py-3 no-scrollbar flex-shrink-0" data-no-sheet-drag>
             {muscles.map((m) => (
-              <button key={m} onClick={() => { triggerHaptic(6); setMuscle(m); }} className={`flex-shrink-0 min-h-[38px] px-3.5 rounded-full text-[13.5px] font-bold forge-tap ${muscle === m ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'}`}>
+              <button key={m} onClick={() => { triggerHaptic(6); setMuscle(m); setCount(STEP); }} className={`flex-shrink-0 min-h-[38px] px-3.5 rounded-full text-[13.5px] font-bold forge-tap ${muscle === m ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'}`}>
                 {muscleLabel(m)}
               </button>
             ))}
           </div>
-          <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-4 space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-              {owned.map((s, i) => (
-                <LiftTile key={s.id} s={s} meta={getExerciseMeta(s.id)} unit={unit} onOpen={onOpen} index={i} />
-              ))}
-            </div>
-            {!owned.length && !locked.length && <p className="text-[15px] text-zinc-400 text-center py-10">Nothing here yet.</p>}
-            {locked.length > 0 && (
-              <div className="space-y-1">
-                <p className="text-[14px] font-bold text-zinc-400 pt-1">Not collected yet</p>
-                {locked.map((e) => (
-                  <p key={e.id} className="flex items-center gap-2 min-h-[36px] text-[14.5px] font-medium text-zinc-500">
-                    <Lock className="w-4 h-4" /> {e.name}
-                  </p>
+          <div key={muscle} className="flex-1 overflow-y-auto overscroll-contain px-5 pb-4 space-y-3">
+            {owned.length > 0 && (
+              <div className="grid grid-cols-2 gap-2">
+                {owned.map((s, i) => (
+                  <LiftTile key={s.id} s={s} meta={getExerciseMeta(s.id)} unit={unit} onOpen={onOpen} index={i} />
                 ))}
               </div>
+            )}
+            {!owned.length && (!q || !locked.length) && <p className="text-[15px] text-zinc-400 text-center py-6">{q ? 'No lift by that name.' : 'None of these yet.'}</p>}
+            {showing && locked.length > 0 && (
+              <div className="space-y-1.5" ref={lockedRef}>
+                <div className="flex items-center justify-between min-h-[40px]">
+                  <p className="text-[14px] font-bold text-zinc-400">
+                    Locked <span className="tabular-nums font-semibold">({rows.length} of {locked.length})</span>
+                  </p>
+                  {!q && (
+                    <button type="button" onClick={() => { triggerHaptic(6); setUnlocked(false); setCount(STEP); }} className="min-h-[40px] px-3 -mr-3 text-[14px] font-bold accent-text forge-tap">
+                      Hide
+                    </button>
+                  )}
+                </div>
+                {rows.map(({ e }, i) => (
+                  <LockedRow key={e.id} ex={e} onOpen={onOpen} index={i} />
+                ))}
+              </div>
+            )}
+            {!showing && locked.length > 0 && (
+              <button type="button" onClick={() => { triggerHaptic(8); setUnlocked(true); setCount(STEP); reveal.current = true; }} className="lift-more rounded-2xl bg-[#1C1C21] forge-tap">
+                <Lock className="w-4 h-4" /> Show Locked Exercises
+              </button>
+            )}
+            {showing && locked.length > rows.length && (
+              <button type="button" onClick={() => { triggerHaptic(6); setCount((n) => n + STEP); }} className="lift-more rounded-2xl bg-[#1C1C21] forge-tap">
+                Show more <ChevronDown className="w-4 h-4" />
+              </button>
             )}
           </div>
         </>
@@ -161,7 +244,6 @@ export function Strength({ lifts, allExercises, getExerciseMeta, unit, onLoadBar
     const rest = [...chips.filter((s) => s.id !== cur?.id), ...[...all].sort((a, b) => b.sessions - a.sessions)];
     return [...new Map(rest.map((s) => [s.id, s])).values()].slice(0, 4);
   }, [all, chips, cur]);
-  if (!all.length) return null;
   return (
     <section className="space-y-4 pt-3">
       {cur ? (
@@ -231,13 +313,13 @@ export function Strength({ lifts, allExercises, getExerciseMeta, unit, onLoadBar
           Strength
         </OnWall>
       )}
-      <div className="grid grid-cols-2 gap-2.5">
+      {tiles.length > 0 && <div className="grid grid-cols-2 gap-2.5">
         {tiles.map((s, i) => (
           <LiftTile key={s.id} s={s} meta={getExerciseMeta(s.id)} unit={unit} onOpen={setOpenId} index={i} />
         ))}
-      </div>
+      </div>}
       <button onClick={() => { triggerHaptic(8); setCollection(true); }} className="press steel w-full min-h-[50px] text-[15.5px] font-bold flex items-center justify-center gap-1">
-        All {all.length} lifts you&apos;ve done <ChevronRight className="w-4 h-4" />
+        Open Lift Collection <ChevronRight className="w-4 h-4" />
       </button>
       {collection && <CollectionSheet lifts={lifts} allExercises={allExercises} getExerciseMeta={getExerciseMeta} unit={unit} onOpen={setOpenId} onClose={() => setCollection(false)} />}
       {openId && (

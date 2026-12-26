@@ -7,13 +7,16 @@ import { OnWall } from '../app/Wall.jsx';
 import { TabHeader } from './TabHeader.jsx';
 import { convertBody } from '../lib/units.js';
 import { avatarOf, myDefaultAvatar } from '../club/clubData.js';
-import { useCountUp } from '../hooks/useCountUp.js';
+import { Count } from './Count.jsx';
 import { TrainingCalendar } from './TrainingCalendar.jsx';
 import { MuscleMap } from './MuscleMap.jsx';
 import { Strength } from './Strength.jsx';
 import { WeightCard, WeighInSheet } from './Weight.jsx';
+import { numText } from '../lib/textFormat.js';
 
-const big = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1000)}k` : Math.round(n).toLocaleString());
+const big = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1000)}k` : numText(Math.round(n)));
+
+const whole = (n) => numText(Math.round(n));
 
 export function ProgressTab({
   profile, plan, stats, lifts, workouts, weighIns, allExercises, getExerciseMeta, updateProfile,
@@ -23,9 +26,6 @@ export function ProgressTab({
   const goalWeight = Number(profile.goalWeight) > 0 ? convertBody(profile.goalWeight, profile.goalWeightUnit || profile.unit, profile.unit) : null;
   const life = useMemo(() => workouts.reduce((a, w) => ({ hours: a.hours + (Number(w.durationSec) || 0) / 3600, volume: a.volume + (Number(w.totalVolume) || 0) }), { hours: 0, volume: 0 }), [workouts]);
   const look = useMemo(() => avatarOf(profile) || myDefaultAvatar(profile.avatarColor), [profile.avatar, profile.avatarV, profile.avatarColor]); // eslint-disable-line react-hooks/exhaustive-deps
-  const n = useCountUp(workouts.length, { duration: 900, delay: 80 });
-  const h = useCountUp(life.hours, { duration: 1000, delay: 160 });
-  const v = useCountUp(life.volume, { duration: 1100, delay: 240 });
   return (
     <div className="flex flex-col">
       <TabHeader
@@ -42,9 +42,9 @@ export function ProgressTab({
         {workouts.length > 0 && (
           <OnWall as="div" className="totals">
             {[
-              [Math.round(n).toLocaleString(), workouts.length === 1 ? 'workout' : 'workouts'],
-              [Math.round(h).toLocaleString(), 'hours'],
-              [big(v), `${profile.unit} lifted`],
+              [<Count key="n" to={workouts.length} duration={900} delay={80} show={whole} />, workouts.length === 1 ? 'workout' : 'workouts'],
+              [<Count key="h" to={life.hours} duration={1000} delay={160} show={whole} />, 'hours'],
+              [<Count key="v" to={life.volume} duration={1100} delay={240} show={big} />, `${profile.unit} lifted`],
             ].map(([b, l]) => (
               <span key={l}>
                 <b>{b}</b>

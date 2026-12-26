@@ -10,6 +10,7 @@ import { triggerHaptic } from '../lib/feedback.js';
 import { usePane } from '../app/pane.jsx';
 import { OnWall } from '../app/Wall.jsx';
 import { useCutOuts } from './PasteUp.jsx';
+import { dateText } from '../lib/textFormat.js';
 
 const nice = (span) => {
   const p = Math.pow(10, Math.floor(Math.log10(span)));
@@ -18,7 +19,7 @@ const nice = (span) => {
 };
 const day = (t) => {
   const d = new Date(t);
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : '2-digit' });
+  return dateText(d, 'en-US', { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : '2-digit' });
 };
 const PLANK = 46;
 const TOP = 40; // where the tallest mark is

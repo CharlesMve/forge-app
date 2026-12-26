@@ -6,10 +6,11 @@ import { PLATE_SVG } from './plateIcon.js';
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function flyCoins(from, to, { n = 7, onLand, onEach, reverse = false } = {}) {
+// (toEnd: they land where a bar has filled up to, not where it starts)
+export function flyCoins(from, to, { n = 7, onLand, onEach, reverse = false, toEnd = false } = {}) {
   const a = from?.getBoundingClientRect?.();
   const b = to?.getBoundingClientRect?.();
-  if (!a || !b || !a.width || !b.width || reduced() || typeof document === 'undefined' || !document.body.animate) {
+  if (!a || !b || !a.width || (!b.width && !toEnd) || reduced() || typeof document === 'undefined' || !document.body.animate) {
     onLand?.();
     return;
   }
@@ -25,7 +26,7 @@ export function flyCoins(from, to, { n = 7, onLand, onEach, reverse = false } = 
     layer.append(c);
     const sx = p.left + p.width / 2 + (Math.random() - 0.5) * Math.min(80, p.width * 0.6);
     const sy = p.top + p.height / 2 + (Math.random() - 0.5) * 8;
-    const ex = q.left + Math.min(16, q.width / 2);
+    const ex = toEnd ? q.right : q.left + Math.min(16, q.width / 2);
     const ey = q.top + q.height / 2;
     const up = Math.min(sy, ey) - 50 - Math.random() * 70;
     const mx = (sx + ex) / 2 + (Math.random() - 0.5) * 110;

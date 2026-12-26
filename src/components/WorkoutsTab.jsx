@@ -7,6 +7,7 @@ import { Plus, ArrowUpDown, X, Dumbbell, Sparkles } from 'lucide-react';
 import { TabHeader } from './TabHeader.jsx';
 import { triggerHaptic } from '../lib/feedback.js';
 import { splitColors, dayIdentity } from '../lib/dayIdentity.js';
+import { dayHasWork } from '../lib/routines.js';
 import { usePane } from '../app/pane.jsx';
 import { OnWall } from '../app/Wall.jsx';
 import { DayIcon } from './DayIcon.jsx';
@@ -93,7 +94,7 @@ function PlansCard({ routines, colors, identities, onOpen }) {
 }
 
 export function WorkoutsTab({
-  profile, routines, stats, workouts, allExercises, getExerciseMeta, targetsFor, editing, setEditing,
+  profile, routines, stats, workouts, allExercises, getExerciseMeta, targetsFor, editing, setEditing, editor, leave,
   onStart, onCreate, onSaveDay, onDuplicate, onDelete, onReorder, onSaveAsDay, onAddCustomExercise,
   onPlan, onHelp, onSettings, showToast,
 }) {
@@ -113,7 +114,10 @@ export function WorkoutsTab({
   const day = routines.find((r) => r.id === picked) || stats.nextRoutine || routines[0];
   const targets = useMemo(() => (day ? targetsFor(day) : []), [day, targetsFor]);
   const recentIds = useMemo(() => Object.entries(stats.lastExerciseMap || {}).sort((a, b) => new Date(b[1].date) - new Date(a[1].date)).map(([id]) => id), [stats.lastExerciseMap]);
-  const editDay = routines.find((r) => r.id === editing);
+  // a day that's still being made isn't one of your days yet: it only lives in the editor
+  const making = editing?.day || null;
+  const editDay = making || routines.find((r) => r.id === editing);
+  const makingColor = useMemo(() => (making ? splitColors([...routines, making])[making.id] : null), [routines, making]);
 
   // the editor opens at its top, and closing it puts you back where you were
   const place = useRef(0);
@@ -131,19 +135,38 @@ export function WorkoutsTab({
   if (editDay) {
     return (
       <DayEditor
+        key={editDay.id}
         routine={editDay}
-        dayColor={colors[editDay.id]}
+        isNew={Boolean(making)}
+        editor={editor}
+        dayColor={makingColor || colors[editDay.id]}
         autoEmoji={identities[editDay.id]?.emoji}
         recentIds={recentIds}
         allExercises={allExercises}
         getExerciseMeta={getExerciseMeta}
-        onBack={() => setEditing(null)}
-        onStart={() => {
-          setEditing(null);
-          onStart(editDay);
-        }}
+        onBack={() =>
+          leave((day) => {
+            if (day) setPicked(day.id);
+            setEditing(null);
+          })
+        }
+        onStart={() =>
+          leave((day) => {
+            setEditing(null);
+            if (dayHasWork(day || editDay)) onStart(day || editDay);
+          }, 'Save your changes first?')
+        }
         onSave={onSaveDay}
-        onDuplicate={onDuplicate}
+        onSaved={(day) => {
+          setPicked(day.id);
+          setEditing(null);
+        }}
+        onDuplicate={() =>
+          leave((day) => {
+            if (dayHasWork(day || editDay)) onDuplicate(day || editDay);
+            else setEditing(null);
+          }, 'Save your changes first?')
+        }
         onDelete={onDelete}
         onAddCustomExercise={onAddCustomExercise}
         showToast={showToast}

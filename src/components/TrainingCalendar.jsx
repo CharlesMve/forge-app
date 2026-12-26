@@ -18,6 +18,7 @@ import { triggerHaptic } from '../lib/feedback.js';
 import { getDateKey, addDays } from '../lib/utils.js';
 import { monthKeyOf } from '../lib/recap.js';
 import { useSticky, HOUR } from '../hooks/useSticky.js';
+import { dateText } from '../lib/textFormat.js';
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -270,7 +271,7 @@ export function TrainingCalendar({
             <button onClick={() => (view === 'month' ? go(-1) : goYear(-1))} className="cal-turn forge-tap" aria-label={view === 'month' ? `Back to ${MONTHS_SHORT[shiftMonth(cursor, -1).getMonth()]}` : 'Previous year'}>
               <ChevronLeft className="w-6 h-6" />
             </button>
-            <h2>{view === 'month' ? cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : y}</h2>
+            <h2>{view === 'month' ? dateText(cursor, 'en-US', { month: 'long', year: 'numeric' }) : y}</h2>
             <button
               onClick={() => (view === 'month' ? go(1) : goYear(1))}
               disabled={view === 'month' ? cursor.getTime() === thisMonth.getTime() : y >= thisMonth.getFullYear()}
@@ -401,7 +402,7 @@ export function TrainingCalendar({
 
       {view === 'month' && isPastMonth && hasRecap && (
         <button onClick={() => onOpenRecap?.(cursor)} className="w-full rounded-2xl forge-recap-prompt px-4 py-3 flex items-center justify-between forge-tap forge-pop-in">
-          <span className="block text-[15px] font-extrabold">Play your {cursor.toLocaleDateString('en-US', { month: 'long' })} recap</span>
+          <span className="block text-[15px] font-extrabold">Play your {dateText(cursor, 'en-US', { month: 'long' })} recap</span>
           <span className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
             <Play className="w-4 h-4 fill-current" />
           </span>
@@ -412,7 +413,7 @@ export function TrainingCalendar({
       {view === 'month' && selectedKey && (
         <div key={selectedKey} ref={dayCard} style={{ scrollMargin: '90px 0 130px' }} className="space-y-2.5 forge-pop-in">
           <OnWall as="div" className="flex items-baseline justify-between px-1">
-            <h3 className="w-head">{selDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</h3>
+            <h3 className="w-head">{dateText(selDate, 'en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</h3>
             <span className="w-note flex-shrink-0">{selRel === 'Today' ? 'today' : selRel}</span>
           </OnWall>
           {selList.length > 0 ? (
@@ -463,7 +464,7 @@ export function TrainingCalendar({
       {view === 'month' && (
         <div className="space-y-2">
           <OnWall as="h3" className="w-head px-1 pt-2 pb-1">
-            All of {cursor.toLocaleDateString('en-US', { month: 'long' })}
+            All of {dateText(cursor, 'en-US', { month: 'long' })}
           </OnWall>
           {sessionsSorted.length === 0 ? (
             <OnWall as="p" className="w-note px-1 pb-2">

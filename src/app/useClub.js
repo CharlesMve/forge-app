@@ -7,6 +7,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { db, appId } from '../lib/firebase.js';
 import { LOCAL_PROFILE_KEY, writeLocalJSON } from '../lib/storage.js';
 import { getDateKey } from '../lib/utils.js';
+import { keepFields } from '../lib/same.js';
 import { gainsFromWorkouts, bestLift, cleanAvatar, avatarOf, faceOfDoc, AVATAR_V, FACE_V } from '../club/clubData.js';
 import { PLATES_V } from '../club/plates.js';
 
@@ -50,6 +51,7 @@ export function useClub({ cloud, squadDocs, counted, bests, stats, metaOf, aw, t
   );
 
   // everyone's avatar face is their icon around the squad (no avatar yet: initials)
+  const had = useRef({});
   const faces = useMemo(() => {
     const m = {};
     for (const x of squadDocs || []) if (x.uid && faceOfDoc(x)) m[x.uid] = faceOfDoc(x);
@@ -58,7 +60,9 @@ export function useClub({ cloud, squadDocs, counted, bests, stats, metaOf, aw, t
       m[myUid] = mine;
       m.me = mine;
     }
-    return m;
+    // (every icon in the app listens to this: only a face that's really new may wake them)
+    had.current = keepFields(had.current, m);
+    return had.current;
   }, [squadDocs, profile.face, profile.avatarV, myUid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const now = useRef(profile);

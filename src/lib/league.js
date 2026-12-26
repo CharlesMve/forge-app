@@ -18,6 +18,7 @@
 import { getDateKey, getStartOfWeek, addDays } from './utils.js';
 import { goalAt, pausedDaysIn, dayFromKey, shiftKey } from './trainPlan.js';
 import { MIN_SETS, setsOf } from './rules.js';
+import { dateText } from './textFormat.js';
 
 export const LEAGUE_FROM = '2026-12-21'; // weeks before this keep the score they got under the old rules
 export const SEASONS_FROM = '2027-01'; // the first season with a trophy (December is the preseason)
@@ -186,7 +187,7 @@ export const prevSeason = (season) => {
 export const seasonName = (season, long = false) => {
   if (season < SEASONS_FROM) return 'Preseason';
   const d = dayFromKey(`${season}-01`);
-  return d.toLocaleDateString('en-US', long ? { month: 'long', year: 'numeric' } : { month: 'long' });
+  return dateText(d, 'en-US', long ? { month: 'long', year: 'numeric' } : { month: 'long' });
 };
 // The table: finished weeks, plus what you'd add if this week ended now (`live`).
 // A week you were paused scores the average of your other weeks.

@@ -19,8 +19,8 @@ const STATUS_COPY = {
   unsupported: { tone: 'warn', title: "This browser can't do notifications", body: 'On iPhone, use the FORGE icon on your Home Screen (iOS 16.4 or newer).' },
   'not-configured': {
     tone: 'warn',
-    title: "Notifications aren't switched on for this app yet",
-    body: 'The server key is missing. Everything else works; in-app alerts still show while FORGE is open.',
+    title: "Notifications aren't available yet",
+    body: 'You’ll still see alerts while FORGE is open.',
   },
   denied: { tone: 'warn', title: 'Notifications are blocked', body: 'Turn them on in iPhone Settings → Notifications → FORGE, then come back here.' },
 };

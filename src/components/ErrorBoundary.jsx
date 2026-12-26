@@ -4,11 +4,11 @@ import { ShieldAlert, RefreshCw } from 'lucide-react';
 export class ForgeErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, errorMsg: '' };
+    this.state = { hasError: false };
   }
 
-  static getDerivedStateFromError(error) {
-    return { hasError: true, errorMsg: error?.message || 'Unexpected rendering error' };
+  static getDerivedStateFromError() {
+    return { hasError: true };
   }
 
   componentDidCatch(error, info) {
@@ -24,11 +24,8 @@ export class ForgeErrorBoundary extends React.Component {
               <ShieldAlert className="w-6 h-6" />
             </div>
             <h2 className="text-lg font-bold">FORGE hit a snag</h2>
-            <p className="text-xs text-zinc-400 leading-relaxed">
-              Your workout data is safely synced. Reload the interface to continue seamlessly.
-            </p>
-            <p className="text-[11px] font-mono text-zinc-500 bg-black/40 p-2 rounded-xl truncate">
-              {this.state.errorMsg}
+            <p className="text-sm text-zinc-400 leading-relaxed">
+              Your workouts are safe. Reload and pick up where you left off.
             </p>
             <button
               onClick={() => window.location.reload()}

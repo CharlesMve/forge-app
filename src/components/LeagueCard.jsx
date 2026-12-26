@@ -352,7 +352,7 @@ export function LeagueCard({ people, weekKey, stakes, onSetIdea, onPickPunishmen
                 </span>
               </div>
             ))}
-            <p className="board-foot">{preseason ? 'Warming up. The first real season starts Monday, Dec 28, and the winner gets a trophy.' : 'Most points when the month ends wins the season.'}</p>
+            <p className="board-foot">{preseason ? 'Warming up. The first season starts Monday, Dec 28, and the winner gets a trophy.' : 'Most points when the month ends wins the season.'}</p>
             <i className="board-tray" aria-hidden="true" />
           </div>
         </div>

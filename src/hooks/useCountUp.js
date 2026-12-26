@@ -1,18 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
+import { usePane } from '../app/pane.jsx';
 
 export const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Animates a number from where it was to its new value (eased), e.g. stats ticking up
+// Animates a number from where it was to its new value (eased), e.g. stats ticking up. On a tab you can't see there's
+// nobody to count for: it's simply the number.
+// (Whatever calls this is drawn again every frame while it counts. Use <Count>, which is only the number itself.)
 export const useCountUp = (target, { duration = 900, delay = 0, decimals = 0, from = 0 } = {}) => {
   const end = Number(target) || 0;
-  const [value, setValue] = useState(prefersReducedMotion() ? end : from);
-  const fromRef = useRef(prefersReducedMotion() ? end : from);
+  const { active } = usePane();
+  const still = useRef(false);
+  still.current = !active || prefersReducedMotion();
+  const [value, setValue] = useState(still.current ? end : from);
+  const fromRef = useRef(still.current ? end : from);
 
   useEffect(() => {
-    if (prefersReducedMotion()) {
+    if (still.current) {
       setValue(end);
       fromRef.current = end;
       return undefined;

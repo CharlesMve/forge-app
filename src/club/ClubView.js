@@ -357,7 +357,7 @@ export class ClubView {
     this.onSave = null;
     this.onCreate = null;
     this.onBuy = null;
-    this.onBuyHouse = null;
+    this.onChip = null; // (id, how much) → { n, done } or null
     this.house = new HouseUI(this);
     this.onStatus = null;
     this.onOpenSheet = null;
@@ -493,6 +493,7 @@ export class ClubView {
         <div class="buybar" aria-live="polite">
           <div class="bb-t"><span class="bb-k">Trying on</span><b class="bb-n"></b></div>
           <button class="bb-go"><span class="bb-l">Unlock</span><span class="bb-p">${PLATE_SVG}<b></b></span></button>
+          <button class="bb-buy" hidden><span class="bb-l">Buy</span><span class="bb-p">${PLATE_SVG}<b></b></span></button>
         </div>
         <div class="cta"><button class="cta-go">Enter the Club</button></div>
       </section>`;
@@ -638,6 +639,7 @@ export class ClubView {
       this.shuffleLook();
     });
     this.buyBar.querySelector('.bb-go').addEventListener('click', () => this.buyTry());
+    this.buyBar.querySelector('.bb-buy').addEventListener('click', (e) => this.house.buyAll(e.currentTarget));
     this.ctaBtn.addEventListener('click', () => this.finishCreate());
     const box = sh.querySelector('.studio');
     box.addEventListener('pointerdown', (e) => {
@@ -1946,14 +1948,25 @@ export class ClubView {
     const open = this.sheet.classList.contains('on');
     // the Club tab sells things for the house
     if (open && this.cat === 'Club') {
+      if (this.buyBar.querySelector('.bb-buy').classList.contains('paid')) return; // (just bought: it says so, then this closes)
       const q = this.house.bar();
       this.sheetRoot.classList.toggle('trying', Boolean(q));
       if (!q) return;
       const el = this.buyBar;
+      // two ways to pay: a bit at a time, or all that's left in one go. (What goes in the yard waits for the yard)
+      const go = el.querySelector('.bb-go');
+      const all = el.querySelector('.bb-buy');
+      el.classList.toggle('two', !q.off);
+      el.classList.remove('tell');
+      all.hidden = q.off;
+      go.querySelector('.bb-p').hidden = !q.off;
       el.querySelector('.bb-n').textContent = q.name;
-      el.querySelector('.bb-p b').textContent = fmtN(q.price);
-      el.querySelector('.bb-go').classList.toggle('short', q.off);
-      el.querySelector('.bb-l').textContent = q.label;
+      for (const b of el.querySelectorAll('.bb-p b')) b.textContent = fmtN(q.price);
+      go.classList.toggle('short', q.off);
+      go.querySelector('.bb-l').textContent = q.label;
+      all.classList.toggle('short', q.short > 0);
+      all.querySelector('.bb-l').textContent = 'Buy';
+      all.setAttribute('aria-label', q.short > 0 ? `Buy it for ${fmtN(q.price)} Plates. You need ${fmtN(q.short)} more` : `Buy it for ${fmtN(q.price)} Plates`);
       el.querySelector('.bb-k').textContent = q.kind;
       return;
     }
@@ -1964,6 +1977,9 @@ export class ClubView {
     const price = priceOf(id);
     const short = Math.max(0, price - this.wallet.balance);
     const bar = this.buyBar;
+    bar.classList.remove('two');
+    bar.querySelector('.bb-buy').hidden = true;
+    bar.querySelector('.bb-go .bb-p').hidden = false;
     bar.querySelector('.bb-n').textContent = this.itemName(id);
     bar.querySelector('.bb-p b').textContent = fmtN(price);
     const go = bar.querySelector('.bb-go');

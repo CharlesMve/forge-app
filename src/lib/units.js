@@ -44,7 +44,7 @@ export function viewWorkout(w, unit, base = unit) {
           ...(p.weight !== undefined ? { weight: convertWeight(p.weight, from, unit) } : {}),
         }))
       : w.prs,
-    exercises: (w.exercises || []).map((ex) => ({ ...ex, sets: convertSets(ex.sets, from, unit) })),
+    exercises: (w.exercises || []).map((ex) => ({ ...ex, sets: convertSets(ex.sets, from, unit), ...(ex.asked ? { asked: { ...ex.asked, sets: convertSets(ex.asked.sets, from, unit) } } : {}) })),
   };
   cache.set(w, out);
   return out;

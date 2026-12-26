@@ -834,7 +834,7 @@ const WEAR = (() => {
     // ================================================================ ART (words, numbers, studs: placed pixel by pixel, so they never break up)
     function art(out, B, prims, ctx, pal) {
       const { view } = ctx, W = A.W, H = A.H, tone0 = out.tone0;
-      const at = (p) => { const v = view.to(p); return [Math.floor(v[0] + A.AX + 1e-4), Math.floor(v[1] + A.AY + 1e-4), v[2]]; };
+      const at = (p) => { const v = view.to(p); return [Math.floor(v[0] + (view.tx || 0) + A.AX + 1e-4), Math.floor(v[1] + (view.ty || 0) + A.AY + 1e-4), v[2]]; };
       const own = (x, y, test) => { if (x < 0 || y < 0 || x >= W || y >= H) return -1; const i = y * W + x, k = B.prim[i]; return k >= 0 && test(prims[k]) ? i : -1; };
       // (each dot takes the light the cloth under it has)
       const inkAt = (i, rp, flat) => { const t = tone0[i]; out[i] = flat ? (t >= 4 ? rp.sh : rp.base) : t >= 3 ? rp.sh : t <= 1 ? rp.hi : rp.base; };

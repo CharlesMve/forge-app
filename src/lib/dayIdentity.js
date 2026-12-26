@@ -32,14 +32,19 @@ export const dayMuscles = (routine, getExerciseMeta) => {
   return out;
 };
 
-// Rough session length: work + rest for every set, plus warm-up and cool-down
+// Real gym time runs over the maths: walking over, waiting for a bench, loading the bar, a chat. The more lifts
+// there are the more of that there is: 15% on a short day, about 26% on a long one.
+export const realTime = (sec, lifts) => sec * (1.15 + 0.11 * Math.max(0, Math.min(1, (lifts - 2) / 5)));
+
+// How long a day takes: work + rest for every set, plus warm-up and cool-down, in real gym time
 export const estimateMinutes = (routine) => {
   let sec = 0;
   (routine.exercises || []).forEach((ex) => {
     const sets = Number(ex.targetSets) || 3;
     sec += sets * 45 + Math.max(0, sets - 1) * (Number(ex.restSec) || 90) + 60;
   });
-  sec += (routine.warmup || []).length * 120;
+  sec = realTime(sec, (routine.exercises || []).length);
+  sec += (routine.warmup || []).length * 120 * 1.15;
   (routine.cooldown || []).forEach((c) => (sec += (Number(c.durationSec) || 45) * (c.perSide ? 2 : 1) + 10));
   return Math.max(5, Math.round(sec / 60 / 5) * 5);
 };
@@ -151,7 +156,7 @@ export const liftStats = (workouts, metaOf) => {
         });
         s.sessions += 1;
         s.last = w.date;
-        s.recent.unshift({ date: w.date, name: w.name, sets, note: ex.note || '', effort: ex.effort || null });
+        s.recent.unshift({ date: w.date, name: w.name, sets, note: ex.note || '', effort: ex.effort || null, light: Boolean(w.light), asked: ex.asked || null });
         if (s.recent.length > 12) s.recent.pop();
         const pr = prOfLift(meta, ex.sets, s.rec);
         if (top && top.v > 0) {

@@ -996,27 +996,38 @@ const CLUB = (() => {
     // ---------------- pose resolution for drawing
     const PER = { phone: 1.3, sitphone: 1.3, floorphone: 1.3, read: 6, floorread: 6, floor: 1, rope: 0.095, box: 1, floorzen: 1.05, water: 0.6, stir: 0.19, dance: 0.21, sweep: 0.3,
       throw: 1, catch: 1, leap: 1, shoot: 1, fish: 1, ready: 1, held: 1, dribble: 0.3, roast: 1.4, guitar: 0.21, soak: 1.3, swim: 0.28, peer: 1.6, play: 0.16, pant: 0.42, flip: 0.34, climb: 0.17, run: 0.085, walk: 0.105 };
-    function look(a) {
+    // which way they'll be facing `ah` seconds from now: on round to where they're turning, or round the next corner
+    function yawIn(a, ah) {
+      let y = a.yaw, to = a.yawT === undefined ? a.yaw : a.yawT, left = ah; const go = (secs) => { const dd = angDiff(y, to), st = 520 * secs; y = Math.abs(dd) <= st ? to : y + Math.sign(dd) * st; };
+      const [p, q] = a.state === 'walk' ? a.path : [];
+      if (p && q) { const t = Math.hypot(p[0] - a.x, p[1] - a.y) / (a.speed * (a.hurry > 1 ? a.hurry : a.training ? 1.25 : 1)); if (t < left) { go(t); left -= t; to = walkYaw(q[0] - p[0], q[1] - p[1]); } }
+      go(left); return y > 180 ? y - 360 : y < -180 ? y + 360 : y;
+    }
+    // (`ah`: how they'll look that many seconds from now, if they carry on: so the picture's ready by then)
+    function look(a, ah = 0) {
+      const T = S.t + ah, AN = a.anim + ah, yaw = ah ? yawIn(a, ah) : a.yaw;
       let pose = 'idle', frame = 0, face = 'normal', facing = a.facing, food = a.food;
-      const blink = (S.t % 4.2) > 4.05 + (a.id.length % 3) * 0.03;
-      if (a.state === 'walk' && a.held > 0.06) { pose = SPOTS.couch.some((q) => Math.abs(q.x - a.x) < 3 && Math.abs(q.y - a.y) < 3) ? 'sit' : Math.floor((S.t + a.x * 0.01) / 0.75) % 2 ? 'breath' : 'idle'; facing = a.facing; }
-      else if (a.state === 'walk') { pose = a.training ? 'run' : 'walk'; frame = Math.floor(a.anim / (a.training ? 0.085 : 0.105)) % 6; if (a.vert) facing = 0; else if (Math.abs(a.facing) !== 1) facing = 1; }
-      else if (a.state === 'sleep') { pose = a.sleepAt.kind === 'couch' ? 'sit' : 'idle'; face = 'sleep'; frame = Math.floor(S.t / 1.6) % 2 ? 3 : 0; facing = 0; }
+      const blink = (T % 4.2) > 4.05 + (a.id.length % 3) * 0.03;
+      if (a.state === 'walk' && a.held > 0.06) { pose = SPOTS.couch.some((q) => Math.abs(q.x - a.x) < 3 && Math.abs(q.y - a.y) < 3) ? 'sit' : Math.floor((T + a.x * 0.01) / 0.75) % 2 ? 'breath' : 'idle'; facing = a.facing; }
+      else if (a.state === 'walk') { pose = a.training ? 'run' : 'walk'; frame = Math.floor(AN / (a.training ? 0.085 : 0.105)) % 6; if (a.vert) facing = 0; else if (Math.abs(a.facing) !== 1) facing = 1; }
+      else if (a.state === 'sleep') { pose = a.sleepAt.kind === 'couch' ? 'sit' : 'idle'; face = 'sleep'; frame = Math.floor(T / 1.6) % 2 ? 3 : 0; facing = 0; }
       else if (a.state === 'task' && a.task) {
         const k = a.task;
-        if (k.kind === 'jog') { pose = 'run'; frame = Math.floor(a.anim / 0.095) % 6; facing = 1; }
-        else if (k.kind === 'train') { pose = k.pose; const per = pose === 'run' ? 0.085 : pose === 'squat' ? 0.75 : 0.6; frame = Math.floor(a.anim / per) % (pose === 'run' ? 6 : 2); face = frame % 2 ? 'strain' : 'normal'; if (pose === 'run') { face = 'normal'; facing = 1; } }
-        else if (k.kind === 'eat') { const q = AV.eatAt(S.t - (k.t0 = k.t0 || S.t), a.food); pose = k.base === 'sit' ? 'siteat' : 'eat'; frame = q.f; face = q.face; food = q.food; if (k.base === 'sit') facing = 0; }
-        else if (k.kind === 'sit') { pose = k.pose && k.pose !== 'sit' ? k.pose : 'sit'; frame = PER[pose] ? Math.floor(a.anim / PER[pose]) % 2 : 0; facing = 0; face = Math.sin(S.t * 0.7 + a.x) > 0.95 ? 'laugh' : 'normal'; }
-        else if (k.kind === 'chat') { pose = k.base === 'sit' ? 'sit' : 'idle'; const rest = k.mood || 'happy'; face = k.talkUntil > S.t ? (Math.floor(S.t / 0.16) % 2 ? 'talk' : k.mood || 'normal') : rest; frame = 0; if (k.base === 'sit') facing = 0; }
-        else if (k.kind === 'pose' && PER[k.pose]) { pose = k.pose; face = k.face || 'normal'; frame = k.at != null ? k.at : Math.floor(a.anim / PER[pose]) % AV.FRAMES[pose]; if (pose === 'read' || pose === 'floorread') frame = a.anim % 6.4 > 5.9 ? 1 : 0; }
-        else if (k.kind === 'pose') { pose = k.pose || 'idle'; face = k.face || 'normal'; frame = Math.floor(a.anim / (pose === 'clap' ? 0.18 : pose === 'cheer' ? 0.26 : pose === 'wave' ? 0.22 : pose === 'reach' ? 0.55 : pose === 'pet' ? 0.2 : pose === 'rub' ? 0.13 : pose === 'lappet' ? 0.3 : pose === 'hold' ? 0.9 : pose === 'point' ? 0.24 : pose === 'stretch' ? 1.2 : 0.45)) % (pose === 'reach' || pose === 'hold' || pose === 'point' ? 2 : 4);
-          if (pose === 'flex' && Math.abs(a.yaw) > 40 && !k.facing) { pose = 'idle'; frame = 0; k.t0 = 0; } // (turn round first, then flex)
-          else if (pose === 'flex') { const q = AV.flexAt(S.t - (k.t0 = k.t0 || S.t), face === 'normal' ? 'smug' : face); frame = q.f; face = q.face; } if (k.facing) facing = k.facing; if (k.talk && a.bubble && (S.t - a.bubble.born) < 1.6 && pose === 'idle') face = Math.floor(S.t / 0.16) % 2 ? 'talk' : face; }
-      } else { pose = Math.floor((S.t + a.x * 0.01) / 0.75) % 2 ? 'breath' : 'idle'; }
-      if (a.faceOverride && a.faceOverride.until > S.t) face = a.faceOverride.face;
+        if (k.kind === 'jog') { pose = 'run'; frame = Math.floor(AN / 0.095) % 6; facing = 1; }
+        else if (k.kind === 'train') { pose = k.pose; const per = pose === 'run' ? 0.085 : pose === 'squat' ? 0.75 : 0.6; frame = Math.floor(AN / per) % (pose === 'run' ? 6 : 2); face = frame % 2 ? 'strain' : 'normal'; if (pose === 'run') { face = 'normal'; facing = 1; } }
+        else if (k.kind === 'eat') { const q = AV.eatAt(T - (ah ? k.t0 || T : (k.t0 = k.t0 || S.t)), a.food); pose = k.base === 'sit' ? 'siteat' : 'eat'; frame = q.f; face = q.face; food = q.food; if (k.base === 'sit') facing = 0; }
+        else if (k.kind === 'sit') { pose = k.pose && k.pose !== 'sit' ? k.pose : 'sit'; frame = PER[pose] ? Math.floor(AN / PER[pose]) % 2 : 0; facing = 0; face = Math.sin(T * 0.7 + a.x) > 0.95 ? 'laugh' : 'normal'; }
+        else if (k.kind === 'chat') { pose = k.base === 'sit' ? 'sit' : 'idle'; const rest = k.mood || 'happy'; face = k.talkUntil > T ? (Math.floor(T / 0.16) % 2 ? 'talk' : k.mood || 'normal') : rest; frame = 0; if (k.base === 'sit') facing = 0; }
+        else if (k.kind === 'pose' && PER[k.pose]) { pose = k.pose; face = k.face || 'normal'; frame = k.at != null ? k.at : Math.floor(AN / PER[pose]) % AV.FRAMES[pose]; if (pose === 'read' || pose === 'floorread') frame = AN % 6.4 > 5.9 ? 1 : 0; }
+        else if (k.kind === 'pose') { pose = k.pose || 'idle'; face = k.face || 'normal'; frame = Math.floor(AN / (pose === 'clap' ? 0.18 : pose === 'cheer' ? 0.26 : pose === 'wave' ? 0.22 : pose === 'reach' ? 0.55 : pose === 'pet' ? 0.2 : pose === 'rub' ? 0.13 : pose === 'lappet' ? 0.3 : pose === 'hold' ? 0.9 : pose === 'point' ? 0.24 : pose === 'stretch' ? 1.2 : 0.45)) % (pose === 'reach' || pose === 'hold' || pose === 'point' ? 2 : 4);
+          if (pose === 'flex' && Math.abs(yaw) > 40 && !k.facing) { pose = 'idle'; frame = 0; if (!ah) k.t0 = 0; } // (turn round first, then flex)
+          else if (pose === 'flex') { const q = AV.flexAt(T - (ah ? k.t0 || T : (k.t0 = k.t0 || S.t)), face === 'normal' ? 'smug' : face); frame = q.f; face = q.face; } if (k.facing) facing = k.facing; if (k.talk && a.bubble && (T - a.bubble.born) < 1.6 && pose === 'idle') face = Math.floor(T / 0.16) % 2 ? 'talk' : face; }
+      } else { pose = Math.floor((T + a.x * 0.01) / 0.75) % 2 ? 'breath' : 'idle'; }
+      // (just got to the couch: turn round first, then sit down)
+      if (Math.abs(yaw) > 50 && a.state !== 'walk' && ['sit', 'sitphone', 'read', 'siteat', 'lappet'].includes(pose) && SPOTS.couch.some((q) => Math.abs(q.x - a.x) < 3 && Math.abs(q.y - a.y) < 3)) { pose = 'idle'; frame = 0; food = null; }
+      if (a.faceOverride && a.faceOverride.until > T) face = a.faceOverride.face;
       if (blink && face === 'normal') face = 'blink';
-      return { pose, frame, face, facing, food, yaw: Math.round(a.yaw / 18) * 18 };
+      return { pose, frame, face, facing, food, yaw: Math.round(yaw / 18) * 18 };
     }
 
     // what the app knows about somebody: { workout, at, pr, lift, prAt, week, goal, streak } (at / prAt: seconds since 1970)
@@ -1182,7 +1193,8 @@ const CLUB = (() => {
     let syncLeft = 1; // at most one blocking sprite render per frame; everything else comes from the background queue
     // Shading follows the key light in 15-degree steps. A new step is rendered in the background for the whole
     // animation first and only then swapped in, so the bands never flicker between two lights mid-walk.
-    function litEntry(a, cfg, look, K) {
+    // (`early`: they're about to be in view. Nothing's drawn yet, it only gets things ready)
+    function litEntry(a, cfg, look, K, early) {
       const sl = slot(a), want0 = viewLight(K, look.yaw);
       const base = { face: look.face, yaw: look.yaw, food: look.food };
       if (!sl.LL) sl.LL = qLight(want0);
@@ -1194,18 +1206,30 @@ const CLUB = (() => {
         for (let f = 0; f < n; f++) if (!wantEntry(cfg, look.pose, f, { face: f === look.frame ? look.face : base.face, yaw: look.yaw, food: look.food, light: sl.next }, 1)) ready = false;
         if (ready) { sl.LL = sl.next; sl.next = null; }
       } else sl.next = null;
-      const hold = (e) => { sl.lastE = e; sl.lastCfg = cfg; return e; };
+      const hold = (e) => { sl.lastE = e; sl.lastCfg = cfg; sl.late = 0; return e; };
       const exact = cache.get(keyOf(cfg, look.pose, look.frame, { ...base, light: sl.LL }));
       if (exact) return hold(exact);
       // not ready: queue it, and meanwhile show this look in the nearest light we have (a frame or two at most)
       wantEntry(cfg, look.pose, look.frame, { ...base, light: sl.LL }, true);
       const near = byLook.get(lookOf(cfg, look.pose, look.frame, base)) || cache.get(keyOf(cfg, look.pose, look.frame, base));
       if (near) return hold(near);
-      // with the background thread, hold the last look (same outfit) for the frame or two it takes; otherwise draw it now
-      if (worker && sl.lastE && sl.lastCfg === cfg) return sl.lastE;
+      if (early) return null;
+      // something nobody could see coming: the background thread gets one frame to draw it, and then it's drawn right here,
+      // so nobody's ever left standing in their last picture (one of these a frame, so a crowd can't hold everything up)
+      if (worker && sl.lastE && sl.lastCfg === cfg && (!sl.late || syncLeft < 1)) { sl.late = 1; return sl.lastE; }
       if (syncLeft > 0) syncLeft--;
       return hold(entry(cfg, look.pose, look.frame, { ...base, light: sl.LL }));
     }
+    // What somebody will look like in a moment (the next step, partway round a turn, about to blink) gets drawn now, so it's
+    // there the moment it's needed and nobody's ever caught in their last picture
+    const AHEAD = [0.21, 0.14, 0.09, 0.05]; // (seconds. Furthest first: whatever's asked for last is drawn first)
+    function ahead(a, cfg, L, see = club.look) {
+      if (!worker || staged) return; const sl = slot(a); let was = '';
+      for (const t of AHEAD) { const N = see(a, t), k = `${N.pose}|${N.frame}|${N.yaw}|${N.face}|${N.food}`; if (k === was || (N.pose === L.pose && N.frame === L.frame && N.yaw === L.yaw && N.face === L.face && N.food === L.food)) continue; was = k; wantEntry(cfg, N.pose, N.frame, { face: N.face, yaw: N.yaw, food: N.food, light: sl.LL }, 1); }
+    }
+    // somebody just out of view, on their way in (or you're on your way to them): ready before they are
+    function soonSeen(a) { const LT = lightFor(a); if (!LT) return; const L = club.look(a), cfg = dressed(a); litEntry(a, cfg, L, keyAt(LT, 1), true); ahead(a, cfg, L); }
+    const dressed = (a) => (a.dip && a.dip.ring ? swimwear(a) : a.pump > 0.02 ? { ...a.cfg, build: Math.min(2, Math.round((a.cfg.build + a.pump) * 20) / 20) } : a.cfg);
     // the shape someone's silhouette throws on the floor (feet at sprite row `ay`, standing at cx, y); returns its strength
     const hs = document.createElement('canvas'); hs.width = W; hs.height = H; const hg = hs.getContext('2d');
     function castShadow(sl, e, K, cx, y, ay, k = 1) {
@@ -1236,6 +1260,13 @@ const CLUB = (() => {
       const cx = x, cy = Math.round(y);
       const rowsAO = [[-1, 8, 0.5], [0, 11, 0.55], [0, 8, 0.5], [1, 9, 0.5], [1, 6, 0.3], [2, 6, 0.28]];
       for (const [dy, hw0, q] of rowsAO) { const v = Math.round(255 * (1 - ao * q)), hw = Math.round(hw0 * k); if (k < 1 && dy * k > 1.2) continue; g.fillStyle = `rgb(${v},${v},${Math.round(255 * (1 - ao * q * 0.85))})`; let x0 = null; for (let i = cx - hw; i <= cx + hw; i++) { const no = i === cx + hw || WORLD.hides(i, cy + dy, y); if (!no && x0 === null) x0 = i; else if (no && x0 !== null) { g.fillRect(x0, cy + dy, i - x0, 1); x0 = null; } } }
+      g.restore();
+    }
+    // on the couch: the soft shade where they sink into the cushion, down the front of it behind their legs, and under their feet
+    const SETTLE = [[-19, 11, 0.12], [-18, 12, 0.2], [-17, 12, 0.26], [-16, 13, 0.32], [-15, 13, 0.34], [-14, 12, 0.32], [-13, 11, 0.26], [-12, 9, 0.24], ...Array.from({ length: 10 }, (_, i) => [i - 11, 8, 0.2]), [-1, 9, 0.28], [0, 9, 0.34], [1, 8, 0.24]];
+    function settle(cx, cy) {
+      g.save(); g.globalCompositeOperation = 'multiply';
+      for (const [dy, hw, q] of SETTLE) { const v = Math.round(255 * (1 - q)), x0 = Math.max(cx - hw, LY.sofa.x0 + 5), x1 = Math.min(cx + hw, LY.sofa.x1 - 4); g.fillStyle = `rgb(${v},${v},${Math.round(255 * (1 - q * 0.85))})`; g.fillRect(x0, cy + dy, x1 - x0, 1); }
       g.restore();
     }
     // the gym mirror shows whoever stands in front of it: the back of them, flipped, further away, in their own light
@@ -1274,9 +1305,15 @@ const CLUB = (() => {
     const inKitchen = (a) => WORLD.zoneAt(a.x, a.y) === 2;
     const mmss = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
     let st = null;
+    // the row somebody counts as being at when it comes to what's in front of what: on the couch it's the front of the couch
+    // (they sit on it, with their legs down the front of it), everywhere else it's where their feet are
+    const atSofa = (x, y) => x > LY.sofa.x0 && x < LY.sofa.x1 && y > LY.sofa.y0 && y <= LY.sofa.row;
+    const rowOf = (a) => (a.z > 0 || a.dip || !atSofa(a.x, a.y) ? a.y : LY.sofa.row + 0.05 + a.y * 0.0001);
+    const catRow = (c) => (c.surf !== 'floor' && atSofa(c.x, c.y) ? LY.sofa.row + 0.1 : c.y);
     // view: [x0, x1], the stretch of the world the camera can see (nothing else gets drawn)
+    let lastV0 = 0; // (which way the camera's going)
     function frame(view = null) {
-      syncLeft = 1; const [V0, V1] = view || [X0, X1], seen = (x, m = 30) => x > V0 - m && x < V1 + m;
+      syncLeft = 1; const [V0, V1] = view || [X0, X1], slid = staged ? 0 : Math.sign(V0 - lastV0), seen = (x, m = 30) => x > V0 - m && x < V1 + m;
       // dark outside (evening, before sunrise) or lights out: the lamps are on
       const tw = Math.max(S.twT, S.nightT), nt = Math.max(S.nightT, sstep(0.3, 0.86, S.twT));
       const trainer = agents.find((a) => a.training && a.state === 'task' && a.task && a.task.kind === 'train');
@@ -1295,9 +1332,9 @@ const CLUB = (() => {
       if (V0 < 360 && V1 > 180) reflections();
       WORLD.fx(g, S.t, nt, S.lockK);
       // people and the furniture that can stand in front of them, back to front
-      const ents = [];
-      for (const a of agents) if (seen(a.x)) ents.push({ y: a.state === 'sleep' && a.sleepAt.kind === 'bed' ? LY.beds[a.sleepAt.i].sortY : a.state === 'sleep' && a.sleepAt.kind === 'bag' ? LY.bag.sortY : a.y, a });
-      if (!staged && seen(club.kitkat.cat.x)) ents.push({ y: club.kitkat.cat.y, cat: 1 });
+      const ents = []; if (!staged) lastV0 = V0;
+      for (const a of agents) if (seen(a.x)) ents.push({ y: a.state === 'sleep' && a.sleepAt.kind === 'bed' ? LY.beds[a.sleepAt.i].sortY : a.state === 'sleep' && a.sleepAt.kind === 'bag' ? LY.bag.sortY : rowOf(a), a }); else if (!staged && worker && a.state !== 'sleep' && (slid ? (a.x - V0) * slid > 0 && seen(a.x, 110) : a.state === 'walk' && a.path[0] && (V0 - a.x) * (a.path[0][0] - a.x) > 0 && seen(a.x, 50))) soonSeen(a);
+      if (!staged && seen(club.kitkat.cat.x)) ents.push({ y: catRow(club.kitkat.cat), cat: 1 });
       for (const f of WORLD.fronts(st)) ents.push(f);
       if (V1 > 540 && S.lockK < 1) club.OUT.toys(ents, agents);
       // something new, on its way down
@@ -1364,10 +1401,11 @@ const CLUB = (() => {
     }
     function drawAgent(a) {
       const L = club.look(a), sl = slot(a);
-      const cfg = a.dip && a.dip.ring ? swimwear(a) : a.pump > 0.02 ? { ...a.cfg, build: Math.min(2, Math.round((a.cfg.build + a.pump) * 20) / 20) } : a.cfg;
+      const cfg = dressed(a);
       const LT = lightFor(a); if (!LT) return;
       const K = keyAt(LT, 1); a._K = K;
       const e = litEntry(a, cfg, L, K);
+      ahead(a, cfg, L);
       const x = Math.round(a.x) - AV.AX;
       const lying = a.state === 'sleep' && a.sleepAt.kind !== 'couch';
       // metres per sprite pixel where they stand (people are drawn at one size; the loft's perspective is gentle)
@@ -1383,7 +1421,7 @@ const CLUB = (() => {
       // feet at row `fy`, as somebody standing at row a.y; `clip`: nothing below this row (the water's there)
       const put = (fy, clip) => {
         const X = px - ax, Y = fy - ay;
-        if (k === 1) { const hh = clip == null ? AV.H : Math.max(0, Math.min(AV.H, clip - Y)); if (!hh) return; relight(e, sl.rows, sl.img, 0, hh, { x: X, y: Y, row: a.y }); sl.x.putImageData(sl.img, 0, 0); g.drawImage(sl.c, X, Y); return; }
+        if (k === 1) { const hh = clip == null ? AV.H : Math.max(0, Math.min(AV.H, clip - Y)); if (!hh) return; relight(e, sl.rows, sl.img, 0, hh, { x: X, y: Y, row: rowOf(a) }); sl.x.putImageData(sl.img, 0, 0); g.drawImage(sl.c, X, Y); return; }
         const w = Math.ceil(AV.W * k), h = Math.ceil(AV.H * k), hh = clip == null ? h : Math.max(0, Math.min(h, clip - Y)); if (!hh) return;
         relight(e, sl.rows, sl.img); if (!sl.far || sl.far.width !== w || sl.far.height !== h) { sl.far = new ImageData(w, h); sl.fc = document.createElement('canvas'); sl.fc.width = w; sl.fc.height = h; }
         shrink(sl.img, k, sl.far, w, h); hideIn(sl.far, w, h, X, Y, a.y); sl.fc.getContext('2d').putImageData(sl.far, 0, 0); g.drawImage(sl.fc, 0, 0, w, hh, X, Y, w, hh);
@@ -1397,6 +1435,7 @@ const CLUB = (() => {
       const seated = a.state !== 'walk' && LY.couch.some((c) => Math.abs(c.x - a.x) < 3 && Math.abs(c.y - a.y) < 3);
       const fy = Math.round(a.y - (a.z || 0)); // (up on the box, or on the way: drawn higher than where they count as being)
       if (!seated && !(a.task && a.task.jump && a.task.at === 1)) shadows(a, e, keyAt(LT, 0), px, fy, k);
+      if (seated) settle(px, fy);
       if (a.flash && k === 1 && S.t - a.flash.t0 < 1.1) {
         const u = (S.t - a.flash.t0) / 1.1, on = Math.floor((S.t - a.flash.t0) * 12) % 2 === 0 || u > 0.5;
         if (on) { const sil = silhouette(canvasOf(e), a.flash.c); g.globalAlpha = 1 - u * 0.7; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.drawImage(sil, px - ax + ox, fy - ay + oy); g.globalAlpha = 1; }
@@ -1416,7 +1455,7 @@ const CLUB = (() => {
       const c = club.kitkat.cat, L = club.kitkat.look(), sl = slot(c), at = club.kitkat.light();
       const s = st || { nt: 0 }, LT = WORLD.light(c.x, Math.max(c.y, 100), { nt: s.nt, tv: s.tv, tvK: s.tvK, fridgeOpen: s.fridgeOpen, fireK: s.fireK }, at); if (!LT) return;
       const settling = L.pose.startsWith('settle'); if (settling && warmLL && !sl.settling) { sl.LL = warmLL; sl.next = null; } sl.settling = settling;
-      const K = keyAt(LT, c.surf === 'arms' ? 1 : 0), e = litEntry(c, c.cfg, L, K), mv = settling ? CAT.offset(L.pose, L.frame) : [0, 0], x = Math.round(c.x), y = Math.round(c.y - c.z);
+      const K = keyAt(LT, c.surf === 'arms' ? 1 : 0), e = litEntry(c, c.cfg, L, K), next = settling || ahead(c, c.cfg, L, (_, t) => club.kitkat.look(t)), mv = settling ? CAT.offset(L.pose, L.frame) : [0, 0], x = Math.round(c.x), y = Math.round(c.y - c.z);
       bandRows(LT, 1 / WORLD.pxPerM(Math.min(Math.max(c.y, 100), WORLD.FLOOR_MAX)), -CAT.LIFT, sl.rows);
       const k = c.surf === 'floor' ? sizeOf(c.y) : 1; relight(e, sl.rows, sl.img, 0, AV.H, k === 1 && c.surf === 'floor' ? { x: x - AV.AX, y: y - AV.AY + CAT.LIFT, row: c.y } : null); sl.x.putImageData(sl.img, 0, 0);
       const low = settling || L.pose === 'belly' || L.pose === 'sleep' || L.pose === 'twitch' || L.pose === 'loaf' || c.pos === 'curl', side = Math.abs(Math.sin((L.yaw * Math.PI) / 180));

@@ -7,6 +7,7 @@
 // draw() places everything from one number, every frame, without React.
 //   pages  [{ k, title, body, art: (playing) => node, tone }]
 //   cta    { label, onClick } on the last card (default: "Got it")
+//   must   there's no way round this one: no X, no tapping beside it
 // ============================================================================
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, ArrowRight } from 'lucide-react';
@@ -16,7 +17,7 @@ import { triggerHaptic } from '../../lib/feedback.js';
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
-export function Splash({ pages, label, onClose, cta = null, from = null, badge = null, pixel = false, dismissible = true }) {
+export function Splash({ pages, label, onClose, cta = null, from = null, badge = null, pixel = false, dismissible = true, must = false }) {
   const [page, setPage] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -112,13 +113,13 @@ export function Splash({ pages, label, onClose, cta = null, from = null, badge =
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') close();
+      if (e.key === 'Escape' && !must) close();
       if (e.key === 'ArrowRight') go(s.current.to + 1);
       if (e.key === 'ArrowLeft') go(s.current.to - 1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [close, go]);
+  }, [close, go, must]);
 
   // a finger on the cards
   useEffect(() => {
@@ -190,11 +191,13 @@ export function Splash({ pages, label, onClose, cta = null, from = null, badge =
   return (
     <Layer>
       <div className={`sp ${leaving ? 'out' : ''} ${from ? 'from' : ''} ${pixel ? 'pixel' : ''}`} role="dialog" aria-modal="true" aria-label={label}>
-        <div className="sp-shade" onClick={dismissible ? () => close() : undefined} aria-hidden="true" />
+        <div className="sp-shade" onClick={dismissible && !must ? () => close() : undefined} aria-hidden="true" />
         <div ref={card} className="sp-card">
-          <button className="sp-x forge-tap" onClick={() => close()} aria-label="Close">
-            <X strokeWidth={2.4} />
-          </button>
+          {!must && (
+            <button className="sp-x forge-tap" onClick={() => close()} aria-label="Close">
+              <X strokeWidth={2.4} />
+            </button>
+          )}
           <div ref={view} className="sp-view">
             {pages.map((q, i) => (
               <section key={q.k} ref={(el) => (slides.current[i] = el)} className="sp-page" style={q.tone ? { '--tone': q.tone } : undefined} aria-hidden={i !== page}>
@@ -215,7 +218,7 @@ export function Splash({ pages, label, onClose, cta = null, from = null, badge =
             )}
             <button className="sp-next forge-tap" onClick={next}>
               <span key={page === last ? 'done' : 'next'} className="sp-next-in">
-                {page < last ? 'Next' : cta?.label || 'Got it'}
+                {page < last ? pages[page].next || 'Next' : cta?.label || 'Got it'}
                 {(page < last || cta?.onClick) && <ArrowRight strokeWidth={2.6} />}
               </span>
               <Haptic />

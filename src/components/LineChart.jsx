@@ -7,6 +7,7 @@
 // ============================================================================
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { triggerHaptic } from '../lib/feedback.js';
+import { dateText } from '../lib/textFormat.js';
 
 const PAD = { l: 38, r: 14, t: 16, b: 24 };
 const nice = (span) => {
@@ -31,7 +32,7 @@ const path = (p) => {
   }
   return s;
 };
-const day = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const day = (t) => dateText(new Date(t), 'en-US', { month: 'short', day: 'numeric' });
 
 export function LineChart({ points, dots = null, goal = null, height = 208, format = (v) => String(Math.round(v)), unit = '', label = 'Chart' }) {
   const box = useRef(null);

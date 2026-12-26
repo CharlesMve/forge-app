@@ -136,8 +136,8 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
             {synced !== null && (
               <span
                 className={`forge-head-sync ${synced ? 'on' : ''}`}
-                title={synced ? 'Synced live' : 'Saved on this phone'}
-                aria-label={synced ? 'Synced live' : 'Saved on this phone'}
+                title={synced ? 'Up to date' : 'Saved on this phone'}
+                aria-label={synced ? 'Up to date' : 'Saved on this phone'}
               />
             )}
             </h1>

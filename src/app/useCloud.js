@@ -9,9 +9,10 @@ import { signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'fi
 import { doc, setDoc, onSnapshot, collection } from 'firebase/firestore';
 import { auth, db, appId } from '../lib/firebase.js';
 import { LOCAL_PROFILE_KEY, LOCAL_WORKOUTS_KEY, LOCAL_BW_KEY, LOCAL_SESSION_KEY, readLocalJSON, writeLocalJSON, removeLocalKey } from '../lib/storage.js';
-import { sanitizeRoutine } from '../lib/routines.js';
+import { sanitizeRoutine, dayHasWork } from '../lib/routines.js';
 import { AVATAR_COLORS } from '../constants.js';
 import { viewWorkouts, viewWeighIns } from '../lib/units.js';
+import { docsFrom, keepFields, sameList } from '../lib/same.js';
 import { goalAt, goalLogOf, planOf } from '../lib/trainPlan.js';
 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
@@ -29,7 +30,7 @@ export const tidyProfile = (p = {}) => ({
   weeklyTarget: p.weeklyTarget || 5,
   soundEnabled: p.soundEnabled !== false,
   squadCode: p.squadCode || '',
-  routines: list(p.routines).map(sanitizeRoutine),
+  routines: list(p.routines).map(sanitizeRoutine).filter(dayHasWork), // (empty days don't get to stay)
   pinnedNotes: obj(p.pinnedNotes) || {},
   customExercises: list(p.customExercises),
   muscleGoal: obj(p.muscleGoal)?.mode ? p.muscleGoal : null,
@@ -52,6 +53,8 @@ export function useCloud({ onSession }) {
   const [cloudReady, setCloudReady] = useState({ profile: false, workouts: false });
   const [rawWorkouts, setRawWorkouts] = useState(() => list(readLocalJSON(LOCAL_WORKOUTS_KEY, [])));
   const [rawWeighIns, setRawWeighIns] = useState(() => list(readLocalJSON(LOCAL_BW_KEY, [])));
+  const kept = useRef(null); // what's here now, for telling what a snapshot really changes
+  kept.current = { workouts: rawWorkouts, weighIns: rawWeighIns };
 
   // ---- things to do once you're signed in (right away when you are)
   const userRef = useRef(null);
@@ -95,6 +98,7 @@ export function useCloud({ onSession }) {
   onSessionRef.current = onSession;
   const sessionReady = useRef(false); // the saved session has been read: this device may write its own
   const lastClear = useRef(0);
+  const emptyDays = useRef(false); // the cloud still has days with nothing in them
 
   // ---- live copies from the cloud
   useEffect(() => {
@@ -115,9 +119,10 @@ export function useCloud({ onSession }) {
         lastSig = sig;
         if (snap.exists()) {
           const data = snap.data();
+          emptyDays.current = list(data.routines).some((r) => !dayHasWork(r));
           setProfile((prev) => {
-            const next = { ...tidyProfile({ ...prev, ...data }), onboarded: data.onboarded !== undefined ? Boolean(data.onboarded) : true };
-            writeLocalJSON(LOCAL_PROFILE_KEY, next);
+            const next = keepFields(prev, { ...tidyProfile({ ...prev, ...data }), onboarded: data.onboarded !== undefined ? Boolean(data.onboarded) : true });
+            if (next !== prev) writeLocalJSON(LOCAL_PROFILE_KEY, next);
             return next;
           });
         } else if (snap.metadata.fromCache) {
@@ -142,7 +147,9 @@ export function useCloud({ onSession }) {
         if (snap.empty && snap.metadata.fromCache) return; // keep the phone's copy until the server answers
         if (seen && snap.docChanges().length === 0) return; // only the sync state changed
         seen = true;
-        const next = snap.docs.map((d) => ({ ...d.data(), id: d.id })).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+        const next = docsFrom(snap, kept.current.workouts).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+        if (sameList(next, kept.current.workouts)) return; // (exactly what this phone already had: opening the app, mostly)
+        kept.current.workouts = next;
         setRawWorkouts(next);
         writeLocalJSON(LOCAL_WORKOUTS_KEY, next);
       },
@@ -153,7 +160,9 @@ export function useCloud({ onSession }) {
       collection(db, 'artifacts', appId, 'users', user.uid, 'bodyweight'),
       (snap) => {
         if (snap.empty && snap.metadata.fromCache) return;
-        const next = snap.docs.map((d) => ({ ...d.data(), id: d.id })).sort((a, b) => new Date(a.date || 0) - new Date(b.date || 0));
+        const next = docsFrom(snap, kept.current.weighIns).sort((a, b) => new Date(a.date || 0) - new Date(b.date || 0));
+        if (sameList(next, kept.current.weighIns)) return;
+        kept.current.weighIns = next;
         setRawWeighIns(next);
         writeLocalJSON(LOCAL_BW_KEY, next);
       },
@@ -254,6 +263,11 @@ export function useCloud({ onSession }) {
     // a new goal took over this week
     const now = goalAt({ log: patch.goalLog || goalLogOf(profile) });
     if (now !== profile.weeklyTarget) patch.weeklyTarget = now;
+    // days with nothing in them are already gone from the profile here (tidyProfile): take them out of the cloud too
+    if (emptyDays.current) {
+      emptyDays.current = false;
+      patch.routines = profile.routines;
+    }
     if (Object.keys(patch).length) updateProfile(patch);
   });
 

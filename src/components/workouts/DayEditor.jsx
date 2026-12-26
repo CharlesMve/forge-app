@@ -1,9 +1,10 @@
 // ============================================================================
 // DAY EDITOR: one day of your rotation, its lifts, warm-up and cool-down.
-// Everything saves as you type.
+// Nothing is saved until you tap Save (or answer the question on your way out);
+// see useLeaving in app/useDays.js.
 // ============================================================================
-import { useState, useEffect, useRef, useLayoutEffect } from 'react';
-import { Plus, Play, ChevronLeft, ChevronUp, ChevronDown, Trash2, Link2, Timer, Dumbbell, Palette } from 'lucide-react';
+import { useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react';
+import { Check, Copy, Plus, Play, ChevronLeft, ChevronUp, ChevronDown, Trash2, Link2, Timer, Dumbbell, Palette } from 'lucide-react';
 import { triggerHaptic } from '../../lib/feedback.js';
 import { dayMuscles, DAY_COLORS, DAY_EMOJIS, estimateMinutes } from '../../lib/dayIdentity.js';
 import { isTimed, musclesOf, repsFor, swapReps } from '../../lib/exerciseData.js';
@@ -14,6 +15,8 @@ import { Stepper, Toggle } from '../ui.jsx';
 import { usePane } from '../../app/pane.jsx';
 import { supersetLayout, isLinked, linkWithNext, unlinkFromNext, tidySupersets } from '../../lib/supersets.js';
 import { DEFAULT_ABS_MOVES } from '../../constants.js';
+import { dayHasWork } from '../../lib/routines.js';
+import { dropDraft, keepDraft, readDraft, sameDay } from '../../app/useDays.js';
 import { ExercisePickerModal } from '../modals/ExercisePickerModal.jsx';
 
 const WARMUP_TYPES = [
@@ -44,9 +47,12 @@ export function DayEditor({
   routine,
   allExercises,
   getExerciseMeta,
+  isNew = false,
+  editor, // where the way out looks to see if there's anything to save
   onBack,
   onStart,
   onSave,
+  onSaved,
   onDuplicate,
   onDelete,
   onAddCustomExercise,
@@ -58,31 +64,46 @@ export function DayEditor({
   const pane = usePane();
   const [segment, setSegment] = useState('workout');
   const [showLook, setShowLook] = useState(false);
-  const [draft, setDraft] = useState(routine);
+  const [draft, setDraft] = useState(() => readDraft(routine.id) || routine);
   const [pickerOpen, setPickerOpen] = useState(false); // true = add, number = replace that index
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [leaving, setLeaving] = useState(null); // `${field}:${key}` animating out
   const [justAdded, setJustAdded] = useState(null);
-  const draftRef = useRef(routine);
+  const draftRef = useRef(draft);
   draftRef.current = draft;
   const rowRefs = useRef({});
   const prevTops = useRef(null);
 
-  // Switched to a different day while open (e.g. Duplicate): start at the top.
-  const shownId = useRef(routine.id);
+  // (a different day, like the copy Duplicate just made, is a new editor: it starts at the top)
   useEffect(() => {
-    if (shownId.current === routine.id) return;
-    shownId.current = routine.id;
-    setDraft(routine);
-    setConfirmDelete(false);
-    setShowLook(false);
     pane.scroller()?.scrollTo({ top: 0 });
-  }, [routine.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const full = dayHasWork(draft);
+  const changed = useMemo(() => !sameDay(draft, routine), [draft, routine]);
+  // (a new day with nothing in it isn't worth a question: it just doesn't happen)
+  const dirty = isNew ? full : changed;
   const commit = (next) => {
     draftRef.current = next;
     setDraft(next);
-    onSave(next);
+    if (sameDay(next, routine)) dropDraft();
+    else keepDraft(next, isNew);
+  };
+  useLayoutEffect(() => {
+    editor.current = { day: draft, was: isNew ? null : routine, dirty, isNew, save: () => onSave(draftRef.current) };
+  });
+  useEffect(
+    () => () => {
+      editor.current = null;
+    },
+    [editor]
+  );
+  const saveNow = () => {
+    if (!dirty) return;
+    triggerHaptic([10, 30, 14]);
+    onSave(draftRef.current);
+    dropDraft();
+    onSaved(draftRef.current);
   };
 
   // Stable keys for exercises (the same lift can appear twice)
@@ -184,11 +205,13 @@ export function DayEditor({
             <span className="text-[15px] font-bold">Workouts</span>
           </button>
           <div className="forge-topbar-actions">
-            <button onClick={() => onDuplicate(draft)} className="forge-head-btn glass with-text small-text forge-tap">
-              Duplicate
-            </button>
-            <button onClick={onStart} className="forge-head-btn primary with-text forge-tap">
-              <Play className="w-4 h-4 fill-current" /> Start
+            {!isNew && (
+              <button onClick={onStart} className="forge-head-btn glass with-text forge-tap" aria-label="Start this day">
+                <Play className="w-4 h-4 fill-current" /> <span>Start</span>
+              </button>
+            )}
+            <button onClick={saveNow} disabled={!dirty} className={`forge-head-btn primary with-text save forge-tap ${dirty ? 'due' : ''}`} aria-label="Save this day">
+              <Check className="w-[18px] h-[18px]" strokeWidth={3} /> <span>Save</span>
             </button>
           </div>
         </div>
@@ -203,7 +226,7 @@ export function DayEditor({
                 setShowLook(!showLook);
               }}
               className="day-badge big forge-tap"
-              aria-label="Change this day's icon and colour"
+              aria-label="Change this day's icon and color"
             >
               <DayIcon emoji={draft.emoji || autoEmoji} size={38} />
             </button>
@@ -255,7 +278,7 @@ export function DayEditor({
                     }}
                     className={`w-8 h-8 rounded-[9px] forge-tap ${(draft.color || dayColor) === c ? 'ring-2 ring-white ring-offset-2 ring-offset-[#09090B] scale-110' : ''}`}
                     style={{ background: `color-mix(in srgb, ${c} 74%, #6B5E52)` }}
-                    aria-label={`Colour ${c}`}
+                    aria-label={`Color ${c}`}
                   />
                 ))}
               </div>
@@ -593,14 +616,16 @@ export function DayEditor({
           </div>
         )}
 
-        <div className="pt-4 pb-6 text-center">
+        <div className={`pt-4 pb-6 text-center ${isNew ? 'hidden' : ''}`}>
           {!confirmDelete ? (
-            <button
-              onClick={() => setConfirmDelete(true)}
-              className="min-h-[44px] px-4 text-sm font-semibold text-zinc-500 hover:text-rose-400"
-            >
-              Delete this day
-            </button>
+            <div className="flex items-center justify-center gap-2">
+              <button onClick={onDuplicate} className="min-h-[44px] px-4 text-sm font-semibold text-zinc-400 flex items-center gap-1.5 forge-tap">
+                <Copy className="w-4 h-4" /> Duplicate
+              </button>
+              <button onClick={() => setConfirmDelete(true)} className="min-h-[44px] px-4 text-sm font-semibold text-zinc-500 hover:text-rose-400 flex items-center gap-1.5 forge-tap">
+                <Trash2 className="w-4 h-4" /> Delete this day
+              </button>
+            </div>
           ) : (
             <div className="inline-flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/20 px-4 py-2.5 rounded-2xl forge-shake-in">
               <span className="text-sm text-rose-400 font-semibold">Delete {draft.name}?</span>

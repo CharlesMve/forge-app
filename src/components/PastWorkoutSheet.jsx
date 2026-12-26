@@ -18,10 +18,11 @@ import { isTimed, measureOf } from '../lib/exerciseData.js';
 import { secsOf } from '../lib/records.js';
 import { parseRange } from '../lib/coach.js';
 import { estimateMinutes } from '../lib/dayIdentity.js';
+import { dateText } from '../lib/textFormat.js';
 
 let n = 0;
 const uid = () => `p${Date.now()}-${n++}`;
-const longDay = (d) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+const longDay = (d) => dateText(d, 'en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
 // A little box you type a number into
 function Num({ value, onChange, label, max = 2500, decimal = false }) {

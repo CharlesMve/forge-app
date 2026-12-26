@@ -24,6 +24,13 @@ html[data-settling] .tb-nav, html[data-settling] .dock { opacity: 0; }
 .has-dock .forge-pane-body { padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 14px) + 178px); }
 /* a tab you can't see costs nothing: not laid out, not painted, its animations stopped */
 .forge-pane[data-off] { visibility: hidden; pointer-events: none; }
+/* Where the browser can put a page away by itself, it simply goes behind the one you're on (which covers all of it) and is
+   put away there. Hiding it the way above is passed down to everything on the page, so each tab change made the browser go
+   over every single thing on both pages again. */
+@supports (content-visibility: hidden) {
+  .forge-pane[data-off] { visibility: visible; pointer-events: auto; z-index: -1; }
+  .forge-pane[data-off] .wall { visibility: hidden; }
+}
 .forge-pane[data-shut] .forge-pane-body { content-visibility: hidden; }
 /* The endless loops, by name: a rule for every element (*) makes the browser restyle the whole page each time it switches.
    Add a new endless animation to all three lists here. */
