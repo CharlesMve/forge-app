@@ -11,7 +11,8 @@ import { MIN_MINUTES, MIN_SETS } from '../../lib/rules.js';
 import { housePrice, SQUAD_ROOM } from '../../club/house.js';
 import { TOUR } from '../../club/tour.js';
 import { HOWTO_IDS } from '../../lib/howTo.js';
-import { CalendarArt, ChipInArt, ClubArt, CollectionArt, CountsArt, DemoArt, FitsArt, LeagueArt, LeverArt, LooksArt, NumbersArt, SaveArt, SignArt, SlideArt, StakesArt, YardArt } from './art.jsx';
+import { PREP_COUNT } from '../../lib/prepLibrary.js';
+import { CalendarArt, ChipInArt, ClubArt, CollectionArt, CountsArt, DemoArt, FitsArt, GlassArt, LeagueArt, LeverArt, LooksArt, NumbersArt, PostersArt, SignArt, SlideArt, WarmArt, YardArt } from './art.jsx';
 
 export const UPDATES = [
   {
@@ -61,14 +62,13 @@ export const UPDATES = [
     key: 'wall',
     date: 'December 22',
     name: 'The new look',
-    line: 'The app’s one big gym wall now. Everything on it is bolted, taped or painted there.',
+    line: 'The app’s one big gym wall now.',
     also: 'Also new: height marks for your strength, a gym clock while you rest, tally marks for your sets, and a warmer light mode.',
     art: () => <SignArt />,
-    pages: (me) => [
+    pages: () => [
       { k: 'sign', title: 'It’s all on the wall', body: 'What’s next is up in neon. Pull the chain to switch it off.', art: () => <SignArt /> },
       { k: 'cal', tone: '#8B5CF6', title: 'Cross off your days', body: 'Every workout gets an X. A star means you hit a PR.', art: () => <CalendarArt /> },
       { k: 'quick', tone: '#F59E0B', title: 'Shorter quick sessions', body: 'Usually four or five lifts. More time gets you more sets.', art: () => <LeverArt /> },
-      ...(me.inSquad ? [{ k: 'deal', tone: '#F43F5E', title: 'Sign the contract', body: 'Everyone signs one idea for last place. The week’s winner ticks it.', art: () => <StakesArt /> }] : []),
     ],
   },
   {
@@ -95,23 +95,25 @@ export const UPDATES = [
     cta: (me) => ({ label: me.hasAvatar ? 'Go to the Club' : 'Make my avatar', go: 'club' }),
   },
   {
-    id: 'group',
-    key: 'group',
-    date: 'December 25',
-    name: 'Chip in together',
-    line: `Build the Club as a squad, watch how a lift’s done, and save your days when you’re happy with them.`,
-    also: 'Also improved: faster loading, more precise workout times, and advice drawn from your own training.',
-    art: (on) => <ChipInArt on={on} price={housePrice('yard')} />,
+    id: 'glass',
+    key: 'glass',
+    date: 'December 27',
+    name: 'Updated Look',
+    line: 'Clear glass, a recap of your month, warm-ups and stretches, and a Club you build together.',
+    also: 'Also new: Plates when one of your days levels up, a new muscle map, and one button to claim all your quests.',
+    art: (on) => <PostersArt on={on} />,
     pages: (me) => [
+      { k: 'glass', bleed: true, title: 'Updated Look', body: 'The bar and buttons are clear now. Want them easier to read? Pick Frosted in Settings.', art: (on) => <GlassArt on={on} /> },
+      { k: 'recap', bleed: true, tone: '#D9A441', title: 'Your month in posters', body: 'Take the flashlight and find each one. Every past month is in your calendar.', art: (on) => <PostersArt on={on} /> },
+      { k: 'warm', tone: '#14B8A6', title: 'Warm-ups that fit you', body: `Pick what’s tight or sore and get the moves for it. There are ${PREP_COUNT} stretches, drills and cardio to choose from.`, art: (on) => <WarmArt on={on} /> },
       { k: 'demo', tone: '#3B82F6', title: 'See how it’s done', body: `${HOWTO_IDS.length} lifts have a video now, with ${me.hasAvatar ? 'your own avatar' : 'an avatar'} doing it. Look for How to.`, art: (on) => <DemoArt on={on} look={me.look} /> },
       { k: 'coll', tone: '#F59E0B', title: 'Your lift collection', body: 'Every lift in the app, in one place. Do one and it’s yours. It’s in Progress.', art: (on) => <CollectionArt on={on} /> },
-      { k: 'save', tone: '#10B981', title: 'Days have a Save button', body: 'Change a workout as much as you like. Nothing counts until you save it.', art: (on) => <SaveArt on={on} /> },
       {
         k: 'group',
         bleed: true,
         tone: '#22C55E',
         title: 'Build the Club together',
-        body: `${me.inSquad ? 'Your whole squad can put Plates toward the yard and everything else now.' : 'Pay for the yard and everything else a little at a time.'}${me.gift ? ` We’ve got ${TOUR.gift} for you to start with. Go and get them.` : ' Go and have a look.'}`,
+        body: `${me.inSquad ? 'Your whole squad can put Plates toward the yard and everything else.' : 'Pay for the yard and everything else a little at a time.'}${me.gift ? ` We’ve got ${TOUR.gift} for you to start with. Go and get them.` : me.inSquad ? ' Go see how close you all are.' : ' Go and have a look.'}`,
         art: (on) => <ChipInArt on={on} price={housePrice('yard')} />,
       },
     ],

@@ -145,6 +145,17 @@ export function ClubQuests({ plates, coinTarget, sound = true, goTab, inSquad })
     const target = coinTarget();
     flyCoins(el, target, { n: Math.min(12, 4 + Math.round(amt / 12)), onLand: () => bump(coinTarget()) });
   };
+  const claimAll = (el) => {
+    const amt = plates.claimAll(plates.readyList);
+    if (!amt) return;
+    triggerHaptic([12, 40, 12, 40, 20]);
+    burstConfetti(el);
+    if (sound) {
+      playCoin();
+      setTimeout(() => playCoin(), 240);
+    }
+    flyCoins(el, coinTarget(), { n: 16, onLand: () => bump(coinTarget()) });
+  };
   const collect = () => {
     // (what the card said, so it still says it once it's collected)
     const was = { gift: plates.gift, backPay: plates.backPay, backPayDays: plates.backPayDays, welcome: plates.welcome };
@@ -166,7 +177,7 @@ export function ClubQuests({ plates, coinTarget, sound = true, goTab, inSquad })
   }, [plates.milestones]);
   const msDone = plates.milestones.filter((m) => m.claimed).length;
   const msShown = allMs ? ms : ms.slice(0, 3);
-  const ready = [...plates.weekly, ...plates.squad, ...plates.milestones].filter((q) => q.reached && !q.claimed).length;
+  const ready = plates.readyList.length;
   const w = paid || plates;
 
   if (!plates.started) {
@@ -225,6 +236,18 @@ export function ClubQuests({ plates, coinTarget, sound = true, goTab, inSquad })
       </OnWall>
       <div className="cq-card">
         <Clipboard />
+        {ready > 1 && (
+          <div className="cq-all">
+            <span>{ready} to collect</span>
+            <button className="cq-claim big" onClick={(e) => claimAll(e.currentTarget)}>
+              Claim all
+              <span className="cq-amt">
+                <Plate />
+                {plates.readyList.reduce((s, q) => s + q.reward, 0)}
+              </span>
+            </button>
+          </div>
+        )}
         <p className="cq-sub">
           <CalendarDays /> This week
         </p>

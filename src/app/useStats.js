@@ -7,6 +7,7 @@ import { countsFull, countsStreak, isWorking } from '../lib/rules.js';
 import { bestsOf } from '../lib/records.js';
 import { liftStats } from '../lib/dayIdentity.js';
 import { goalAt, pausedOn } from '../lib/trainPlan.js';
+import { prepStats } from '../lib/prep.js';
 
 export function useStats({ workouts, routines, plan, metaOf, todayKey }) {
   // the ones that count for everything, and the ones that count for the streak (a forgotten one added in time)
@@ -18,6 +19,7 @@ export function useStats({ workouts, routines, plan, metaOf, todayKey }) {
 
   const lifts = useMemo(() => liftStats(workouts, metaOf), [workouts, metaOf]);
   const bests = useMemo(() => bestsOf(workouts, metaOf), [workouts, metaOf]);
+  const preps = useMemo(() => prepStats(workouts), [workouts]);
 
   const stats = useMemo(() => {
     const startWeek = getStartOfWeek();
@@ -83,5 +85,5 @@ export function useStats({ workouts, routines, plan, metaOf, todayKey }) {
     };
   }, [workouts, counted, streaked, routines, plan, todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { counted, streaked, lifts, bests, stats };
+  return { counted, streaked, lifts, preps, bests, stats };
 }

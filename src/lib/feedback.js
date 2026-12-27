@@ -11,6 +11,7 @@ const getAudioCtx = () => {
   }
   return sharedAudioCtx;
 };
+export const audioCtx = getAudioCtx; // (for the recap's own noises, src/recap/noise.js)
 export const playTone = (freq = 784, duration = 0.14, type = 'sine', volume = 0.14) => {
   try {
     if (!getAudioCtx()) return;

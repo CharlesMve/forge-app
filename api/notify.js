@@ -1,11 +1,11 @@
 // POST /api/notify: a squadmate did something that concerns you (nudge, trash
-// talk, finished a workout, picked your punishment). The app calls this right
+// talk, finished a workout). The app calls this right
 // after writing to the squad feed; this sends the push.
 import { admin, paths, callerUid, squadOf, squadMembers } from './_lib/firebase.js';
 import { sendToUser, sendJson } from './_lib/send.js';
 import { buildNotification } from '../src/lib/notifyContent.js';
 
-const SOCIAL = ['nudge', 'flex', 'taunt', 'mock', 'glaze', 'finished', 'stakesPicked'];
+const SOCIAL = ['nudge', 'flex', 'taunt', 'mock', 'glaze', 'finished'];
 const LIMITED = { nudge: 'nudge', flex: 'talk', taunt: 'talk', mock: 'talk', glaze: 'talk' };
 const clean = (s, n = 220) => String(s || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 
@@ -21,7 +21,7 @@ export default async function handler(req, res) {
       const r = await sendToUser(uid, {
         kind: 'test',
         title: '🔔 Notifications are working',
-        body: 'This is what your squad\'s trash talk will feel like. Brace yourself.',
+        body: '',
         tag: 'test',
         url: '/',
       });
@@ -43,12 +43,6 @@ export default async function handler(req, res) {
     if (kind === 'finished' && members.length > 4 && !(Number(body.prs) > 0)) return sendJson(res, 200, { sent: 0, why: 'big-squad' });
     const wanted = Array.isArray(body.to) ? body.to.map(String) : [];
     const targets = members.filter((m) => m.uid !== uid && wanted.includes(m.uid));
-
-    // A punishment has to be one of the ideas somebody in the squad wrote
-    if (kind === 'stakesPicked') {
-      const ideas = new Set(members.flatMap((m) => Object.values(m.stakesIdeas || {}).map((t) => clean(t, 60))));
-      if (!ideas.has(clean(body.text, 60))) return sendJson(res, 400, { error: 'unknown punishment' });
-    }
 
     // Two nudges and two trash talks per 6 hours (the app enforces it too)
     if (LIMITED[kind]) {

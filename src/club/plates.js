@@ -9,6 +9,7 @@
 //    a base amount, a little more for more working sets (less and less per set),
 //    and a bonus for PRs. Then your streak multiplies it: slowly at first, then
 //    faster, up to 4× at a 15-day streak (≈27 on day 1, ≈110 on day 15+)
+//  · levels: every day in your plan levels up the more you do it, and each new level pays
 //  · quests: weekly ones, squad ones, and one-time milestones. Only your first
 //    two workouts of a day count toward them. Easy ones pay little.
 //  · when the Club arrives: 500 for everyone, plus back pay for your logged history
@@ -23,6 +24,7 @@
 //   c:<thing>:<when>  put toward something for the whole squad's Club (house.js; −amount)   r:<thing>:<squad>  the part that wasn't needed
 //   h:<thing>      something you paid for by yourself, from before you could share it (−price; 0 = paid back)
 //   tut            the 400 the app gives you to try that out with (once)
+//   l:<day of your plan>:<level>  a day of yours reached a level (0 = it was already there when levels started paying)
 //   gift           the 500 everyone starts with       bp                back pay
 // ============================================================================
 import { getDateKey, getStartOfWeek, addDays } from '../lib/utils.js';
@@ -31,6 +33,7 @@ import { restDaysAt, pausedOn } from '../lib/trainPlan.js';
 import { countsFull } from '../lib/rules.js';
 import { itemsIn, priceOf } from './shop.js';
 import { chippedInto } from './house.js';
+import { MASTERY, masteryOf, timesDone } from '../lib/dayIdentity.js';
 
 // v2: the wallet the Club launches with (a v1 wallet, from testing before launch, starts over)
 export const PLATES_V = 2;
@@ -156,6 +159,29 @@ export function earnedBy(workoutDoc, workoutsBefore, ledger, goal = 5, now = new
   const have = Number(ledger?.[`w:${day}`]);
   const amt = earnFor(workoutDoc, streakWith(workoutDoc, workoutsBefore, goal, now));
   return Number.isFinite(have) && ledger?.[`w:${day}`] !== undefined ? (have > 0 ? Math.max(0, amt - have) : 0) : amt;
+}
+
+// ---------------------------------------------------------------- levels (one for each day of your plan)
+export const LEVELS_V = 1;
+export const levelKey = (routineId, level) => `l:${routineId}:${level}`;
+// levels your days have reached and haven't been paid for. (`start`: the first time, so what you'd already reached is only marked)
+export function levelCredits(ledger, routines, workouts, start = false) {
+  const times = timesDone(workouts);
+  const out = {};
+  for (const r of routines || []) {
+    const now = masteryOf(times[r.id] || 0).level;
+    for (let l = 2; l <= now; l++) if (ledger?.[levelKey(r.id, l)] === undefined) out[levelKey(r.id, l)] = start ? 0 : MASTERY[l - 1].pay;
+  }
+  return out;
+}
+// did this just-saved workout take its day up a level? { level, name, pay }
+export function levelUp(workoutDoc, workoutsBefore, ledger) {
+  const id = workoutDoc?.routineId;
+  if (!id || !countsFull(workoutDoc)) return null;
+  const was = timesDone(workoutsBefore)[id] || 0;
+  const [a, b] = [masteryOf(was), masteryOf(was + 1)];
+  if (b.level <= a.level || ledger?.[levelKey(id, b.level)] !== undefined) return null;
+  return { level: b.level, name: b.name, pay: MASTERY[b.level - 1].pay };
 }
 
 // ---------------------------------------------------------------- streak replay (for milestones)

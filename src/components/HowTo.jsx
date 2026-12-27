@@ -3,14 +3,15 @@
 // on, with two or three tips under it. Opens from the lift you're on, from its
 // history, and from the exercise picker.
 //   useHowTo()      -> open(lift), for anything inside the app
-//   <HowToButton>   shows up only for lifts that have a demo
+//   <HowToButton>   shows up only for lifts that have a demo, or a line on how it's done
 // ============================================================================
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Play, X } from 'lucide-react';
+import { Info, Play, X } from 'lucide-react';
 import { avatarOf, myDefaultAvatar } from '../club/clubData.js';
 import { filmLift, frameFor, howTo, repAt } from '../lib/howTo.js';
 import { triggerHaptic } from '../lib/feedback.js';
 import { MuscleTags } from './MuscleTags.jsx';
+import { PrepHow, PrepTag } from './PrepHow.jsx';
 import { Sheet } from './Sheet.jsx';
 import '../styles/howto.css';
 
@@ -37,7 +38,8 @@ export function HowToProvider({ profile, gains, children }) {
 // `kind`: 'chip' (next to + Set), 'row' (a line in a list) or 'dot' (just the triangle)
 export function HowToButton({ meta, kind = 'chip', className = '', before }) {
   const open = useHowTo();
-  if (!open || !howTo(meta?.id)) return null;
+  const video = Boolean(howTo(meta?.id));
+  if (!open || !(video || meta?.prep?.how)) return null;
   const go = (e) => {
     e.stopPropagation();
     before?.();
@@ -46,26 +48,22 @@ export function HowToButton({ meta, kind = 'chip', className = '', before }) {
   if (kind === 'dot')
     return (
       <button type="button" onClick={go} className={`ht-dot forge-tap ${className}`} aria-label={`How to do ${meta.name}`}>
-        <i>
-          <Play />
-        </i>
+        <i className={video ? '' : 'words'}>{video ? <Play /> : <Info />}</i>
       </button>
     );
   if (kind === 'row')
     return (
       <button type="button" onClick={go} className={`ht-row rounded-2xl bg-[#1C1C21] forge-tap ${className}`}>
-        <i>
-          <Play />
-        </i>
+        <i className={video ? '' : 'words'}>{video ? <Play /> : <Info />}</i>
         <span>
           <b>How to do it</b>
-          <small>{howTo(meta.id).on}</small>
+          <small>{video ? howTo(meta.id).on : meta.prep.how}</small>
         </span>
       </button>
     );
   return (
     <button type="button" onClick={go} className={`chip forge-tap ${className}`}>
-      <Play className="w-3.5 h-3.5" fill="currentColor" strokeWidth={2} /> How to
+      {video ? <Play className="w-3.5 h-3.5" fill="currentColor" strokeWidth={2} /> : <Info className="w-4 h-4" />} How to
     </button>
   );
 }
@@ -79,21 +77,27 @@ function HowToSheet({ meta, look, yours, onClose }) {
           <div className="flex items-start gap-3">
             <div className="flex-1 min-w-0">
               <h3 className="font-extrabold text-[20px] leading-tight text-zinc-50 text-balance">{meta.name}</h3>
-              <p className="text-[14.5px] font-semibold text-zinc-400 mt-1">{how.on}</p>
+              {how ? <p className="text-[14.5px] font-semibold text-zinc-400 mt-1">{how.on}</p> : <PrepTag className="mt-2" />}
             </div>
             <button onClick={close} className="min-w-[44px] min-h-[44px] -mr-2 -mt-1 flex items-center justify-center text-zinc-400" aria-label="Close">
               <X className="w-5 h-5" />
             </button>
           </div>
-          <Stage id={meta.id} box={how.box} look={look} name={meta.name} />
-          <ul className="ht-tips">
-            {how.tips.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-          </ul>
+          {how ? (
+            <>
+              <Stage id={meta.id} box={how.box} look={look} name={meta.name} />
+              <ul className="ht-tips">
+                {how.tips.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <PrepHow meta={meta} />
+          )}
           <div className="ht-foot">
             <MuscleTags ex={meta} />
-            {!yours && <p>Make your avatar in the Club and this will be you.</p>}
+            {how && !yours && <p>Make your avatar in the Club and this will be you.</p>}
           </div>
         </>
       )}

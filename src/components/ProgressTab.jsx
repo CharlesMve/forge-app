@@ -19,7 +19,7 @@ const big = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.r
 const whole = (n) => numText(Math.round(n));
 
 export function ProgressTab({
-  profile, plan, stats, lifts, workouts, weighIns, allExercises, getExerciseMeta, updateProfile,
+  profile, plan, stats, lifts, preps, workouts, weighIns, allExercises, getExerciseMeta, updateProfile,
   onSettings, onHelp, onDelete, onEdit, onAdd, onResume, recapList, onRecap, onStartNext, onLogWeight, onDeleteWeight, onAddLift, onPlates, showToast, calFocus, build,
 }) {
   const [weigh, setWeigh] = useState(null); // null | 'log' | 'goal' | 'all'
@@ -67,9 +67,11 @@ export function ProgressTab({
           onStartNext={onStartNext}
           onResumeWorkout={onResume}
           focus={calFocus}
+          build={build}
         />
-        <Strength lifts={lifts} allExercises={allExercises} getExerciseMeta={getExerciseMeta} unit={profile.unit} onLoadBar={onPlates} look={look} build={build} />
-        <MuscleMap workouts={workouts} profile={profile} getExerciseMeta={getExerciseMeta} updateProfile={updateProfile} onAddLift={onAddLift} showToast={showToast} />
+        {/* (nothing to show on these two before your first workout) */}
+        {workouts.length > 0 && <Strength lifts={lifts} preps={preps} allExercises={allExercises} getExerciseMeta={getExerciseMeta} unit={profile.unit} onLoadBar={onPlates} look={look} build={build} />}
+        {workouts.length > 0 && <MuscleMap workouts={workouts} profile={profile} getExerciseMeta={getExerciseMeta} updateProfile={updateProfile} onAddLift={onAddLift} showToast={showToast} />}
         <WeightCard weighIns={weighIns} unit={profile.unit} goal={goalWeight} onOpen={setWeigh} />
       </div>
       {weigh && (

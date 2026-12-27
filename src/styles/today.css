@@ -7,6 +7,8 @@
 .day-list li.ss::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ss); }
 .day-list li.ss.first::before { top: 9px; border-radius: 3px 3px 0 0; }
 .day-list li.ss.last::before { bottom: 9px; border-radius: 0 0 3px 3px; }
+.day-list li.prep .day-lift { font-size: 14.5px; font-weight: 550; color: var(--ink-2); } .day-list li.prep b { margin-right: 5px; font-weight: 700; color: color-mix(in srgb, var(--ink) 86%, transparent); }
+.day-list li.prep .day-target { font-size: 14px; font-weight: 650; color: var(--ink-2); }
 .day-lift { min-width: 0; font-size: 15.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day-target { flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .day-trend { width: 19px; height: 19px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; }

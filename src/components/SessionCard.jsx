@@ -14,6 +14,8 @@ import { prFigure, prLabel, scoredPRs, setText } from '../lib/records.js';
 import { EFFORTS } from '../lib/coach.js';
 import { FEEL_EMOJI } from './modals/FinishWorkoutModal.jsx';
 import { dateText, numText } from '../lib/textFormat.js';
+import { formatDuration } from '../lib/utils.js';
+import { isCardio, metaOfPrep } from '../lib/prep.js';
 
 const fmtVol = (v) => (v >= 10000 ? `${(v / 1000).toFixed(1)}k` : numText(Math.round(v)));
 // "until 2 AM" / "until midnight": how long an auto-completed workout can still be resumed
@@ -32,7 +34,20 @@ const setsLine = (meta, sets) => {
   return sets.map((s) => setText(meta, s)).join(', ');
 };
 
-export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResume, defaultOpen = false, index = 0, showDay = false }) {
+// what you did before the lifts, or after them: a circuit by its name, the rest one by one
+function PrepDone({ list, at, label, metaOf }) {
+  const mine = (list || []).filter((p) => p.at === at);
+  if (!mine.length) return null;
+  const said = [...new Set(mine.map((p) => p.in || `${metaOfPrep(p, metaOf).name}${isCardio(metaOfPrep(p, metaOf)) && p.secs ? ` ${formatDuration(p.secs)}` : ''}`))];
+  return (
+    <div>
+      <p className="text-[15px] font-semibold">{label}</p>
+      <p className="text-[14px] text-zinc-400 font-medium">{said.join(', ')}</p>
+    </div>
+  );
+}
+
+export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResume, defaultOpen = false, index = 0 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [sure, setSure] = useState(false);
   const muscles = useMemo(() => {
@@ -69,7 +84,7 @@ export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResu
             )}
           </span>
           <span className="block text-[13.5px] font-medium text-zinc-400 mt-0.5">
-            {showDay ? dateText(d, 'en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' : w.late ? '' : `${dateText(d, 'en-US', { hour: 'numeric', minute: '2-digit' })}, `}{Math.round((w.durationSec || 0) / 60)} min, {setsOf(w)} sets
+            {w.late ? '' : `${dateText(d, 'en-US', { hour: 'numeric', minute: '2-digit' })}, `}{Math.round((w.durationSec || 0) / 60)} min, {setsOf(w)} sets
             {tag && (
               <span className={`font-bold ${tag.cls}`}>
                 {' · '}
@@ -110,6 +125,7 @@ export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResu
               })}
             </div>
           )}
+          <PrepDone list={w.prep} at="warmup" label="Warm-up" metaOf={getExerciseMeta} />
           <div className="space-y-2.5">
             {(w.exercises || []).map((ex, i) => {
               const done = (ex.sets || []).filter(isWorking);
@@ -127,6 +143,7 @@ export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResu
               );
             })}
           </div>
+          <PrepDone list={w.prep} at="cooldown" label="Cool-down" metaOf={getExerciseMeta} />
           {w.sessionNote && <p className="text-[14.5px] text-zinc-400">“{w.sessionNote}”</p>}
           {open_ ? (
             sure ? (

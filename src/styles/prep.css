@@ -1,0 +1,73 @@
+/* ==========================================================================
+   WARM-UPS AND COOL-DOWNS
+   ========================================================================== */
+/* the tag: a lift you'd do before or after the lifting */
+.prep-tag { --pt: #6FC7A6; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px 0 5px; border-radius: 6px; font-size: 11.5px; line-height: 1; font-weight: 700; white-space: nowrap; color: var(--pt); background: color-mix(in srgb, var(--pt) 13%, transparent); }
+.prep-tag svg { width: 12px; height: 12px; stroke-width: 2.6; }
+.forge-light .prep-tag { --pt: #1F7A57; background: color-mix(in srgb, var(--pt) 11%, transparent); }
+
+/* how it's done, in words */
+.prep-how { margin-top: 14px; }
+.prep-how-body { width: 168px; margin: 0 auto 16px; }
+.prep-how-text { font-size: 18px; line-height: 1.4; font-weight: 600; text-align: center; text-wrap: balance; color: var(--ink); }
+.prep-how dl { margin-top: 18px; border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
+.prep-how dl > div { display: flex; gap: 14px; padding: 11px 2px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); font-size: 15px; line-height: 1.35; }
+.prep-how dt { flex: 0 0 84px; color: var(--ink-2); font-weight: 600; }
+.prep-how dd { color: var(--ink); font-weight: 600; }
+.prep-how-care { margin-top: 12px; font-size: 13.5px; line-height: 1.4; color: var(--ink-2); }
+
+/* the day editor: nothing in it yet */
+.prep-empty { padding: 20px 18px 18px; text-align: center; border-radius: 16px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.prep-empty > p { font-size: 15.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 13px; }
+.prep-empty > small { display: block; margin-top: 14px; font-size: 13.5px; line-height: 1.35; color: var(--ink-2); }
+.prep-empty b { font-weight: 700; color: var(--ink); }
+
+/* a circuit's moves */
+.circ { list-style: none; margin: 0; padding: 3px 0; border-radius: 12px; background: #1C1C21; } .glass-sheet .circ { background: #121114; }
+.forge-light .circ { background: #FFFDF6; box-shadow: inset 0 0 0 1px rgba(var(--sh),0.13); }
+.circ li { display: flex; align-items: center; min-height: 44px; padding: 0 4px 0 12px; }
+.circ li + li { border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); }
+.circ li > b { width: 22px; flex: none; font-size: 13px; font-weight: 700; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.circ li > button:not(.circ-n, .circ-add) { width: 34px; height: 44px; flex: none; display: grid; place-items: center; color: var(--ink-3); }
+.circ li > button:disabled { opacity: 0.22; }
+.circ li svg { width: 17px; height: 17px; }
+.circ-n { flex: 1; min-width: 0; padding: 8px 0; text-align: left; font-size: 15px; line-height: 1.2; font-weight: 600; color: var(--ink); }
+.circ-n small { margin-left: 7px; font-size: 13px; font-weight: 550; color: var(--ink-2); }
+.circ-add { flex: 1; min-height: 44px; display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 700; color: var(--accent); }
+
+/* ---------- the picker, on its prep page ---------- */
+.pick-chips { display: flex; gap: 6px; overflow-x: auto; margin: 0 -20px; padding: 0 20px; flex-shrink: 0; scrollbar-width: none; }
+.pick-chips::-webkit-scrollbar { display: none; }
+.pick-chips button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 13px; border-radius: 999px; font-size: 13px; font-weight: 650; background: #121114; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05); color: var(--ink); }
+.forge-light .pick-chips button { background: #FFFDF6; box-shadow: inset 0 0 0 1px rgba(var(--sh),0.12); }
+.pick-chips button.on { background: var(--accent); color: var(--accent-fg); box-shadow: none; }
+.pick-chips button svg { width: 15px; height: 15px; }
+.pick-chips i { flex: none; width: 1px; margin: 6px 4px; background: color-mix(in srgb, var(--ink) 18%, transparent); }
+.pick-chips button.sore:not(.on) svg { color: #E79A6B; } .forge-light .pick-chips button.sore:not(.on) svg { color: #B4541C; }
+.pick-head { display: flex; align-items: center; gap: 7px; padding: 12px 4px 2px; font-size: 14.5px; font-weight: 700; color: var(--ink-2); }
+.pick-head svg { width: 16px; height: 16px; }
+.pick-head button { margin-left: auto; min-height: 32px; font-size: 13.5px; font-weight: 700; color: var(--accent); }
+.pick-care { padding: 10px 6px 4px; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+
+/* ---------- mid-workout ---------- */
+.pt-how { padding: 0 2px; font-size: 15.5px; line-height: 1.4; font-weight: 550; color: var(--ink); }
+.pt-dial { position: relative; display: grid; justify-items: center; gap: 9px; padding: 13px 13px 14px; border-radius: 10px; background: var(--well); box-shadow: inset 0 2px 5px rgba(var(--sh),0.55), 0 1px 0 var(--lip); }
+.pt-dial .led { padding: 7px 16px 5px; min-width: 148px; justify-content: center; } .pt-dial .led b { font-size: 58px; line-height: 44px; }
+.pt-say { min-height: 25px; font-family: var(--brush); font-size: 22px; line-height: 25px; text-align: center; color: var(--ink); }
+.pt-say small { margin-left: 8px; font-size: 19px; color: var(--ink-2); }
+.pt-dial.rest .pt-say, .pt-dial.switch .pt-say, .pt-dial.ready .pt-say { color: #86C6E8; } .forge-light .pt-dial:is(.rest, .switch, .ready) .pt-say { color: #1B6F9A; }
+/* every stretch of time it's made of, filling up */
+.pt-track { width: 100%; display: flex; gap: 3px; height: 7px; margin-top: 3px; }
+.pt-track i { position: relative; flex: 1 1 0; min-width: 2px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--ink) 15%, transparent); }
+.pt-track i::after { content: ''; position: absolute; inset: 0; transform: scaleX(var(--p, 0)); transform-origin: 0 50%; background: var(--accent); transition: transform 220ms linear; }
+.pt-track i:not(.work)::after { background: #86C6E8; } .forge-light .pt-track i:not(.work)::after { background: #4C97BE; }
+.pt-moves { list-style: none; margin: 0; padding: 0; }
+.pt-moves li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 4px 0 9px; border-radius: 8px; font-size: 15.5px; font-weight: 600; color: var(--ink-2); }
+.pt-moves li > b { width: 17px; flex: none; font-family: var(--stencil); font-size: 18px; font-weight: 400; color: var(--ink-3); }
+.pt-moves li > span { flex: 1; min-width: 0; line-height: 1.2; } .pt-moves small { margin-left: 7px; font-size: 13.5px; font-weight: 550; opacity: 0.8; }
+.pt-moves li.past { opacity: 0.45; }
+.pt-moves li.cur { background: var(--accent-muted); color: var(--ink); font-weight: 750; }
+.pt-moves li em { font-style: normal; font-family: var(--brush); font-size: 18px; color: #86C6E8; } .forge-light .pt-moves li em { color: #1B6F9A; }
+.pt-moves li.next { color: var(--ink); }
+.pt-moves li.round { justify-content: center; font-family: var(--brush); font-size: 18px; font-weight: 400; }
+.pt-empty { padding: 26px 0 8px; display: grid; gap: 18px; }

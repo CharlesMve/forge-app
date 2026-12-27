@@ -4,9 +4,10 @@
 // ============================================================================
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Plus, ArrowUpDown, X, Dumbbell, Sparkles } from 'lucide-react';
+import { Bend } from '../lib/glass/bend.jsx';
 import { TabHeader } from './TabHeader.jsx';
 import { triggerHaptic } from '../lib/feedback.js';
-import { splitColors, dayIdentity } from '../lib/dayIdentity.js';
+import { splitColors, dayIdentity, timesDone } from '../lib/dayIdentity.js';
 import { dayHasWork } from '../lib/routines.js';
 import { usePane } from '../app/pane.jsx';
 import { OnWall } from '../app/Wall.jsx';
@@ -104,13 +105,7 @@ export function WorkoutsTab({
   const [picked, setPicked] = useState(nextId);
   const colors = useMemo(() => splitColors(routines), [routines]);
   const identities = useMemo(() => Object.fromEntries(routines.map((r) => [r.id, dayIdentity(r, getExerciseMeta, colors[r.id])])), [routines, getExerciseMeta, colors]);
-  const sessions = useMemo(() => {
-    const c = {};
-    workouts.forEach((w) => {
-      if (w.routineId) c[w.routineId] = (c[w.routineId] || 0) + 1;
-    });
-    return c;
-  }, [workouts]);
+  const sessions = useMemo(() => timesDone(workouts), [workouts]);
   const day = routines.find((r) => r.id === picked) || stats.nextRoutine || routines[0];
   const targets = useMemo(() => (day ? targetsFor(day) : []), [day, targetsFor]);
   const recentIds = useMemo(() => Object.entries(stats.lastExerciseMap || {}).sort((a, b) => new Date(b[1].date) - new Date(a[1].date)).map(([id]) => id), [stats.lastExerciseMap]);
@@ -231,10 +226,13 @@ export function WorkoutsTab({
                       triggerHaptic(8);
                       setOrdering(true);
                     }}
-                    className="wheel-corner glass left forge-tap"
+                    className="wheel-corner glass cap left forge-tap"
                     aria-label="Change the order of your days"
                   >
-                    <ArrowUpDown className="w-5 h-5" />
+                    <Bend />
+                    <span className="g-mark" data-ink="">
+                      <ArrowUpDown className="w-5 h-5" />
+                    </span>
                   </button>
                 )
               }

@@ -4,6 +4,8 @@
 import { normalizeMuscle } from './muscles.js';
 import { creditsOf, measureOf } from './exerciseData.js';
 import { est1RM, secsOf, setVolume, addSetToBest, prOfLift } from './records.js';
+import { listSecs } from './prep.js';
+import { countsFull } from './rules.js';
 
 export const DAY_COLORS = ['#3B82F6', '#8B5CF6', '#EC4899', '#F97316', '#10B981', '#06B6D4', '#EAB308', '#EF4444'];
 export const DAY_EMOJIS = ['💪', '💥', '🧲', '🦵', '⚡', '🔥', '🏋️', '🦍', '🚀', '🎯', '🗿', '🐉', '🌋', '🧠', '🥷', '👑'];
@@ -44,8 +46,7 @@ export const estimateMinutes = (routine) => {
     sec += sets * 45 + Math.max(0, sets - 1) * (Number(ex.restSec) || 90) + 60;
   });
   sec = realTime(sec, (routine.exercises || []).length);
-  sec += (routine.warmup || []).length * 120 * 1.15;
-  (routine.cooldown || []).forEach((c) => (sec += (Number(c.durationSec) || 45) * (c.perSide ? 2 : 1) + 10));
+  sec += listSecs(routine.warmup) + listSecs(routine.cooldown);
   return Math.max(5, Math.round(sec / 60 / 5) * 5);
 };
 
@@ -89,14 +90,23 @@ export const dayIdentity = (routine, getExerciseMeta, color) => {
   };
 };
 
+// (pay: the Plates a day pays when it gets there, once)
 export const MASTERY = [
-  { min: 0, name: 'Rookie' },
-  { min: 3, name: 'Regular' },
-  { min: 8, name: 'Grinder' },
-  { min: 15, name: 'Veteran' },
-  { min: 25, name: 'Master' },
-  { min: 40, name: 'Legend' },
+  { min: 0, name: 'Rookie', pay: 0 },
+  { min: 3, name: 'Regular', pay: 10 },
+  { min: 8, name: 'Grinder', pay: 20 },
+  { min: 15, name: 'Veteran', pay: 35 },
+  { min: 25, name: 'Master', pay: 60 },
+  { min: 40, name: 'Legend', pay: 100 },
 ];
+// how many times you've done each day (the ones that count)
+export const timesDone = (workouts) => {
+  const c = {};
+  (workouts || []).forEach((w) => {
+    if (w.routineId && countsFull(w)) c[w.routineId] = (c[w.routineId] || 0) + 1;
+  });
+  return c;
+};
 export const masteryOf = (count) => {
   let lvl = 0;
   MASTERY.forEach((t, i) => {
@@ -163,7 +173,7 @@ export const liftStats = (workouts, metaOf) => {
           const pt = { date: w.date, e1rm: Math.round(top.v), weight: top.weight, reps: top.reps, secs: top.secs };
           s.history.push(pt);
           if (!s.best) s.prs.push({ ...pt, first: true });
-          else if (pr && pr.scored) s.prs.push({ ...pt, ...pr, best1RM: pt.e1rm });
+          else if (pr && pr.scored) s.prs.push({ ...pt, ...pr, secs: pr.secs, best1RM: pt.e1rm }); // (secs: only when it was timed)
           if (!s.best || top.v > s.best.e1rm) s.best = { ...pt };
         }
         s.rec = s.rec || { measure, best1RM: 0, raw1RM: 0, bestWeight: 0, leastHelp: null, bestSecs: 0, bestReps: 0, bestVolume: 0, tops: [], sessions: 0 };

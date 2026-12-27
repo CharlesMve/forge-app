@@ -13,7 +13,7 @@ import { TabHeader } from './TabHeader.jsx';
 import { NeonSign } from './NeonSign.jsx';
 import { Haptic } from './Haptic.jsx';
 import { DayList } from './workouts/DayList.jsx';
-import { monthName } from '../lib/recap.js';
+import { RecapCard } from './RecapCard.jsx';
 import { FEEL_EMOJI } from './modals/FinishWorkoutModal.jsx';
 import { prFigure, prLabel } from '../lib/records.js';
 import { countsFull } from '../lib/rules.js';
@@ -118,7 +118,7 @@ function DaySign({ aw, next, targets, stats, sound, getExerciseMeta, onStart, on
         )
       }
     >
-      {card.exercises.length > 0 && <DayList exercises={card.exercises} targets={targets} live={Boolean(aw)} getExerciseMeta={getExerciseMeta} />}
+      {card.exercises.length > 0 && <DayList exercises={card.exercises} warmup={card.warmup} cooldown={card.cooldown} targets={targets} live={Boolean(aw)} getExerciseMeta={getExerciseMeta} />}
       <div className="sign-go">
         <button onClick={onStart} className="press flex-1 min-h-[54px] font-extrabold text-[17px] flex items-center justify-center gap-2">
           <Play className="w-5 h-5 fill-current" /> {aw ? 'Resume' : 'Start'}
@@ -136,7 +136,7 @@ function DaySign({ aw, next, targets, stats, sound, getExerciseMeta, onStart, on
 
 export function TodayTab({
   profile, stats, workouts, workout, people, weekKey, livePeople, inSquad, isCloudSynced, getExerciseMeta,
-  onStart, onFreestyle, onQuick, onPreview, onCreateFirst, onStarter, onStreak, onSettings, onHelp, onNews, freshNews, onSquad, onHistory, onCheer, recapMonth, onRecap,
+  onStart, onFreestyle, onQuick, onPreview, onCreateFirst, onStarter, onStreak, onSettings, onHelp, onNews, freshNews, onSquad, onHistory, onCheer, recapMonth, onRecap, build,
 }) {
   const now = new Date();
   const hour = now.getHours();
@@ -169,19 +169,7 @@ export function TodayTab({
       />
 
       <div className="px-4 pt-2 space-y-4 forge-stagger">
-        {recapMonth && (
-          <button onClick={() => onRecap(recapMonth)} className="forge-recap-prompt w-full rounded-[26px] p-5 text-left flex items-center justify-between gap-3 forge-tap">
-            <span className="min-w-0">
-              <span className="text-[14px] font-bold text-white/80 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4" /> Monthly recap
-              </span>
-              <span className="block text-[22px] font-extrabold tracking-tight mt-0.5 leading-tight">Your {monthName(recapMonth)} is ready</span>
-            </span>
-            <span className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
-              <Play className="w-5 h-5 fill-current" />
-            </span>
-          </button>
-        )}
+        {recapMonth && <RecapCard month={recapMonth} profile={profile} build={build} onPlay={onRecap} />}
 
         <LiveTrainingCard people={livePeople} onCheer={onCheer} compact />
 

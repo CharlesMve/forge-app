@@ -10,6 +10,7 @@
 import { prOfLift, scoredPRs, setVolume } from './records.js';
 import { RULES_V, isWorking, meetsRules } from './rules.js';
 import { askedOf } from './coach.js';
+import { prepDone } from './prep.js';
 
 export const IDLE_MS = 90 * 60 * 1000;
 export const IDLE_MIN = 90;
@@ -86,6 +87,7 @@ const cleanSet = (s) => ({
 export function buildWorkoutDoc(aw, { bests = {}, metaOf, bw = 0, unit = 'lbs', endAt = Date.now(), sessionNote = '', feel = null, auto = null } = {}) {
   const durationSec = Math.max(60, Math.floor((endAt - aw.startedAt) / 1000));
   const { sets, volume, prs, prsCount } = tallyLifts(aw.exercises, { bests, metaOf, bw });
+  const prep = prepDone(aw);
   const doc = {
     rv: RULES_V,
     unit: aw.unit || unit,
@@ -101,6 +103,7 @@ export function buildWorkoutDoc(aw, { bests = {}, metaOf, bw = 0, unit = 'lbs', 
     prs,
     warmupDone: (aw.warmup || []).some((w) => w.completed),
     cooldownDone: (aw.cooldown || []).some((c) => c.completed),
+    ...(prep.length ? { prep } : {}),
     runTime: aw.runTime || '',
     sessionNote: String(sessionNote || '').slice(0, 300),
     ...(feel ? { feel } : {}),

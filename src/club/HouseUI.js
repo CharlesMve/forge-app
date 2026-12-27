@@ -58,7 +58,7 @@ export class HouseUI {
     b.className = 'ylock';
     b.hidden = true;
     b.innerHTML = `<span class="yl-disc"><i></i>${svg(LOCK)}</span><span class="yl-price">${PLATE_SVG}<b></b></span>`;
-    v.worldEl.querySelector('.zones').before(b);
+    v.fullBtn.before(b);
     b.addEventListener('click', () => this.openPop('yard'));
     this.lockEl = b;
     this.fillLock();

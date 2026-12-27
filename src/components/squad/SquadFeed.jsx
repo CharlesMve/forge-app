@@ -36,7 +36,6 @@ const WORKOUT_REACTIONS = [
 const kindOf = (item) => {
   if (item.type === 'talk') return item.mode || 'flex';
   if (item.type === 'nudge') return 'nudge';
-  if (item.type === 'stakes' || item.type === 'stakesPick') return 'stakes';
   return 'workout';
 };
 
@@ -70,8 +69,8 @@ function Reactions({ item, me, people, onReact, list, invite }) {
 }
 
 // ============================================================================
-// ACTIVITY: stuck to the wall. Workouts are receipts, talk is on sticky notes, and
-// stakes are torn off a legal pad, all with reactions.
+// ACTIVITY: stuck to the wall. Workouts are receipts and talk is on sticky notes, all
+// with reactions.
 // Four at a time; "Show more" adds four until there's nothing older.
 // ============================================================================
 export function SquadFeed({ items, me, people, onReact, highlightId, down = false }) {
@@ -103,14 +102,6 @@ export function SquadFeed({ items, me, people, onReact, highlightId, down = fals
         const sender = people[item.uid] || { name: item.userName, avatarColor: item.avatarColor };
         const toMe = item.toUid ? item.toUid === me : !mine;
         const isWorkout = kind === 'workout';
-        const isPick = item.type === 'stakesPick';
-        const pickedFor = isPick
-          ? (item.toUids || []).length > 2
-            ? (item.toUids || []).includes(me)
-              ? `You and ${(item.toUids || []).length - 1} others`
-              : 'The rest of the squad'
-            : (item.toUids || []).map((u) => nameOf(u)).join(' & ')
-          : '';
         const target = item.toUid ? nameOf(item.toUid, item.toName) : '';
 
         let title;
@@ -118,11 +109,6 @@ export function SquadFeed({ items, me, people, onReact, highlightId, down = fals
         if (isWorkout) {
           title = item.title || 'Finished a workout';
           body = String(item.summary || '').replace(/ · /g, ', ');
-        } else if (kind === 'stakes') {
-          title = isPick ? 'It’s been decided' : 'New one on the contract';
-          const who = pickedFor === 'you' ? 'You' : pickedFor.replace(/^you\b/, 'You');
-          const verb = pickedFor === 'you' || / & | others$/.test(pickedFor) ? 'have' : 'has';
-          body = isPick ? `${who} ${verb} to: “${item.text}”` : `Last place has to: “${item.text}”`;
         } else {
           const m = talkMode(kind);
           title = `${m.emoji} ${m.feedTitle}`;

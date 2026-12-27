@@ -6,7 +6,8 @@
 import { Play, Pencil } from 'lucide-react';
 import { triggerHaptic } from '../../lib/feedback.js';
 import { masteryOf } from '../../lib/dayIdentity.js';
-import { MiniBody } from '../MuscleMap.jsx';
+import { MiniBody } from '../Body.jsx';
+import { PLATE_SVG } from '../../club/plateIcon.js';
 import { Haptic } from '../Haptic.jsx';
 import { DayList } from './DayList.jsx';
 import { dateText } from '../../lib/textFormat.js';
@@ -16,6 +17,8 @@ const ago = (iso) => {
   const d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86400000);
   return d <= 0 ? 'Done today' : d === 1 ? 'Done yesterday' : d < 14 ? `Done ${d} days ago` : `Done ${dateText(new Date(iso), 'en-US', { month: 'short', day: 'numeric' })}`;
 };
+
+const Plate = ({ className }) => <span className={className} aria-hidden="true" dangerouslySetInnerHTML={{ __html: PLATE_SVG }} />;
 
 export function DayPeek({ r, identity, isNext, lastDate, sessions, targets, getExerciseMeta, onEdit, onStart }) {
   const m = masteryOf(sessions);
@@ -41,7 +44,15 @@ export function DayPeek({ r, identity, isNext, lastDate, sessions, targets, getE
           <span className="day-ink">
             Level {m.level}, {m.name}
           </span>
-          <span className="text-zinc-400 font-semibold">{m.next ? `${m.toNext} to ${m.next.name}` : 'Maxed out'}</span>
+          <span className="text-zinc-400 font-semibold flex items-center gap-1.5">
+            {m.next ? `${m.toNext} to ${m.next.name}` : 'Maxed out'}
+            {m.next && (
+              <span className="peek-pay" aria-label={`, and ${m.next.pay} Plates`}>
+                <Plate className="ic" />
+                {m.next.pay}
+              </span>
+            )}
+          </span>
         </div>
         <span className="pips" aria-hidden="true">
           {Array.from({ length: m.next ? m.next.min - m.min : 12 }, (_, i) => (
@@ -50,7 +61,7 @@ export function DayPeek({ r, identity, isNext, lastDate, sessions, targets, getE
         </span>
       </div>
       {r.exercises.length ? (
-        <DayList exercises={r.exercises} targets={targets} getExerciseMeta={getExerciseMeta} />
+        <DayList exercises={r.exercises} warmup={r.warmup} cooldown={r.cooldown} targets={targets} getExerciseMeta={getExerciseMeta} />
       ) : (
         <p className="text-[15px] text-zinc-400">No lifts in it yet. Tap Edit to add some.</p>
       )}

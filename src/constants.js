@@ -131,15 +131,6 @@ export const MUSCLE_TARGETS = {
   Triceps: { min: 6, max: 12 },
   Calves: { min: 6, max: 12 },
 };
-export const DEFAULT_ABS_MOVES = [
-  'Dead Bug (Slow Control)',
-  'Hollow Body Hold',
-  'Plank Shoulder Taps',
-  'Reverse Crunches',
-  'Side Plank (Left)',
-  'Side Plank (Right)',
-  'Bicycle Crunches',
-];
 export const AVATAR_COLORS = [
   'bg-blue-500 text-white',
   'bg-emerald-500 text-zinc-950',
@@ -147,4 +138,7 @@ export const AVATAR_COLORS = [
   'bg-rose-500 text-white',
   'bg-cyan-400 text-zinc-950',
   'bg-amber-400 text-zinc-950',
+  'bg-slate-300 text-zinc-950',
 ];
+// setup asks for one color: it's your accent, and what's behind your face
+export const avatarColorFor = (accentId) => AVATAR_COLORS[Math.max(0, ACCENT_THEMES.findIndex((t) => t.id === accentId))] || AVATAR_COLORS[0];

@@ -3,13 +3,15 @@ import { Settings, CircleHelp } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { usePane } from '../app/pane.jsx';
 import { OnWall } from '../app/Wall.jsx';
+import { Bend } from '../lib/glass/bend.jsx';
 
 // ============================================================================
 // TAB HEADER: no flat bar. At the top of a tab the title is painted on the wall,
-// with its little moving glyph; scroll down and it collapses into a pill
-// of the same glass as the tab bar, over a soft blur that fades out.
+// with its little moving glyph; scroll down and it collapses into a pill of the
+// same glass as the tab bar. Buttons that belong together share one piece of glass,
+// and the main one gets a tinted piece of its own.
 // ============================================================================
-function HeaderAction({ action, small, hidden = false }) {
+function HeaderAction({ action, small, hidden = false, bare = false, tool = false }) {
   const Icon = action.icon;
   return (
     <button
@@ -19,13 +21,31 @@ function HeaderAction({ action, small, hidden = false }) {
       }}
       aria-label={action.label}
       tabIndex={hidden ? -1 : 0}
-      className={`forge-head-btn ${action.primary ? 'primary glass tint' : 'glass'} ${small ? 'small' : ''} ${action.text && !small ? 'with-text' : ''} forge-tap`}
+      className={bare ? `g-item ${tool ? 'forge-head-gear' : ''}` : `forge-head-btn glass cap ${action.primary ? 'primary tint' : ''} ${small ? 'small' : ''} ${action.text && !small ? 'with-text' : ''} forge-tap`}
     >
-      {Icon && <Icon className={small ? 'w-[18px] h-[18px]' : 'w-5 h-5'} strokeWidth={action.primary ? 2.6 : 2.1} />}
-      {action.text && !small && <span>{action.text}</span>}
+      {!bare && !action.primary && <Bend />}
+      {Icon && (
+        <span className="g-mark" data-ink={bare ? '' : undefined}>
+          <Icon className={small || bare ? 'w-[19px] h-[19px]' : 'w-5 h-5'} strokeWidth={action.primary ? 2.6 : 2.1} />
+        </span>
+      )}
+      {action.text && !small && !bare && <span>{action.text}</span>}
       {action.fresh && <i className="head-dot" aria-label="Something new" />}
       {action.badge ? <span className="forge-head-badge">{action.badge}</span> : null}
     </button>
+  );
+}
+
+// a few buttons on one piece of glass
+function Group({ items, hidden = false, tool = false }) {
+  if (!items.length) return null;
+  return (
+    <div className="g-group glass cap" data-gel="">
+      <Bend />
+      {items.map((a) => (
+        <HeaderAction key={a.label} action={a} hidden={hidden} bare tool={tool} />
+      ))}
+    </div>
   );
 }
 
@@ -33,7 +53,9 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
   // Settings lives in the same spot on every tab (and in the collapsed bar); a tab can add "how it works" next to it
   const gear = onSettings ? { icon: Settings, label: 'Settings', onClick: onSettings } : null;
   const help = onHelp ? { icon: CircleHelp, label: 'How it works', onClick: onHelp } : null;
-  const compactActions = [...actions, ...(help ? [help] : []), ...(gear ? [gear] : [])];
+  const tools = [help, gear].filter(Boolean);
+  const main = actions.filter((a) => a.primary);
+  const rest = [...actions.filter((a) => !a.primary), ...tools];
   const [compact, setCompact] = useState(false);
   const pane = usePane();
 
@@ -60,10 +82,10 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
     <>
       {/* Collapsed state: floating pill + fading blur, only once you've scrolled */}
       <div className={`forge-topbar ${compact ? 'on' : ''}`} aria-hidden={!compact}>
-        <div className="forge-topbar-fade" style={{ height: 'calc(env(safe-area-inset-top, 0px) + 74px)' }} />
+        <div className="forge-topbar-fade" style={{ height: 'calc(env(safe-area-inset-top, 0px) * 1.3)' }} />
         <div className="forge-topbar-row" style={{ top: 'max(calc(env(safe-area-inset-top, 0px) + 6px), 10px)' }}>
           <button
-            className="forge-topbar-pill glass forge-tap"
+            className="forge-topbar-pill glass cap forge-tap"
             tabIndex={compact ? 0 : -1}
             onClick={() => {
               triggerHaptic(6);
@@ -71,15 +93,19 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
             }}
             aria-label={`${title}, back to top`}
           >
-            <span className="forge-topbar-glyph">{glyph(false)}</span>
-            <span className="text-[16px] font-extrabold tracking-tight">{title}</span>
-            {compactExtra && <span className="forge-topbar-extra">{compactExtra}</span>}
+            <Bend />
+            <span className="g-words" data-ink="">
+              <span className="forge-topbar-glyph">{glyph(false)}</span>
+              <span className="text-[16px] font-extrabold tracking-tight">{title}</span>
+              {compactExtra && <span className="forge-topbar-extra">{compactExtra}</span>}
+            </span>
           </button>
-          {compactActions.length > 0 && (
+          {main.length + rest.length > 0 && (
             <div className="forge-topbar-actions">
-              {compactActions.map((a) => (
+              {main.map((a) => (
                 <HeaderAction key={a.label} action={a} small hidden={!compact} />
               ))}
+              <Group items={rest} hidden={!compact} />
             </div>
           )}
         </div>
@@ -90,32 +116,9 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
         {(eyebrow || gear || help) && (
           <div className="forge-head-top">
             <OnWall as="p" className="forge-head-eyebrow">{eyebrow}</OnWall>
-            {(help || gear) && (
+            {tools.length > 0 && (
               <div className="forge-head-tools">
-                {help && (
-                  <button
-                    onClick={(e) => {
-                      triggerHaptic(6);
-                      help.onClick(e);
-                    }}
-                    aria-label={help.label}
-                    className="forge-head-gear glass forge-tap"
-                  >
-                    <CircleHelp className="w-[18px] h-[18px]" strokeWidth={2.1} />
-                  </button>
-                )}
-                {gear && (
-                  <button
-                    onClick={() => {
-                      triggerHaptic(6);
-                      gear.onClick();
-                    }}
-                    aria-label="Settings"
-                    className="forge-head-gear glass forge-tap"
-                  >
-                    <Settings className="w-[18px] h-[18px]" strokeWidth={2.1} />
-                  </button>
-                )}
+                <Group items={tools} tool />
               </div>
             )}
           </div>

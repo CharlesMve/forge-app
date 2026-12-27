@@ -22,6 +22,10 @@ const LIFTSTAGE = (() => {
   const camera = (yaw, el) => { const c = Math.cos(yaw * D2R), s = Math.sin(yaw * D2R), a = Math.cos(el * D2R), b = Math.sin(el * D2R); return mm([1, 0, 0, 0, a, b, 0, -b, a], [c, 0, s, 0, 1, 0, -s, 0, c]); };
   // a lean about the sideways axis: positive tips the top of the body forward (+z)
   const lean = (deg) => { const c = Math.cos(deg * D2R), s = Math.sin(deg * D2R); return [1, 0, 0, 0, c, s, 0, -s, c]; };
+  // a roll onto one side, about the way they face: minus lays the head toward -x
+  const side = (deg) => { const c = Math.cos(deg * D2R), s = Math.sin(deg * D2R); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
+  // a turn about their own long axis (the ribs and shoulders twist, the hips stay): minus brings the shoulder at +x forward
+  const spun = (deg) => { const c = Math.cos(deg * D2R), s = Math.sin(deg * D2R); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
   // A frame: model space -> the picture. `to` turns only; tx, ty, tz say where its origin lands
   const frame = (m, t, yaw) => ({ m, tx: t[0], ty: t[1], tz: t[2], yaw, to: (p) => mul(m, p), from: (v) => mulT(m, v) });
 
@@ -34,23 +38,27 @@ const LIFTSTAGE = (() => {
   }
   const HIP = [0, -17.2, 0]; // where the body turns about, in its own upright frame
   const LEGS = 1.2, ARMS = 1.1, STAND = [0, -4.4 - 13.8 * LEGS * 0.995, 0]; // (on the stage they're a little longer in the limb: you can read a squat)
-  /* o: { hip: [x, y, z] in the room, lean: degrees, head: 'up' | 'back' | 'down', nod,
+  /* o: { hip: [x, y, z] in the room, lean: degrees, roll: degrees (on their side), spin: degrees (a twist through the waist), headSpin, head: 'up' | 'back' | 'down', nod,
           hands: [left, right] (where each fist is), elbows: [pole, pole], feet: [ankle, ankle], toes: [pitch, pitch], knees: [pole, pole],
+          wrists: [left, right] (only when the wrist itself bends: where each one is),
           shrug, reach (shoulders forward), curl (degrees the spine is rounded, minus = arched), bi, tri (how hard each works),
           over: [left, right] (1 = this arm is always in front of the head and hair, -1 = always behind, 0 = whichever is nearer) }  everything in room space: x their right, y down, z forward, floor 0 */
   function rig(cfg, s, o) {
-    const J = F.pose(s, 'idle', 0), T = lean(o.lean || 0), hip = o.hip || STAND;
+    const J = F.pose(s, 'idle', 0), T0 = o.roll ? mm(side(o.roll), lean(o.lean || 0)) : lean(o.lean || 0), T = o.spin ? mm(T0, spun(o.spin)) : T0, hip = o.hip || STAND;
     const toBody = (p) => V.add(mulT(T, V.sub(p, hip)), HIP), toRoom = (p) => V.add(mul(T, V.sub(p, HIP)), hip), dirBody = (v) => mulT(T, v);
     J.pose = 'lift'; J.only = 'body'; J.prop = null; J.flex = 0; J.toBody = toBody; J.toRoom = toRoom; J.T = T; J.hip = hip; J.bow = -3.5 * Math.tan((o.curl || 0) * D2R / 2);
     const up = (o.shrug || 0), fw = (o.reach || 0), L1 = 7.7 * ARMS, L2 = 7.0 * ARMS, FI = s.fist * 0.75;
     [J.armL, J.armR].forEach((arm, i) => {
       const d = i ? 1 : -1, hand = o.hands && o.hands[i]; arm.s = [arm.s[0] - d * Math.max(0, -fw) * 0.1, arm.s[1] - up, arm.s[2] + fw]; arm.hand = (o.grip && o.grip[i]) || 'fist'; arm.calm = true; arm.bi = o.bi || 0; arm.tri = o.tri || 0;
       if (!hand) return;
+      if (o.wrists && o.wrists[i]) { // (a wrist that bends: where it is, and the fist somewhere past it)
+        const w = toBody(o.wrists[i]), q = V.sub(toBody(hand), w), n = V.len(q) || 1; arm.e = o.elbow && o.elbow[i] ? toBody(o.elbow[i]) : bones(arm.s, w, L1, L2, dirBody((o.elbows && o.elbows[i]) || [d * 0.3, 1, -0.5])); arm.w = w; arm.palm = V.mul(q, 1 / n); arm.palmL = n; arm.tuck = true; return;
+      }
       const t = toBody(hand), pole = dirBody((o.elbows && o.elbows[i]) || [d * 0.3, 1, -0.5]), e = o.elbow && o.elbow[i] ? toBody(o.elbow[i]) : bones(arm.s, t, L1, L2 + FI, pole), f = V.sub(t, e), fl = V.len(f) || 1;
       arm.e = e; arm.w = V.add(e, V.mul(f, Math.max(0.2, (fl - FI) / fl))); arm.tuck = true; // (the wardrobe leaves these arms where they are)
     });
     [J.legL, J.legR].forEach((leg, i) => {
-      const d = i ? 1 : -1, foot = o.feet && o.feet[i]; leg.h = [leg.h[0], -17.2, 0]; if (!foot) return;
+      const d = i ? 1 : -1, foot = o.feet && o.feet[i]; leg.h = [leg.h[0], -17.2, 0]; if (o.spin) leg.h = mulT(spun(o.spin), leg.h); if (!foot) return;
       const t = toBody(foot), pole = dirBody((o.knees && o.knees[i]) || [d * 0.25, -0.35, 1]); leg.k = bones(leg.h, t, 7.4 * LEGS, 6.4 * LEGS, pole); leg.a = t; leg.pitch = 0; leg.room = foot; leg.toe = (o.toes && o.toes[i]) || 0; leg.lying = true;
     });
     return J;
@@ -211,13 +219,13 @@ const LIFTSTAGE = (() => {
     const M = mm(C, J.T), o = V.sub(mul(C, V.sub(J.hip, mul(J.T, HIP))), c0); o[1] -= cam.up || 0; const body = frame(M, o, cam.yaw);
     const rctx = { front: true }, prims = F.build(cfg, J, s, rctx);
     // ---- the shoes stand on the floor (or a plate, or in the air) in the room's own frame
-    [J.legL, J.legR].forEach((leg, i) => { if (leg.room) prims.push(...trainer(leg.room, leg.toe, (scene.body.turn && scene.body.turn[i]) || 0, 50 + i, s)); });
+    [J.legL, J.legR].forEach((leg, i) => { if (leg.room) prims.push(...trainer(leg.room, leg.toe, (scene.body.turn && scene.body.turn[i]) || 0, 50 + i, s, scene.body.roll)); });
     // ---- an arm that goes past the head is in front of it or behind it, all of it: hair never swallows half a hand
     const ov = scene.body.over; if (ov) for (const p of prims) if (p.arm) p.hov = ov[p.arm > 0 ? 1 : 0];
     // ---- the neck: from the body to wherever the head is
     const hd = scene.body.head || 'up', want = hd === 'up' ? 0 : typeof hd === 'number' ? hd : scene.body.lean, neckT = [0, -33.0, -0.5 - J.bow * 0.58], nk = V.add(body.to(neckT), [body.tx, body.ty, body.tz]);
-    const HM = mm(C, lean(hd === 'up' ? 0 : want)), upv = mul(HM, [0, -1, 0]), fv = mul(HM, [0, 0, 1]);
-    const tilt = hd === 'up' ? 0 : Math.atan2(upv[0], -upv[1]) / D2R, near90 = Math.round(tilt / 90) * 90, roll = Math.abs(tilt - near90) < (scene.body.headTol != null ? scene.body.headTol : 16) ? near90   : Math.round(tilt / (scene.body.headStep || 9)) * (scene.body.headStep || 9), rr = roll * D2R, ux = Math.cos(rr), uy = Math.sin(rr); // (close to a quarter turn it goes all the way: then not a pixel is lost)
+    const HM = scene.body.roll ? mm(C, mm(side(scene.body.roll), lean(want))) : mm(C, lean(hd === 'up' ? 0 : want)), upv = mul(HM, [0, -1, 0]), hs = scene.body.headSpin != null ? scene.body.headSpin : scene.body.spin || 0, fv = mul(HM, hs ? mul(spun(hs), [0, 0, 1]) : [0, 0, 1]);
+    const tilt = hd === 'up' && !scene.body.roll ? 0 : Math.atan2(upv[0], -upv[1]) / D2R, near90 = Math.round(tilt / 90) * 90, roll = Math.abs(tilt - near90) < (scene.body.headTol != null ? scene.body.headTol : 16) ? near90   : Math.round(tilt / (scene.body.headStep || 9)) * (scene.body.headStep || 9), rr = roll * D2R, ux = Math.cos(rr), uy = Math.sin(rr); // (close to a quarter turn it goes all the way: then not a pixel is lost)
     const yawH0 = Math.round(Math.atan2(fv[0] * ux + fv[1] * uy, fv[2]) / D2R / 3) * 3, yawH = Math.abs(yawH0) > 78 ? Math.sign(yawH0) * 78 : yawH0; // (lying down or leaning back, the face still turns to us enough to see it)
     // the light stays where it is while the head turns
     const LH = [LIGHT[0] * ux + LIGHT[1] * uy, -LIGHT[0] * uy + LIGHT[1] * ux, LIGHT[2]], ho = mul(C, scene.body.headAt || [0, 0, 0]), hp = V.add(nk, ho);
@@ -255,8 +263,8 @@ const LIFTSTAGE = (() => {
   // THE shoe: a black trainer on a white sole, the same pair on everybody in every lift. It's a real 3D shape (not a
   // drawing that gets turned), so it's the same shoe at any angle: flat, on its toes, on a plate or in the air.
   // Its own frame: u toward the toes, v up from the sole, w sideways. The ankle is 4.4 above the sole
-  function trainer(ank, toe, turn, part, s) {
-    const th = toe * D2R, t = turn * D2R, k = s.m ? 1 : 0.94, f = [Math.sin(t) * Math.cos(th), -Math.sin(th), Math.cos(t) * Math.cos(th)], u = [-Math.sin(t) * Math.sin(th), -Math.cos(th), -Math.cos(t) * Math.sin(th)], w = V.cross(u, f);
+  function trainer(ank, toe, turn, part, s, roll) {
+    const th = toe * D2R, t = turn * D2R, k = s.m ? 1 : 0.94, R = roll ? (v) => mul(side(roll), v) : (v) => v, f = R([Math.sin(t) * Math.cos(th), -Math.sin(th), Math.cos(t) * Math.cos(th)]), u = R([-Math.sin(t) * Math.sin(th), -Math.cos(th), -Math.cos(t) * Math.sin(th)]), w = V.cross(u, f);
     const at = (a, b) => V.add(V.add(ank, V.mul(f, a * k)), V.mul(u, b - 4.4)), floor = { c: at(0, 0), n: V.mul(u, -1) };
     const tex = (m) => { const q = V.sub(m, floor.c), a = V.dot(q, f) / k, b = V.dot(q, u), c = Math.abs(V.dot(q, w)); return [b < 1.15 ? G.SOLE : a < -1.5 && b < 3.3 ? G.HEEL : a > 0.9 && a < 3.2 && c < 1.0 && b > 2.2 ? G.LACE : G.SHOE, 0]; };
     const o = { part, mat: 'gym', world: 1, tex, trainer: 1, toneOf: (nx, ny, nz, I) => (I > 0.45 ? 1 : I > -0.1 ? 2 : 3) };

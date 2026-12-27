@@ -84,6 +84,7 @@ export function planSmartSession({
   }
   const byMuscle = {};
   allExercises.forEach((e) => {
+    if (e.prepOnly) return; // (stretches and cardio aren't lifts)
     const m = normalizeMuscle(e.muscle);
     (byMuscle[m] = byMuscle[m] || []).push(e);
   });

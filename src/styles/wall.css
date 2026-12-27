@@ -253,17 +253,7 @@
 .forge-shell.forge-light .forge-head-sync.on { background: radial-gradient(circle at 38% 32%, #D6FFE6, #22C55E 55%, #0E7A3A); }
 .forge-shell .forge-topbar:not(.on) :is(.forge-head-glyph-icon, .head-dot) { animation-play-state: paused; }
 .forge-shell .forge-topbar-glyph { background: none; margin: 0 -4px 0 3px; }
-.forge-shell .forge-head-gear, .forge-shell .forge-head-btn, .forge-shell .forge-topbar-pill { color: var(--ink); }
-.forge-shell .forge-head-btn.primary { color: var(--accent-fg); }
 .forge-shell .forge-topbar-extra { color: var(--ink-2); }
-.forge-shell .forge-topbar-fade { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); background: linear-gradient(180deg, color-mix(in srgb, var(--wall-c) 88%, transparent), color-mix(in srgb, var(--wall-c) 52%, transparent) 58%, transparent); }
-
-/* ---------- glass: one recipe for the bar and the bubbles ---------- */
-.forge-shell .glass { background: linear-gradient(180deg, rgba(48,45,52,0.72), rgba(24,22,27,0.70)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -1px 0 rgba(255,255,255,0.04), 0 6px 16px -6px rgba(0,0,0,0.6); }
-.forge-shell.forge-light .glass { background: linear-gradient(180deg, rgba(255,253,246,0.62), rgba(250,243,228,0.44)); border-color: rgba(255,253,246,0.85); box-shadow: inset 0 1px 0 #fff, 0 0 0 0.5px rgba(var(--sh),0.16), 0 6px 16px -6px rgba(var(--sh),0.38); }
-.forge-shell .glass.tint { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 84%, #fff), var(--accent)); border-color: color-mix(in srgb, var(--accent) 60%, #fff); }
-.forge-shell .tb-glass { box-shadow: inset 0 1px 0 rgba(255,255,255,0.24), inset 0 0 0 1px rgba(255,255,255,0.07); }
-.forge-shell.forge-light .tb-glass { box-shadow: inset 0 1px 0 #fff, 0 0 0 0.5px rgba(var(--sh),0.16), 0 2px 5px -2px rgba(var(--sh),0.35); }
 
 /* ==========================================================================
    SHEETS: a plate you pull up in front of the wall. Solid, not glass; what's in

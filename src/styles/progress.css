@@ -111,7 +111,8 @@
 .marks-list button { width: 100%; text-align: left; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; height: 27px; }
 .marks-list b { font-family: 'Permanent Marker', var(--brush); font-weight: 400; font-size: 20px; line-height: 27px; }
 .marks-list span { font-family: var(--brush); font-size: 18px; color: color-mix(in srgb, var(--ink) 80%, var(--wall-c)); }
-.marks-list li.on button { flex-direction: column; gap: 0; height: 62px; }
+.marks-list li.on button { flex-direction: column; gap: 0; height: auto; min-height: 62px; }
+.marks-list .nm { line-height: 21px; }
 .marks-list li.on b { font-size: 36px; line-height: 38px; }
 .marks-list li.on small { font-size: 18px; font-family: var(--brush); }
 .marks-list em { font-style: normal; margin-left: 8px; color: var(--ink); }
@@ -143,10 +144,10 @@
 .sheet-in .lift-tile, .glass-sheet .lift-tile { box-shadow: inset 0 0 0 1px var(--edge); }
 
 /* ---------- the muscle chart: rolled out on two rods, hung off a nail ---------- */
-.roll-up { position: relative; margin: 44px 4px 22px !important; padding: 26px 16px 28px; --mm-line: var(--cv); --cv: #211D1A;
+.roll-up { position: relative; margin: 44px 4px 22px !important; padding: 26px 16px 28px; --cv: #211D1A;
   background: var(--t-wear) 0 40px / 400px, linear-gradient(90deg, rgba(0,0,0,0.28), transparent 5% 95%, rgba(0,0,0,0.28)), linear-gradient(180deg, rgba(0,0,0,0.42), transparent 34px calc(100% - 30px), rgba(0,0,0,0.42)), var(--cv); box-shadow: var(--contact); }
 .forge-light .roll-up { --cv: #FFFBF0; background: var(--t-wear) 0 40px / 400px, linear-gradient(90deg, rgba(120,88,40,0.10), transparent 5% 95%, rgba(120,88,40,0.10)), linear-gradient(180deg, rgba(120,88,40,0.20), transparent 34px calc(100% - 30px), rgba(120,88,40,0.20)), var(--cv); background-blend-mode: soft-light, normal, normal, normal; }
-.forge-shell .roll-up.forge-mm { --mm-base: #322C27; --mm-empty: #463E36; } .forge-shell.forge-light .roll-up.forge-mm { --mm-base: #EBDFC7; --mm-empty: #D9CAAC; }
+.forge-shell .roll-up.forge-mm { --mm-base: #4A4239; --mm-empty: #665B4F; } .forge-shell.forge-light .roll-up.forge-mm { --mm-base: #EDDFC4; --mm-empty: #D8C6A3; }
 /* printed frame */
 .roll-up::before { content: ''; position: absolute; inset: 17px 7px; pointer-events: none; border: 1px solid color-mix(in srgb, var(--ink) 26%, transparent); box-shadow: inset 0 0 0 2.5px var(--cv), inset 0 0 0 3.5px color-mix(in srgb, var(--ink) 13%, transparent); }
 .roll-up > * { position: relative; }

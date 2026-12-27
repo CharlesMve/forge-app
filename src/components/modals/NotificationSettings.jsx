@@ -121,7 +121,8 @@ export function NotificationSettings({ user, profile, updateProfile, showToast, 
         </button>
       )}
 
-      {['squad', 'you'].map((group) => (
+      {/* (what to send, once there's something being sent) */}
+      {on && ['squad', 'you'].map((group) => (
         <div key={group} className="space-y-1">
           <p className="text-[14px] font-bold text-zinc-400 px-0.5 pt-1">{group === 'squad' ? 'From your squad' : 'For you'}</p>
           <div className="rounded-2xl bg-[#131316] divide-y divide-white/[0.05]">
@@ -151,7 +152,7 @@ export function NotificationSettings({ user, profile, updateProfile, showToast, 
         </div>
       ))}
 
-      <div className="rounded-2xl bg-[#131316] px-3.5 py-3 space-y-2.5">
+      {on && <div className="rounded-2xl bg-[#131316] px-3.5 py-3 space-y-2.5">
         <div className="flex items-center gap-3">
           <Moon className="w-5 h-5 text-indigo-300 flex-shrink-0" />
           <span className="flex-1 min-w-0 text-[14.5px] font-semibold text-zinc-100">Quiet hours</span>
@@ -164,7 +165,7 @@ export function NotificationSettings({ user, profile, updateProfile, showToast, 
             <input type="time" value={prefs.quietTo} onChange={(e) => savePrefs({ quietTo: e.target.value || '07:30' })} className="flex-1 min-w-0 bg-[#1C1C21] rounded-xl px-2.5 py-2 text-[14.5px] font-semibold outline-none" aria-label="Quiet until" />
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

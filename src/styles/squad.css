@@ -1,6 +1,6 @@
 /* ==========================================================================
-   SQUAD: three plyo boxes on a shelf, the board under them, a contract nobody
-   gets out of, an old intercom, and everything people stick on the wall.
+   SQUAD: three plyo boxes on a shelf, the board under them, an old intercom,
+   and everything people stick on the wall.
    ========================================================================== */
 @font-face { font-family: 'Saira Stencil One'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/stencil-digits.woff2') format('woff2'); }
 @font-face { font-family: 'Special Elite'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/special-elite-latin-400-normal.woff2') format('woff2'); }
@@ -83,38 +83,9 @@
 .lg-trophy { display: inline-flex; align-items: center; gap: 3px; font-family: var(--brush); font-size: 18px; color: #F2D48A; } .forge-light .lg-trophy { color: #B4600C; }
 .board-foot { font-family: var(--brush); font-size: 18px; line-height: 1.2; text-align: center; color: var(--ch2); padding: 10px 8px 0; text-wrap: balance; }
 
-/* ---------- the contract ---------- */
-.deal { --pp: #CFC5B0; margin: 20px 7px 8px !important; padding: 24px 18px 18px; transform: rotate(-0.5deg); font-family: var(--typed);
-  background: linear-gradient(180deg, transparent calc(50% - 6px), rgba(var(--sh),0.16) 50%, rgba(255,255,255,0.13) calc(50% + 1px), transparent calc(50% + 7px)), linear-gradient(color-mix(in srgb, var(--pp) 52%, transparent) 0 0), var(--t-wear) 10px 20px / 420px, var(--pp); background-blend-mode: normal, normal, soft-light, normal; }
-.pin { position: absolute; left: 50%; top: -7px; width: 17px; height: 17px; margin-left: -8px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #FFB9A8 0 8%, #D44A33 28%, #A12F1E 74%); box-shadow: 1px 5px 3px -1px rgba(var(--sh),0.7), 0 1px 1px rgba(var(--sh),0.6); z-index: 2; }
-.deal h3 { font-size: 23px; line-height: 27px; font-weight: 400; text-align: center; }
-.deal-rule { height: 4px; border-top: 1.5px solid currentColor; border-bottom: 1px solid currentColor; opacity: 0.75; margin: 7px 0 14px; }
-.deal p { font-size: 15px; line-height: 1.45; }
-.deal-sub { color: var(--pi2); }
-.deal ol { margin: 8px 0 0; padding: 0; list-style: none; }
-.deal-line { position: relative; padding: 9px 0 5px; border-bottom: 1.3px solid color-mix(in srgb, var(--pi) 62%, transparent); display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; min-height: 46px; }
-.deal-line q { font-size: 16.5px; line-height: 1.25; quotes: '\201C' '\201D'; overflow-wrap: anywhere; }
-.deal-line .none { color: var(--pi2); font-size: 15px; }
-/* signed in pen */
+/* ---------- signed in pen ---------- */
 .sig { flex-shrink: 0; font-family: 'Sedgwick Ave Display', var(--brush); font-size: 23px; line-height: 21px; color: #26397A; transform: rotate(-4deg); white-space: nowrap; }
-.sig.fresh { animation: sigIn 620ms ease-out both; }
 @keyframes sigIn { from { clip-path: inset(-10px 100% -10px 0); } to { clip-path: inset(-10px -10px -10px 0); } }
-.deal-by { flex-shrink: 0; font-size: 13px; color: var(--pi2); }
-.deal-by.deal-many { flex-shrink: 1; min-width: 0; padding-left: 14px; text-align: right; line-height: 1.3; }
-.deal-write { display: flex; align-items: flex-end; gap: 10px; padding: 6px 0 8px; }
-.deal-write input { flex: 1; min-width: 0; height: 42px; background: rgba(255,226,120,0.32); border: 0; border-bottom: 1.6px solid var(--pi); border-radius: 0; padding: 2px 6px; font-family: var(--typed); font-size: 17px; color: var(--pi); outline: none; }
-.deal-write input::placeholder { color: color-mix(in srgb, var(--pi) 48%, transparent); }
-.deal-write input:focus { background: rgba(255,226,120,0.6); }
-.deal-sign { position: relative; flex-shrink: 0; min-height: 44px; padding: 0 15px; font-family: 'Sedgwick Ave Display', var(--brush); font-size: 21px; color: #FFFBF0; background: #26397A; border-radius: 6px; box-shadow: 0 3px 0 #17234D; }
-.deal-sign:active { transform: translateY(2px); box-shadow: 0 1px 0 #17234D; } .deal-sign:disabled { opacity: 0.42; } .deal-sign.armed { background: #B23320; box-shadow: 0 3px 0 #6E1C10; }
-/* the winner ticks one */
-.deal-pick { width: 100%; text-align: left; display: flex; align-items: flex-start; gap: 11px; padding: 10px 0; border-bottom: 1.3px solid color-mix(in srgb, var(--pi) 40%, transparent); }
-.deal-box { position: relative; flex-shrink: 0; width: 22px; height: 22px; margin-top: 1px; border: 1.8px solid var(--pi); }
-.deal-box .tick { position: absolute; left: 1px; top: -8px; width: 28px; height: 28px; color: #B23320; } .deal-box .tick path { stroke-width: 3.6; --dur: 240ms; }
-.deal-pick q { font-size: 16.5px; line-height: 1.3; quotes: '\201C' '\201D'; } .deal-pick small { display: block; font-size: 13.5px; color: var(--pi2); margin-top: 2px; } .deal-pick.on small { color: #B23320; }
-/* it's been decided */
-.stamp { display: inline-block; font-family: var(--stencil); font-size: 25px; line-height: 1; padding: 7px 11px 6px; border: 3px solid currentColor; border-radius: 4px; color: #B23320; transform: rotate(-7deg); opacity: 0.86; mix-blend-mode: multiply; -webkit-mask: var(--t-paint) 40px 60px / 340px; mask: var(--t-paint) 40px 60px / 340px; }
-.deal-fine { font-size: 12.5px !important; line-height: 1.4 !important; color: var(--pi2); margin-top: 13px; }
 
 /* ---------- Talk that Talk: the intercom ---------- */
 @property --talk-a { syntax: '<color>'; inherits: true; initial-value: #A855F7; }
@@ -151,13 +122,12 @@
 .slip-body { font-size: 15.5px; line-height: 1.4; font-weight: 500; color: var(--pi); overflow-wrap: anywhere; }
 .slip-by { font-size: 14px; font-weight: 700; color: var(--pi); } .slip-by span, .slip-when { font-weight: 600; color: var(--pi2); }
 .slip-when { font-size: 13.5px; flex-shrink: 0; }
-/* a workout is a till receipt; talk is on sticky notes; stakes are on legal pad */
+/* a workout is a till receipt; talk is on sticky notes */
 .slip.workout { --pp: #D8D2C6; font-family: var(--typed); border-radius: 0; padding-bottom: 20px; box-shadow: none; filter: drop-shadow(0 1px 1px rgba(var(--sh),0.6)) drop-shadow(0 2px 3px rgba(var(--sh),0.35));
 --teeth: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 5.5px) no-repeat, conic-gradient(from -45deg at 50% 100%, #000 90deg, transparent 0) 50% 100% / 12px 6px repeat-x; -webkit-mask: var(--teeth); mask: var(--teeth); }
 .slip.workout .slip-title { font-family: var(--typed); font-size: 18.5px; line-height: 1.25; } .slip.workout .slip-body { font-family: var(--typed); font-weight: 400; }
 .slip.nudge { --pp: #A5C3CE; } .slip.flex { --pp: #E2B67C; } .slip.taunt { --pp: #C4ABD3; } .slip.mock { --pp: #B4CB92; } .slip.glaze { --pp: #E2AEC0; }
-.slip.stakes { --pp: #E0CE82; }
-.forge-light .slip.workout { --pp: #FFFFFF; } .forge-light .slip.nudge { --pp: #C6E2EB; } .forge-light .slip.flex { --pp: #FCD9A4; } .forge-light .slip.taunt { --pp: #E3CFEF; } .forge-light .slip.mock { --pp: #D5EAB6; } .forge-light .slip.glaze { --pp: #F9CEDC; } .forge-light .slip.stakes { --pp: #F9E9A2; }
+.forge-light .slip.workout { --pp: #FFFFFF; } .forge-light .slip.nudge { --pp: #C6E2EB; } .forge-light .slip.flex { --pp: #FCD9A4; } .forge-light .slip.taunt { --pp: #E3CFEF; } .forge-light .slip.mock { --pp: #D5EAB6; } .forge-light .slip.glaze { --pp: #F9CEDC; }
 .slip-pr { font-weight: 700; color: #9A3B12; white-space: nowrap; }
 .slip.hl { animation: slipHl 1.4s ease-out 2; } @keyframes slipHl { 0%, 30% { transform: rotate(var(--lean, 0deg)); } 12% { transform: rotate(var(--lean, 0deg)) scale(1.03); } }
 .slip-more { margin-top: 18px !important; }

@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Equal, Plus, Sparkles } from 'lucide-react';
 import { supersetLayout } from '../../lib/supersets.js';
 import { targetText, targetTrend } from '../../lib/coach.js';
 import { isWorking } from '../../lib/rules.js';
+import { listSecs, nameOfPrep } from '../../lib/prep.js';
 
 const TREND = {
   up: { icon: ArrowUp, label: 'more weight' },
@@ -12,10 +13,24 @@ const TREND = {
   new: { icon: Sparkles, label: 'new lift' },
 };
 
-export function DayList({ exercises, targets = null, live = false, getExerciseMeta }) {
+// the warm-up and the cool-down, a line each
+function PrepLine({ list, label, live, metaOf }) {
+  if (!list?.length) return null;
+  return (
+    <li className="prep">
+      <span className="day-lift">
+        <b>{label}</b> {list.map((it) => nameOfPrep(it, metaOf)).join(', ')}
+      </span>
+      <span className="day-target plain">{live ? `${list.filter((x) => x.completed).length}/${list.length}` : `${Math.max(1, Math.round(listSecs(list) / 60))} min`}</span>
+    </li>
+  );
+}
+
+export function DayList({ exercises, warmup = null, cooldown = null, targets = null, live = false, getExerciseMeta }) {
   const layout = supersetLayout(exercises);
   return (
     <ul className="day-list">
+      <PrepLine list={warmup} label="Warm-up" live={live} metaOf={getExerciseMeta} />
       {exercises.map((ex, i) => {
         const meta = getExerciseMeta(ex.id);
         const ss = layout[i];
@@ -46,6 +61,7 @@ export function DayList({ exercises, targets = null, live = false, getExerciseMe
           </li>
         );
       })}
+      <PrepLine list={cooldown} label="Cool-down" live={live} metaOf={getExerciseMeta} />
     </ul>
   );
 }

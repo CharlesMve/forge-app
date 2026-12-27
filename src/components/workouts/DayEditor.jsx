@@ -5,44 +5,22 @@
 // ============================================================================
 import { useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react';
 import { Check, Copy, Plus, Play, ChevronLeft, ChevronUp, ChevronDown, Trash2, Link2, Timer, Dumbbell, Palette } from 'lucide-react';
+import { Bend } from '../../lib/glass/bend.jsx';
 import { triggerHaptic } from '../../lib/feedback.js';
 import { dayMuscles, DAY_COLORS, DAY_EMOJIS, estimateMinutes } from '../../lib/dayIdentity.js';
 import { isTimed, musclesOf, repsFor, swapReps } from '../../lib/exerciseData.js';
-import { MiniBody } from '../MuscleMap.jsx';
+import { MiniBody } from '../Body.jsx';
 import { DayIcon } from '../DayIcon.jsx';
 import { MuscleTag, MuscleTags } from '../MuscleTags.jsx';
-import { Stepper, Toggle } from '../ui.jsx';
+import { PrepList } from '../Prep.jsx';
+import { Stepper } from '../ui.jsx';
 import { usePane } from '../../app/pane.jsx';
 import { supersetLayout, isLinked, linkWithNext, unlinkFromNext, tidySupersets } from '../../lib/supersets.js';
-import { DEFAULT_ABS_MOVES } from '../../constants.js';
+import { moveFor, suggestPrep } from '../../lib/prep.js';
 import { dayHasWork } from '../../lib/routines.js';
 import { dropDraft, keepDraft, readDraft, sameDay } from '../../app/useDays.js';
 import { ExercisePickerModal } from '../modals/ExercisePickerModal.jsx';
 
-const WARMUP_TYPES = [
-  { id: 'Mobility / Reps', emoji: '🤸' },
-  { id: 'Run / Cardio', emoji: '🏃' },
-  { id: 'Circuit Timer', emoji: '⏱️' },
-  { id: 'Ramp-Up', emoji: '📈' },
-];
-
-// The circuit's moves as one line of text. It keeps exactly what you're typing (commas and spaces included);
-// the list is worked out from it as you go
-function MovesInput({ moves, onChange }) {
-  const [text, setText] = useState(moves.join(', '));
-  return (
-    <input
-      value={text}
-      onChange={(e) => {
-        setText(e.target.value);
-        onChange(e.target.value.split(',').map((x) => x.trim()).filter(Boolean));
-      }}
-      onBlur={() => setText(moves.join(', '))}
-      aria-label="Circuit moves"
-      className="w-full bg-[#1C1C21] text-base text-zinc-200 rounded-xl px-3 py-2.5 outline-none"
-    />
-  );
-}
 export function DayEditor({
   routine,
   allExercises,
@@ -66,6 +44,7 @@ export function DayEditor({
   const [showLook, setShowLook] = useState(false);
   const [draft, setDraft] = useState(() => readDraft(routine.id) || routine);
   const [pickerOpen, setPickerOpen] = useState(false); // true = add, number = replace that index
+  const [prepPick, setPrepPick] = useState(null); // { at, swap } or { at, circuit, move }: what the pick is for
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [leaving, setLeaving] = useState(null); // `${field}:${key}` animating out
   const [justAdded, setJustAdded] = useState(null);
@@ -198,19 +177,25 @@ export function DayEditor({
     <div className="flex flex-col forge-fade">
       {/* Floating glass controls over a soft fade, no flat bar */}
       <div className="forge-topbar on forge-editor-bar">
-        <div className="forge-topbar-fade" style={{ height: 'calc(env(safe-area-inset-top, 0px) + 74px)' }} />
+        <div className="forge-topbar-fade" style={{ height: 'calc(env(safe-area-inset-top, 0px) * 1.3)' }} />
         <div className="forge-topbar-row" style={{ top: 'max(calc(env(safe-area-inset-top, 0px) + 6px), 10px)' }}>
-          <button onClick={onBack} className="forge-topbar-pill glass forge-tap pl-2.5 pr-4" aria-label="Back to Workouts">
-            <ChevronLeft className="w-5 h-5" strokeWidth={2.6} />
-            <span className="text-[15px] font-bold">Workouts</span>
+          <button onClick={onBack} className="forge-topbar-pill glass cap forge-tap pl-2.5 pr-4" aria-label="Back to Workouts">
+            <Bend />
+            <span className="g-words" data-ink="">
+              <ChevronLeft className="w-5 h-5" strokeWidth={2.6} />
+              <span className="text-[15px] font-bold">Workouts</span>
+            </span>
           </button>
           <div className="forge-topbar-actions">
             {!isNew && (
-              <button onClick={onStart} className="forge-head-btn glass with-text forge-tap" aria-label="Start this day">
-                <Play className="w-4 h-4 fill-current" /> <span>Start</span>
+              <button onClick={onStart} className="forge-head-btn glass cap with-text forge-tap" aria-label="Start this day">
+                <Bend />
+                <span className="g-words" data-ink="">
+                  <Play className="w-4 h-4 fill-current" /> <span>Start</span>
+                </span>
               </button>
             )}
-            <button onClick={saveNow} disabled={!dirty} className={`forge-head-btn primary with-text save forge-tap ${dirty ? 'due' : ''}`} aria-label="Save this day">
+            <button onClick={saveNow} disabled={!dirty} className={`forge-head-btn glass cap tint primary with-text save forge-tap ${dirty ? 'due' : ''}`} aria-label="Save this day">
               <Check className="w-[18px] h-[18px]" strokeWidth={3} /> <span>Save</span>
             </button>
           </div>
@@ -331,83 +316,23 @@ export function DayEditor({
           ))}
         </div>
 
-        {segment === 'warmup' && (
-          <div className="space-y-3 forge-fade">
-            {draft.warmup.length === 0 && (
-              <p className="text-center text-[14px] text-zinc-500 py-3">No warm-up yet.</p>
-            )}
-            {draft.warmup.map((item, idx) => {
-              const typeDef = WARMUP_TYPES.find((t) => t.id === item.type) || WARMUP_TYPES[0];
-              return (
-                <div
-                  key={item.id}
-                  className={`rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-3 forge-list-in ${leaving === `warmup:${item.id}` ? 'forge-collapse-out' : ''}`}
-                  style={{ animationDelay: `${idx * 50}ms` }}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-10 h-10 rounded-xl bg-[#1C1C21] flex items-center justify-center text-[20px] flex-shrink-0 forge-type-icon" key={item.type}>
-                      {typeDef.emoji}
-                    </span>
-                    <input
-                      value={item.name}
-                      onChange={(e) => patchItem('warmup', idx, { name: e.target.value })}
-                      className="bg-transparent font-bold text-base flex-1 min-w-0 outline-none"
-                    />
-                    <button
-                      onClick={() => removeItem('warmup', idx, item.id, item.name)}
-                      className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-500 hover:text-rose-400 forge-tap"
-                      aria-label={`Remove ${item.name}`}
-                    >
-                      <Trash2 className="w-5 h-5" />
-                    </button>
-                  </div>
-                  <div className="flex gap-1.5 overflow-x-auto -mx-4 px-4 no-scrollbar">
-                    {WARMUP_TYPES.map((t) => (
-                      <button
-                        key={t.id}
-                        onClick={() => {
-                          triggerHaptic(5);
-                          patchItem('warmup', idx, {
-                            type: t.id,
-                            moves: t.id === 'Circuit Timer' ? item.moves || [...DEFAULT_ABS_MOVES] : item.moves,
-                          });
-                        }}
-                        className={`flex-shrink-0 min-h-[34px] px-3 rounded-full text-[12.5px] font-semibold forge-tap transition-colors ${
-                          item.type === t.id ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'
-                        }`}
-                      >
-                        {t.emoji} {t.id}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    value={item.detail || ''}
-                    onChange={(e) => patchItem('warmup', idx, { detail: e.target.value })}
-                    placeholder="Duration / reps (e.g. 5 min, 2 × 10)"
-                    className="w-full bg-[#1C1C21] text-base text-zinc-200 rounded-xl px-3 py-2.5 outline-none"
-                  />
-                  {item.type === 'Circuit Timer' && (
-                    <div className="space-y-1.5 forge-fade">
-                      <p className="text-[12px] text-zinc-400 font-semibold">Circuit moves (comma-separated)</p>
-                      <MovesInput key={item.id} moves={item.moves || DEFAULT_ABS_MOVES} onChange={(moves) => patchItem('warmup', idx, { moves })} />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-            <button
-              onClick={() => {
-                triggerHaptic(8);
-                commit({
-                  ...draft,
-                  warmup: [...draft.warmup, { id: `wu-${Date.now()}`, name: 'New Warm-Up', type: 'Mobility / Reps', detail: '2 × 10 reps' }],
-                });
-              }}
-              className="w-full min-h-[52px] rounded-2xl border border-dashed border-white/15 text-sm font-semibold text-zinc-300 flex items-center justify-center gap-2 forge-tap forge-add-btn"
-            >
-              <Plus className="w-4 h-4 accent-text forge-add-plus" /> Add a warm-up
-            </button>
-          </div>
+        {(segment === 'warmup' || segment === 'cooldown') && (
+          <PrepList
+            key={segment}
+            at={segment}
+            list={draft[segment]}
+            metaOf={getExerciseMeta}
+            color={draft.color || dayColor}
+            leaving={leaving}
+            dayName={draft.exercises.length ? draft.name : ''}
+            onChange={(list) => commit({ ...draftRef.current, [segment]: list })}
+            onPick={(what) => setPrepPick({ at: segment, ...what })}
+            onRemove={(idx, key, name) => removeItem(segment, idx, key, name)}
+            onSuggest={() => {
+              triggerHaptic([10, 30, 14]);
+              commit({ ...draftRef.current, [segment]: suggestPrep(draft.exercises, getExerciseMeta, segment, new Date().getDate()) });
+            }}
+          />
         )}
 
         {segment === 'workout' && (
@@ -489,7 +414,7 @@ export function DayEditor({
                           className="w-full h-[46px] bg-[#1C1C21] rounded-xl px-3 text-base text-center outline-none font-bold"
                         />
                       </label>
-                      <div className={`space-y-1 transition-opacity ${ss && !ss.last ? 'opacity-40' : ''}`} title={ss && !ss.last ? 'Rest happens after the last lift in the superset' : undefined}>
+                      <div className={`space-y-1 transition-opacity ${ss && !ss.last ? 'opacity-40' : ''}`}>
                         <span className="text-[12.5px] text-zinc-400 font-semibold">{ss && !ss.last ? 'Rest (skipped)' : 'Rest'}</span>
                         <Stepper
                           value={Number(ex.restSec) || 90}
@@ -506,7 +431,6 @@ export function DayEditor({
                       {ss ? (
                         <span className="text-[12px] font-bold flex items-center gap-1.5 forge-ss-text" style={{ color: ss.color }}>
                           <Link2 className="w-3.5 h-3.5" /> Superset {ss.letter} · {ss.pos} of {ss.size}
-                          <span className="text-zinc-500 font-semibold">{ss.last ? '· rest after this' : '· no rest, go to next'}</span>
                         </span>
                       ) : (
                         <span />
@@ -528,7 +452,7 @@ export function DayEditor({
                             style={{ background: ss?.color }}
                             aria-label={`Unlink ${ss?.label} and ${nextSS?.label}`}
                           >
-                            <Link2 className="w-3.5 h-3.5" /> {ss?.label} + {nextSS?.label} back to back
+                            <Link2 className="w-3.5 h-3.5" /> {ss?.label} + {nextSS?.label}
                             <span className="ml-0.5 w-4 h-4 rounded-full bg-black/25 flex items-center justify-center text-[10px]">✕</span>
                           </button>
                         </>
@@ -554,64 +478,6 @@ export function DayEditor({
               className="mt-3 w-full min-h-[56px] rounded-2xl border border-dashed border-white/15 text-sm font-semibold text-zinc-300 flex items-center justify-center gap-2 forge-tap forge-add-btn"
             >
               <Plus className="w-5 h-5 accent-text forge-add-plus" /> Add a lift
-            </button>
-          </div>
-        )}
-
-        {segment === 'cooldown' && (
-          <div className="space-y-3 forge-fade">
-            {draft.cooldown.length === 0 && (
-              <p className="text-center text-[14px] text-zinc-500 py-3">No stretches yet.</p>
-            )}
-            {draft.cooldown.map((cd, idx) => (
-              <div
-                key={cd.id}
-                className={`rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-3 forge-list-in ${leaving === `cooldown:${cd.id}` ? 'forge-collapse-out' : ''}`}
-                style={{ animationDelay: `${idx * 50}ms` }}
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="w-10 h-10 rounded-xl bg-[#1C1C21] flex items-center justify-center text-[20px] flex-shrink-0">🧘</span>
-                  <input
-                    value={cd.name}
-                    onChange={(e) => patchItem('cooldown', idx, { name: e.target.value })}
-                    className="bg-transparent font-bold text-base flex-1 min-w-0 outline-none"
-                  />
-                  <button
-                    onClick={() => removeItem('cooldown', idx, cd.id, cd.name)}
-                    className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-500 hover:text-rose-400 forge-tap"
-                    aria-label={`Remove ${cd.name}`}
-                  >
-                    <Trash2 className="w-5 h-5" />
-                  </button>
-                </div>
-                <div className="grid grid-cols-[1fr_auto] gap-3 items-center">
-                  <Stepper
-                    value={Number(cd.durationSec) || 45}
-                    min={10}
-                    max={300}
-                    step={5}
-                    label="hold time"
-                    format={(v) => `${v}s hold`}
-                    onChange={(v) => patchItem('cooldown', idx, { durationSec: v })}
-                  />
-                  <label className="flex items-center gap-2 text-[13px] font-semibold text-zinc-300">
-                    Each side
-                    <Toggle on={Boolean(cd.perSide)} label="Each side" onChange={(on) => patchItem('cooldown', idx, { perSide: on })} />
-                  </label>
-                </div>
-              </div>
-            ))}
-            <button
-              onClick={() => {
-                triggerHaptic(8);
-                commit({
-                  ...draft,
-                  cooldown: [...draft.cooldown, { id: `cd-${Date.now()}`, name: 'New Stretch', durationSec: 45, perSide: true, note: '' }],
-                });
-              }}
-              className="w-full min-h-[52px] rounded-2xl border border-dashed border-white/15 text-sm font-semibold text-zinc-300 flex items-center justify-center gap-2 forge-tap forge-add-btn"
-            >
-              <Plus className="w-4 h-4 accent-text forge-add-plus" /> Add a stretch
             </button>
           </div>
         )}
@@ -654,7 +520,7 @@ export function DayEditor({
               const count = cur.exercises.filter((e) => e.id === ex.id).length;
               commit({
                 ...cur,
-                exercises: [...cur.exercises, { id: ex.id, targetSets: 3, targetReps: repsFor(ex), restSec: ex.compound ? 120 : 75, supersetGroup: null, note: '' }],
+                exercises: [...cur.exercises, { id: ex.id, targetSets: ex.prepOnly ? ex.prep.sets : 3, targetReps: repsFor(ex), restSec: ex.compound ? 120 : ex.prepOnly ? 30 : 75, supersetGroup: null, note: '' }],
               });
               setJustAdded(`${ex.id}#${count + 1}`);
               showToast(`Added ${ex.name}`);
@@ -664,6 +530,31 @@ export function DayEditor({
               showToast(`Changed to ${ex.name}`);
             }
             setPickerOpen(false);
+          }}
+        />
+      )}
+      {prepPick && (
+        <ExercisePickerModal
+          title={prepPick.circuit !== undefined ? (prepPick.move !== undefined ? 'Change this move' : 'Add a move') : prepPick.swap !== undefined ? 'Change it' : prepPick.at === 'warmup' ? 'Add a warm-up' : 'Add a cool-down'}
+          at={prepPick.at}
+          forDay={prepPick.circuit === undefined && draft.exercises.length ? suggestPrep(draft.exercises, getExerciseMeta, prepPick.at, new Date().getDate()).map((m) => m.ex).filter((id) => !draft[prepPick.at].some((m) => m.ex === id)) : []}
+          forName={draft.name}
+          exercises={allExercises}
+          recentIds={recentIds}
+          onClose={() => setPrepPick(null)}
+          onAddCustom={onAddCustomExercise}
+          onSelect={(ex) => {
+            const { at, swap, circuit, move } = prepPick;
+            const list = draftRef.current[at];
+            let next;
+            if (circuit !== undefined) {
+              next = list.map((it, i) => (i !== circuit ? it : { ...it, moves: move !== undefined ? it.moves.map((m, j) => (j === move ? ex.id : m)) : [...it.moves, ex.id] }));
+            } else if (swap !== undefined) {
+              next = list.map((it, i) => (i === swap ? { ...moveFor(ex, at), id: it.id } : it));
+            } else next = [...list, moveFor(ex, at)];
+            commit({ ...draftRef.current, [at]: next });
+            showToast(`${swap !== undefined || move !== undefined ? 'Changed to' : 'Added'} ${ex.name}`);
+            setPrepPick(null);
           }}
         />
       )}

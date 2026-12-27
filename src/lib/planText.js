@@ -11,6 +11,7 @@
 import { parseWorkoutJSONImport } from './routines.js';
 import { matchExercise } from './exerciseLibrary.js';
 import { supersetLayout } from './supersets.js';
+import { doseText } from './prep.js';
 
 const DAY_WORD = /^(day\s*\d+|week\s*\d+|mon(day)?|tue(s|sday)?|wed(nesday)?|thu(r|rs|rsday)?|fri(day)?|sat(urday)?|sun(day)?|push|pull|legs?|upper|lower|full\s*body|arms?|chest|back|shoulders?|glutes?|core|abs|workout)\b/i;
 const WARM = /^(warm[\s-]*ups?|mobility)\b\s*:?\s*$/i;
@@ -128,8 +129,7 @@ export function parsePlanText(text, known) {
         const lead = body.match(/^(\d+\s*(?:mins?|minutes?|m|s|secs?))\s+(.+)$/i);
         const name = tidyName(lead ? lead[2] : w ? w[1] : body) || 'Warm-up';
         const detail = lead ? lead[1] : w ? w[2].trim() : '';
-        const run = /run|walk|bike|row(er|ing)|jog|cardio|treadmill|elliptical|stair/i.test(name);
-        day.warmup.push({ name: name.charAt(0).toUpperCase() + name.slice(1), detail, type: run ? 'Run / Cardio' : 'Mobility / Reps' });
+        day.warmup.push({ name: name.charAt(0).toUpperCase() + name.slice(1), detail, type: 'words' });
       } else {
         const s = body.match(/(\d{1,3})\s*(s|secs?|seconds?|m|mins?)/i);
         const name = tidyName(body.replace(/(\d{1,3})\s*(s|secs?|seconds?|m|mins?)/i, '').replace(/\b(each|per) side\b/i, ''));
@@ -175,6 +175,7 @@ export function readPlan(text, known) {
   return parseWorkoutJSONImport(filled, known);
 }
 
+const prepLine = (it, nameOf) => (it.circuit ? `- ${it.name}: ${[...new Set(it.moves)].map((m) => nameOf(m)).join(', ')} (${doseText(it)})` : `- ${it.ex ? nameOf(it.ex) : it.name} ${doseText(it).replace(' × ', 'x')}`);
 // The other way: easy to read, easy to send, and readPlan() understands it
 export function planToText(routines, nameOf) {
   return (routines || [])
@@ -183,9 +184,9 @@ export function planToText(routines, nameOf) {
       const rest = (s) => (s % 60 ? (s > 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`) : `${s / 60} min`);
       return [
         `${r.name}:`,
-        ...(r.warmup?.length ? ['Warm-up', ...r.warmup.map((w) => `- ${w.name}${w.detail ? ` ${w.detail}` : ''}`), 'Lifts'] : []),
+        ...(r.warmup?.length ? ['Warm-up', ...r.warmup.map((w) => prepLine(w, nameOf)), 'Lifts'] : []),
         ...r.exercises.map((e, i) => `${ss[i] ? `${ss[i].label} ` : ''}${nameOf(e.id)} ${e.targetSets}x${String(e.targetReps).replace(/\s/g, '')}, rest ${rest(Number(e.restSec) || 90)}`),
-        ...(r.cooldown?.length ? ['Cool-down', ...r.cooldown.map((c) => `- ${c.name} ${c.durationSec}s${c.perSide ? ' each side' : ''}`)] : []),
+        ...(r.cooldown?.length ? ['Cool-down', ...r.cooldown.map((c) => prepLine(c, nameOf))] : []),
       ].join('\n');
     })
     .join('\n\n');

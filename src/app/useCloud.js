@@ -25,6 +25,7 @@ export const tidyProfile = (p = {}) => ({
   avatarColor: p.avatarColor || AVATAR_COLORS[0],
   accentColor: p.accentColor || 'cobalt',
   colorMode: p.colorMode === 'light' ? 'light' : 'dark',
+  glass: p.glass === 'frosted' ? 'frosted' : 'clear',
   unit: p.unit === 'kg' ? 'kg' : 'lbs',
   barWeight: p.barWeight || (p.unit === 'kg' ? 20 : 45),
   weeklyTarget: p.weeklyTarget || 5,
@@ -34,8 +35,6 @@ export const tidyProfile = (p = {}) => ({
   pinnedNotes: obj(p.pinnedNotes) || {},
   customExercises: list(p.customExercises),
   muscleGoal: obj(p.muscleGoal)?.mode ? p.muscleGoal : null,
-  stakesIdeas: obj(p.stakesIdeas) || {},
-  stakesPicks: obj(p.stakesPicks) || {},
   pauses: list(p.pauses),
 });
 

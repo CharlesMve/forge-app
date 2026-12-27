@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { doc, addDoc, updateDoc, deleteDoc, collection, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { db, appId } from '../lib/firebase.js';
 import { readLocalJSON, writeLocalJSON, removeLocalKey } from '../lib/storage.js';
-import { weekVerdict, placeWeek } from '../lib/league.js';
 import { triggerHaptic, playTone } from '../lib/feedback.js';
 import { AVATAR_COLORS } from '../constants.js';
 import { buildNotification, firstName } from '../lib/notifyContent.js';
@@ -32,19 +31,15 @@ const readSent = () => {
 };
 
 // ============================================================================
-// SQUAD COMMS: trash talk, nudges, reactions, stakes and the notifications
+// SQUAD COMMS: trash talk, nudges, reactions and the notifications
 // they trigger.
 // ============================================================================
 export function useSquadComms({
   user,
   profile,
-  updateProfile,
   showToast,
   goTab,
   squadOthers,
-  weekKey: duelWeekKey,
-  prevWeekKey,
-  people: leaguePeople = [], // everyone in the league, you included (see lib/league.js)
 }) {
   const me = user?.uid || 'me';
   const [notices, setNotices] = useState([]);
@@ -80,7 +75,7 @@ export function useSquadComms({
   const pushNotice = useCallback((n) => {
     setNotices((q) => (q.some((x) => x.id === n.id) ? q : [...q, n].slice(-5)));
     if (profile.soundEnabled) {
-      const base = { nudge: 660, flex: 523, taunt: 392, mock: 440, glaze: 784, stakes: 587, finished: 659 }[n.kind] || 600;
+      const base = { nudge: 660, flex: 523, taunt: 392, mock: 440, glaze: 784, finished: 659 }[n.kind] || 600;
       playTone(base, 0.09, 'triangle', 0.06);
       setTimeout(() => playTone(base * 1.5, 0.12, 'sine', 0.05), 90);
     }
@@ -104,10 +99,6 @@ export function useSquadComms({
       const mode = item.type === 'nudge' ? 'nudge' : item.mode || 'flex';
       const n = buildNotification(mode, { fromName: sender.name, text: item.text || item.summary, id: item.id });
       return { id: `item:${item.id}`, kind: mode, title: n.title, body: n.body, fromName: sender.name, fromUid: item.uid, avatarColor: sender.avatarColor, itemId: item.id };
-    }
-    if (item.type === 'stakesPick') {
-      const n = buildNotification('stakesPicked', { fromName: sender.name, text: item.text });
-      return { id: `item:${item.id}`, kind: 'stakes', title: n.title, body: n.body, fromName: sender.name, fromUid: item.uid, avatarColor: sender.avatarColor, itemId: item.id };
     }
     if (item.type === 'workout') {
       const n = buildNotification('finished', { fromName: sender.name, workout: String(item.title || '').replace(/^Finished\s+/, ''), prs: item.prsCount || 0 });
@@ -172,7 +163,6 @@ export function useSquadComms({
         if (f.type === 'workout' && age < 3 * 3600 * 1000 && (squadOthersRef.current.length < 4 || f.prsCount > 0)) fresh.push(f);
         else if ((f.type === 'talk' || f.type === 'nudge') && (!f.toUid || f.toUid === user.uid) && age < 12 * 3600 * 1000) fresh.push(f);
         else if (f.type === 'house' && age < 48 * 3600 * 1000) fresh.push(f);
-        else if (f.type === 'stakesPick' && (f.toUids || []).includes(user.uid) && age < 48 * 3600 * 1000) fresh.push(f);
       });
       addSeen(fresh.map((f) => `item:${f.id}`));
       const firstLoad = !feedLoadedRef.current;
@@ -305,111 +295,35 @@ export function useSquadComms({
     [me, user]
   );
 
-  // ---------- stakes ----------
-  // Each person suggests what last place has to do (once a week). After the
-  // week, the winner picks one of the suggestions and last place owes it.
-  const ideasOf = (uid) => {
-    if (uid === me) return profile.stakesIdeas || {};
-    return squadOthers.find((m) => m.uid === uid)?.stakesIdeas || {};
-  };
-  const picksOf = (uid) => {
-    if (uid === me) return profile.stakesPicks || {};
-    return squadOthers.find((m) => m.uid === uid)?.stakesPicks || {};
-  };
-  const stakes = useMemo(() => {
-    const people = leaguePeople.map((p) => ({ uid: p.uid, name: p.name, mine: Boolean(p.isMe) }));
-    const ideasFor = (week) => people.map((p) => ({ ...p, text: ideasOf(p.uid)[week] || '' }));
-    const current = { week: duelWeekKey, ideas: ideasFor(duelWeekKey) };
-    // Last week: who won, who came last, and has the winner picked yet?
-    const lastIdeas = ideasFor(prevWeekKey).filter((i) => i.text);
-    const verdict = weekVerdict(placeWeek(leaguePeople, prevWeekKey));
-    let last = null;
-    if (lastIdeas.length && verdict) {
-      const who = (r) => ({ uid: r.uid, name: r.name, mine: Boolean(r.isMe), score: r.score });
-      const winner = verdict.winner ? who(verdict.winner) : null;
-      last = {
-        week: prevWeekKey,
-        ideas: lastIdeas,
-        tied: verdict.tied,
-        winner,
-        losers: verdict.losers.map(who),
-        pick: winner ? picksOf(winner.uid)[prevWeekKey] || '' : '',
-        iWon: Boolean(winner?.mine),
-        iLost: verdict.losers.some((l) => l.isMe),
-      };
-    }
-    return { current, last, myIdea: ideasOf(me)[duelWeekKey] || '' };
-  }, [leaguePeople, duelWeekKey, prevWeekKey, profile.stakesIdeas, profile.stakesPicks, squadOthers]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const keepRecent = (obj) =>
-    Object.fromEntries(Object.entries(obj || {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 4));
-
-  const postStakesItem = (item, notify) => {
-    const full = {
-      squadCode: profile.squadCode || '',
-      uid: me,
-      userName: profile.displayName || 'Athlete',
-      avatarColor: profile.avatarColor || AVATAR_COLORS[0],
-      createdAt: nowIso(),
-      reactions: { laugh: [], skull: [] },
-      ...item,
-    };
-    if (!db || !user || !inRealSquad) {
-      addLocal({ ...full, id: `local-${item.type}-${Date.now()}` });
-      return;
-    }
-    addDoc(feedRef(), full)
-      .then((ref) => notify && notifyServer(user, { ...notify, itemId: ref.id }))
-      .catch(() => {});
-  };
-
+  // ---------- something new in the Club ----------
   // you put in the last of what something for the Club cost: it goes up on the wall, so everybody knows to go and look
   const postHouse = useCallback(
     (id, names = []) => {
-      if (inRealSquad) postStakesItem({ type: 'house', thing: id, ...houseNews(id, names), reactions: { fire: [], fist: [], trophy: [] } }, null);
+      if (!inRealSquad) return;
+      const item = {
+        squadCode: profile.squadCode || '',
+        uid: me,
+        userName: profile.displayName || 'Athlete',
+        avatarColor: profile.avatarColor || AVATAR_COLORS[0],
+        createdAt: nowIso(),
+        type: 'house',
+        thing: id,
+        ...houseNews(id, names),
+        reactions: { fire: [], fist: [], trophy: [] },
+      };
+      if (!db || !user) addLocal({ ...item, id: `local-house-${Date.now()}` });
+      else addDoc(feedRef(), item).catch(() => {});
     },
     [profile.squadCode, profile.displayName, profile.avatarColor, user, inRealSquad] // eslint-disable-line react-hooks/exhaustive-deps
-  );
-
-  const setIdea = useCallback(
-    (text) => {
-      if (stakes.myIdea) {
-        showToast('Your idea is locked for this week.');
-        return;
-      }
-      const clean = String(text || '').trim().slice(0, 60);
-      if (!clean) return;
-      updateProfile({ stakesIdeas: keepRecent({ ...(profile.stakesIdeas || {}), [duelWeekKey]: clean }) });
-      showToast('Locked in 🔒 The winner picks on Monday.');
-      postStakesItem({ type: 'stakes', text: clean, title: '🎲 Stakes idea', summary: `Last place has to: ${clean}` }, null);
-    },
-    [stakes.myIdea, profile, duelWeekKey, user, inRealSquad] // eslint-disable-line react-hooks/exhaustive-deps
-  );
-
-  const pickPunishment = useCallback(
-    (text) => {
-      const last = stakes.last;
-      if (!last || !last.iWon || last.pick) return;
-      updateProfile({ stakesPicks: keepRecent({ ...(profile.stakesPicks || {}), [last.week]: text }) });
-      const loserNames = last.losers.map((l) => firstName(l.name)).join(' & ');
-      const has = last.losers.length > 1 ? 'have' : 'has';
-      showToast(`Done. ${loserNames} ${has} to ${text.replace(/^to\s+/i, '')} 😈`);
-      postStakesItem(
-        { type: 'stakesPick', text, toUids: last.losers.map((l) => l.uid), title: '🎲 Punishment picked', summary: `${loserNames} ${has} to: ${text}` },
-        { kind: 'stakesPicked', to: last.losers.map((l) => l.uid), text }
-      );
-    },
-    [stakes.last, profile, user, inRealSquad] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // ---------- what the Squad tab shows ----------
   const localItems = useMemo(() => localFeed.filter((f) => (f.scope || 'me') === scope), [localFeed, scope]);
   const feedItems = useMemo(() => {
-    const cloud = profile.squadCode ? realFeed : [];
-    if (!localItems.length) return cloud;
-    if (!cloud.length) return localItems;
+    // (the contract for last place is gone from the app; what's left of it on the wall comes down too)
+    const keep = (f) => f.type !== 'stakes' && f.type !== 'stakesPick';
     const t = (f) => new Date(f.createdAt || 0).getTime();
-    return [...localItems, ...cloud].sort((a, b) => t(b) - t(a)).slice(0, 120);
+    return [...localItems, ...(profile.squadCode ? realFeed : [])].filter(keep).sort((a, b) => t(b) - t(a)).slice(0, 120);
   }, [localItems, realFeed, profile.squadCode]);
   const recentTids = useMemo(
     () => [...(profile.squadCode ? realRecentTids : []), ...localItems.filter((f) => f.tid).map((f) => f.tid).reverse()],
@@ -432,9 +346,6 @@ export function useSquadComms({
     limits,
     sendTalk,
     react,
-    stakes,
-    setIdea,
-    pickPunishment,
     postHouse,
   };
 }

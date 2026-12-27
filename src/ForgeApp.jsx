@@ -6,7 +6,7 @@
 //   app/useWorkout    the workout you're in (and fixing past ones)
 //   app/Pager*, TabBar  sliding between the five tabs
 // ============================================================================
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { Dumbbell, Flame, House, TrendingUp, Undo2, Users } from 'lucide-react';
 import { db, appId } from './lib/firebase.js';
@@ -24,7 +24,7 @@ import { placeWeek, pointsPerWorkout, resultOf } from './lib/league.js';
 import { claimOwner, squadCheck, joinTrouble } from './lib/squad.js';
 import { AVATAR_V, avatarOf, cleanAvatar, myDefaultAvatar } from './club/clubData.js';
 import { usePlates } from './club/usePlates.js';
-import { earnedBy, streakBoosted, streakWith } from './club/plates.js';
+import { earnedBy, levelUp, streakBoosted, streakWith } from './club/plates.js';
 import { useWakeLock } from './hooks/useWakeLock.js';
 import { useDayKey } from './hooks/useDayKey.js';
 import { useSticky, pruneSticky, writeSticky, HOUR } from './hooks/useSticky.js';
@@ -44,6 +44,8 @@ import { Pager } from './app/pager.js';
 import { PagerView, makeTurns } from './app/PagerView.jsx';
 import { Dock } from './app/Dock.jsx';
 import { TabBar } from './components/TabBar.jsx';
+import { startGel } from './lib/glass/gel.js';
+import { lookAgain, startInk } from './lib/glass/ink.js';
 import { TabHeader } from './components/TabHeader.jsx';
 import { TodayTab } from './components/TodayTab.jsx';
 import { WorkoutsTab } from './components/WorkoutsTab.jsx';
@@ -60,7 +62,7 @@ import { ALL_SEEN } from './components/splash/updates.jsx';
 import { useUpdates } from './app/useUpdates.js';
 import { useClubTour } from './app/useClubTour.js';
 import { ClubTour } from './components/ClubTour.jsx';
-import { tourTarget } from './club/tour.js';
+import { tourPaid, tourTarget } from './club/tour.js';
 import { SeasonOver } from './components/SeasonOver.jsx';
 import { OnboardingFlow, clearOnboardingDraft } from './components/OnboardingFlow.jsx';
 import { WorkoutCompleteOverlay } from './components/WorkoutCompleteOverlay.jsx';
@@ -90,6 +92,7 @@ import './styles/squad.css';
 import './styles/muscles.css';
 import './styles/splash.css';
 import './styles/misc.css';
+import './styles/glass.css';
 
 const ClubTab = lazy(loadClub);
 function ClubPane(props) {
@@ -146,7 +149,7 @@ export function ForgeAppInner() {
   const byId = useMemo(() => Object.fromEntries(allExercises.map((e) => [e.id, e])), [allExercises]);
   const metaOf = useCallback((id) => byId[id] || { id, name: id, muscle: 'Other', equipment: 'Barbell' }, [byId]);
 
-  const { counted, streaked, lifts, bests, stats } = useStats({ workouts, routines: profile.routines, plan, metaOf, todayKey });
+  const { counted, streaked, lifts, preps, bests, stats } = useStats({ workouts, routines: profile.routines, plan, metaOf, todayKey });
 
   // ---------------------------------------------------------------- the five tabs
   const [tab, setTab] = useSticky('tab', 'today', { ttl: HOUR });
@@ -201,6 +204,12 @@ export function ForgeAppInner() {
   const tabRef = useRef(tab);
   tabRef.current = tab;
   useEffect(() => (profile.onboarded ? quietly(near(tabRef.current), 700, (id) => draw([id])) : undefined), [profile.onboarded, quietly, near, draw]);
+  useEffect(startGel, []);
+  useEffect(startInk, []);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.glass = profile.glass;
+  }, [profile.glass]);
+  useEffect(lookAgain, [tab, profile.colorMode, profile.glass]); // (another page behind the glass)
   // the clubhouse is set up right after them, so everybody's already in there when you walk in
   useEffect(() => {
     if (!profile.onboarded) return undefined;
@@ -227,7 +236,7 @@ export function ForgeAppInner() {
   // ---------------------------------------------------------------- squad, club, workout
   const squad = useSquad({ user, profile, updateProfile, showToast, settled, counted, plan, todayKey });
   const { people, weekKey, prevWeekKey, others, league, myUid } = squad;
-  const comms = useSquadComms({ user, profile, updateProfile, showToast, goTab, squadOthers: others, weekKey, prevWeekKey, people });
+  const comms = useSquadComms({ user, profile, showToast, goTab, squadOthers: others });
   squad.onFeedRef.current = comms.handleFeed;
   squad.onCheersRef.current = ui.addCheers;
   squad.onAloneRef.current = (code) => platesNow.current?.takeAlong(code);
@@ -257,7 +266,7 @@ export function ForgeAppInner() {
       setSheet(null);
       setDone({
         counts: good, next: next?.name || null, plates: good ? earned : null, streakBonus: earned && streakBoosted(w, streak) ? streak : 0, readyBefore: plates.readyList.map((q) => q.key),
-        name: aw.name, durationSec: w.durationSec, sets: w.completedSets, volume: Math.round(w.totalVolume), prs: w.prs, warmupDone: w.warmupDone, cooldownDone: w.cooldownDone,
+        level: plates.started && i >= 0 ? levelUp(w, counted, plates.ledger) : null, name: aw.name, durationSec: w.durationSec, sets: w.completedSets, volume: Math.round(w.totalVolume), prs: w.prs, warmupDone: w.warmupDone, cooldownDone: w.cooldownDone,
       });
     },
     [profile.routines, profile.pauses, stats.nextRoutine, plates, counted, streaked, plan, celebrate, updateProfile]
@@ -288,7 +297,7 @@ export function ForgeAppInner() {
   const days = useDays({ profile, updateProfile, showToast, celebrate, setEditing, goTab });
   // (one you've already started making is still there)
   const newDay = useCallback(() => (editing?.day ? goTab('workouts') : leave(days.create)), [editing, goTab, leave, days.create]); // eslint-disable-line react-hooks/exhaustive-deps
-  const recap = useRecap({ workouts, metaOf, goal: plan, people, weekKey, todayKey });
+  const recap = useRecap({ workouts, metaOf, goal: plan, people, others: squad.others, weekKey, todayKey, profile, build: club.gains.current, myUid });
   usePublishMe({ user, profile, stats, workouts, counted, league, clubGains: club.gains, bestLift: club.best, activeWorkout: aw, liveSets: live });
   usePushSync({ user, profile, stats, workouts, counted, league, people, workout, metaOf, todayKey });
   const restore = useBackups({ cloud, onRestored: () => celebrate(true) });
@@ -319,7 +328,7 @@ export function ForgeAppInner() {
       const q = new URL(href, window.location.origin).searchParams;
       if (IDX[q.get('tab')] !== undefined) goTab(q.get('tab'));
       if (q.get('backup')) setSheet({ kind: 'backup' });
-      if (q.get('recap') && recap.list[0]) recap.open(recap.list[0]);
+      if (q.get('recap')) recap.ask();
       if (q.get('resume')) openDay(getDateKey(workouts.find((w) => canResume(w))?.date || new Date()));
     } catch {
       // not a link we know
@@ -343,7 +352,7 @@ export function ForgeAppInner() {
   const newsFor = useMemo(
     () => ({
       hasAvatar: Boolean(avatarOf(profile)), sawClub: Boolean(profile.clubSeen?.splash), inSquad: others.length > 0, people,
-      look: { ...(avatarOf(profile) || myDefaultAvatar(profile.avatarColor)), build: 1.2 }, gift: !plates.tour?.done && Boolean(tourTarget(house)), // (see club/tour.js)
+      look: { ...(avatarOf(profile) || myDefaultAvatar(profile.avatarColor)), build: 1.2 }, gift: !plates.tour?.done && !tourPaid(plates.ledger) && Boolean(tourTarget(house)), // (see club/tour.js)
     }),
     [profile.avatar, profile.avatarV, profile.clubSeen, others.length, people, house, plates.tour] // eslint-disable-line react-hooks/exhaustive-deps
   );
@@ -357,7 +366,7 @@ export function ForgeAppInner() {
   const tour = useClubTour({
     plates, house, tab, goTab, hasAvatar: Boolean(avatarOf(profile)), covered: `${COVERED}, .club-sheet .sheet.on, .club-sheet .ypop.on`,
     ready: Boolean(settled && profile.onboarded && (!profile.squadCode || (squad.docs.code === profile.squadCode && squad.docs.list.length))),
-    announced: Boolean(profile.clubSeen?.group && profile.clubSeen?.splash),
+    announced: Boolean((profile.clubSeen?.glass || profile.clubSeen?.group) && profile.clubSeen?.splash), // (group: the update of December 25, which this one took over from)
     training: Boolean(aw),
     free: !aw && !sheet && !done && !recap.data && !squad.seasonNews && !help && !news && !updates.open && !ask && !workout.switchTo && !comms.currentNotice,
   });
@@ -432,10 +441,6 @@ export function ForgeAppInner() {
   }, [aw, setMinimized, workout.start, stats.nextRoutine]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // what trash talk can be about
-  const { mine: myIdea, theirs: theirIdeas } = useMemo(
-    () => ({ mine: comms.stakes.myIdea, theirs: Object.fromEntries(comms.stakes.current.ideas.filter((i) => !i.mine).map((i) => [i.uid, i.text])) }),
-    [comms.stakes]
-  );
   const talkCtx = useCallback(
     (target) => {
       const m = target && others.find((x) => x.uid === target.uid);
@@ -448,11 +453,11 @@ export function ForgeAppInner() {
       return buildTalkContext({
         me: { name: profile.displayName || 'You', week: stats.uniqueWeekDays, goal: stats.goal, streak: stats.streak, score: league.current.score, lastWorkoutAt: counted[0]?.date || null, live: Boolean(aw), pr: pr ? { name: pr.name, weight: pr.bestWeight || pr.weight || 0, at: pr.date } : null },
         them: { name: m.name || 'Athlete', week: p.current?.workouts || 0, goal: m.weeklyTarget || 5, streak: m.streak || 0, score: p.current?.score || 0, lastWorkoutAt: m.lastWorkoutAt || null, live: isLive(m.live), pr: m.lastPR || null },
-        duel: { has: true, lastWeek: last.length < 2 || a === 'out' || b === 'out' || a === null || b === null ? null : a > b ? 'won' : a < b ? 'lost' : 'tied', myStakes: myIdea, theirStakes: theirIdeas[target.uid] || '', ppw: pointsPerWorkout(stats.goal) },
+        duel: { has: true, lastWeek: last.length < 2 || a === 'out' || b === 'out' || a === null || b === null ? null : a > b ? 'won' : a < b ? 'lost' : 'tied', ppw: pointsPerWorkout(stats.goal) },
         unit: profile.unit,
       });
     },
-    [others, people, stats, profile.displayName, profile.unit, league, counted, aw, prevWeekKey, myIdea, theirIdeas]
+    [others, people, stats, profile.displayName, profile.unit, league, counted, aw, prevWeekKey]
   );
   const rivals = useMemo(() => others.map((m) => ({ uid: m.uid, name: m.name || 'Athlete', avatarColor: m.avatarColor })), [others]);
 
@@ -550,7 +555,7 @@ export function ForgeAppInner() {
           }}
           onCreateFirst={newDay} onStarter={() => setSheet({ kind: 'plan', tab: 'ready' })} onStreak={() => setSheet({ kind: 'streak' })} onSettings={openSettings}
           onHelp={openHelp('today')} onNews={() => setNews(true)} freshNews={updates.fresh}
-          onSquad={() => goTab('squad')} onHistory={(w) => (w ? openDay(getDateKey(w.date)) : goTab('progress'))} onCheer={cheer} recapMonth={recap.prompt} onRecap={recap.open}
+          onSquad={() => goTab('squad')} onHistory={(w) => (w ? openDay(getDateKey(w.date)) : goTab('progress'))} onCheer={cheer} recapMonth={recap.prompt} onRecap={recap.open} build={club.gains.current}
         />
       ),
     },
@@ -569,7 +574,7 @@ export function ForgeAppInner() {
       id: 'progress',
       node: (
         <ProgressTab
-          profile={profile} plan={plan} stats={stats} lifts={lifts} workouts={workouts} weighIns={weighIns} allExercises={allExercises} getExerciseMeta={metaOf} updateProfile={updateProfile}
+          profile={profile} plan={plan} stats={stats} lifts={lifts} preps={preps} workouts={workouts} weighIns={weighIns} allExercises={allExercises} getExerciseMeta={metaOf} updateProfile={updateProfile}
           onSettings={openSettings} onHelp={openHelp('progress')} onDelete={workout.deletePast} onEdit={(w) => setSheet({ kind: 'edit', workout: w })} onAdd={(dayKey) => setSheet({ kind: 'add', dayKey })} onResume={workout.resume}
           recapList={recap.list} onRecap={recap.open} onStartNext={aw ? null : startNext} onLogWeight={logWeight} onDeleteWeight={deleteWeight} onAddLift={days.addLift} onPlates={openPlates}
           showToast={showToast} calFocus={calFocus} build={club.gains.current}
@@ -581,7 +586,7 @@ export function ForgeAppInner() {
       node: (
         <SquadTab
           onOpenSettings={openSettings} onHelp={openHelp('squad')} squad={squad} house={house.have} profile={profile} isCloudSynced={synced} showToast={showToast}
-          build={club.gains.current} stakes={comms.stakes} onSetIdea={comms.setIdea} onPickPunishment={comms.pickPunishment} onCheer={cheer}
+          build={club.gains.current} onCheer={cheer}
           talk={{ rivals, buildContext: talkCtx, recentTids: comms.recentTids, limits: comms.limits, onSend: comms.sendTalk }}
           feed={{ items: comms.feedItems, me: myUid, people: comms.people, onReact: comms.react, highlightId: comms.highlightId, down: Boolean(profile.squadCode) && squad.feedDown }}
         />
@@ -618,11 +623,11 @@ export function ForgeAppInner() {
           <>
             <PagerView pages={pages} active={tab} covered={inWorkout} turns={turns.current} pager={pager} scrollers={scrollers} canSwipe={canSwipe} />
             {docked && <Dock aw={aw} live={live} rest={rest} onOpen={() => setMinimized(false)} />}
-            <TabBar tabs={TABS} active={tab} badge={badge} pager={pager} onTap={onTap} />
+            <TabBar tabs={TABS} active={tab} badge={badge} pager={pager} onTap={onTap} look={`${profile.colorMode} ${profile.accentColor} ${profile.glass}`} />
             {inWorkout && (
               <WorkoutSheet
                 aw={aw} edit={workout.edit} stats={stats} bests={bests} lifts={lifts} profile={profile} allExercises={allExercises} getExerciseMeta={metaOf}
-                lastNote={stats.lastOfRoutine[aw.routineId]?.sessionNote || null} planLift={workout.planLift} onLight={workout.goLight}
+                lastNote={stats.lastOfRoutine[aw.routineId]?.sessionNote || null} planLift={workout.planLift} onLight={workout.goLight} onAddCustomExercise={days.addCustom}
                 rest={rest} onStartRest={workout.startRest} onAdjustRest={workout.adjustRest} onStopRest={workout.stopRest}
                 onMinimize={() => setMinimized(true)} onDiscard={workout.discard} onFinish={() => setSheet({ kind: 'finish' })} onPlates={openPlates}
                 onPinNote={(id, text) => updateProfile({ pinnedNotes: { ...profile.pinnedNotes, [id]: text } })} showToast={showToast}
@@ -720,7 +725,7 @@ export function ForgeAppInner() {
         {squad.seasonNews && !done && !inWorkout && !tour.on && <SeasonOver news={squad.seasonNews} onClose={squad.clearSeasonNews} onCelebrate={() => celebrate(true)} />}
         {recap.data && (
           <MonthlyRecap
-            key={recap.data.monthKey} recap={recap.data} league={recap.league} name={profile.displayName || 'Athlete'} unit={profile.unit} accent={theme.accent} soft={theme.soft}
+            key={recap.data.monthKey} recap={recap.data} crew={recap.crew} bodies={recap.bodies} look={recap.look} name={profile.displayName || ''} unit={profile.unit} accent={theme.accent} light={isLight}
             soundEnabled={profile.soundEnabled} showToast={showToast} onClose={recap.close}
           />
         )}
@@ -738,11 +743,11 @@ export function ForgeAppInner() {
           />
         )}
         {inWorkout && <RestFlash n={workout.restDone} />}
-        {ui.toast && (
+        {ui.toast && !recap.data && (
           <Layer>
             <div className="toast-at" style={profile.onboarded ? undefined : { bottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 90px), 100px)' }} key={ui.toast.id}>
               <div className={`forge-toast-pill glass ${ui.toast.leaving ? 'forge-pill-out' : 'forge-pill-in'} ${ui.toast.undoFn ? 'pointer-events-auto' : ''}`} role="status">
-                <span>{ui.toast.msg}</span>
+                <span data-ink="free">{ui.toast.msg}</span>
                 {ui.toast.undoFn && (
                   <button
                     onClick={() => {

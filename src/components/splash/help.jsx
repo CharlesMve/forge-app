@@ -5,7 +5,7 @@
 import { Splash } from './Splash.jsx';
 import { MIN_MINUTES, MIN_SETS } from '../../lib/rules.js';
 import { PlanLoop } from '../modals/PlanSheet.jsx';
-import { CalendarArt, LeverArt, MapArt, MarksArt, MaxArt, MusclesArt, PauseArt, PointsArt, SeasonArt, StakesArt, StreakArt, TalkArt, WeightArt, WheelArt } from './art.jsx';
+import { CalendarArt, LeverArt, MapArt, MarksArt, MaxArt, MusclesArt, PauseArt, PointsArt, SeasonArt, StreakArt, TalkArt, WeightArt, WheelArt } from './art.jsx';
 
 const HELP = {
   today: {
@@ -39,7 +39,6 @@ const HELP = {
     pages: [
       { k: 'points', title: 'A fair fight', body: 'You’re scored on your own plan, never on how much you lift.', art: () => <PointsArt /> },
       { k: 'season', tone: '#FBBF24', title: 'Win the month', body: 'Your place each week earns points. The most takes the trophy.', art: (on) => <SeasonArt on={on} /> },
-      { k: 'stakes', tone: '#FB7185', title: 'Last place pays', body: 'Everyone signs one idea. The week’s winner ticks it.', art: () => <StakesArt /> },
       { k: 'talk', tone: '#A855F7', title: 'Talk that talk', body: 'It lands on their Lock Screen. You get two every six hours.', art: (on) => <TalkArt on={on} /> },
     ],
   },

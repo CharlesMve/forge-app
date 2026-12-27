@@ -9,13 +9,17 @@ import { doc, setDoc, deleteField } from 'firebase/firestore';
 import { getDateKey, addDays } from '../lib/utils.js';
 import { writeLocalJSON } from '../lib/storage.js';
 import {
-  balanceOf, ownedOf, workoutCredits, startWallet, lifetimeStats, milestoneList, weekFacts, weeklyQuests, squadFacts, squadQuests, weekKeyOf, PLATES_V, countedWorkouts,
+  balanceOf, ownedOf, workoutCredits, startWallet, lifetimeStats, milestoneList, weekFacts, weeklyQuests, squadFacts, squadQuests, weekKeyOf, PLATES_V, countedWorkouts, levelCredits, LEVELS_V,
 } from './plates.js';
 import { priceOf } from './shop.js';
 import { backKey, chipLeft, chipperId, chippers, myChips, houseBlock, houseTwice, owedBack, theThing } from './house.js';
 import { TOUR } from './tour.js';
+import { coinsHome } from './coinFx.js';
 import { avatarOf } from './clubData.js';
 import { goalAt } from '../lib/trainPlan.js';
+
+// what the message at the bottom says you've got goes to your balance
+const fromToast = (n) => setTimeout(() => !document.querySelector('.sp') && coinsHome(document.querySelector('.forge-toast-pill'), n), 700); // (not across something you're reading)
 
 const mergePlates = (cur = {}, patch = {}) => ({
   ...cur,
@@ -91,6 +95,14 @@ export function usePlates({
     if (Object.keys(fresh).length) write({ ledger: fresh });
   }, [started, ready, workouts, streakWorkouts, ledger, sinceDay, plan, write]);
 
+  // ---- a day of your plan that's reached a new level. (Levels from before they paid anything are only marked, the first time)
+  useEffect(() => {
+    if (!started || !ready) return;
+    const first = plates.lv !== LEVELS_V;
+    const up = levelCredits(ledger, profile.routines, workouts, first);
+    if (first || Object.keys(up).length) write({ ledger: up, ...(first ? { lv: LEVELS_V } : {}) });
+  }, [started, ready, workouts, profile.routines, ledger, plates?.lv, write]);
+
   // ---- a deleted workout gives back what it paid (if it was that day's only one that counted)
   const unpay = useCallback(
     (dayKey) => {
@@ -155,7 +167,10 @@ export function usePlates({
     const total = Object.values(pay).reduce((s, v) => s + v, 0);
     if (total > 0) {
       write({ ledger: pay });
-      setTimeout(() => showToast?.(`Last week's quests paid out: +${total} Plates`), 1800);
+      setTimeout(() => {
+        showToast?.(`Last week's quests paid out: +${total} Plates`);
+        fromToast(total);
+      }, 1800);
     }
   }, [started, ready, weekKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -174,6 +189,16 @@ export function usePlates({
       if (!started || !q || q.claimed || !(q.reached || q.progress >= q.target)) return 0;
       write({ ledger: { [q.key]: q.reward } });
       return q.reward;
+    },
+    [started, write]
+  );
+  // everything that's waiting, in one go
+  const claimAll = useCallback(
+    (list) => {
+      const got = (list || []).filter((q) => q.reached && !q.claimed);
+      if (!started || !got.length) return 0;
+      write({ ledger: Object.fromEntries(got.map((q) => [q.key, q.reward])) });
+      return got.reduce((s, q) => s + q.reward, 0);
     },
     [started, write]
   );
@@ -247,6 +272,7 @@ export function usePlates({
     if (!sum) return;
     write({ ledger: pay, ...(Object.keys(own).length ? { house: own } : {}) });
     showToast?.(`${theThing(what).replace(/^t/, 'T')} didn’t need all of it. You have ${sum} Plates back`);
+    fromToast(sum);
   }, [started, ready, house, chips, ledger, code]); // eslint-disable-line react-hooks/exhaustive-deps
   // (from when one person paid for everything) somebody had already got it: theirs counts, and yours is paid back
   useEffect(() => {
@@ -257,6 +283,7 @@ export function usePlates({
     const was = -Number(ledger[`h:${id}`]) || 0;
     write({ ledger: Object.fromEntries(twice.map((q) => [`h:${q}`, 0])) });
     showToast?.(`${house[id].name || 'Somebody'} got ${theThing(id)} first. You have your ${was} Plates back`);
+    if (was > 0) fromToast(was);
   }, [started, ready, house, ledger, code]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- the tour of all that (tour.js): what it's up to, and the 400 it hands out, once
@@ -323,6 +350,7 @@ export function usePlates({
     readyList,
     countsToday,
     claim,
+    claimAll,
     buy,
     chip,
     takeAlong,

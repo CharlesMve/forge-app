@@ -118,7 +118,7 @@ export function WeighInSheet({ weighIns, unit, goal, onLog, onGoal, onDelete, on
               </button>
               {goal ? (
                 <button onClick={() => { onGoal(null); close(); }} className="w-full min-h-[44px] text-[15px] font-semibold text-zinc-400">
-                  No goal
+                  Remove goal
                 </button>
               ) : null}
             </>

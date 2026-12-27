@@ -1,8 +1,8 @@
 // ============================================================================
 // THE SQUAD LEAGUE: this week's podium and everyone's days on the board, or the
-// season so far, and the contract for what last place has to do. (Scoring lives in lib/league.js.)
+// season so far. (Scoring lives in lib/league.js.)
 // ============================================================================
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Trophy, Snowflake } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { ordinal, placeWeek, seasonTable, seasonOf, seasonName, weekEndsIn, pointsPerWorkout } from '../lib/league.js';
@@ -12,10 +12,8 @@ import { AVATAR_COLORS } from '../constants.js';
 import { useCountUp } from '../hooks/useCountUp.js';
 import { useSticky, FOREVER } from '../hooks/useSticky.js';
 import { FaceIcon } from './FaceIcon.jsx';
-import { Haptic } from './Haptic.jsx';
 import { Segmented } from './ui.jsx';
 import { useCutOuts } from './PasteUp.jsx';
-import { Tick } from './ink.jsx';
 import { OnWall } from '../app/Wall.jsx';
 
 const first = (n) => String(n || '').split(' ')[0];
@@ -98,164 +96,6 @@ function Days({ p, weekKey }) {
 }
 
 // ============================================================================
-// STAKES: a contract on the wall. Everyone writes one thing last place has to do
-// and signs it (once a week, no changes). After the week, the winner picks which.
-// ============================================================================
-function Idea({ idea, fresh }) {
-  const who = idea.mine ? 'You' : first(idea.name);
-  return (
-    <li className="deal-line">
-      {idea.text ? <q>{idea.text}</q> : <span className="none">Hasn’t signed yet</span>}
-      {idea.text ? <span className={`sig ${fresh ? 'fresh' : ''}`}>{who}</span> : <span className="deal-by">{who}</span>}
-    </li>
-  );
-}
-function IdeaInput({ onSetIdea }) {
-  const [draft, setDraft] = useState('');
-  const [armed, setArmed] = useState(false);
-  const clean = draft.trim();
-  return (
-    <li className="deal-write">
-      <input
-        value={draft}
-        onChange={(e) => {
-          setDraft(e.target.value.slice(0, 60));
-          setArmed(false);
-        }}
-        placeholder="buy smoothies"
-        aria-label="What last place has to do"
-      />
-      <button
-        disabled={!clean}
-        onClick={() => {
-          if (!armed) {
-            triggerHaptic(8);
-            setArmed(true);
-            return;
-          }
-          triggerHaptic([10, 40, 20]);
-          onSetIdea?.(clean);
-          setDraft('');
-          setArmed(false);
-        }}
-        className={`deal-sign ${armed ? 'armed forge-wiggle' : ''}`}
-      >
-        {armed ? 'Sure?' : 'Sign it'}
-        <Haptic />
-      </button>
-    </li>
-  );
-}
-// Last week: pick (if you won), wait (if you came last), or owe
-function LastWeek({ last, onPick }) {
-  const [armed, setArmed] = useState(null);
-  if (last.tied) return <p>Last week was a tie at the top, so nobody owes anything.</p>;
-  const losers = last.losers.map((l) => (l.mine ? 'you' : first(l.name))).join(' & ');
-  const winner = first(last.winner.name);
-  const have = last.losers.length > 1 ? 'have' : 'has';
-  const Losers = losers.charAt(0).toUpperCase() + losers.slice(1);
-  if (last.pick) {
-    return (
-      <div>
-        <p>{last.iLost ? `You came last. ${winner} says you have to:` : `${Losers} came last. ${Losers} ${have} to:`}</p>
-        <div className="deal-line">
-          <q>{last.pick}</q>
-          <span className="sig">{last.iWon ? 'You' : winner}</span>
-        </div>
-        <p className="text-right pt-3">
-          <span className="stamp">{last.iLost ? 'YOU OWE' : 'OWED'}</span>
-        </p>
-      </div>
-    );
-  }
-  if (last.iWon) {
-    return (
-      <div className="inked">
-        <p>
-          You won last week. Tick what {losers} {have} to do.
-        </p>
-        {last.ideas.map((i) => {
-          const on = armed === i.text;
-          return (
-            <button
-              key={i.uid}
-              onClick={() => {
-                if (!on) {
-                  triggerHaptic(8);
-                  setArmed(i.text);
-                  return;
-                }
-                triggerHaptic([12, 50, 24]);
-                onPick?.(i.text);
-              }}
-              className={`deal-pick ${on ? 'on' : ''}`}
-            >
-              <span className="deal-box">{on && <Tick />}</span>
-              <span className="min-w-0">
-                <q>{i.text}</q>
-                <small>{on ? 'Tap again to make it official' : i.mine ? 'Yours' : `From ${first(i.name)}`}</small>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
-  return (
-    <p>
-      {last.iLost ? `You came last. ${winner} is picking what you have to do` : `${winner} is picking what ${losers} ${have} to do`}: {last.ideas.map((i) => `“${i.text}”`).join(' or ')}.
-    </p>
-  );
-}
-function Stakes({ stakes, onSetIdea, onPickPunishment }) {
-  const [fresh, setFresh] = useState(false);
-  if (!stakes) return null;
-  const { current, last, myIdea } = stakes;
-  const others = current.ideas.filter((i) => !i.mine);
-  // a big squad's contract would be mostly blank lines: the ones who haven't signed share one
-  const short = others.length > 5;
-  const blank = others.filter((i) => !i.text);
-  return (
-    <section className="paper deal" aria-label="Last place pays">
-      <i className="pin" aria-hidden="true" />
-      <h3>Last Place Pays</h3>
-      <div className="deal-rule" aria-hidden="true" />
-      {last && (
-        <>
-          <LastWeek last={last} onPick={onPickPunishment} />
-          <div className="deal-rule mt-5" aria-hidden="true" />
-        </>
-      )}
-      <p>{last ? 'And this week, whoever comes last has to do one of these:' : 'Whoever comes last this week has to do one of these:'}</p>
-      <ol>
-        {myIdea ? (
-          <Idea idea={current.ideas.find((i) => i.mine)} fresh={fresh} />
-        ) : (
-          <IdeaInput
-            onSetIdea={(t) => {
-              setFresh(true);
-              onSetIdea?.(t);
-            }}
-          />
-        )}
-        {others.filter((i) => i.text || !short).map((i) => (
-          <Idea key={i.uid} idea={i} />
-        ))}
-        {short && blank.length > 0 && (
-          <li className="deal-line">
-            <span className="none">
-              {blank.length === 1 ? 'Hasn’t signed yet' : `${blank.length} haven’t signed yet`}
-            </span>
-            <span className="deal-by deal-many">{blank.map((i) => first(i.name)).join(', ')}</span>
-          </li>
-        )}
-      </ol>
-      <p className="deal-fine">One each, and once it’s signed it’s signed. The winner picks which one it is.</p>
-    </section>
-  );
-}
-
-// ============================================================================
 export function useStandings(people, weekKey) {
   return useMemo(() => {
     const week = placeWeek(people, weekKey);
@@ -264,7 +104,7 @@ export function useStandings(people, weekKey) {
   }, [people, weekKey]);
 }
 
-export function LeagueCard({ people, weekKey, stakes, onSetIdea, onPickPunishment, bodies = {} }) {
+export function LeagueCard({ people, weekKey, bodies = {} }) {
   const [view, setView] = useSticky('league-view', 'week', { ttl: FOREVER });
   const { week, season, me } = useStandings(people, weekKey);
   const inIt = week.filter((r) => !r.out);
@@ -357,8 +197,6 @@ export function LeagueCard({ people, weekKey, stakes, onSetIdea, onPickPunishmen
           </div>
         </div>
       )}
-
-      <Stakes stakes={stakes} onSetIdea={onSetIdea} onPickPunishment={onPickPunishment} />
     </section>
   );
 }

@@ -6,8 +6,8 @@ import { PLATE_SVG } from './plateIcon.js';
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// (toEnd: they land where a bar has filled up to, not where it starts)
-export function flyCoins(from, to, { n = 7, onLand, onEach, reverse = false, toEnd = false } = {}) {
+// (toEnd: they land where a bar has filled up to, not where it starts. middle: in the middle of it)
+export function flyCoins(from, to, { n = 7, onLand, onEach, reverse = false, toEnd = false, middle = false } = {}) {
   const a = from?.getBoundingClientRect?.();
   const b = to?.getBoundingClientRect?.();
   if (!a || !b || !a.width || (!b.width && !toEnd) || reduced() || typeof document === 'undefined' || !document.body.animate) {
@@ -26,7 +26,7 @@ export function flyCoins(from, to, { n = 7, onLand, onEach, reverse = false, toE
     layer.append(c);
     const sx = p.left + p.width / 2 + (Math.random() - 0.5) * Math.min(80, p.width * 0.6);
     const sy = p.top + p.height / 2 + (Math.random() - 0.5) * 8;
-    const ex = toEnd ? q.right : q.left + Math.min(16, q.width / 2);
+    const ex = toEnd ? q.right : q.left + (middle ? q.width / 2 : Math.min(16, q.width / 2));
     const ey = q.top + q.height / 2;
     const up = Math.min(sy, ey) - 50 - Math.random() * 70;
     const mx = (sx + ex) / 2 + (Math.random() - 0.5) * 110;
@@ -48,6 +48,28 @@ export function flyCoins(from, to, { n = 7, onLand, onEach, reverse = false, toE
       }
     };
   }
+}
+
+// where your Plates are, from wherever you are: the balance in the Club, the Club's button on every other tab
+function wallet() {
+  const pane = document.querySelector('.forge-pane:not([data-off])');
+  const compact = (pane?.querySelector('.forge-pane-scroll')?.scrollTop || 0) > 74;
+  return pane?.querySelector(`[data-plates-pill="${compact ? 'compact' : 'big'}"]`) || document.querySelector('.tb-hits [data-tab="club"]');
+}
+// Plates you got outside the Club: off to where they're kept. (from: an element, or the box it was in)
+export function coinsHome(from, amount, onLand) {
+  const to = wallet();
+  if (!from || !to) return;
+  const box = from.getBoundingClientRect ? from : { getBoundingClientRect: () => from };
+  flyCoins(box, to, {
+    n: Math.min(12, 4 + Math.round(amount / 12)),
+    middle: true,
+    onLand: () => {
+      if (to.dataset.tab) document.querySelectorAll('.tb-cell[data-cell="club"] .tb-icon').forEach((el) => bump(el));
+      else bump(to);
+      onLand?.();
+    },
+  });
 }
 
 // a quick squash on whatever the coins landed on

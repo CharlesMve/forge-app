@@ -137,6 +137,9 @@ export function targetFor({ ex, plan, history = [], unit = 'lbs', now = new Date
   const key = timed ? 'secs' : 'reps';
   const mk = (weight, v) => ({ weight: weight === '' || weight === null ? '' : weight, [key]: v });
 
+  // a stretch, a drill, a run: the plan is the plan. He's got nothing to say about it
+  if (ex?.prepOnly) return { kind: 'plain', sets: fill(planned, () => mk('', lo)), last: null, why: { lo, hi, timed, measure } };
+
   const solid = history.filter((h) => !h.light);
   const base = solid[0] || history[0];
   if (!base) return { kind: 'new', sets: fill(planned, () => mk('', lo)), last: null, why: { lo, hi, timed, measure } };

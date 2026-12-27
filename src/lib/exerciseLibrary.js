@@ -5,6 +5,8 @@
 // points at them).
 // ============================================================================
 
+import { PREP_LIBRARY, PREP_TAGS } from './prepLibrary.js';
+
 const ROWS = [
   // ---------------- CHEST ----------------
   ['bb-bench', 'Barbell Bench Press', 'Chest', 'Barbell', 'h-press', 'bench|bench press|flat bench|flat barbell bench|bb bench|barbell bench|flat bench press'],
@@ -261,7 +263,8 @@ const ROWS = [
 
 const COMPOUND = new Set(['h-press', 'incline-press', 'v-press', 'dip', 'row', 'v-pull', 'squat', 'lunge', 'leg-press', 'hinge', 'hip-thrust', 'tri-press', 'carry']);
 
-export const EXERCISE_LIBRARY = ROWS.map(([id, name, muscle, equipment, pattern, aliases]) => ({
+// the lifts
+export const LIFT_LIBRARY = ROWS.map(([id, name, muscle, equipment, pattern, aliases]) => ({
   id,
   name,
   muscle,
@@ -269,7 +272,10 @@ export const EXERCISE_LIBRARY = ROWS.map(([id, name, muscle, equipment, pattern,
   pattern,
   compound: COMPOUND.has(pattern),
   aliases: aliases ? aliases.split('|') : [],
+  ...(PREP_TAGS[id] ? { prep: PREP_TAGS[id] } : {}), // good for a warm-up or a cool-down too
 }));
+// ...and everything for before and after them
+export const EXERCISE_LIBRARY = [...LIFT_LIBRARY, ...PREP_LIBRARY];
 
 export const LIBRARY_BY_ID = Object.fromEntries(EXERCISE_LIBRARY.map((e) => [e.id, e]));
 export const isCompound = (ex) => Boolean(ex && (ex.compound ?? COMPOUND.has(ex.pattern)));
@@ -351,7 +357,8 @@ export const searchExercises = (list, query, limit = 60, boost = null) => {
   return list
     .map((ex) => {
       const r = scoreExercise(ex, query);
-      const rank = r.score + (r.score >= 30 ? (boost ? boost(ex) : 0) + (isCompound(ex) ? 1.5 : 0) : 0);
+      // (a lift goes before a stretch with much the same name, unless whoever's asking says otherwise)
+      const rank = r.score + (r.score >= 30 ? (boost ? boost(ex) : 0) + (isCompound(ex) ? 1.5 : 0) - (ex.prepOnly ? 4 : 0) : 0);
       return { ex, ...r, rank };
     })
     .filter((r) => r.score >= 30)
@@ -408,4 +415,4 @@ export const guessExercise = (name) => {
 };
 
 export const ALL_MUSCLES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Core', 'Quads', 'Hamstrings/Glutes', 'Calves', 'Other'];
-export const ALL_EQUIPMENT = ['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Smith Machine', 'Bodyweight', 'Weighted BW', 'Kettlebell', 'EZ Bar', 'Band', 'Landmine', 'Plate', 'Other'];
+export const ALL_EQUIPMENT = ['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Smith Machine', 'Bodyweight', 'Weighted BW', 'Kettlebell', 'EZ Bar', 'Band', 'Landmine', 'Plate', 'Foam Roller', 'Cardio', 'Other'];

@@ -4,6 +4,7 @@ import { ACCENT_THEMES, getAccentTheme, AVATAR_COLORS } from '../../constants.js
 import { triggerHaptic, playChime } from '../../lib/feedback.js';
 import { Sheet } from '../Sheet.jsx';
 import { Segmented, Toggle } from '../ui.jsx';
+import { GlassPick } from './GlassPick.jsx';
 import { NotificationSettings } from './NotificationSettings.jsx';
 import { faceOfDoc } from '../../club/clubData.js';
 import { activePause, dayFromKey, goalLogOf, pauseDaysLeft, pausesLeft, upcomingGoal, withGoal } from '../../lib/trainPlan.js';
@@ -128,6 +129,8 @@ export function SettingsModal({ user, profile, workouts, updateProfile, onOpenBa
                 );
               })}
             </div>
+            <span className="block pt-0.5 text-[15px] text-zinc-300 font-semibold">Glass</span>
+            <GlassPick value={profile.glass} onChange={(v) => updateProfile({ glass: v })} />
           </Group>
 
           {/* Training */}

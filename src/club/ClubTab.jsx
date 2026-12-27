@@ -8,6 +8,7 @@
 // Loaded on demand (it's the heaviest screen), and the clubhouse keeps living
 // between visits.
 // ============================================================================
+import { Bend } from '../lib/glass/bend.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { House } from 'lucide-react';
@@ -72,7 +73,8 @@ function PlatesPill({ value, onClick, small = false }) {
     );
   }
   return (
-    <button className="forge-plates-pill glass forge-tap" onClick={onClick} data-plates-pill="big" aria-label={`${value} Plates. Open Customize`}>
+    <button className="forge-plates-pill glass cap forge-tap" onClick={onClick} data-plates-pill="big" aria-label={`${value} Plates. Open Customize`}>
+      <Bend />
       {inner}
     </button>
   );
@@ -186,7 +188,7 @@ export default function ClubTab({
     const hidden = withAvatar.length - shown.length;
     const notes = [];
     if (without.length) notes.push(`${listNames(without.map((m) => first(m.name)))} ${without.length === 1 ? 'hasn’t' : 'haven’t'} made ${without.length === 1 ? 'an avatar' : 'their avatars'} yet.`);
-    if (hidden > 0) notes.push(`${hidden} more ${hidden === 1 ? 'member isn’t' : 'members aren’t'} in the clubhouse. It sleeps ${fits}${hasHouse(house, 'yard') ? '' : ', and 12 once you unlock the yard'}.`);
+    if (hidden > 0) notes.push(`${hidden} more ${hidden === 1 ? 'member isn’t' : 'members aren’t'} in the clubhouse. There’s room for ${fits}${hasHouse(house, 'yard') ? '' : ', and 12 once you unlock the yard'}.`);
     if (!others.length) notes.push('Your squad moves in here once they join with your code.');
     return { ...base, cast: [...cast, marcus], ambient: [marcus.id], pr, race, note: notes.join(' ') };
   }, [inSquad, myAvatar, hasAvatar, profile.avatarColor, profile.weeklyTarget, profile.soundEnabled, unit, myGains, myLive, myLastWorkoutAt, myLastPR, myBest, myWeek, members, weekKey, todayKey, feedItems, myUid, myStreak, myLastWorkoutName, house]);

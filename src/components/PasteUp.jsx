@@ -11,7 +11,7 @@ const KEY = 'forge_cutouts_v1';
 const PAPER = '#F4ECDB';
 
 // one pose, trimmed to what's there, with a paper edge around it
-function cutOut(eng, look, pose, frame) {
+function cutOut(eng, look, pose, frame, bare) {
   const { CLUB } = eng.clubEngine();
   return new Promise((resolve) => {
     CLUB.when(eng.canonLook(look), pose, frame, { face: 'normal', yaw: 0 }, (img) => {
@@ -22,7 +22,7 @@ function cutOut(eng, look, pose, frame) {
       c.height = h + 4;
       const g = c.getContext('2d', { willReadFrequently: true });
       g.imageSmoothingEnabled = false;
-      for (let y = 0; y <= 4; y++) for (let x = 0; x <= 4; x++) if ((x - 2) ** 2 + (y - 2) ** 2 <= 5) g.drawImage(img, x, y);
+      if (!bare) for (let y = 0; y <= 4; y++) for (let x = 0; x <= 4; x++) if ((x - 2) ** 2 + (y - 2) ** 2 <= 5) g.drawImage(img, x, y);
       g.globalCompositeOperation = 'source-in';
       g.fillStyle = PAPER;
       g.fillRect(0, 0, c.width, c.height);
@@ -52,9 +52,9 @@ const keep = (key, art) => {
   keys.slice(0, Math.max(0, keys.length - 12)).forEach((k) => delete all[k]);
   writeLocalJSON(KEY, all);
 };
-const keyOf = (w) => JSON.stringify([w.look, Math.round(Math.max(0, Math.min(2, Number(w.build) || 0)) * 5) / 5, w.pose || 'idle', w.frame || 0]);
+const keyOf = (w) => JSON.stringify([w.look, Math.round(Math.max(0, Math.min(2, Number(w.build) || 0)) * 5) / 5, w.pose || 'idle', w.frame || 0, ...(w.bare ? ['bare'] : [])]);
 
-// people: [{ look, build, pose, frame }]; look null = nobody. Gives back, in the same order,
+// people: [{ look, build, pose, frame, bare }]; look null = nobody, bare = no paper edge. Gives back, in the same order,
 // { url, w, h, l, r, t, b } in sprite pixels, or null until it's drawn
 export function useCutOuts(people) {
   const pane = usePane();
@@ -71,7 +71,7 @@ export function useCutOuts(people) {
           if (!live) return;
           const key = w?.look && keyOf(w);
           if (!key || art[key]) continue;
-          const drawn = await cutOut(eng, { ...w.look, build: JSON.parse(key)[1] }, w.pose || 'idle', w.frame || 0);
+          const drawn = await cutOut(eng, { ...w.look, build: JSON.parse(key)[1] }, w.pose || 'idle', w.frame || 0, w.bare);
           keep(key, drawn);
           if (live) setArt((a) => ({ ...a, [key]: drawn }));
         }

@@ -8,6 +8,7 @@ import { triggerHaptic } from '../lib/feedback.js';
 import { Sheet } from './Sheet.jsx';
 import { muscleLabel } from '../lib/muscleNames.js';
 import { Count } from './Count.jsx';
+import { Figure } from './Body.jsx';
 import { useSticky, HOUR } from '../hooks/useSticky.js';
 import {
   GOAL_PRESETS,
@@ -18,134 +19,12 @@ import {
   muscleStatus,
   resolveTargets,
   planTargets,
-  defaultMuscleGoal,
+  muscleGoalOf,
   daysAgo,
   planGaps,
   gapFix,
 } from '../lib/muscles.js';
 import { Haptic } from './Haptic.jsx';
-
-// ---------- body geometry (viewBox 0 0 120 240) ----------
-const E = (cx, cy, rx, ry) => `M${cx - rx} ${cy} a${rx} ${ry} 0 1 0 ${2 * rx} 0 a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
-const NEUTRAL_COMMON = [
-  { d: E(60, 19, 10.5, 12.5) },
-  { d: 'M55 29 L65 29 L66.5 39 L53.5 39 Z' },
-  { d: 'M42 42 C36 60 40 90 45 112 L75 112 C80 90 84 60 78 42 Z' },
-  { d: E(32, 74, 7.6, 16), t: 'rotate(9 32 74)' },
-  { d: E(88, 74, 7.6, 16), t: 'rotate(-9 88 74)' },
-  { d: E(26.4, 100, 6.4, 15.5), t: 'rotate(11 26.4 100)' },
-  { d: E(93.6, 100, 6.4, 15.5), t: 'rotate(-11 93.6 100)' },
-  { d: E(49, 197, 7.8, 21) },
-  { d: E(71, 197, 7.8, 21) },
-  { d: E(23, 121, 4, 5.5) },
-  { d: E(97, 121, 4, 5.5) },
-  { d: 'M45 106 C50 113 70 113 75 106 L77.5 126 L42.5 126 Z' },
-  { d: E(50, 175, 6.5, 5) },
-  { d: E(70, 175, 6.5, 5) },
-  { d: 'M44 216 L54.5 216 L56 226 L41 226 Z' },
-  { d: 'M76 216 L65.5 216 L64 226 L79 226 Z' },
-];
-const SHOULDERS = [
-  { d: E(36, 50, 9, 10.5), t: 'rotate(-22 36 50)' },
-  { d: E(84, 50, 9, 10.5), t: 'rotate(22 84 50)' },
-];
-const ARMS = (cyUpper = 72) => [
-  { d: E(31, cyUpper, 6, 12.5), t: `rotate(9 31 ${cyUpper})` },
-  { d: E(89, cyUpper, 6, 12.5), t: `rotate(-9 89 ${cyUpper})` },
-];
-const FOREARMS = [
-  { d: E(26, 100, 5.2, 13.5), t: 'rotate(11 26 100)' },
-  { d: E(94, 100, 5.2, 13.5), t: 'rotate(-11 94 100)' },
-];
-const FRONT = [
-  { m: 'Shoulders', parts: SHOULDERS, y: 50 },
-  {
-    m: 'Chest',
-    y: 55,
-    parts: [
-      { d: 'M59 44 C52 42 46 43 43 48 C41 54 42 62 46 65.5 C50 68.5 56 67.5 59 64 Z' },
-      { d: 'M61 44 C68 42 74 43 77 48 C79 54 78 62 74 65.5 C70 68.5 64 67.5 61 64 Z' },
-    ],
-  },
-  { m: 'Biceps', parts: ARMS(73), y: 73 },
-  { m: 'Forearms', parts: FOREARMS, y: 100 },
-  {
-    m: 'Core',
-    y: 88,
-    parts: [
-      { d: 'M51.5 69 C55 67.5 65 67.5 68.5 69 L67.5 105 C64 109.5 56 109.5 52.5 105 Z' },
-      { d: 'M45.5 68 C48.5 76 50 88 50.5 104 C47.5 99 45.5 90 44.5 80 Z' },
-      { d: 'M74.5 68 C71.5 76 70 88 69.5 104 C72.5 99 74.5 90 75.5 80 Z' },
-    ],
-    lines: ['M52 81 L68 81', 'M52.5 93 L67.5 93', 'M60 69 L60 107'],
-  },
-  {
-    m: 'Quads',
-    y: 148,
-    parts: [
-      { d: 'M44.5 125 C40.5 139 41.5 158 45.5 170 C48.5 173 53.5 173 56 168.5 C58.5 156 58.5 137 58.5 127 Z' },
-      { d: 'M75.5 125 C79.5 139 78.5 158 74.5 170 C71.5 173 66.5 173 64 168.5 C61.5 156 61.5 137 61.5 127 Z' },
-    ],
-  },
-  { m: 'Calves', parts: [{ d: E(49, 198, 5.6, 17.5) }, { d: E(71, 198, 5.6, 17.5) }], y: 198, faint: true },
-];
-const BACK = [
-  {
-    m: 'Back',
-    y: 64,
-    parts: [
-      { d: 'M54 32.5 L66 32.5 L76.5 44 L60 54.5 L43.5 44 Z' },
-      { d: 'M43.5 46.5 L59 56.5 L59 90 C53 90 47 82 44 70 C42 61 42 53 43.5 46.5 Z' },
-      { d: 'M76.5 46.5 L61 56.5 L61 90 C67 90 73 82 76 70 C78 61 78 53 76.5 46.5 Z' },
-      { d: 'M51 92 L69 92 L70.5 108 L49.5 108 Z' },
-    ],
-    lines: ['M60 56 L60 108'],
-  },
-  { m: 'Shoulders', parts: SHOULDERS, y: 50 },
-  { m: 'Triceps', parts: ARMS(73), y: 73 },
-  { m: 'Forearms', parts: FOREARMS, y: 100 },
-  {
-    m: 'Hamstrings/Glutes',
-    y: 140,
-    parts: [
-      { d: E(50.5, 119, 9.5, 10.5) },
-      { d: E(69.5, 119, 9.5, 10.5) },
-      { d: 'M42.5 129 C40.5 143 42.5 160 46.5 170 C49.5 172.5 53.5 172.5 56 168 C58 156 58 141 58 131 Z' },
-      { d: 'M77.5 129 C79.5 143 77.5 160 73.5 170 C70.5 172.5 66.5 172.5 64 168 C62 156 62 141 62 131 Z' },
-    ],
-  },
-  { m: 'Calves', parts: [{ d: E(49, 195, 7, 16.5) }, { d: E(71, 195, 7, 16.5) }], y: 195 },
-];
-
-// Small, static front + back figure tinted by how much a day hits each muscle
-export function MiniBody({ muscles = {}, color = 'var(--accent)', className = '' }) {
-  const max = Math.max(1, ...Object.values(muscles));
-  const render = (groups) =>
-    groups.map((g) => {
-      const v = muscles[g.m] || 0;
-      return g.parts.map((p, i) => (
-        <path
-          key={`${g.m}-${i}`}
-          d={p.d}
-          transform={p.t}
-          className="forge-mm-muscle"
-          style={{ fill: v ? color : 'var(--mm-empty)', fillOpacity: v ? 0.35 + 0.65 * (v / max) : 1 }}
-        />
-      ));
-    });
-  return (
-    <svg viewBox="0 0 244 232" className={`forge-mm ${className}`} aria-hidden="true">
-      <g>
-        {NEUTRAL_COMMON.map((p, i) => <path key={i} d={p.d} transform={p.t} className="forge-mm-base" />)}
-        {render(FRONT)}
-      </g>
-      <g transform="translate(124 0)">
-        {NEUTRAL_COMMON.map((p, i) => <path key={i} d={p.d} transform={p.t} className="forge-mm-base" />)}
-        {render(BACK)}
-      </g>
-    </svg>
-  );
-}
 
 const STATUS_COLOR = {
   hit: '#10B981',
@@ -154,75 +33,22 @@ const STATUS_COLOR = {
 
 const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-function Figure({ groups, label, values, targets, selected, onSelect, revealed, scanKey }) {
-  const fillFor = (m) => {
+// one side of the body, lit by how each muscle is doing against its goal (its own blue, green and amber: never your accent,
+// which could be one of the other two)
+function Side({ view, label, values, targets, selected, onSelect, revealed, scanKey }) {
+  const light = (m) => {
     const count = values[m] || 0;
     const t = targets[m];
     const st = muscleStatus(count, t);
-    if (!revealed) return { fill: 'var(--mm-empty)', opacity: 1, st };
-    if (st === 'hit' || st === 'over') return { fill: STATUS_COLOR[st], opacity: 1, st };
-    if (st === 'low') return { fill: 'var(--accent)', opacity: 0.32 + 0.6 * Math.min(1, count / t.min), st };
-    if (st === 'extra') return { fill: 'var(--accent)', opacity: 0.45, st };
-    return { fill: 'var(--mm-empty)', opacity: 1, st };
+    if (!revealed) return { fill: 'var(--mm-low)', opacity: 0 };
+    if (st === 'hit' || st === 'over') return { fill: STATUS_COLOR[st], opacity: 0.94 };
+    if (st === 'low') return { fill: 'var(--mm-low)', opacity: 0.34 + 0.6 * Math.min(1, count / t.min) };
+    if (st === 'extra') return { fill: 'var(--mm-low)', opacity: 0.45 };
+    return { fill: 'var(--mm-low)', opacity: 0 };
   };
   return (
-    <div className="flex-1 flex flex-col items-center">
-      <svg viewBox="0 0 120 232" className="w-full max-w-[160px] overflow-visible" role="img" aria-label={`${label} muscle map`}>
-        <defs>
-          <linearGradient id={`scan-${label}`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="var(--accent)" stopOpacity="0" />
-            <stop offset="0.85" stopColor="var(--accent)" stopOpacity="0.55" />
-            <stop offset="1" stopColor="#fff" stopOpacity="0.9" />
-          </linearGradient>
-        </defs>
-        {NEUTRAL_COMMON.map((p, i) => (
-          <path key={i} d={p.d} transform={p.t} className="forge-mm-base" />
-        ))}
-        {groups.map((g) => {
-          const { fill, opacity, st } = fillFor(g.m);
-          const isSel = selected === g.m;
-          const dim = selected && !isSel;
-          return (
-            <g
-              key={g.m}
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelect(g.m);
-              }}
-              className={`forge-mm-group ${revealed && (st === 'hit') ? 'forge-mm-hit' : ''} ${
-                revealed && st === 'over' ? 'forge-mm-over' : ''
-              } ${isSel ? 'forge-mm-sel' : ''}`}
-              style={{
-                transitionDelay: revealed ? `${Math.round((g.y / 232) * 700)}ms` : '0ms',
-                opacity: dim ? 0.45 : 1,
-                cursor: 'pointer',
-              }}
-            >
-              {g.parts.map((p, i) => (
-                <path
-                  key={i}
-                  d={p.d}
-                  transform={p.t}
-                  className="forge-mm-muscle"
-                  style={{
-                    fill,
-                    fillOpacity: g.faint && !targets[g.m] ? opacity * 0.7 : opacity,
-                    transitionDelay: revealed ? `${Math.round((g.y / 232) * 700)}ms` : '0ms',
-                  }}
-                />
-              ))}
-              {(g.lines || []).map((l, i) => (
-                <path key={`l${i}`} d={l} className="forge-mm-line" />
-              ))}
-            </g>
-          );
-        })}
-        {/* the scanner sweep */}
-        <g key={scanKey} className="forge-mm-scan" pointerEvents="none">
-          <rect x="-6" y="-46" width="132" height="46" fill={`url(#scan-${label})`} />
-          <rect x="-6" y="-1.2" width="132" height="1.2" fill="#fff" opacity="0.9" />
-        </g>
-      </svg>
+    <div className="flex-1 min-w-0 flex flex-col items-center">
+      <Figure view={view} label={`${label} muscle map`} light={light} delay={(k) => (revealed ? Math.round(k * 700) : 0)} selected={selected} onSelect={onSelect} sweep={scanKey} className="w-full max-w-[182px]" />
       <span className="fig-name mt-0.5">{label}</span>
     </div>
   );
@@ -299,7 +125,7 @@ function GoalSheet({ goal, routines, weeklyTarget, getExerciseMeta, knownMuscles
                 <span className="text-2xl leading-none">{p.emoji}</span>
                 <span className={`block font-bold text-[15px] mt-1.5 ${on ? 'accent-text' : 'text-zinc-100'}`}>{p.label}</span>
                 <span className="block text-[12px] text-zinc-400 leading-snug mt-0.5">
-                  {disabled ? 'Add a routine first.' : p.blurb}
+                  {disabled ? 'Make a day first.' : p.blurb}
                 </span>
                 {on && (
                   <span className="absolute top-3 right-3 w-6 h-6 rounded-full accent-bg flex items-center justify-center forge-pop-in">
@@ -314,7 +140,7 @@ function GoalSheet({ goal, routines, weeklyTarget, getExerciseMeta, knownMuscles
         {mode !== 'custom' ? (
           <div className="rounded-2xl bg-[#1C1C21] p-3.5 space-y-2">
             <p className="text-[14px] font-bold text-zinc-400">
-              {mode === 'plan' ? 'Based on your routines' : 'Targets'}
+              {mode === 'plan' ? 'Based on your days' : 'Targets'}
             </p>
             <div className="flex flex-wrap gap-1.5">
               {Object.entries(preview)
@@ -419,7 +245,7 @@ function PlanCheck({ routines, weeklyTarget, getExerciseMeta, onAddLift }) {
 const RANGES = [
   ['week', 'This week'],
   ['last', 'Last week'],
-  ['avg', '4-wk avg'],
+  ['avg', '4-week average'],
 ];
 
 export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, onAddLift, showToast }) {
@@ -433,7 +259,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
   const [scanKey, setScanKey] = useState(0);
   const [showGoals, setShowGoals] = useState(false);
 
-  const goal = profile.muscleGoal && profile.muscleGoal.mode ? profile.muscleGoal : defaultMuscleGoal(profile.routines);
+  const goal = useMemo(() => muscleGoalOf(profile.muscleGoal, profile.routines), [profile.muscleGoal, profile.routines]);
   const targets = useMemo(
     () => resolveTargets(goal, profile.routines, profile.weeklyTarget, getExerciseMeta),
     [goal, profile.routines, profile.weeklyTarget, getExerciseMeta]
@@ -451,14 +277,13 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
 
   const tracked = useMemo(() => Object.keys(targets).sort(muscleSort), [targets]);
   const extras = useMemo(
-    () => Object.keys(view.sets).filter((m) => !targets[m] && view.sets[m] > 0).sort(muscleSort),
+    () => Object.keys(view.sets).filter((m) => m !== 'Other' && !targets[m] && view.sets[m] > 0).sort(muscleSort),
     [view.sets, targets]
   );
   const knownMuscles = useMemo(() => Object.keys(weeksData.lastTrained), [weeksData]);
 
   const onTarget = tracked.filter((m) => ['hit', 'over'].includes(muscleStatus(view.sets[m] || 0, targets[m]))).length;
   const score = tracked.length ? Math.round((onTarget / tracked.length) * 100) : 0;
-  const totalSets = Object.values(view.sets).reduce((a, b) => a + b, 0);
 
   // Who needs love: tracked muscle not trained for the longest
   const neglected = useMemo(() => {
@@ -491,9 +316,9 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
   const statusLine = (() => {
     if (!sel) return '';
     if (selStatus === 'hit') return 'On target 🎯';
-    if (selStatus === 'over') return `Over your max by ${fmt(selCount - selTarget.max)}. Recovery matters too.`;
+    if (selStatus === 'over') return `Over your max by ${fmt(selCount - selTarget.max)}`;
     if (selStatus === 'low') return `${fmt(Math.max(0, selTarget.min - selCount))} more sets to hit your minimum`;
-    if (selStatus === 'extra') return 'Bonus work. Not one of your goals.';
+    if (selStatus === 'extra') return 'Not one of your goals';
     if (selTarget) return range === 'week' ? 'Not trained yet this week' : 'Not trained in this range';
     return 'Not one of your goals';
   })();
@@ -504,7 +329,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
       ? { text: selAgo === 0 ? 'Trained today · recovering' : 'Trained yesterday · recovering', cls: 'text-amber-400' }
       : selAgo <= 4
       ? { text: `Trained ${selAgo} days ago · ready to go`, cls: 'text-emerald-400' }
-      : { text: `Trained ${selAgo} days ago · fresh, go hit it`, cls: 'text-sky-400' };
+      : { text: `Trained ${selAgo} days ago`, cls: 'text-sky-400' };
   const histMax = Math.max(1, ...selHistory, selTarget ? selTarget.max : 0);
 
   const r = 22;
@@ -523,7 +348,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
         <div>
           <h2 className="text-[19px] font-extrabold tracking-tight">Muscle map</h2>
           <p className="text-[13.5px] font-medium text-zinc-400 mt-0.5">
-            {fmt(totalSets)} sets, aiming for {goal.mode === 'plan' ? 'your plan' : (GOAL_PRESETS[goal.mode]?.label || 'your goals').toLowerCase()}
+            {view.done} set{view.done === 1 ? '' : 's'}, aiming for {goal.mode === 'plan' ? 'your plan' : goal.mode === 'custom' ? 'your goals' : (GOAL_PRESETS[goal.mode]?.label || 'your goals').toLowerCase()}
           </p>
         </div>
         <button
@@ -538,7 +363,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
         </button>
       </div>
 
-      <div className="qb-seg grid grid-cols-3 gap-1 p-1" onClick={(e) => e.stopPropagation()}>
+      <div className="qb-seg grid grid-cols-[1fr_1fr_1.5fr] gap-1 p-1" onClick={(e) => e.stopPropagation()}>
         {RANGES.map(([k, label]) => (
           <button
             key={k}
@@ -546,7 +371,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
               triggerHaptic(6);
               setRange(k);
             }}
-            className={`min-h-[38px] rounded-lg text-[14px] font-bold transition forge-tap ${range === k ? 'qb-seg-on text-zinc-50' : 'text-zinc-400'}`}
+            className={`min-h-[38px] rounded-lg text-[clamp(12px,3.65vw,14px)] font-bold whitespace-nowrap transition forge-tap ${range === k ? 'qb-seg-on text-zinc-50' : 'text-zinc-400'}`}
           >
             {label}
           </button>
@@ -565,7 +390,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
               fill="none"
               strokeWidth="6"
               strokeLinecap="round"
-              stroke={score >= 100 ? '#10B981' : 'var(--accent)'}
+              stroke={score >= 100 ? '#10B981' : 'var(--mm-low)'}
               strokeDasharray={circ}
               strokeDashoffset={circ - (circ * (revealed ? score : 0)) / 100}
               style={{ transition: 'stroke-dashoffset 1100ms cubic-bezier(0.22, 1, 0.36, 1) 300ms' }}
@@ -588,7 +413,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
               }}
               className="text-[13px] text-sky-400 font-semibold text-left"
             >
-              {neglected.m} {neglected.age >= 999 ? 'hasn’t been trained yet' : `hasn’t been hit in ${neglected.age} days`} →
+              {muscleLabel(neglected.m)} {['Chest', 'Back', 'Core'].includes(neglected.m) ? 'hasn’t' : 'haven’t'} been {neglected.age >= 999 ? 'trained yet' : `hit in ${neglected.age} days`} →
             </button>
           ) : null}
         </div>
@@ -597,9 +422,9 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
       <PlanCheck routines={profile.routines} weeklyTarget={profile.weeklyTarget} getExerciseMeta={getExerciseMeta} onAddLift={onAddLift} />
 
       {/* The body */}
-      <div className="relative flex items-start gap-2 px-2 forge-mm-stage">
-        <Figure groups={FRONT} label="Front" values={view.sets} targets={targets} selected={sel} onSelect={select} revealed={revealed} scanKey={scanKey} />
-        <Figure groups={BACK} label="Back" values={view.sets} targets={targets} selected={sel} onSelect={select} revealed={revealed} scanKey={scanKey} />
+      <div className="relative flex items-start justify-center gap-1 forge-mm-stage">
+        <Side view="front" label="Front" values={view.sets} targets={targets} selected={sel} onSelect={select} revealed={revealed} scanKey={scanKey} />
+        <Side view="back" label="Back" values={view.sets} targets={targets} selected={sel} onSelect={select} revealed={revealed} scanKey={scanKey} />
       </div>
       <div className="flex items-center justify-center gap-3.5 text-[11.5px] font-semibold text-zinc-400 -mt-1">
         <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full forge-mm-legend-low" /> Building</span>
@@ -615,7 +440,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
               <p className="text-[17px] font-extrabold text-zinc-50">{sel}</p>
               <p
                 className={`text-[13px] font-semibold ${
-                  selStatus === 'hit' ? 'text-emerald-400' : selStatus === 'over' ? 'text-amber-400' : 'accent-text'
+                  selStatus === 'hit' ? 'text-emerald-400' : selStatus === 'over' ? 'text-amber-400' : 'mm-low-text'
                 }`}
               >
                 {statusLine}
@@ -648,7 +473,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
                   <div key={i} className="flex-1 h-full flex flex-col justify-end items-center">
                     <div
                       className={`w-full rounded-t-md forge-bar-grow ${
-                        st === 'hit' ? 'bg-emerald-500' : st === 'over' ? 'bg-amber-500' : v > 0 ? 'accent-bg' : 'bg-[#131316]'
+                        st === 'hit' ? 'bg-emerald-500' : st === 'over' ? 'bg-amber-500' : v > 0 ? 'mm-low' : 'bg-[#131316]'
                       } ${last ? '' : 'opacity-70'}`}
                       style={{ height: `${Math.max(4, (v / histMax) * 100)}%`, animationDelay: `${i * 45}ms` }}
                     />
@@ -662,7 +487,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
             </div>
           </div>
 
-          {selTop.some(([, n]) => n % 1) && <p className="text-[13px] text-zinc-500">Lifts that help this muscle count for half.</p>}
+          {selTop.some(([, n]) => n % 1) && <p className="text-[13px] text-zinc-500">Lifts that help this muscle count for half. Drills, stretches and cardio count for less than a hard set.</p>}
           {selTop.length > 0 && (
             <div className="space-y-1">
               <p className="text-[13px] font-semibold text-zinc-400">What hit it</p>
@@ -696,7 +521,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
               <span className="relative block h-2.5 mt-1.5 rounded-full bg-[#1C1C21] overflow-hidden">
                 <span className="absolute inset-y-0 bg-emerald-500/20" style={{ left: `${(t.min / scaleMax) * 100}%`, width: `${((t.max - t.min) / scaleMax) * 100}%` }} />
                 <span
-                  className={`relative block h-full rounded-full ${st === 'hit' ? 'bg-emerald-500' : st === 'over' ? 'bg-amber-500' : 'accent-bg'}`}
+                  className={`relative block h-full rounded-full ${st === 'hit' ? 'bg-emerald-500' : st === 'over' ? 'bg-amber-500' : 'mm-low'}`}
                   style={{ width: revealed ? `${(count / scaleMax) * 100}%` : '0%', transition: `width 900ms cubic-bezier(0.22, 1, 0.36, 1) ${200 + i * 50}ms` }}
                 />
               </span>

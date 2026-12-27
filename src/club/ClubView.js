@@ -72,8 +72,6 @@ const KINDS = [
   { id: 'glaze', label: 'Glaze', emoji: '🍩', a: '#F9A8D4', b: '#C084FC' },
 ];
 const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k]));
-const TAGS = { nudge: 'nudged', flex: 'flexed on', taunt: 'taunted', mock: 'roasted', glaze: 'glazed' };
-const KIND_COL = { nudge: '#3B82F6', flex: '#F97316', taunt: '#A855F7', mock: '#10B981', glaze: '#F472B6', train: '#3B82F6', gain: '#22C55E', loss: '#EF4444', pr: '#F5C542', night: '#6366F1', day: '#F59E0B', cat: '#F0994A', info: '#71717A' };
 const SVG = (inner, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24">${inner}</svg>`;
 const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>';
 const MOON = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
@@ -196,6 +194,7 @@ export function skyAt(d) {
 }
 // how close to lined up with a room (in rooms) the view has to be for it to lock in
 const SNAP = 0.3;
+const CTL_MS = 4500; // how long the full screen button and the clock stay after a tap
 // "Today", "Yesterday", "Monday", then the date
 const dayText = (d, now = new Date()) => {
   const n = Math.round((new Date(now).setHours(12, 0, 0, 0) - new Date(d).setHours(12, 0, 0, 0)) / 86400000);
@@ -225,7 +224,6 @@ const readBig = () => {
     return false;
   }
 };
-const agoText = (s) => (s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`);
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 // keep a said line short enough for a speech bubble
 const bubbleLine = (t, n = 120) => {
@@ -390,7 +388,6 @@ export class ClubView {
     this.club = E.CLUB.create([], { clock: () => new Date(), logs: [], pr: [], memory: SAID, unit: () => this.data?.unit, have: [] });
     this.club.sfx = (k) => this.sfx(k);
     this.ren = E.CLUB.makeRenderer(this.club);
-    this.club.on(() => this.renderFeed(true));
     this.camX = E.WORLD.RW; // open on the gym
     this.camV = 0;
     this.camTarget = null;
@@ -416,7 +413,6 @@ export class ClubView {
         <div class="world">
           <canvas class="wc"></canvas>
           <div class="bubbles"></div>
-          <div class="zones">${E.WORLD.ZONES.map((z) => `<button class="zone cglass" data-z="${z.id}"><i></i>${z.id === 'yard' ? SVG(LOCK, 'i zlk') : ''}${z.label}</button>`).join('')}</div>
           <button class="fullbtn cglass" aria-label="Full screen">${SVG(EXPAND)}</button>
           <div class="who cglass">
             <canvas width="28" height="28"></canvas>
@@ -425,7 +421,7 @@ export class ClubView {
             <div class="when"><div class="w-train"><small>Last workout</small><b></b><em></em></div><div class="w-seen"><small>Last online</small><b></b><em></em></div></div>
           </div>
           <div class="timechip cglass">${SVG('')}<span></span></div>
-          <button class="dress">${SVG(SHIRT)}Customize</button>
+          <button class="dress cglass" aria-label="Customize">${SVG(SHIRT)}</button>
           <div class="gate-show" aria-hidden="true"></div>
           <div class="gate" aria-hidden="true">
             <div class="gate-card cglass" role="dialog" aria-label="Create your avatar">
@@ -439,8 +435,6 @@ export class ClubView {
         </div>
       </div>
       <div class="qslot"></div>
-      <div class="sect"><h3>In the club</h3><span class="clk"></span></div>
-      <div class="feed"></div>
       <p class="note" hidden></p>`;
     this.root = root;
     const $ = (s) => root.querySelector(s);
@@ -457,14 +451,11 @@ export class ClubView {
     this.fullBtn = $('.fullbtn');
     this.gateEl = $('.gate');
     this.gateAv = $('.gate-av');
-    this.feedEl = $('.feed');
-    this.clkEl = $('.clk');
     this.noteEl = $('.note');
     this.waitEl = $('.world-wait');
     this.gateShow = $('.gate-show');
     this.qslot = $('.qslot');
     this.bubbleEls = {};
-    this.feedSig = '';
     this.whoId = null;
 
     // full screen lives on <body> (above the tab bar); the card keeps its place meanwhile
@@ -516,26 +507,7 @@ export class ClubView {
   }
 
   wire() {
-    const E = this.E;
     const root = this.root;
-    root.querySelector('.zones').addEventListener('click', (e) => {
-      const b = e.target.closest('.zone');
-      if (!b) return;
-      const z = E.WORLD.ZONES.find((q) => q.id === b.dataset.z);
-      // the bedroom and the yard are two screens wide: the nearest one first, and tapping again goes to the other
-      const { RW } = E.WORLD;
-      const mid = this.camX + this.viewW / 2;
-      const at = z.stops.findIndex((x) => mid >= x && mid < x + RW);
-      if (z.id === 'yard' && this.house.locked) {
-        this.camTarget = this.house.camMax();
-        this.userHold = this.club.S.t + 8;
-        this.kick();
-        return;
-      }
-      const to = at >= 0 ? z.stops[(at + 1) % z.stops.length] : [...z.stops].sort((p, q) => Math.abs(p + RW / 2 - mid) - Math.abs(q + RW / 2 - mid))[0];
-      this.camTarget = this.full ? to + RW / 2 - this.viewW / 2 : to;
-      this.userHold = this.club.S.t + 6;
-    });
     // drag to look around, tap someone to see what they're up to
     const w = this.worldEl;
     w.addEventListener('pointerdown', (e) => {
@@ -599,7 +571,12 @@ export class ClubView {
     w.addEventListener('pointercancel', endDrag);
     this.whoEl.querySelector('.x').addEventListener('click', () => this.hideWho());
     this.dressBtn.addEventListener('click', () => this.openSheet());
-    this.fullBtn.addEventListener('click', () => (this.full ? this.exitFull() : this.enterFull()));
+    this.fullBtn.addEventListener('click', () => {
+      if (performance.now() - this.ctlAt < 350) return; // (the tap that brought it out doesn't press it too)
+      if (this.full) this.exitFull();
+      else this.enterFull();
+    });
+    this.fullBtn.addEventListener('focus', () => this.fullBtn.matches(':focus-visible') && this.showCtl());
     root.querySelector('.gate-go').addEventListener('click', () => {
       triggerHaptic(10);
       this.openSheet({ mode: 'create' });
@@ -796,15 +773,9 @@ export class ClubView {
       this.io.observe(this.worldEl);
     }
     this.sizeWorld();
-    // time away: move the feed's "ago" clocks on by the time the tab was hidden
-    if (this.pausedAt) {
-      const away = (Date.now() - this.pausedAt) / 1000;
-      if (away > 1) this.club.S.logs.forEach((l) => (l.at -= away));
-      this.pausedAt = 0;
-    }
+    this.pausedAt = 0;
     this.syncNight(true);
     this.syncSky(true);
-    this.renderFeed(true);
     this.drawGateAvatar();
     if (this.statusText) this.onStatus?.(this.statusText);
     this.last = performance.now();
@@ -917,7 +888,6 @@ export class ClubView {
         this.prevById[c.id] = { build: c.build, lastWorkoutAt: c.lastWorkoutAt || null, prAt: c.lastPR?.at || null, live: false };
         // arriving in the middle of the night: already asleep
         if (S.night > 0.5 && !(c.live && c.live.active)) club.sleepNow(c.id);
-        if (!first) this.feedSig = '';
         if (c.id === 'you' && wasGated === true) arrived = c.id;
       } else {
         a.name = c.name;
@@ -939,9 +909,8 @@ export class ClubView {
     // ---- the gym screen: weekly race and the PR board
     club.setRace(d.race || null);
     if (d.pr) club.setPR(d.pr);
-    // ---- trash talk out loud, and the feed's history the first time
+    // ---- trash talk out loud
     this.feedEvents(d.feed || []);
-    this.clkEl.textContent = '';
     if (d.note) {
       this.noteEl.hidden = false;
       this.noteEl.textContent = d.note;
@@ -1098,14 +1067,7 @@ export class ClubView {
   }
 
   feedEvents(items) {
-    const S = this.club.S;
     const idOf = (uid) => (uid && uid === this.data.myUid ? 'you' : uid);
-    const name = (uid, fallback) => {
-      if (uid && uid === this.data.myUid) return 'You';
-      const a = this.club.byId[idOf(uid)];
-      if (a) return a.id === 'you' ? 'You' : a.name;
-      return String(fallback || 'Someone').split(' ')[0];
-    };
     const talkish = (f) => (f.type === 'talk' || f.type === 'nudge') && KIND[f.type === 'nudge' ? 'nudge' : f.mode];
     // both people have to be in the clubhouse (someone without an avatar isn't there to talk, or be talked to)
     const present = (f) => Boolean(this.club.byId[idOf(f.uid)] && f.toUid && this.club.byId[idOf(f.toUid)]);
@@ -1115,27 +1077,11 @@ export class ClubView {
     // said just now, but one of them isn't in the clubhouse (yet: the squad's list can load after its feed): look
     // again next time instead of counting it as seen
     const early = (f) => talkish(f) && !present(f) && Date.now() - new Date(f.createdAt || 0).getTime() < TALK_FRESH_MS;
-    // the first time the squad's feed shows up, the latest few things in it become the clubhouse's history
+    // (what's already there the first time the squad's feed shows up has been and gone)
     if (!this.seeded) {
       if (!items.length || (this.hasAvatar && !this.club.byId.you)) return;
       this.seeded = true;
       items.forEach((f) => !early(f) && this.seen.add(f.id));
-      const nowS = S.t;
-      const logs = [];
-      for (const f of items.slice(0, 20)) {
-        const at = nowS - Math.max(0, (Date.now() - new Date(f.createdAt || 0).getTime()) / 1000);
-        if (f.type === 'workout') {
-          const w = String(f.title || '').replace(/^Finished\s+/, '') || 'a workout';
-          logs.push({ text: `${name(f.uid, f.userName)} finished ${w}${f.prsCount ? ' · PR' : ''}`, kind: f.prsCount ? 'pr' : 'gain', who: this.club.byId[idOf(f.uid)] ? idOf(f.uid) : null, at });
-        } else if (talkish(f) && present(f) && !due(f)) {
-          const mode = f.type === 'nudge' ? 'nudge' : f.mode;
-          const to = name(f.toUid, f.toName);
-          logs.push({ text: `${name(f.uid, f.userName)} ${TAGS[mode]} ${to === 'You' ? 'you' : to}`, kind: mode, who: idOf(f.uid), at });
-        }
-        if (logs.length >= 6) break;
-      }
-      S.logs = logs.sort((p, q) => q.at - p.at);
-      this.renderFeed(true);
       this.playTalk(items.filter(due), idOf);
       return;
     }
@@ -1294,9 +1240,6 @@ export class ClubView {
       h = Math.round(WORLD.H * this.SCALE);
       this.worldEl.style.height = `${h}px`;
     }
-    // (four room buttons and the full-screen one in a row: smaller phones get smaller ones)
-    this.worldEl.classList.toggle('tight', w < (this.full ? 400 : 388));
-    this.worldEl.classList.toggle('tighter', w < (this.full ? 345 : 332));
     this.viewW = Math.min(WORLD.W, w / this.SCALE);
     this.viewH = Math.min(WORLD.H, h / this.SCALE);
     this.camY = Math.max(0, (WORLD.H - this.viewH) / 2);
@@ -1369,6 +1312,7 @@ export class ClubView {
     host.style.transition = '';
     host.classList.add('on');
     host.style.clipPath = 'inset(0px 0px 0px 0px round 0px)';
+    this.showCtl(); // (so you've seen the way back)
     this.onFull?.(true);
     this.kick();
   }
@@ -1417,6 +1361,9 @@ export class ClubView {
   }
 
   tap(e) {
+    const had = this.worldEl.classList.contains('ctl');
+    const open = Boolean(this.whoId);
+    this.showCtl();
     const r = this.worldEl.getBoundingClientRect();
     const lx = this.camX + (e.clientX - r.left) / this.SCALE;
     const ly = this.camY + (e.clientY - r.top) / this.SCALE;
@@ -1441,7 +1388,24 @@ export class ClubView {
       return;
     }
     if (best) this.showWho(best);
-    else this.hideWho();
+    else {
+      // nothing there: that puts the card away, or the buttons if they were already out
+      if (had && !open) this.hideCtl();
+      this.hideWho();
+    }
+  }
+
+  // The full screen button and the clock stay out of the picture until you tap it. They leave again on their own
+  showCtl() {
+    if (!this.worldEl.classList.contains('ctl')) this.ctlAt = performance.now();
+    this.worldEl.classList.add('ctl');
+    clearTimeout(this.ctlT);
+    this.ctlT = setTimeout(() => this.hideCtl(), CTL_MS);
+  }
+
+  hideCtl() {
+    clearTimeout(this.ctlT);
+    this.worldEl.classList.remove('ctl');
   }
 
   // a pet: he stops what he's doing, leans in and purrs
@@ -1454,6 +1418,7 @@ export class ClubView {
     this.whoEl.classList.add('on', 'cat');
     this.crop(this.whoEl.querySelector('canvas'), this.club.kitkat.cat.cfg, 10, 31, 24, 24, 'sit', { face: 'happy', yaw: 0 });
     this.fillWho();
+    this.fitWho();
   }
 
   // a mug meeting a floor
@@ -1499,11 +1464,19 @@ export class ClubView {
     this.whoEl.classList.remove('cat');
     this.headCanvas(a, this.whoEl.querySelector('canvas'));
     this.fillWho();
+    this.fitWho();
+  }
+
+  // (the full screen button moves out from under the card)
+  fitWho() {
+    this.worldEl.classList.toggle('carded', Boolean(this.whoId));
+    if (this.whoId) this.worldEl.style.setProperty('--who', `${this.whoEl.offsetHeight}px`);
   }
 
   hideWho() {
     this.whoId = null;
     this.whoEl.classList.remove('on');
+    this.worldEl.classList.remove('carded');
   }
 
   fillWho() {
@@ -1644,46 +1617,7 @@ export class ClubView {
     }
   }
 
-  // ---------------------------------------------------------------- feed
-  renderFeed(force) {
-    const S = this.club.S;
-    const items = S.logs.slice(0, 3);
-    const sig = items.map((l) => `${l.at}|${l.text}`).join() + Math.floor(S.t / 30) + this.club.agents.length;
-    if (sig === this.feedSig && !force) return;
-    this.feedSig = sig;
-    const feed = this.feedEl;
-    feed.innerHTML = '';
-    if (!items.length) items.push({ text: this.club.agents.length > 1 ? 'Everyone’s hanging out' : this.hasAvatar ? 'Just you for now. Invite your squad' : 'Make your avatar to move in', kind: 'info', who: null, at: S.t });
-    for (const l of items) {
-      const row = document.createElement('div');
-      row.className = 'row';
-      const k = document.createElement('i');
-      k.className = 'k';
-      k.style.background = KIND_COL[l.kind] || '#71717a';
-      const who = l.who ? this.club.byId[l.who] : null;
-      const cat = l.who === 'kitkat';
-      const c = who ? this.headCanvas(who) : cat ? this.crop(document.createElement('canvas'), this.club.kitkat.cat.cfg, 10, 31, 24, 24, 'sit', { face: 'normal', yaw: 0 }) : document.createElement('canvas');
-      if (!who && !cat) {
-        c.width = 28;
-        c.height = 28;
-        const g = c.getContext('2d');
-        const ic = l.kind === 'night' ? ['#6366F1', '☾'] : l.kind === 'day' ? ['#F59E0B', '☀'] : ['#71717A', '•'];
-        g.fillStyle = ic[0];
-        g.font = '18px sans-serif';
-        g.textAlign = 'center';
-        g.fillText(ic[1], 14, 21);
-      }
-      const t = document.createElement('div');
-      t.className = 't';
-      t.textContent = l.text;
-      const ago = document.createElement('div');
-      ago.className = 'ago';
-      ago.textContent = agoText(S.t - l.at);
-      row.append(k, c, t, ago);
-      feed.append(row);
-    }
-  }
-
+  // ---------------------------------------------------------------- the clock
   syncClock() {
     const S = this.club.S;
     const h = S.hour % 12 || 12;
@@ -2069,7 +2003,6 @@ export class ClubView {
   }
 
   refreshFaces() {
-    this.renderFeed(true);
     if (this.whoId) {
       const a = this.club.byId[this.whoId];
       if (a) this.headCanvas(a, this.whoEl.querySelector('canvas'));
@@ -2790,26 +2723,11 @@ export class ClubView {
       }
       this.syncBubbles();
       this.house.syncLock();
-      const cm = this.camX + this.viewW / 2;
-      if (!this.zoneEls) this.zoneEls = [...this.root.querySelectorAll('.zone')];
-      for (const b of this.zoneEls) {
-        const z = WORLD.ZONES.find((q) => q.id === b.dataset.z);
-        // between two rooms, both light up halfway
-        const share = Math.max(0, Math.min(z.x1, this.camX + this.viewW) - Math.max(z.x0, this.camX)) / RW;
-        const peek = this.house.locked && this.camX > (this.house.camMax() + 2 * RW) / 2;
-        const on = peek ? (z.id === 'yard' ? 'on' : '') : snap ? (share > 1 - SNAP - 0.01 ? 'on' : share > SNAP ? 'half' : '') : cm >= z.x0 && cm < z.x1 ? 'on' : '';
-        if (b._on !== on) {
-          b._on = on;
-          b.classList.toggle('on', on === 'on');
-          b.classList.toggle('half', on === 'half');
-        }
-      }
       this.slow = (this.slow || 0) + (slow ? 0.5 : dt);
       if (this.slow > 0.3) {
         this.slow = 0;
         this.fillWho();
         this.syncClock();
-        this.renderFeed();
         this.syncNight();
         this.syncSky();
         this.ambientTick();

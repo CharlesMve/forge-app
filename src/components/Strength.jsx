@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X, ChevronRight, ChevronDown, TrendingUp, TrendingDown, Minus, Lock, Play, Ruler, ChartSpline } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
-import { useSticky, FOREVER } from '../hooks/useSticky.js';
+import { useSticky, FOREVER, HOUR } from '../hooks/useSticky.js';
 import { TIERS, tierOf } from '../lib/dayIdentity.js';
 import { isCompound, searchExercises } from '../lib/exerciseLibrary.js';
 import { howTo } from '../lib/howTo.js';
@@ -18,6 +18,10 @@ import { HeightMarks } from './HeightMarks.jsx';
 import { OnWall } from '../app/Wall.jsx';
 import { LiftSheet, Medal, chartPoints, yardstick } from './LiftSheet.jsx';
 import { MuscleTags } from './MuscleTags.jsx';
+import { PREP_NAME } from '../lib/prepLibrary.js';
+import { PrepTag, kindName } from './PrepHow.jsx';
+import { PrepPage } from './PrepPage.jsx';
+import { Segmented } from './ui.jsx';
 import { useHowTo } from './HowTo.jsx';
 import { Sheet } from './Sheet.jsx';
 
@@ -53,9 +57,12 @@ function LiftTile({ s, meta, unit, onOpen, index }) {
         <b className="text-[14px] font-bold leading-tight line-clamp-2 min-h-[35px]">{meta.name}</b>
         <Medal tier={tier} />
       </span>
+      {meta.prep && <PrepTag className="self-start mt-1.5 mb-1" />}
       <span className="flex items-baseline gap-1 mt-1">
         <b className="text-[23px] font-black tabular-nums leading-none tracking-tight">{s.best ? y.fmt(s.best.e1rm) : '–'}</b>
-        <span className="text-[12.5px] font-semibold text-zinc-400">{y.unit}</span>
+        <span className="text-[12.5px] font-semibold text-zinc-400 whitespace-nowrap">
+          {y.unit} {y.name === 'Est. max' && 'est. max'}
+        </span>
       </span>
       <Spark points={s.history} />
       <span className={`text-[13px] font-bold flex items-center gap-1 mt-1.5 ${c > 0 ? 'text-emerald-400' : c < 0 ? 'text-rose-400' : 'text-zinc-500'}`}>
@@ -86,7 +93,7 @@ function LockedRow({ ex, onOpen, index }) {
       <Lock className="lk" />
       <span className="flex-1 min-w-0">
         <b>{ex.name}</b>
-        <MuscleTags ex={ex} small className="mt-1" />
+        <MuscleTags ex={ex} small className="mt-1" after={ex.prep ? <PrepTag /> : null} />
       </span>
       <span className="mus-gear flex-shrink-0">{ex.equipment}</span>
       {video && (
@@ -98,8 +105,43 @@ function LockedRow({ ex, onOpen, index }) {
   );
 }
 
+// a warm-up or a stretch: how many times you've done it, or what kind it is
+function PrepRow({ ex, times, onOpen, index }) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        triggerHaptic(8);
+        onOpen(ex.id);
+      }}
+      className="lift-locked rounded-2xl bg-[#1C1C21]/70 forge-tap forge-list-in"
+      style={{ animationDelay: `${Math.min(index, 12) * 22}ms` }}
+    >
+      <span className="flex-1 min-w-0">
+        <b>{ex.name}</b>
+        <MuscleTags ex={ex} small className="mt-1" />
+      </span>
+      {times ? (
+        <span className="flex items-center gap-2 flex-shrink-0">
+          <span className="text-[14px] font-bold tabular-nums">{times}×</span>
+          <Medal tier={tierOf(times)} />
+        </span>
+      ) : (
+        <span className="mus-gear flex-shrink-0">{ex.equipment === 'Bodyweight' ? kindName(ex.prep.kind) : ex.equipment}</span>
+      )}
+    </button>
+  );
+}
+
 const STEP = 10; // how many locked ones come in at a time
-function CollectionSheet({ lifts, allExercises, getExerciseMeta, unit, onOpen, onClose }) {
+function CollectionSheet({ lifts: everything, preps, allExercises: everyExercise, getExerciseMeta, unit, onOpen, onClose }) {
+  const [page, setPage] = useSticky('collection-page', 'lifts', { ttl: HOUR });
+  const prep = page === 'prep';
+  // the lifts are on one page, what goes before and after them on the other (a few are on both)
+  const allExercises = useMemo(() => everyExercise.filter((e) => !e.prepOnly), [everyExercise]);
+  const prepList = useMemo(() => everyExercise.filter((e) => e.prep), [everyExercise]);
+  const lifts = useMemo(() => Object.fromEntries(Object.entries(everything).filter(([id]) => !getExerciseMeta(id).prepOnly)), [everything, getExerciseMeta]);
+  const timesOf = (id) => (preps[id]?.sessions || 0) + (everything[id]?.sessions || 0);
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState('All');
   const [unlocked, setUnlocked] = useState(false); // are the locked ones showing
@@ -126,6 +168,18 @@ function CollectionSheet({ lifts, allExercises, getExerciseMeta, unit, onOpen, o
     .map((e, n) => ({ e, n, hit: found?.get(e.id) }))
     .sort((a, b) => Number(b.hit?.exact || 0) - Number(a.hit?.exact || 0) || Number(Boolean(howTo(b.e.id))) - Number(Boolean(howTo(a.e.id))) || (a.hit?.i ?? 999) - (b.hit?.i ?? 999) || a.n - b.n);
   const showing = q || unlocked;
+  // what the search finds on the other page
+  const across = useMemo(() => {
+    if (q.length < 2) return [];
+    const list = prep ? allExercises.filter((e) => !e.prep) : everyExercise.filter((e) => e.prepOnly);
+    return searchExercises(list, q, 6).filter((r) => r.score >= 60).map((r) => r.ex);
+  }, [q, prep, allExercises, everyExercise]);
+  const also = across.length > 0 && (
+    <div className="space-y-1.5">
+      <p className="pick-head">{prep ? 'Lifts' : PREP_NAME}</p>
+      {across.map((e, i) => (prep ? lifts[e.id] ? <PrepRow key={e.id} ex={e} times={lifts[e.id].sessions} onOpen={onOpen} index={i} /> : <LockedRow key={e.id} ex={e} onOpen={onOpen} index={i} /> : <PrepRow key={e.id} ex={e} times={timesOf(e.id)} onOpen={onOpen} index={i} />))}
+    </div>
+  );
   // tapping "Show Locked Exercises" brings the list up to where you can see it
   const lockedRef = useRef(null);
   const reveal = useRef(false);
@@ -145,9 +199,7 @@ function CollectionSheet({ lifts, allExercises, getExerciseMeta, unit, onOpen, o
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="font-extrabold text-[20px]">Lift Collection</h3>
-                <p className="text-[14px] font-medium text-zinc-400">
-                  {got.length} of {total} collected
-                </p>
+                <p className="text-[14px] font-medium text-zinc-400">{prep ? `${prepList.filter((e) => timesOf(e.id)).length} of ${prepList.length} done` : `${got.length} of ${total} collected`}</p>
               </div>
               <button onClick={close} className="min-w-[44px] min-h-[44px] -mr-2 -mt-1 flex items-center justify-center text-zinc-400" aria-label="Close">
                 <X className="w-5 h-5" />
@@ -155,7 +207,7 @@ function CollectionSheet({ lifts, allExercises, getExerciseMeta, unit, onOpen, o
             </div>
             <div className="grid grid-cols-5 text-center">
               {TIERS.map((t) => {
-                const n = got.filter((s) => tierOf(s.sessions)?.name === t.name).length;
+                const n = prep ? prepList.filter((e) => tierOf(timesOf(e.id))?.name === t.name).length : got.filter((s) => tierOf(s.sessions)?.name === t.name).length;
                 return (
                   <span key={t.name} className={`flex flex-col items-center gap-1 ${n ? '' : 'opacity-35'}`}>
                     <span className={`forge-medal ${t.cls}`}>{t.medal}</span>
@@ -165,11 +217,18 @@ function CollectionSheet({ lifts, allExercises, getExerciseMeta, unit, onOpen, o
                 );
               })}
             </div>
+            <Segmented size="sm" value={page} onChange={setPage} options={[{ value: 'lifts', label: 'Lifts' }, { value: 'prep', label: PREP_NAME }]} />
             <div className="relative">
               <Search className="w-[18px] h-[18px] text-zinc-500 absolute left-4 top-1/2 -translate-y-1/2" />
               <input value={query} onChange={(e) => { setQuery(e.target.value); setCount(STEP); }} placeholder="Search" aria-label="Search lifts" className="w-full bg-[#1C1C21] rounded-2xl pl-11 pr-4 py-3 text-base outline-none" />
             </div>
           </div>
+          {prep ? (
+            <div className="flex-1 min-h-0 flex flex-col gap-2 px-5 pt-3 pb-4">
+              <PrepPage list={prepList} q={query} row={({ key, ex, i }) => <PrepRow key={key} ex={ex} times={timesOf(ex.id)} onOpen={onOpen} index={i} />} more={also} />
+            </div>
+          ) : (
+          <>
           <div className="flex gap-1.5 overflow-x-auto px-5 py-3 no-scrollbar flex-shrink-0" data-no-sheet-drag>
             {muscles.map((m) => (
               <button key={m} onClick={() => { triggerHaptic(6); setMuscle(m); setCount(STEP); }} className={`flex-shrink-0 min-h-[38px] px-3.5 rounded-full text-[13.5px] font-bold forge-tap ${muscle === m ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'}`}>
@@ -185,7 +244,7 @@ function CollectionSheet({ lifts, allExercises, getExerciseMeta, unit, onOpen, o
                 ))}
               </div>
             )}
-            {!owned.length && (!q || !locked.length) && <p className="text-[15px] text-zinc-400 text-center py-6">{q ? 'No lift by that name.' : 'None of these yet.'}</p>}
+            {!owned.length && (!q || (!locked.length && !across.length)) && <p className="text-[15px] text-zinc-400 text-center py-6">{q ? 'No lift by that name.' : 'None of these yet.'}</p>}
             {showing && locked.length > 0 && (
               <div className="space-y-1.5" ref={lockedRef}>
                 <div className="flex items-center justify-between min-h-[40px]">
@@ -213,14 +272,19 @@ function CollectionSheet({ lifts, allExercises, getExerciseMeta, unit, onOpen, o
                 Show more <ChevronDown className="w-4 h-4" />
               </button>
             )}
+            {also}
           </div>
+          </>
+          )}
         </>
       )}
     </Sheet>
   );
 }
 
-export function Strength({ lifts, allExercises, getExerciseMeta, unit, onLoadBar, look, build }) {
+export function Strength({ lifts: everything, preps = {}, allExercises, getExerciseMeta, unit, onLoadBar, look, build }) {
+  // (stretches somebody put in with their lifts have no strength to show)
+  const lifts = useMemo(() => Object.fromEntries(Object.entries(everything).filter(([id]) => !getExerciseMeta(id).prepOnly)), [everything, getExerciseMeta]);
   const all = useMemo(() => Object.values(lifts), [lifts]);
   // the big lifts you do most come first; a calf raise never leads
   const chips = useMemo(() => {
@@ -282,15 +346,18 @@ export function Strength({ lifts, allExercises, getExerciseMeta, unit, onLoadBar
                 <i className="tape t2" aria-hidden="true" />
                 <div className="relative flex items-baseline justify-between pl-3 pr-2 pb-1">
                   <b className="text-[27px] leading-8 font-black tabular-nums tracking-tight">
-                    {y.fmt(cur.best.e1rm)} <span className="text-[14px] font-bold">{y.unit}</span>
+                    {y.fmt(cur.best.e1rm)}{' '}
+                    <span className="text-[14px] font-bold">
+                      {y.unit} {y.name === 'Est. max' && 'est. max'}
+                    </span>
                   </b>
-                  <span className="cal-note">{c > 0 ? `+${c} lately` : y.name}</span>
+                  <span className="cal-note">{c > 0 ? `+${c} lately` : y.name === 'Est. max' ? '' : y.name}</span>
                 </div>
                 <LineChart key={cur.id} points={pts} height={214} format={y.fmt} unit={y.unit} label={`${meta.name}, ${y.name}`} />
               </div>
             </div>
           ) : (
-            <HeightMarks key={cur.id} points={pts} format={y.fmt} unit={y.unit} look={look} build={build} label={meta.name} />
+            <HeightMarks key={cur.id} points={pts} format={y.fmt} unit={y.unit} look={look} build={build} label={meta.name} name={y.name === 'Est. max' ? 'est. max' : ''} />
           )}
           <div className="flex gap-2 overflow-x-auto -mx-4 px-4 py-1 no-scrollbar">
             {shown.map((s) => (
@@ -321,10 +388,11 @@ export function Strength({ lifts, allExercises, getExerciseMeta, unit, onLoadBar
       <button onClick={() => { triggerHaptic(8); setCollection(true); }} className="press steel w-full min-h-[50px] text-[15.5px] font-bold flex items-center justify-center gap-1">
         Open Lift Collection <ChevronRight className="w-4 h-4" />
       </button>
-      {collection && <CollectionSheet lifts={lifts} allExercises={allExercises} getExerciseMeta={getExerciseMeta} unit={unit} onOpen={setOpenId} onClose={() => setCollection(false)} />}
+      {collection && <CollectionSheet lifts={everything} preps={preps} allExercises={allExercises} getExerciseMeta={getExerciseMeta} unit={unit} onOpen={setOpenId} onClose={() => setCollection(false)} />}
       {openId && (
         <LiftSheet
-          lift={lifts[openId]}
+          lift={everything[openId]}
+          prep={preps[openId]}
           meta={getExerciseMeta(openId)}
           unit={unit}
           onClose={() => setOpenId(null)}

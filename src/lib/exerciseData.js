@@ -113,6 +113,7 @@ export function creditsOf(ex) {
   const known = BY_ID[ex.id] || (ex.recognizedAs && BY_ID[ex.recognizedAs]);
   if (known) return known;
   const own = normalizeMuscle(ex.muscle);
+  if (ex.helpers) return c(own, ...ex.helpers);
   const byMove = BY_PATTERN[ex.pattern];
   if (!byMove) return { [own]: 1 };
   // what it's filed under is always the main one
@@ -131,6 +132,7 @@ const ASSIST_NAME = /\bassisted\b/i;
 
 export function measureOf(ex) {
   if (!ex) return 'reps';
+  if (ex.prepOnly) return ex.prep.secs ? 'time' : 'body';
   const id = ex.recognizedAs || ex.id;
   if (TIMED.has(id)) return 'time';
   if (CARRIED.has(id)) return 'carry';
@@ -146,7 +148,7 @@ export function measureOf(ex) {
 }
 export const isTimed = (ex) => ['time', 'carry'].includes(measureOf(ex));
 // A sensible target for a lift nobody has planned yet (seconds, for the ones you hold)
-export const repsFor = (ex) => (isTimed(ex) ? '30-60' : ex?.compound ? '6-10' : '8-12');
+export const repsFor = (ex) => (ex?.prepOnly ? String(ex.prep.secs || ex.prep.reps) : isTimed(ex) ? '30-60' : ex?.compound ? '6-10' : '8-12');
 // ...and when one lift stands in for another: keep the plan's reps, unless one is held and the other isn't
 export const swapReps = (from, to, planned) => (isTimed(from) === isTimed(to) ? planned : repsFor(to));
 
@@ -161,6 +163,7 @@ const BODY_SHARE = {
 };
 const SHARE_BY_PATTERN = { 'v-pull': 1, dip: 1, 'h-press': 0.65, 'incline-press': 0.65, 'tri-press': 0.65, row: 0.6, squat: 0.85, lunge: 0.85, 'core-flex': 0.35, 'core-rot': 0.2, 'core-anti': 0.2, calf: 1 };
 export const bodyShare = (ex) => {
+  if (ex?.prepOnly) return 0; // (a stretch doesn't lift anything)
   const id = ex?.recognizedAs || ex?.id;
   return BODY_SHARE[id] ?? SHARE_BY_PATTERN[ex?.pattern] ?? 0.5;
 };

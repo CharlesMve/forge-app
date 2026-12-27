@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
-import { Trophy, Flame, Check, ArrowRight } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { Trophy, Flame, Check, ArrowRight, ChevronsUp } from 'lucide-react';
 import { playPRFanfare, playCoin, playTone, playWheelClick } from '../lib/feedback.js';
 import { PLATE_SVG } from '../club/plateIcon.js';
+import { coinsHome } from '../club/coinFx.js';
 import { formatDuration } from '../lib/utils.js';
 import { Count } from './Count.jsx';
 import { shortNum } from '../lib/textFormat.js';
@@ -20,6 +21,16 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
   const counts = data.counts !== false;
   // Plates this workout earned (null: the wallet isn't set up yet, so say nothing)
   const hasPlates = typeof data.plates === 'number';
+
+  // on the way out, what you earned goes into the Club
+  const level = counts && data.level;
+  const purse = useRef(null);
+  const total = (counts && hasPlates ? data.plates : 0) + (level ? level.pay : 0);
+  const leave = () => {
+    const box = purse.current?.getBoundingClientRect();
+    onClose();
+    if (total > 0 && box?.width) requestAnimationFrame(() => coinsHome(box, total, () => soundEnabled && playCoin()));
+  };
 
   // a streak paid extra: say so (not how much), with some fire
   const fire = hasPlates && data.plates > 0 && data.streakBonus > 0;
@@ -49,7 +60,7 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
 
   return (
     <div className="fixed inset-0 z-[75] flex items-center justify-center p-4 forge-backdrop-in">
-      <div className="absolute inset-0 forge-complete-backdrop" onClick={onClose} />
+      <div className="absolute inset-0 forge-complete-backdrop" onClick={leave} />
       <div className="plate fin-card relative w-full max-w-[404px] text-center forge-complete-card max-h-[calc(100dvh-36px)] flex flex-col">
         <i className="bolt tl" aria-hidden="true" />
         <i className="bolt tr" aria-hidden="true" />
@@ -128,7 +139,7 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
           {hasPlates && counts && (
             <div className={`${fire ? 'pt-3' : ''} flex justify-center forge-pop-in`} style={{ animationDelay: '1000ms' }}>
               {data.plates > 0 ? (
-                <span className="forge-plates-fire">
+                <span ref={purse} className="forge-plates-fire">
                   <span className={`forge-plates-earned${fire ? ' fire' : ''}`} aria-label={`Plus ${data.plates} Plates`}>
                     <span className="ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PLATE_SVG }} />+<Count to={hasPlates ? data.plates : 0} duration={900} delay={1150} /> Plates
                   </span>
@@ -150,14 +161,24 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
           )}
           {fire && (
             <p className="w-note forge-pop-in" style={{ animationDelay: '1850ms' }}>
-              {data.streakBonus >= 15
-                ? 'Max streak bonus. You’re on fire'
-                : data.streakBonus >= 11
-                  ? 'Streak bonus. Almost max heat'
-                  : data.streakBonus >= 7
-                    ? 'Streak bonus. You’re on a roll'
-                    : 'Streak bonus. It’s heating up'}
+              Streak bonus
             </p>
+          )}
+
+          {level && (
+            <div ref={data.plates > 0 ? null : purse} className="forge-quest-done forge-slide-in-left text-left" style={{ animationDelay: '1200ms' }}>
+              <ChevronsUp className="w-5 h-5 text-amber-400 flex-shrink-0" strokeWidth={2.4} aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13.5px] font-medium text-zinc-400 truncate">{data.name}</span>
+                <span className="block text-[15px] font-bold text-zinc-100 truncate">
+                  Level {level.level}, {level.name}
+                </span>
+              </span>
+              <span className="forge-quest-done-r">
+                +{level.pay}
+                <span className="ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PLATE_SVG }} />
+              </span>
+            </div>
           )}
 
           {questsDone.length > 0 && (
@@ -182,7 +203,7 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
           )}
         </div>
         <div className="px-6 pb-8 pt-2">
-          <button onClick={onClose} className="press w-full min-h-[56px] font-extrabold text-[17px] flex items-center justify-center gap-2">
+          <button onClick={leave} className="press w-full min-h-[56px] font-extrabold text-[17px] flex items-center justify-center gap-2">
             {counts ? 'Nice' : 'Okay'} <ArrowRight className="w-5 h-5" />
             <Haptic />
           </button>

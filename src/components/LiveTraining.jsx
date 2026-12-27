@@ -121,8 +121,8 @@ export function CheerOverlay({ cheer }) {
       <div className="absolute inset-x-0 flex justify-center" style={{ top: 'max(calc(env(safe-area-inset-top, 0px) + 64px), 72px)' }}>
         <div className="glass forge-cheer-banner rounded-full pl-2 pr-5 py-2 flex items-center gap-2.5">
           <span className="text-[30px] leading-none forge-icon-bounce">{cheer.emoji}</span>
-          <span className="text-[15px] font-bold text-zinc-100">
-            {cheer.fromName} <span className="font-semibold text-zinc-300">{cheer.text}</span>
+          <span className="text-[15px] font-bold" data-ink="free">
+            {cheer.fromName} <span className="font-semibold">{cheer.text}</span>
           </span>
         </div>
       </div>

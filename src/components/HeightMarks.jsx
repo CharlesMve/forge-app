@@ -25,9 +25,11 @@ const PLANK = 46;
 const TOP = 40; // where the tallest mark is
 const FOOT = 10; // under your feet
 const GAP = 27; // between two labels
-const HEAD = 62; // the mark you're on takes this much
+const HEAD = 62; // the mark you're on takes this much (with what the number is under it, a line more)
+const NAME = 25;
 
-export function HeightMarks({ points, unit, format, look, build, label }) {
+export function HeightMarks({ points, unit, format, look, build, label, name = '' }) {
+  const head = HEAD + (name ? NAME : 0);
   const box = useRef(null);
   const pane = usePane();
   const [w, setW] = useState(358);
@@ -65,7 +67,7 @@ export function HeightMarks({ points, unit, format, look, build, label }) {
       return true;
     });
     // the first one, and as many of the newest as fit
-    const fit = Math.max(2, Math.floor((H - TOP - HEAD - 14) / GAP));
+    const fit = Math.max(2, Math.floor((H - TOP - head - 14) / GAP));
     const marks = (grew.length > fit ? [grew[0], ...grew.slice(1 - fit)] : grew).map((p) => ({ ...p, y: Y(p.v) })).reverse();
     const step = hi === lo ? 5 : nice(Math.max(1, (hi - lo) / 3));
     const perStep = hi === lo ? 40 : (step / (hi - lo)) * reach;
@@ -76,13 +78,13 @@ export function HeightMarks({ points, unit, format, look, build, label }) {
       if (y > 12) ticks.push({ v, y });
     }
     return { marks, ticks, tries: points.map((p) => ({ y: Y(p.v), t: p.t })), minor: perStep / 5 };
-  }, [points, feet, H]);
+  }, [points, feet, H, head]);
 
   const at = sel === null || sel >= m.marks.length ? 0 : sel;
   const on = m.marks[at];
   // labels keep out of each other's way; the one you're on is bigger
   const labels = useMemo(() => {
-    const size = (i) => (i === at ? HEAD : GAP);
+    const size = (i) => (i === at ? head : GAP);
     const ys = m.marks.map((k, i) => k.y - (i === at ? 27 : 13));
     for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i], ys[i - 1] + size(i - 1));
     const over = ys.length ? ys[ys.length - 1] + size(ys.length - 1) - H : 0;
@@ -91,7 +93,7 @@ export function HeightMarks({ points, unit, format, look, build, label }) {
       for (let i = ys.length - 2; i >= 0; i--) ys[i] = Math.min(ys[i], ys[i + 1] - size(i));
     }
     return ys.map((y, i) => ({ y, mid: y + (i === at ? 27 : 13) }));
-  }, [m, at, H]);
+  }, [m, at, H, head]);
 
   const px = (feet - TOP) / (idle ? idle.b - idle.t - 3 : 60); // sprite pixels to screen
   const guyW = idle ? (idle.r - idle.l) * px : 0;
@@ -195,6 +197,7 @@ export function HeightMarks({ points, unit, format, look, build, label }) {
                 {format(k.v)}
                 {i === at && unit ? <small> {unit}</small> : null}
               </b>
+              {i === at && name ? <span className="nm">{name}</span> : null}
               <span>
                 {day(k.t)}
                 {i === at && k.label ? <em>{k.label}</em> : null}

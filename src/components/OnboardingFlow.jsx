@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Users, ChevronLeft, Sun, Moon, ArrowRight, CheckCircle2, Shirt, House, ClipboardPaste, FileUp } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { clampNumber, generateSquadCode, readFileAsText } from '../lib/utils.js';
-import { ACCENT_THEMES, AVATAR_COLORS } from '../constants.js';
+import { ACCENT_THEMES, AVATAR_COLORS, avatarColorFor } from '../constants.js';
 import { readPlan } from '../lib/planText.js';
 import { plantPlan } from '../lib/starterPlans.js';
 import { MIN_MINUTES, MIN_SETS } from '../lib/rules.js';
@@ -60,9 +60,10 @@ function ClubAvatarPreview({ look, ghost }) {
 // ============================================================================
 // FIRST-TIME ONBOARDING WIZARD
 // ============================================================================
-export const ONBOARDING_STEPS = ['welcome', 'profile', 'avatar', 'look', 'training', 'split', 'squad'];
+export const ONBOARDING_STEPS = ['welcome', 'profile', 'avatar', 'training', 'split', 'squad'];
 export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, onPreviewTheme, onComplete, onRestore, showToast }) {
-  const [step, setStep] = useSticky('onb-step', 0, ONB);
+  const [kept, setStep] = useSticky('onb-step', 0, ONB);
+  const step = Math.min(kept, ONBOARDING_STEPS.length - 1);
   const [dir, setDir] = useState('right');
   const [displayName, setDisplayName] = useSticky('onb-name', profile.displayName || '', ONB);
   const [avatarColor, setAvatarColor] = useSticky('onb-avatar', profile.avatarColor || AVATAR_COLORS[0], ONB);
@@ -235,18 +236,38 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
             </div>
             <div className="space-y-2.5">
               <OnWall as="p" className="w-note">Your color</OnWall>
-              <div className="flex gap-2.5">
-                {AVATAR_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => setAvatarColor(c)}
-                    className={`w-10 h-10 rounded-full forge-tap ${c} ${
-                      avatarColor === c ? 'on-dot scale-110' : 'opacity-80'
-                    }`}
-                    aria-label="Avatar color"
-                  />
-                ))}
+              <div className="flex justify-between">
+                {ACCENT_THEMES.map((theme) => {
+                  const active = (profile.accentColor || 'cobalt') === theme.id;
+                  return (
+                    <button
+                      key={theme.id}
+                      onClick={() => {
+                        triggerHaptic(6);
+                        previewTheme({ accentColor: theme.id });
+                        setAvatarColor(avatarColorFor(theme.id));
+                      }}
+                      className={`w-10 h-10 rounded-full forge-tap ${active ? 'on-dot scale-110' : 'opacity-80'}`}
+                      style={{ backgroundColor: isLight ? theme.lightAccent : theme.accent }}
+                      aria-label={theme.name}
+                      aria-pressed={active}
+                    />
+                  );
+                })}
               </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                { id: 'dark', label: 'Dark', icon: Moon },
+                { id: 'light', label: 'Light', icon: Sun },
+              ].map((m) => {
+                const Icon = m.icon;
+                return (
+                  <button key={m.id} onClick={() => previewTheme({ colorMode: m.id })} className={optionBtn((isLight ? 'light' : 'dark') === m.id)}>
+                    <Icon className="w-5 h-5" /> {m.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
@@ -274,56 +295,6 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Looking good. You can change it any time in the Club.
               </p>
             )}
-          </div>
-        )}
-
-        {stepId === 'look' && (
-          <div className="space-y-6">
-            <div className="space-y-1.5">
-              <OnWall as="h2" className="w-head !text-[29px]">Pick your look</OnWall>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              {[
-                { id: 'dark', label: 'Dark', icon: Moon },
-                { id: 'light', label: 'Light', icon: Sun },
-              ].map((m) => {
-                const Icon = m.icon;
-                return (
-                  <button
-                    key={m.id}
-                    onClick={() => previewTheme({ colorMode: m.id })}
-                    className={optionBtn((isLight ? 'light' : 'dark') === m.id)}
-                  >
-                    <Icon className="w-5 h-5" /> {m.label}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="space-y-2.5">
-              <OnWall as="p" className="w-note">Accent</OnWall>
-              <div className="grid grid-cols-4 gap-2.5">
-                {ACCENT_THEMES.map((theme) => {
-                  const active = (profile.accentColor || 'cobalt') === theme.id;
-                  return (
-                    <button
-                      key={theme.id}
-                      onClick={() => previewTheme({ accentColor: theme.id })}
-                      className={`min-h-[72px] rounded-2xl bg-[#131316] border flex flex-col items-center justify-center gap-1.5 forge-tap ${
-                        active ? 'accent-border' : 'border-white/[0.07]'
-                      }`}
-                    >
-                      <span
-                        className={`w-7 h-7 rounded-full ${active ? 'forge-pop' : ''}`}
-                        style={{ backgroundColor: isLight ? theme.lightAccent : theme.accent }}
-                      />
-                      <span className={`text-[11px] font-semibold ${active ? 'accent-text' : 'text-zinc-400'}`}>
-                        {theme.name.replace('Stealth ', '')}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </div>
         )}
 
@@ -456,15 +427,6 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                   Your squad code: <span className="accent-text font-bold tracking-wider">{squadCode}</span>
                 </p>
               )}
-            </div>
-            <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-1.5">
-              <p className="text-[14px] font-medium text-zinc-400">Ready to go</p>
-              <p className="text-base font-bold text-zinc-100">
-                {displayName.trim() || 'Athlete'}, {weeklyTarget} days a week, in {unit}
-              </p>
-              <p className="text-[13px] text-zinc-400">
-                {imported ? `${imported.routines.length} day${imported.routines.length === 1 ? '' : 's'} ready to go` : 'No plan yet. You can grab one any time.'}
-              </p>
             </div>
           </div>
         )}

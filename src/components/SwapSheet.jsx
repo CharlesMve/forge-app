@@ -15,7 +15,7 @@ export const swapAlternatives = (current, allExercises, lastMap) => {
   const muscle = normalizeMuscle(current.muscle);
   const out = [];
   allExercises.forEach((e) => {
-    if (e.id === current.id) return;
+    if (e.id === current.id || Boolean(e.prepOnly) !== Boolean(current.prepOnly)) return; // (a lift for a lift, a stretch for a stretch)
     const samePattern = Boolean(current.pattern && e.pattern === current.pattern);
     const sameMuscle = normalizeMuscle(e.muscle) === muscle;
     if (!samePattern && !sameMuscle) return;

@@ -6,7 +6,7 @@
 // their recap.
 // ============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Play, Timer, RotateCcw, Plus, Snowflake } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Timer, RotateCcw, Plus, Snowflake } from 'lucide-react';
 import { canResume, IDLE_MIN } from '../lib/autoFinish.js';
 import { addDeadline, canAddTo, countsStreak, leftText, setsOf } from '../lib/rules.js';
 import { goalAt, pausedOn } from '../lib/trainPlan.js';
@@ -17,12 +17,12 @@ import { usePane } from '../app/pane.jsx';
 import { triggerHaptic } from '../lib/feedback.js';
 import { getDateKey, addDays } from '../lib/utils.js';
 import { monthKeyOf } from '../lib/recap.js';
+import { RecapCard } from './RecapCard.jsx';
 import { useSticky, HOUR } from '../hooks/useSticky.js';
 import { dateText } from '../lib/textFormat.js';
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const REST_LINES = ['Recovery is where the gains happen.', 'Rest day. Muscles were rebuilding.', 'Off day. Earned it.', 'Rest is training too.'];
 
 const firstOfMonth = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
 const shiftMonth = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, 1);
@@ -41,6 +41,7 @@ export function TrainingCalendar({
   onStartNext,
   onResumeWorkout,
   focus = null,
+  build,
 }) {
   const today = new Date();
   const todayKey = getDateKey(today);
@@ -57,7 +58,6 @@ export function TrainingCalendar({
   const setCursor = (d) => setCursorKey(d.getTime() === thisMonth.getTime() ? null : `${d.getFullYear()}-${d.getMonth()}`);
   const [anim, setAnim] = useState({ cls: 'cal-in', n: 0 });
   const [selectedKey, setSelectedKey] = useSticky('cal-day', null, { ttl: HOUR });
-  const [showAll, setShowAll] = useState(false);
   const touch = useRef(null);
   const dayCard = useRef(null);
   const reveal = useRef(false);
@@ -119,7 +119,6 @@ export function TrainingCalendar({
     }
     triggerHaptic(6);
     setSelectedKey(null);
-    setShowAll(false);
     setCursor(next);
     setAnim((a) => ({ cls: 'cal-in', n: a.n + 1 }));
   };
@@ -148,7 +147,6 @@ export function TrainingCalendar({
     triggerHaptic(10);
         setCursor(target);
     setView('month');
-    setShowAll(false);
     setAnim((a) => ({ cls: 'cal-in', n: a.n + 1 }));
   };
   const jumpToday = () => {
@@ -238,8 +236,6 @@ export function TrainingCalendar({
   })();
   const selFuture = selectedKey ? selectedKey > todayKey : false;
 
-  const sessionsSorted = [...monthWorkouts].sort((a, b) => new Date(b.date) - new Date(a.date));
-  const sessionsShown = showAll ? sessionsSorted : sessionsSorted.slice(0, 3);
 
   return (
     <section id="training-calendar" className="space-y-4" style={{ scrollMarginTop: 'calc(env(safe-area-inset-top, 0px) + 78px)' }}>
@@ -400,14 +396,7 @@ export function TrainingCalendar({
         </div>
       </div>
 
-      {view === 'month' && isPastMonth && hasRecap && (
-        <button onClick={() => onOpenRecap?.(cursor)} className="w-full rounded-2xl forge-recap-prompt px-4 py-3 flex items-center justify-between forge-tap forge-pop-in">
-          <span className="block text-[15px] font-extrabold">Play your {dateText(cursor, 'en-US', { month: 'long' })} recap</span>
-          <span className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
-            <Play className="w-4 h-4 fill-current" />
-          </span>
-        </button>
-      )}
+      {view === 'month' && isPastMonth && hasRecap && <RecapCard key={monthKeyOf(cursor)} month={cursor} profile={profile} build={build} onPlay={(m) => onOpenRecap?.(m)} className="mt-4 forge-pop-in" />}
 
       {/* Selected day */}
       {view === 'month' && selectedKey && (
@@ -450,7 +439,7 @@ export function TrainingCalendar({
           ) : (Date.now() - selDate.getTime()) / 86400000 < 8 ? (
             <p className="w-note px-1">Nothing logged, and it’s too late to add one. You get 48 hours.</p>
           ) : (
-            <p className="w-note px-1">{REST_LINES[selDate.getDate() % REST_LINES.length]}</p>
+            <p className="w-note px-1">Rest day</p>
           )}
           {selList.length > 0 && canAddTo(selectedKey) && (
             <button onClick={() => onAddWorkout(selectedKey)} className="w-full min-h-[40px] text-[14px] font-bold text-zinc-400 flex items-center justify-center gap-1.5 forge-tap">
@@ -460,30 +449,6 @@ export function TrainingCalendar({
         </div>
       )}
 
-      {/* Sessions this month (replaces Recent History) */}
-      {view === 'month' && (
-        <div className="space-y-2">
-          <OnWall as="h3" className="w-head px-1 pt-2 pb-1">
-            All of {dateText(cursor, 'en-US', { month: 'long' })}
-          </OnWall>
-          {sessionsSorted.length === 0 ? (
-            <OnWall as="p" className="w-note px-1 pb-2">
-              {isPastMonth ? 'Nothing logged this month.' : 'Nothing yet this month.'}
-            </OnWall>
-          ) : (
-            <>
-              {sessionsShown.map((w, i) => (
-                <SessionCard key={`${w.id}-${anim.n}`} w={w} index={i} showDay unit={profile.unit} getExerciseMeta={getExerciseMeta} onDelete={onDeleteWorkout} onEdit={onEditWorkout} onResume={onResumeWorkout} />
-              ))}
-              {sessionsSorted.length > 3 && (
-                <button onClick={() => { triggerHaptic(6); setShowAll(!showAll); }} className="press steel w-full min-h-[46px] text-[15px] font-bold">
-                  {showAll ? 'Show less' : `Show all ${sessionsSorted.length}`}
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      )}
     </section>
   );
 }

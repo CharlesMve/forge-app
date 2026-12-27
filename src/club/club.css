@@ -16,8 +16,15 @@
 .club canvas, .club-sheet canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
 .club svg.i, .club-sheet svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-/* the standalone's glass (inset highlight only; no drop shadow over the pixel world) */
-.club .cglass, .club-sheet .cglass { position: relative; background: linear-gradient(180deg, rgba(48,48,58,0.5), rgba(24,24,30,0.46)); -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%); border: 1px solid rgba(255,255,255,0.10); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14); }
+/* Everything that lies on the picture of the Club is frosted, always: the picture is busy and it moves */
+.club .cglass { position: relative; border: 1px solid rgba(255,255,255,0.10); box-shadow: inset 0 1px 0 rgba(255,255,255,0.16);
+  background: linear-gradient(180deg, rgba(48,48,58,0.52), rgba(24,24,30,0.50)); -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%); }
+/* In Customize it's the app's own glass, clear or frosted */
+.club-sheet .cglass { position: relative; background: none; -webkit-backdrop-filter: blur(4px) saturate(1.3); backdrop-filter: blur(4px) saturate(1.3); border: 0; text-shadow: 0 0 2px rgba(0,0,0,0.5), 0 0 6px rgba(0,0,0,0.4);
+  box-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.18), inset 1px 1.3px 0.8px -0.6px rgba(255,255,255,0.74), inset -1px -1.3px 0.8px -0.6px rgba(255,255,255,0.46), inset 0 0 5px rgba(255,255,255,0.13); }
+
+:root[data-glass="frosted"] .club-sheet .cglass { text-shadow: none; border: 1px solid rgba(255,255,255,0.10); box-shadow: inset 0 1px 0 rgba(255,255,255,0.16);
+  background: linear-gradient(180deg, rgba(48,48,58,0.52), rgba(24,24,30,0.50)); -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%); }
 
 /* ---------- world card */
 .club .world { position: relative; height: 240px; border-radius: 10px; overflow: hidden; background: #000; margin: 6px; box-shadow: 0 0 0 5px #1D1B1F, 0 0 0 6px #45414A, 0 0 0 7px #0B0A0C, var(--contact); touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -28,23 +35,15 @@
 .club .world-wait i { width: 8px; height: 8px; margin: 0 4px; background: #3f3f46; animation: clubDot 1s steps(2, end) infinite; }
 .club .world-wait i:nth-child(2) { animation-delay: .2s; } .club .world-wait i:nth-child(3) { animation-delay: .4s; }
 @keyframes clubDot { 50% { background: var(--accent); } }
-.club .zones { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 6px; z-index: 5; }
-.club .zone { height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 750; color: #d4d4d8; display: inline-flex; align-items: center; gap: 6px; transition: color .2s, background .3s; }
-/* (the yard's sky is bright: the buttons carry their own dark glass, whatever's behind them) */
-.club .zones .zone:not(.on):not(.half) { color: #f1f1f4; background: linear-gradient(180deg, rgba(28,30,40,0.62), rgba(14,16,24,0.6)); }
-.club .zone.on { color: #fff; background: color-mix(in srgb, var(--accent) 62%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,0.28); }
-.club .zone.half { color: #f4f4f5; background: color-mix(in srgb, var(--accent) 30%, transparent); }
-.club .zone i { width: 6px; height: 6px; border-radius: 9px; background: currentColor; opacity: .6; }
-.club .world.tight .zones, .club-full .world.tight .zones { gap: 5px; }
-.club .world.tight .zone, .club-full .world.tight .zone { padding: 0 11px; }
-.club .world.tight .zone i, .club-full .world.tight .zone i { display: none; }
-.club .world.tighter .zones, .club-full .world.tighter .zones { gap: 4px; }
-.club .world.tighter .zone, .club-full .world.tighter .zone { padding: 0 7px; font-size: 11.5px; letter-spacing: -0.01em; }
-.club .dress { position: absolute; right: 10px; bottom: 10px; z-index: 5; height: 40px; padding: 0 15px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 7px; font-weight: 800; font-size: 14px; color: var(--accent-fg, #fff); background: var(--accent); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 3px 0 color-mix(in srgb, var(--accent) 60%, #000); transition: transform .2s var(--c-spring); }
-.club .dress:active { transform: scale(0.95); }
-.club .dress svg { width: 18px; height: 18px; }
-.club .dress.hint::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; border: 2px solid var(--accent); animation: clubHint 1.8s ease-out infinite; pointer-events: none; }
-@keyframes clubHint { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.18, 1.35); } }
+.club .dress { position: absolute; right: 10px; bottom: 10px; z-index: 5; width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; color: #f7f4ec; transition: transform .2s var(--c-spring); }
+/* the same frosted glass, in your color */
+.club .dress.cglass { color: var(--accent-fg, #fff); border-color: rgba(255,255,255,0.24);
+  background: radial-gradient(100% 70% at 50% 112%, color-mix(in srgb, var(--accent) 60%, rgba(255,255,255,0.55)), transparent 66%), linear-gradient(180deg, color-mix(in srgb, var(--accent) 60%, transparent), color-mix(in srgb, var(--accent) 74%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.42), inset 0 0 8px rgba(255,255,255,0.14), 0 6px 16px -6px color-mix(in srgb, var(--accent) 70%, #000); }
+.club .dress:active { transform: scale(0.92); }
+.club .dress svg.i { width: 21px; height: 21px; }
+.club .dress.hint::after { content: ''; position: absolute; inset: -5px; border-radius: inherit; border: 2px solid var(--accent); animation: clubHint 1.8s ease-out infinite; pointer-events: none; }
+@keyframes clubHint { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.32); } }
 .club .timechip { position: absolute; left: 10px; bottom: 10px; z-index: 5; pointer-events: none; height: 34px; padding: 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 7px; font-family: var(--pix); font-size: 14px; color: #e4e4e7; }
 .club .timechip svg { width: 15px; height: 15px; }
 
@@ -69,7 +68,7 @@
 @keyframes clubUnpop { to { transform: scale(0.6); opacity: 0; } }
 
 /* ---------- tap someone */
-.club .who { position: absolute; left: 10px; right: 10px; top: 48px; z-index: 6; border-radius: 22px; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 9px 11px; align-items: center; transform: translateY(-8px) scale(0.97); opacity: 0; pointer-events: none; transition: all .32s var(--c-spring-soft); }
+.club .who { position: absolute; left: 10px; right: 10px; top: 10px; z-index: 6; border-radius: 22px; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 9px 11px; align-items: center; transform: translateY(-8px) scale(0.97); opacity: 0; pointer-events: none; transition: all .32s var(--c-spring-soft); }
 .club .who.on { transform: none; opacity: 1; pointer-events: auto; }
 .club .who canvas { width: 46px; height: 46px; border-radius: 14px; background: #1C1C21; flex-shrink: 0; }
 .club .who .n { font-weight: 850; font-size: 15px; color: #f4f4f5; }
@@ -89,18 +88,7 @@
 .club .who .x { margin-left: auto; width: 30px; height: 30px; border-radius: 99px; display: grid; place-items: center; color: #a1a1aa; flex-shrink: 0; }
 .club .who .x svg { width: 16px; height: 16px; }
 
-/* ---------- in the club (activity) */
-.club .sect { display: flex; align-items: baseline; justify-content: space-between; padding: 18px 4px 8px; }
-.club .sect h3 { margin: 0; font-family: 'Permanent Marker', var(--brush); font-weight: 400; font-size: 25px; line-height: 1.12; color: var(--ink); -webkit-mask: var(--t-paint) 90px 40px / var(--wall-w) var(--wall-h), linear-gradient(rgba(0,0,0,0.34) 0 0); mask: var(--t-paint) 90px 40px / var(--wall-w) var(--wall-h), linear-gradient(rgba(0,0,0,0.34) 0 0); }
-.club .sect span { font-size: 12.5px; color: #71717a; font-weight: 650; }
-.club .feed { border-radius: 14px; overflow: hidden; background: var(--t-wear) 40px 90px / 360px, var(--panel); box-shadow: inset 0 2px 1px rgba(0,0,0,0.75), inset 0 11px 14px -10px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(0,0,0,0.5), 0 1px 0 var(--lip); }
-.club .row { display: flex; align-items: center; gap: 11px; padding: 10px 12px; position: relative; animation: clubRowIn .45s var(--c-spring-soft) both; }
-.club .row + .row { border-top: 1px solid rgba(255,255,255,0.05); }
-.club .row canvas { width: 34px; height: 34px; border-radius: 11px; background: #1C1C21; flex-shrink: 0; }
-.club .row .t { font-size: 14px; font-weight: 650; color: #e4e4e7; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.club .row .ago { font-size: 12px; color: #71717a; font-weight: 650; }
-.club .row .k { width: 3px; position: absolute; left: 0; top: 10px; bottom: 10px; }
-@keyframes clubRowIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+/* ---------- a word under it all (who hasn't moved in yet) */
 .club .note { font-family: var(--brush); font-size: 18px; color: color-mix(in srgb, var(--ink) 74%, var(--wall-c)); font-weight: 400; text-align: center; padding: 14px 8px 2px; line-height: 1.4; }
 
 /* ---------- customize sheet (on <body>, above the tab bar) */
@@ -233,18 +221,24 @@
 .club-sheet .sw.ways button.off.on { box-shadow: 0 0 0 2px #101013, 0 0 0 4px #fff; }
 
 /* ---------- full screen (the world moves to <body>, over the tab bar) */
-.club .fullbtn { position: absolute; top: 10px; right: 10px; z-index: 5; width: 34px; height: 34px; border-radius: 99px; display: grid; place-items: center; color: #e4e4e7; transition: transform .2s var(--c-spring); }
-.club .fullbtn:active { transform: scale(0.9); }
-.club .fullbtn svg { width: 16px; height: 16px; stroke-width: 2.3; }
+.club .fullbtn { position: absolute; top: 10px; right: 10px; z-index: 5; width: 40px; height: 40px; border-radius: 99px; display: grid; place-items: center; color: #f7f4ec; }
+.club .fullbtn::before { content: ''; position: absolute; inset: -4px; border-radius: inherit; }
+.club .fullbtn svg.i { width: 17px; height: 17px; stroke-width: 2.3; }
+/* it and the clock come out when you tap the picture, and go again on their own */
+.club .fullbtn, .club .timechip { opacity: 0; visibility: hidden; pointer-events: none; scale: 0.9; transition: opacity .5s ease, scale .5s ease, visibility 0s .5s, top .34s var(--c-spring-soft); }
+.club .world.ctl .fullbtn, .club .world.ctl .timechip { opacity: 1; visibility: visible; scale: 1; transition: opacity .32s ease, scale .42s var(--c-spring), visibility 0s, top .34s var(--c-spring-soft); }
+.club .world.ctl .fullbtn { pointer-events: auto; }
+.club .world.ctl .fullbtn:active { scale: 0.9; }
+.club .world.carded .fullbtn { top: calc(18px + var(--who, 120px)); }
 .club-full { position: fixed; inset: 0; z-index: 62; background: #000; transition: clip-path .5s cubic-bezier(.3, 1.05, .35, 1); will-change: clip-path; }
 .club-full.closing { transition: clip-path .42s cubic-bezier(.5, 0, .3, 1); }
-.club-full .world.full { position: absolute; inset: 0; height: 100% !important; border-radius: 0; box-shadow: none; touch-action: none; }
-.club-full .world.full .zones { top: max(calc(env(safe-area-inset-top, 0px) + 6px), 12px); left: max(env(safe-area-inset-left, 0px), 12px); right: auto; }
-.club-full .world.full .fullbtn { top: max(calc(env(safe-area-inset-top, 0px) + 6px), 12px); right: max(env(safe-area-inset-right, 0px), 12px); width: 40px; height: 40px; }
-.club-full .world.full .fullbtn svg { width: 18px; height: 18px; }
+.club-full .world.full { position: absolute; inset: 0; height: 100% !important; margin: 0; border-radius: 0; box-shadow: none; touch-action: none; }
+.club-full .world.full .fullbtn { top: max(calc(env(safe-area-inset-top, 0px) + 6px), 12px); right: max(env(safe-area-inset-right, 0px), 12px); width: 44px; height: 44px; }
+.club-full .world.full .fullbtn svg.i { width: 19px; height: 19px; }
+.club-full .world.full.carded .fullbtn { top: calc(max(calc(env(safe-area-inset-top, 0px) + 6px), 12px) + var(--who, 120px) + 8px); }
 .club-full .world.full .timechip { bottom: max(calc(env(safe-area-inset-bottom, 0px) + 6px), 14px); left: max(env(safe-area-inset-left, 0px), 14px); }
 .club-full .world.full .dress { bottom: max(calc(env(safe-area-inset-bottom, 0px) + 6px), 14px); right: max(env(safe-area-inset-right, 0px), 14px); }
-.club-full .world.full .who { top: max(calc(env(safe-area-inset-top, 0px) + 56px), 60px); left: 50%; right: auto; width: min(420px, calc(100% - 24px)); transform: translate(-50%, -8px) scale(0.97); }
+.club-full .world.full .who { top: max(calc(env(safe-area-inset-top, 0px) + 6px), 12px); left: 50%; right: auto; width: min(420px, calc(100% - 24px)); transform: translate(-50%, -8px) scale(0.97); }
 .club-full .world.full .who.on { transform: translate(-50%, 0); }
 html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavior: none; }
 
@@ -259,8 +253,8 @@ html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavio
 @keyframes clubGateSlide2 { 0% { opacity: 0; transform: translate3d(2.4%, -1%, 0) scale(1.07); } 5% { opacity: 1; } 20% { opacity: 1; } 25%, 100% { opacity: 0; transform: translate3d(-2.4%, 1%, 0) scale(1.01); } }
 @media (prefers-reduced-motion: reduce) { .club .gate-show img { animation: none; opacity: 0; } .club .gate-show img:first-child { opacity: 1; } }
 .club .world.sheet-over .gate-show img { animation-play-state: paused; }
-.club .world.gated .zones, .club .world.gated .timechip, .club .world.gated .dress, .club .world.gated .fullbtn, .club .world.gated .bubbles, .club .world.gated .who { opacity: 0; pointer-events: none; }
-.club .world .zones, .club .world .timechip, .club .world .dress, .club .world .fullbtn { transition: opacity .5s ease .25s; }
+.club .world.gated .timechip, .club .world.gated .dress, .club .world.gated .fullbtn, .club .world.gated .bubbles, .club .world.gated .who { opacity: 0; pointer-events: none; }
+.club .world .dress { transition: opacity .5s ease .25s, transform .2s var(--c-spring); }
 .club .gate { position: absolute; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center; padding: 18px; cursor: default; }
 .club .world.gated .gate { display: flex; }
 .club .gate-card { width: min(280px, 100%); border-radius: 28px; padding: 16px 18px 18px; text-align: center; display: flex; flex-direction: column; align-items: center; animation: clubGateIn .7s var(--c-spring) both .15s; }
@@ -355,6 +349,7 @@ html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavio
 .club .cq-clip::after { content: ''; position: absolute; left: 50%; top: -5px; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: radial-gradient(circle at 40% 34%, #EFEAE0, #57524A 62%); box-shadow: 0 0 0 2.5px #2A2622; }
 .club .cq-sub { display: flex; align-items: center; gap: 7px; padding: 10px 15px 3px; font-family: var(--brush); font-size: 20px; color: #A8402F; }
 .club .cq-sub svg { width: 16px; height: 16px; }
+.club .cq-all { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 13px 14px 15px; border-bottom: 1px solid rgba(74,56,30,0.2); font-size: 16px; font-weight: 800; }
 .club .cq-row { display: flex; align-items: center; gap: 11px; padding: 10px 13px 11px 13px; position: relative; }
 .club .cq-row + .cq-row { border-top: 1px solid rgba(74,56,30,0.2); }
 .club .cq-ic { width: 32px; height: 32px; display: grid; place-items: center; flex-shrink: 0; color: var(--pi); }
@@ -440,24 +435,14 @@ html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavio
 @keyframes platesIn { from { opacity: 0; transform: scale(.5) rotate(-10deg); } to { opacity: 1; transform: none; } }
 
 /* ---------- light mode: the cards and the sheet go light; the clubhouse itself stays as drawn */
-.forge-light .club .feed { background-blend-mode: soft-light; box-shadow: inset 0 2px 3px rgba(var(--sh),0.30), inset 0 0 0 1px rgba(var(--sh),0.20), 0 1px 0 var(--lip); }
-.forge-light .club .row + .row { border-top-color: rgba(84,62,32,0.078); }
-.forge-light .club .row .t { color: #2A231B; }
-.forge-light .club .row canvas, .forge-light .club .who canvas { background: #EADFC9; }
+.forge-light .club .who canvas { background: #EADFC9; }
 .forge-light .club .world { box-shadow: 0 0 0 5px #F4EBDA, 0 0 0 6px #C3B28D, 0 0 0 7px rgba(var(--sh),0.35), var(--contact); }
 .club-sheet.light { color: #251F18; }
 .club-sheet.light .shade { background: rgba(84,62,32,0.494); }
 .club-sheet.light .sheet { background: #F5ECDA; border-top-color: rgba(84,62,32,0.104); }
 .club-sheet.light .grab { background: #CFC2A8; }
 .club-sheet.light .sheet-h button { color: #4B4134; }
-.club-sheet.light .cglass { background: linear-gradient(180deg, rgba(255,255,255,0.78), rgba(255,255,255,0.6)); border-color: rgba(255,255,255,0.85); box-shadow: inset 0 1px 0 #FBF6EA, 0 0 0 0.5px rgba(84,62,32,0.091); }
-.club-sheet.light .studio .bodypick button { color: #5E5344; }
-.club-sheet.light .studio .bodypick button.on { color: #251F18; background: rgba(84,62,32,0.104); box-shadow: none; }
-.club-sheet.light .studio .gains, .club-sheet.light .studio .gains em { color: #5E5344; }
-.club-sheet.light .studio .gains b { color: #251F18; }
-.club-sheet.light .studio .gains .bar { background: rgba(84,62,32,0.13); }
-.club-sheet.light .studio .spin { color: #3B3226; }
-.club-sheet.light .studio .dice { color: #3B3226; }
+/* (the stage your avatar stands on is dark by day too, so what lies on it stays light) */
 .club-sheet.light .cat { background: #EADFC9; color: #5E5344; }
 .club-sheet.light .cat.on { background: #2A231B; color: #FBF6EA; box-shadow: 0 6px 16px -8px rgba(84,62,32,0.65); }
 .club-sheet.light .chip { background: #EADFC9; color: #3B3226; }
@@ -515,12 +500,12 @@ html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavio
 /* ================================================================ the yard's lock, its pop-up, and the Club tab */
 .club .ylock { position: absolute; left: 0; top: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 10px; color: #fff; transform-origin: 50% 40%; will-change: transform; }
 .club .ylock[hidden] { display: none; }
-.club .yl-disc { width: 62px; height: 62px; border-radius: 99px; display: grid; place-items: center; background: linear-gradient(180deg, rgba(70,72,84,0.72), rgba(26,27,34,0.78)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), inset 0 0 0 1px rgba(255,255,255,0.14), 0 12px 26px -10px #000; transition: transform .22s var(--c-spring); }
+.club .yl-disc { width: 62px; height: 62px; border-radius: 99px; display: grid; place-items: center; background: linear-gradient(180deg, rgba(48,48,58,0.52), rgba(24,24,30,0.50)); -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 0 0 1px rgba(255,255,255,0.12); transition: transform .22s var(--c-spring); }
 .club .yl-disc { position: relative; }
 .club .yl-disc i { position: absolute; inset: -5px; border-radius: 99px; opacity: 0; background: conic-gradient(#fbbf24 var(--p, 0deg), rgba(255,255,255,0.22) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); }
 .club .ylock.going .yl-disc i { opacity: 1; }
 .club .yl-disc svg.i { width: 27px; height: 27px; stroke-width: 2.1; }
-.club .yl-price { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px 0 8px; border-radius: 99px; font-size: 14.5px; font-variant-numeric: tabular-nums; color: #3a2404; background: linear-gradient(160deg, #fde68a, #f59e0b); box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 8px 18px -8px #000; }
+.club .yl-price { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px 0 8px; border-radius: 99px; font-size: 14.5px; font-variant-numeric: tabular-nums; color: #fde68a; background: linear-gradient(180deg, rgba(48,48,58,0.52), rgba(24,24,30,0.50)); -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 0 0 1px rgba(255,255,255,0.12); }
 .club .yl-price b { font-weight: 850; }
 .club .yl-price svg { width: 17px; height: 17px; }
 .club .ylock:active .yl-disc { transform: scale(0.92); }
@@ -528,9 +513,6 @@ html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavio
 .club .ylock:focus-visible { outline: none; }
 .club .ylock:focus-visible .yl-disc { box-shadow: 0 0 0 3px #fde68a; }
 .club .world.gated .ylock { opacity: 0; pointer-events: none; }
-.club .zone .zlk { display: none; }
-.club .yard-shut .zone .zlk { display: block; width: 12px; height: 12px; stroke-width: 2.6; margin: -1px -1px 0 -1px; opacity: .85; }
-.club .yard-shut .zone[data-z='yard'] i { display: none; }
 
 .club-sheet .ypop { position: absolute; z-index: 6; left: 14px; right: 14px; top: 50%; margin: 0 auto; max-width: 412px; max-height: calc(100% - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 30px; background: #141418; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1), 0 30px 70px -20px #000; opacity: 0; visibility: hidden; transform: translateY(-50%) scale(0.94); transition: opacity .2s, transform .34s var(--c-spring), visibility 0s .24s; pointer-events: none; }
 .club-sheet .ypop.on { opacity: 1; visibility: visible; transform: translateY(-50%); transition: opacity .16s, transform .42s var(--c-spring); pointer-events: auto; }
@@ -654,7 +636,6 @@ html.club-full-on, html.club-full-on body { overflow: hidden; overscroll-behavio
 .club-sheet.light .tile.thing { background: radial-gradient(80% 78% at 50% 40%, #E4E3CF 0%, #D3D2BA 58%, #C2C2A8 100%); }
 .club-sheet.light .tile.thing .nm { color: #2E2A20; }
 @media (max-width: 350px) {
-  .club .yard-shut .zone .zlk { display: none; }
   .club-sheet .buybar .bb-go.short .bb-p { display: none; }
   .club-sheet .buybar .bb-k { white-space: nowrap; }
   /* (the name's on the picture already) */

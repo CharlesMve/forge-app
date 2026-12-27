@@ -123,7 +123,7 @@ async function post(user, path, body) {
   }
 }
 
-// Social pings: nudges, trash talk, reactions, stakes, live, finished
+// Social pings: nudges, trash talk, reactions, live, finished
 export const notifyServer = (user, payload) => post(user, '/api/notify', payload);
 
 // Rest timer for when the app is closed or the phone is locked (usePushSync decides when to set one and when to call it off)

@@ -93,7 +93,7 @@ export class Pager {
       const n = Math.max(1, Math.round(dt / 0.004));
       for (let i = 0; i < n; i++) {
         const h = dt / n;
-        const a = -260 * (this.pos - this.target) - 29 * this.vel;
+        const a = -236 * (this.pos - this.target) - 24.5 * this.vel;
         this.vel += a * h;
         this.pos += this.vel * h;
       }
@@ -116,6 +116,11 @@ export class Pager {
     this.bubble += (goal - this.bubble) * (1 - Math.exp(-follow * dt));
     if (Math.abs(goal - this.bubble) < 0.0008) this.bubble = goal;
     else alive = true;
+    // nearly there: set it down
+    if (this.flying && this.mode !== 'bar' && Math.abs(this.bubble - this.target) < 0.3) {
+      this.flying = false;
+      this.liftTo = 0;
+    }
     const speed = (this.bubble - before) / dt;
     this.stretch += (clamp(speed / 9, -1, 1) - this.stretch) * (1 - Math.exp(-16 * dt));
     if (Math.abs(this.stretch) > 0.004) alive = true;
@@ -132,11 +137,12 @@ export class Pager {
 
   // ---- the bubble
   setLift(v) {
-    this.liftTo = v;
+    this.liftTo = still() ? 0 : v;
     this.kick();
   }
   grab() {
     this.mode = 'bar';
+    this.flying = false;
     this.pending = null;
     this.vel = 0;
     this.want = this.pos;
@@ -163,6 +169,9 @@ export class Pager {
     this.rest = to;
     this.vel = clamp(velocity, -14, 14);
     this.mode = 'spring';
+    // (it only leaves the bar if it's really going somewhere)
+    this.flying = !still() && (this.lift > 0.5 || Math.abs(this.bubble - to) > 0.5);
+    this.liftTo = this.flying ? 1 : 0;
     this.kick();
   }
   // a tap on a tab (or the app sending you there): bubble and page set off together
@@ -174,7 +183,7 @@ export class Pager {
       cancelAnimationFrame(this.raf);
       this.raf = 0;
       this.stopTurn();
-      Object.assign(this, { pos: to, bubble: to, rest: to, target: to, vel: 0, stretch: 0, mode: 'rest' });
+      Object.assign(this, { pos: to, bubble: to, rest: to, target: to, vel: 0, stretch: 0, lift: 0, liftTo: 0, liftV: 0, flying: false, mode: 'rest' });
       this.swap(to);
       this.place();
       this.onSettle?.(to);
@@ -264,6 +273,8 @@ export class Pager {
     if (this.turning) this.stopTurn();
     this.pending = null;
     this.mode = 'page';
+    this.flying = false;
+    this.liftTo = 0;
     this.vel = 0;
     this.armed = false;
     this.pullTo(0);

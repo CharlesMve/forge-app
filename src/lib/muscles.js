@@ -4,7 +4,8 @@
 import { getStartOfWeek, addDays } from './utils.js';
 import { MUSCLE_ORDER, normalizeMuscle, muscleSort } from './muscleNames.js';
 import { creditsOf, isTimed } from './exerciseData.js';
-import { isWorking } from './rules.js';
+import { isWorking, setsOf } from './rules.js';
+import { prepCredits, setWorth } from './prep.js';
 
 export { MUSCLE_ORDER, normalizeMuscle, muscleSort };
 
@@ -21,25 +22,13 @@ export const GOAL_PRESETS = {
   plan: {
     label: 'Match my plan',
     emoji: '🧭',
-    blurb: 'Your own routines, held to the least each muscle needs to grow.',
+    blurb: 'Your own days, with at least what each muscle needs to grow.',
   },
   muscle: {
     label: 'Build muscle',
     emoji: '💪',
-    blurb: 'Classic hypertrophy volume: 10–18 hard sets for big muscles.',
+    blurb: '10–18 hard sets for big muscles.',
     targets: preset([10, 18], [6, 12], { Back: { min: 12, max: 20 } }),
-  },
-  strength: {
-    label: 'Get strong',
-    emoji: '🏋️',
-    blurb: 'Fewer, heavier sets on the big movers. Arms are a bonus.',
-    targets: preset([5, 10], null, { Back: { min: 6, max: 12 } }),
-  },
-  fitness: {
-    label: 'Stay fit',
-    emoji: '⚡',
-    blurb: 'A balanced, lighter dose that keeps everything moving.',
-    targets: preset([4, 8], [2, 6], { Core: { min: 3, max: 8 } }),
   },
   custom: {
     label: 'Custom',
@@ -47,6 +36,13 @@ export const GOAL_PRESETS = {
     blurb: 'Pick the muscles you care about and set your own ranges.',
   },
 };
+
+// (two that used to be on the list: whoever had one keeps its numbers, as their own)
+const WAS = {
+  strength: preset([5, 10], null, { Back: { min: 6, max: 12 } }),
+  fitness: preset([4, 8], [2, 6], { Core: { min: 3, max: 8 } }),
+};
+export const muscleGoalOf = (goal, routines) => (!goal?.mode ? defaultMuscleGoal(routines) : WAS[goal.mode] ? { mode: 'custom', custom: WAS[goal.mode] } : goal);
 
 // The least weekly sets (helpers counted as half) a muscle needs to keep growing. A plan below this can't
 // score 100% just by being followed.
@@ -142,7 +138,7 @@ export const defaultMuscleGoal = (routines) => ({ mode: routines?.length ? 'plan
 
 // Resolve the goal setting into { muscle: {min, max} }
 export const resolveTargets = (goal, routines, weeklyTarget, getExerciseMeta) => {
-  const g = goal && goal.mode ? goal : defaultMuscleGoal(routines);
+  const g = muscleGoalOf(goal, routines);
   if (g.mode === 'plan') return planTargets(routines, weeklyTarget, getExerciseMeta) || GOAL_PRESETS.muscle.targets;
   if (g.mode === 'custom') {
     const c = g.custom || {};
@@ -157,16 +153,20 @@ export const muscleWeeks = (workouts, getExerciseMeta, weeks = 8) => {
   const starts = Array.from({ length: weeks }, (_, i) => addDays(thisWeek, -7 * i));
   const byWeek = starts.map(() => ({}));
   const exByWeek = starts.map(() => ({}));
+  const done = starts.map(() => 0); // sets you did, each one once (a set of bench is one set, even if it's for three muscles)
   const lastTrained = {};
   const earliest = starts[starts.length - 1];
 
   workouts.forEach((w) => {
     const d = new Date(w.date);
+    const at = d < earliest ? -1 : starts.findIndex((s) => d >= s);
+    if (at >= 0) done[at] += setsOf(w);
     (w.exercises || []).forEach((ex) => {
-      const sets = (ex.sets || []).filter(isWorking).length;
-      if (!sets) return;
+      const good = (ex.sets || []).filter(isWorking);
+      if (!good.length) return;
       const meta = getExerciseMeta(ex.id);
-      const idx = d < earliest ? -1 : starts.findIndex((s) => d >= s);
+      const sets = setWorth(meta, good);
+      const idx = at;
       // full credit for what the lift is for, half for the muscles helping
       Object.entries(creditsOf(meta)).forEach(([m, k]) => {
         if (k === 1 && (!lastTrained[m] || d > lastTrained[m])) lastTrained[m] = d;
@@ -176,14 +176,30 @@ export const muscleWeeks = (workouts, getExerciseMeta, weeks = 8) => {
         exMap[meta.name] = (exMap[meta.name] || 0) + sets * k;
       });
     });
+    // warm-ups, cool-downs and circuits: worth less than a hard set, but they're work too
+    (w.prep || []).forEach((p) => {
+      const { meta, worth, credits } = prepCredits(p, getExerciseMeta);
+      const idx = d < earliest ? -1 : starts.findIndex((s) => d >= s);
+      Object.entries(credits).forEach(([m, n]) => {
+        if (worth >= 1 && n === worth && (!lastTrained[m] || d > lastTrained[m])) lastTrained[m] = d; // (a stretch isn't training it)
+        if (idx === -1 || !(n > 0)) return;
+        byWeek[idx][m] = (byWeek[idx][m] || 0) + n;
+        const exMap = (exByWeek[idx][m] = exByWeek[idx][m] || {});
+        exMap[meta.name] = (exMap[meta.name] || 0) + n;
+      });
+    });
   });
-  return { starts, byWeek, exByWeek, lastTrained };
+  // (tidy: thirds and quarters add up to crumbs)
+  const round = (o) => Object.keys(o).forEach((k) => (o[k] = Math.round(o[k] * 100) / 100));
+  byWeek.forEach(round);
+  exByWeek.forEach((e) => Object.values(e).forEach(round));
+  return { starts, byWeek, exByWeek, done, lastTrained };
 };
 
 // Pick the numbers for one view of the map
 export const muscleView = (weeksData, range) => {
-  const { byWeek, exByWeek } = weeksData;
-  if (range === 'last') return { sets: byWeek[1] || {}, exercises: exByWeek[1] || {} };
+  const { byWeek, exByWeek, done } = weeksData;
+  if (range === 'last') return { sets: byWeek[1] || {}, exercises: exByWeek[1] || {}, done: done[1] || 0 };
   if (range === 'avg') {
     const sets = {};
     const exercises = {};
@@ -195,9 +211,9 @@ export const muscleView = (weeksData, range) => {
       });
     }
     Object.keys(sets).forEach((m) => (sets[m] = Math.round(sets[m] * 10) / 10));
-    return { sets, exercises };
+    return { sets, exercises, done: Math.round((done[1] + done[2] + done[3] + done[4]) / 4) };
   }
-  return { sets: byWeek[0] || {}, exercises: exByWeek[0] || {} };
+  return { sets: byWeek[0] || {}, exercises: exByWeek[0] || {}, done: done[0] || 0 };
 };
 
 // 'none' | 'low' | 'hit' | 'over'

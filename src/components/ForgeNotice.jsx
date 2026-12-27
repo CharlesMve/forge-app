@@ -13,8 +13,6 @@ export const NOTICE_LOOKS = {
   taunt: { emoji: '😈', a: '#A855F7', b: '#E11D48', fx: 'flames' },
   mock: { emoji: '🤡', a: '#A3E635', b: '#10B981', fx: 'stamp', stamp: 'ROASTED' },
   glaze: { emoji: '🍩', a: '#F9A8D4', b: '#C084FC', fx: 'sprinkles' },
-  stakes: { emoji: '🎲', a: '#34D399', b: '#047857', fx: 'dice' },
-  stakesPicked: { emoji: '🎲', a: '#34D399', b: '#047857', fx: 'dice' },
   finished: { emoji: '🏁', a: '#F4F4F5', b: '#71717A', fx: 'checker' },
   pr: { emoji: '🏆', a: '#FDE68A', b: '#D97706', fx: 'sparkle' },
   house: { emoji: '🏡', a: '#6EE7B7', b: '#0EA5E9', fx: 'sparkle' },

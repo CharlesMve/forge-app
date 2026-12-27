@@ -1,14 +1,15 @@
-import { matchExercise, guessExercise } from './exerciseLibrary.js';
+import { LIBRARY_BY_ID, matchExercise, guessExercise } from './exerciseLibrary.js';
 import { clampNumber } from './utils.js';
+import { matchPrep, nameOfPrep, prepKey, tidyPrepList } from './prep.js';
 
 export const sanitizeRoutine = (r) => ({
   id: r?.id || `day-${Date.now()}`,
   name: String(r?.name || 'Workout Day').slice(0, 40),
   subtitle: String(r?.subtitle || '').slice(0, 60),
   category: ['Upper', 'Lower', 'Custom'].includes(r?.category) ? r.category : 'Custom',
-  warmup: Array.isArray(r?.warmup) ? r.warmup : [],
+  warmup: tidyPrepList(r?.warmup, 'warmup'),
   exercises: Array.isArray(r?.exercises) ? r.exercises : [],
-  cooldown: Array.isArray(r?.cooldown) ? r.cooldown : [],
+  cooldown: tidyPrepList(r?.cooldown, 'cooldown'),
   ...(r?.emoji ? { emoji: String(r.emoji).slice(0, 8) } : {}),
   ...(r?.color && /^#[0-9a-f]{6}$/i.test(r.color) ? { color: r.color } : {}),
 });
@@ -23,14 +24,14 @@ export const SAMPLE_WORKOUT_JSON = JSON.stringify(
       name: 'Push Day',
       subtitle: 'Chest, Shoulders & Triceps',
       category: 'Upper',
-      warmup: ['5 min incline walk', 'Band pull-aparts 2x15'],
+      warmup: [{ name: 'Incline Walk', minutes: 5 }, { name: 'Band Pull-Aparts', sets: 2, reps: 15 }],
       exercises: [
         { name: 'Barbell Bench Press', sets: 4, reps: '5-8', restSec: 180 },
         { name: 'Seated Dumbbell Shoulder Press', sets: 3, reps: '8-10', restSec: 120 },
         { name: 'Cable Lateral Raises', sets: 3, reps: '12-15', restSec: 90 },
         { name: 'Cable Tricep Pushdown', sets: 3, reps: '10-12', restSec: 90 },
       ],
-      cooldown: [{ name: 'Doorway Pec Stretch', durationSec: 45, perSide: true }],
+      cooldown: [{ name: 'Doorway Pec Stretch', seconds: 45, eachSide: true }],
     },
   ],
   null,
@@ -134,22 +135,27 @@ export const parseWorkoutJSONImport = (rawInput, existingExercises = []) => {
     return customId;
   };
 
+  // warm-ups and cool-downs: names from the collection, however they were written down
+  const readPrep = (list, at) =>
+    (Array.isArray(list) ? list : []).map((w) => {
+      if (typeof w === 'string') {
+        const m = w.trim().match(/^(\d+\s*(?:mins?|minutes?|m|s|secs?))\s+(.+)$/i) || null;
+        const t = m ? null : w.trim().match(/^(.*?)[\s,–-]+((?:\d+\s*[x×]\s*)?\d+[\d\s:x×-]*(?:s|secs?|mins?|minutes?|m|reps?)?(?:\s*(?:each|per)\s*\w+)?)$/i);
+        return { id: prepKey(at), name: (m ? m[2] : t ? t[1] : w).trim(), detail: m ? m[1] : t ? t[2] : '' };
+      }
+      if (!w || typeof w !== 'object') return null;
+      // (days this app wrote: already the right shape, or the shape before that one)
+      if (w.circuit || w.type || w.ex || w.durationSec !== undefined || w.detail) return { ...w, id: w.id || prepKey(at), ...(w.ex ? { ex: LIBRARY_BY_ID[w.ex] || knownExercises.some((e) => e.id === w.ex) ? w.ex : undefined, name: w.name } : {}) };
+      if (Array.isArray(w.moves)) return { ...w, id: prepKey(at), circuit: true };
+      const secs = w.seconds ?? w.secs ?? (w.minutes ? Number(w.minutes) * 60 : undefined);
+      const hit = matchPrep(w.name);
+      const sided = Boolean(w.eachSide ?? w.sides ?? w.perSide ?? hit?.prep?.sides);
+      if (secs === undefined && w.reps === undefined) return { id: prepKey(at), name: w.name, detail: w.duration || '' };
+      return { id: prepKey(at), ...(hit ? { ex: hit.id } : { name: w.name }), sets: w.sets ?? 1, ...(secs !== undefined ? { secs } : { reps: String(w.reps) }), ...(sided ? { sides: true } : {}), note: w.note };
+    });
+
   const routines = rawRoutines.map((r, rIdx) => {
-    const warmup = Array.isArray(r?.warmup)
-      ? r.warmup.map((w, wIdx) =>
-          typeof w === 'string'
-            ? { id: `wu-${seed}-${rIdx}-${wIdx}`, name: w.trim() || 'Warm-Up', type: 'Mobility / Reps', detail: '' }
-            : {
-                id: w?.id || `wu-${seed}-${rIdx}-${wIdx}`,
-                name: String(w?.name || 'Warm-Up'),
-                type: w?.type || 'Mobility / Reps',
-                detail: String(w?.detail || w?.duration || ''),
-                ...(w?.workSec ? { workSec: clampNumber(w.workSec, 5, 300) } : {}),
-                ...(w?.restSec ? { restSec: clampNumber(w.restSec, 5, 300) } : {}),
-                ...(Array.isArray(w?.moves) ? { moves: w.moves.map(String) } : {}),
-              }
-        )
-      : [];
+    const warmup = readPrep(r?.warmup, 'warmup');
 
     const exercises = Array.isArray(r?.exercises)
       ? r.exercises.map((ex, exIdx) => {
@@ -168,19 +174,7 @@ export const parseWorkoutJSONImport = (rawInput, existingExercises = []) => {
         })
       : [];
 
-    const cooldown = Array.isArray(r?.cooldown)
-      ? r.cooldown.map((c, cIdx) =>
-          typeof c === 'string'
-            ? { id: `cd-${seed}-${rIdx}-${cIdx}`, name: c.trim() || 'Stretch', durationSec: 45, perSide: true, note: '' }
-            : {
-                id: c?.id || `cd-${seed}-${rIdx}-${cIdx}`,
-                name: String(c?.name || 'Stretch'),
-                durationSec: clampNumber(c?.durationSec ?? c?.seconds ?? 45, 10, 300),
-                perSide: Boolean(c?.perSide ?? true),
-                note: String(c?.note || ''),
-              }
-        )
-      : [];
+    const cooldown = readPrep(r?.cooldown, 'cooldown');
 
     return sanitizeRoutine({
       id: r?.id || `day-${seed}-${rIdx}`,
@@ -203,7 +197,7 @@ export const buildSplitExportJSON = (routines, getName) =>
       name: r.name,
       subtitle: r.subtitle,
       category: r.category,
-      warmup: (r.warmup || []).map(({ completed, ...rest }) => rest),
+      warmup: (r.warmup || []).map(({ completed, ...rest }) => ({ ...rest, name: nameOfPrep(rest) })),
       exercises: (r.exercises || []).map((ex) => ({
         id: ex.id,
         name: getName(ex.id),
@@ -213,7 +207,7 @@ export const buildSplitExportJSON = (routines, getName) =>
         supersetGroup: ex.supersetGroup ?? null,
         note: ex.note || '',
       })),
-      cooldown: (r.cooldown || []).map(({ completed, ...rest }) => rest),
+      cooldown: (r.cooldown || []).map(({ completed, ...rest }) => ({ ...rest, name: nameOfPrep(rest) })),
     })),
     null,
     2

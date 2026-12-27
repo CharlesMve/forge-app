@@ -414,7 +414,7 @@ const FIG = (() => {
     // sleeves (every layer that has them), wrapped round the shoulder cap so no skin pokes through
     if (Wk) Wk.sleeves(prims, { arm, d, part, S0, E, Wr, ua, fa, fold, outv, upR, upOff, dC, dR, foreR, br, ball });
     // hand
-    const k = arm.hand || 'fist', fc = V.add(Wr, V.mul(fa, s.fist * 0.75));
+    const k = arm.hand || 'fist', ha = arm.palm || fa, fc = V.add(Wr, V.mul(ha, arm.palm ? arm.palmL : s.fist * 0.75));
     arm._fist = fc; arm._fa = fa;
     if (k === 'zen') {
       // palm up on the knee, thumb and finger touching
@@ -426,8 +426,8 @@ const FIG = (() => {
       for (let i = -1; i <= 2; i++) prims.push(A.sph(V.add(V.add(Wr, V.mul(fa, s.fist * 2.0)), V.mul(side, i * 0.75 - 0.3)), 0.62, part, 'hand', { arm: d, seg: 'hand' }));
       prims.push(A.sph(V.add(V.add(Wr, V.mul(fa, s.fist * 0.6)), V.mul(side, -d * s.fist * 1.15)), 0.62, part, 'hand', { arm: d, seg: 'hand' }));
     } else {
-      prims.push(A.ell(fc, [s.fist * 1.0, s.fist * 1.08, s.fist * 0.95], basis(fa, [0, 0, 1]), part, 'hand', { arm: d, seg: 'hand' }));
-      prims.push(A.sph(V.add(V.add(fc, V.mul(fa, -0.3)), [-d * s.fist * 0.55, 0, s.fist * 0.6]), s.fist * 0.42, part, 'hand', { arm: d, seg: 'thumb' }));
+      prims.push(A.ell(fc, [s.fist * 1.0, s.fist * 1.08, s.fist * 0.95], basis(ha, [0, 0, 1]), part, 'hand', { arm: d, seg: 'hand' }));
+      prims.push(A.sph(V.add(V.add(fc, V.mul(ha, -0.3)), [-d * s.fist * 0.55, 0, s.fist * 0.6]), s.fist * 0.42, part, 'hand', { arm: d, seg: 'thumb' }));
     }
     if (HOOK.gear) HOOK.gear.arm(prims, { d, part, E, Wr, fa, outv, fist: arm._fist }, { cfg, s, Wk });
   }

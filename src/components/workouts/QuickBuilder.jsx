@@ -216,7 +216,7 @@ export function QuickBuilder({
     const nextReels = next.items.map((item, i) => {
       const isKept = mode === 'gaps' && keptIds.has(item.ex.id);
       const ms = isKept ? 0 : 950 + order++ * 320;
-      return { item, ms, spinKey: `${Date.now()}-${i}`, strip: [...shuffle(allExercises).slice(0, STRIP - 1), item.ex] };
+      return { item, ms, spinKey: `${Date.now()}-${i}`, strip: [...shuffle(allExercises.filter((e) => !e.prepOnly)).slice(0, STRIP - 1), item.ex] };
     });
     const nextLocked = {};
     nextReels.forEach((r, i) => {

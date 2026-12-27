@@ -215,7 +215,7 @@ const setsLine = (all, v) => {
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // Marcus on a target: { title, line, why }
 export function onTarget(t, ex, unit = 'lbs', seed = '') {
-  if (!t) return null;
+  if (!t || t.kind === 'plain') return null;
   const k = kindOf(t);
   const pack = TARGET[k] || TARGET.reps;
   const y = t.why || {};

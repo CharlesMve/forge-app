@@ -20,8 +20,7 @@ export const scoreBar = (a, b, len = 10) => {
 };
 
 // Kept short on purpose: things aimed at you, things you asked for, and one
-// reminder a day. Reactions, "someone's training", stakes ideas and backups
-// stay in the app.
+// reminder a day. Reactions, "someone's training" and backups stay in the app.
 export const NOTIFY_CATEGORIES = [
   { id: 'talk', label: 'Nudges and trash talk', emoji: '😈', group: 'squad' },
   { id: 'finished', label: 'Squad workouts', emoji: '🏁', group: 'squad' },
@@ -37,7 +36,7 @@ export const categoryOf = (kind) =>
   ({
     nudge: 'talk', flex: 'talk', taunt: 'talk', mock: 'talk', glaze: 'talk',
     finished: 'finished', pr: 'finished',
-    duelWin: 'duel', duelLoss: 'duel', duelTie: 'duel', duelMid: 'duel', seasonWin: 'duel', seasonOver: 'duel', stakesPicked: 'duel',
+    duelWin: 'duel', duelLoss: 'duel', duelTie: 'duel', duelMid: 'duel', seasonWin: 'duel', seasonOver: 'duel',
     rest: 'rest', reminder: 'reminder', recap: 'recap', autoFinished: 'auto',
   })[kind] || 'talk';
 
@@ -76,15 +75,6 @@ export function buildNotification(kind, d = {}, rnd = Math.random) {
         title: `${TALK_EMOJI[kind]} ${from} ${pickOne(TALK_TITLES[kind], rnd)}`,
         body: d.text || '',
         tag: `talk-${d.id || Date.now()}`,
-        url: '/?tab=squad',
-      };
-
-    case 'stakesPicked':
-      return {
-        kind,
-        title: vary(`🎲 ${from} [picked your punishment|has decided your fate|chose your punishment]`, rnd),
-        body: `You have to: “${d.text || '…'}”\n${vary('[A deal is a deal.|No appeals.|Pics or it didn\'t happen.]', rnd)}`,
-        tag: 'stakes',
         url: '/?tab=squad',
       };
 
@@ -138,11 +128,11 @@ export function buildNotification(kind, d = {}, rnd = Math.random) {
         else lines.push(`Tied with ${rival}. Next workout takes it.`);
       }
       if (!d.streakRisk && d.week !== undefined && d.goal) lines.push(`${d.week} of ${d.goal} this week.`);
-      if (!lines.length) lines.push(vary('[45 minutes and it\'s done.|Showing up is most of it.|Future you says thanks.]', rnd));
+      if (!lines.length) lines.push('45 minutes and it\'s done.');
       return { kind, title, body: lines.slice(0, 2).join('\n'), tag: 'reminder', url: '/' };
     }
 
-    // The league week is over: first, last (who owes the punishment), or in between
+    // The league week is over: first, last, or in between
     case 'duelWin':
     case 'duelLoss':
     case 'duelMid':
@@ -158,17 +148,8 @@ export function buildNotification(kind, d = {}, rnd = Math.random) {
           : kind === 'duelMid'
           ? `📊 ${ord(d.place)} of ${d.size} this week`
           : '🤝 Tied at the top';
-      const owed = !d.hasStakes
-        ? ''
-        : kind === 'duelWin'
-          ? `Pick what ${d.loserName ? firstName(d.loserName) : 'last place'} has to do 😈`
-          : kind === 'duelLoss'
-          ? `${rival} is picking what you have to do…`
-          : kind === 'duelMid'
-          ? 'Not last, so you owe nothing.'
-          : 'Nobody owes anything.';
       const line1 = kind === 'duelWin' ? `${d.mine} points, ${rival} next with ${d.theirs}${pts}` : kind === 'duelTie' ? `You and ${rival}, ${d.mine} each${pts}` : `You ${d.mine}, ${rival} won with ${d.theirs}${pts}`;
-      return { kind, title, body: [line1, owed || 'New week starts now.'].join('\n'), tag: 'duel', url: '/?tab=squad' };
+      return { kind, title, body: `${line1}\nNew week starts now.`, tag: 'duel', url: '/?tab=squad' };
     }
 
     // The month's league season is over
@@ -195,7 +176,7 @@ export function buildNotification(kind, d = {}, rnd = Math.random) {
       return {
         kind,
         title: `🎞️ Your ${d.month || 'monthly'} recap is ready`,
-        body: [d.sessions ? `${d.sessions} sessions` : '', d.prs ? `${d.prs} PRs` : '', d.rival ? `1 rivalry` : ''].filter(Boolean).join(' · ') + `\n${vary('[Tap to watch.|Your month, as a movie.]', rnd)}`,
+        body: [d.sessions ? `${d.sessions} sessions` : '', d.prs ? `${d.prs} PRs` : '', d.rival ? `1 rivalry` : ''].filter(Boolean).join(' · ') + '\nTap to watch.',
         tag: 'recap',
         url: '/?recap=1',
       };

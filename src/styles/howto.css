@@ -48,3 +48,4 @@
 .lift-locked > i { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-muted); color: var(--accent-soft); }
 .lift-locked > i svg { width: 13px; height: 13px; margin-left: 2px; fill: currentColor; }
 .forge-light .lift-locked .lk { color: #8A7A5E; }
+.ht-dot i.words svg, .ht-row i.words svg { width: 17px; height: 17px; margin-left: 0; fill: none; stroke-width: 2.3; }

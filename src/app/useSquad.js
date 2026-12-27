@@ -286,8 +286,6 @@ export function usePublishMe({ user, profile, stats, workouts, counted, league, 
       duel: league.current,
       duelHistory: league.history,
       satOut: league.satOut,
-      stakesIdeas: profile.stakesIdeas || {},
-      stakesPicks: profile.stakesPicks || {},
       lastWorkoutAt: last?.date || null,
       lastWorkoutName: last?.name || '',
       lastPR: pr ? { name: pr.name, weight: pr.bestWeight || 0, at: pr.date } : null,
@@ -309,7 +307,7 @@ export function usePublishMe({ user, profile, stats, workouts, counted, league, 
     setDoc(doc(squadCol('squad_members'), `${code}_${user.uid}`), me, { mergeFields: Object.keys(me) }).catch(() => {});
   }, [
     user, code, profile.avatar, profile.avatarV, profile.face, profile.unit, profile.displayName, profile.avatarColor, profile.pauses, profile.trophies,
-    profile.stakesIdeas, profile.stakesPicks, clubGains.snap.g, clubGains.snap.day, clubGains.snap.trained, clubGains.snap.used, bestLift?.v, bestLift?.lift, league, stats, workouts, last,
+    clubGains.snap.g, clubGains.snap.day, clubGains.snap.trained, clubGains.snap.used, bestLift?.v, bestLift?.lift, league, stats, workouts, last,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // when you were last in the app (your squad sees it when they tap you in the clubhouse): on opening it, coming back to

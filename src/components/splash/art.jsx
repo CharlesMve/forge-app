@@ -3,14 +3,14 @@
 // thing (the same tab bar, tags, podium and body map), and only moves while its
 // card is the one you're looking at.
 // ============================================================================
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown, ArrowUp, Bell, Check, Dumbbell, Flame, Home, Lock, Pencil, Plus, Snowflake, TrendingUp, Trophy, Users, Moon } from 'lucide-react';
 import { TabBar } from '../TabBar.jsx';
 import { MuscleTags } from '../MuscleTags.jsx';
-import { MiniBody } from '../MuscleMap.jsx';
+import { MiniBody } from '../Body.jsx';
 import { Podium } from '../LeagueCard.jsx';
-import { Cross, PenStar, Tick } from '../ink.jsx';
+import { Cross, PenStar } from '../ink.jsx';
 import { Tube } from '../NeonSign.jsx';
 import { creditsOf } from '../../lib/exerciseData.js';
 import { LIBRARY_BY_ID } from '../../lib/exerciseLibrary.js';
@@ -18,9 +18,14 @@ import { PLATE_SVG } from '../../club/plateIcon.js';
 import { MIN_MINUTES, MIN_SETS } from '../../lib/rules.js';
 import club from '../../assets/club.webp';
 import looks from '../../assets/looks.webp';
+import posters from '../../assets/posters.webp';
 import yard from '../../assets/yard.webp';
 import { dateText } from '../../lib/textFormat.js';
 import { filmLift, frameFor, howTo, repAt } from '../../lib/howTo.js';
+import { Bend } from '../../lib/glass/bend.jsx';
+import { doseText, moveFor } from '../../lib/prep.js';
+import { PREP_SORE } from '../../lib/prepLibrary.js';
+import { KindIcon } from '../PrepHow.jsx';
 
 const plate = { __html: PLATE_SVG };
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -35,7 +40,7 @@ function useLoop(on, ms, fn) {
     let raf = 0;
     const t0 = performance.now();
     const step = (now) => {
-      f.current(((now - t0) % ms) / ms);
+      f.current((Math.max(0, now - t0) % ms) / ms);
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -401,28 +406,177 @@ export function CollectionArt({ on }) {
   );
 }
 
-// ---------------------------------------------------------------- editing a day: nothing counts until you press Save
-export function SaveArt({ on }) {
-  const k = useSteps(on, 9, 620);
-  const added = k > 1;
-  const saved = k > 5;
-  return (
-    <div className="a-save">
-      <span className="a-save-h">
-        <b>Push day</b>
-        <em className={saved ? 'ok' : added ? 'due' : ''}>{saved ? <Check strokeWidth={3} /> : 'Save'}</em>
-      </span>
-      {['Bench press', 'Overhead press'].map((n) => (
-        <span key={n} className="a-save-r">
-          <Dumbbell strokeWidth={2.2} />
+// ---------------------------------------------------------------- the glass: a page going by under a real piece of it, clear and then frosted
+const DAYS_ON = [[1, 2], [3, 3], [5, 1], [8, 2], [9, 3], [12, 2], [15, 3], [17, 2], [19, 3]];
+const PILE = [
+  // [what, how tall, what's behind the glass while it's there]
+  ['cal', 142, 'bright'],
+  ['led', 74, 'dark'],
+  ['days', 96, 'vivid'],
+  ['note', 104, 'bright'],
+];
+const GAP = 16;
+const PILE_H = PILE.reduce((n, [, h]) => n + h + GAP, 0);
+// where the page rests: with one thing right in the middle of the glass each time (days, note, calendar, sets)
+const BAR = 134;
+const RESTS = [2, 3, 0, 1, 2].map((i, n) => {
+  const top = PILE.slice(0, i).reduce((a, [, h]) => a + h + GAP, 0);
+  return top + PILE[i][1] / 2 + 18 - BAR + (n > 1 ? PILE_H : 0);
+});
+const DAY_TILES = [['Push', '#3B82F6'], ['Pull', '#8B5CF6'], ['Legs', '#F59E0B']];
+const Pile = () => (
+  <>
+    <div className="paper a-gp-cal inked">
+      <div className="a-cal-grid">
+        {Array.from({ length: 28 }, (_, i) => {
+          const hit = DAYS_ON.find(([d]) => d === i);
+          return (
+            <span key={i}>
+              {i + 1}
+              {hit && <Cross press={hit[1]} seed={i} i={0} />}
+              {(i === 9 || i === 19) && <PenStar i={i} />}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+    <div className="a-gp-led">
+      {[['42:20', 'time'], ['16', 'sets'], ['10.3k', 'lbs']].map(([n, w]) => (
+        <span key={w}>
+          <b>{n}</b>
+          {w}
+        </span>
+      ))}
+    </div>
+    <div className="a-gp-days">
+      {DAY_TILES.map(([n, c]) => (
+        <span key={n} style={{ background: c }}>
+          <Dumbbell strokeWidth={2.4} />
           {n}
         </span>
       ))}
-      <span className={`a-save-r add ${added ? 'on' : ''}`}>
-        <Plus strokeWidth={2.6} />
-        Lateral raise
+    </div>
+    <div className="paper a-gp-note">
+      Bench <b>185 × 8</b>
+      <br />
+      Row <b>155 × 10</b>
+      <br />
+      Squat <b>245 × 6</b>
+    </div>
+  </>
+);
+export function GlassArt({ on }) {
+  const page = useRef(null);
+  const bar = useRef(null);
+  const place = useCallback((y, frosted) => {
+    const el = bar.current;
+    if (!el || !page.current) return;
+    page.current.style.transform = `translate3d(0,${(-y).toFixed(2)}px,0)`;
+    const kind = frosted ? 'frosted' : 'clear';
+    if (el.dataset.glass !== kind) el.dataset.glass = kind;
+    // what's written on clear glass goes light or dark with whatever's passing under it, like the real one
+    let at = (((y + BAR - 18) % PILE_H) + PILE_H) % PILE_H;
+    let ground = 'dark';
+    for (const [, h, g] of PILE) {
+      if (at < h) {
+        ground = g;
+        break;
+      }
+      at -= h + GAP;
+      if (at < 0) break;
+    }
+    const wall = document.querySelector('.forge-shell.forge-light') ? 'bright' : 'dark';
+    const next = frosted ? '' : ground === 'dark' && at < 0 ? wall : ground;
+    if ((el.dataset.ground || '') !== next) {
+      if (next) el.dataset.ground = next;
+      else delete el.dataset.ground;
+    }
+  }, []);
+  useEffect(() => place(RESTS[0], false), [place]);
+  // four pulls of the thumb, and the glass changes over in the middle of it
+  useLoop(on, 11200, (t) => {
+    const i = Math.min(3, Math.floor(t * 4));
+    const k = 1 - (1 - Math.max(0, Math.min(1, (t * 4 - i - 0.52) / 0.48))) ** 3;
+    place((RESTS[i] + (RESTS[i + 1] - RESTS[i]) * k) % PILE_H, t > 0.45);
+  });
+  return (
+    <div className="a-glass">
+      <div ref={page} className="a-gp" aria-hidden="true">
+        <Pile />
+        <Pile />
+      </div>
+      <span ref={bar} className="glass cap a-gbar" data-glass="clear" aria-hidden="true">
+        <Bend />
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <span key={id} className={id === 'progress' ? 'on' : ''}>
+            <Icon strokeWidth={2.2} />
+            {label}
+          </span>
+        ))}
       </span>
-      {(k === 4 || k === 5) && <u className="a-save-tap" />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the monthly recap: its wall of posters, and a flashlight going from one to the next
+const WALL_W = 640;
+const WALL_H = 701;
+const POSTERS = [[0.195, 0.24], [0.507, 0.26], [0.502, 0.7], [0.192, 0.72], [0.5, 0.74], [0.807, 0.7], [0.81, 0.25]];
+export function PostersArt({ on }) {
+  const wall = useRef(null);
+  const light = useRef(null);
+  const place = useCallback((t) => {
+    if (!wall.current || !light.current) return;
+    const n = POSTERS.length;
+    const i = Math.floor(t * n) % n;
+    const k = part(t * n - i, 0.6, 1);
+    const [a, b] = [POSTERS[i], POSTERS[(i + 1) % n]];
+    // (a hand's never quite still)
+    const x = (a[0] + (b[0] - a[0]) * k) * WALL_W + Math.sin(t * 41) * 5;
+    const y = (a[1] + (b[1] - a[1]) * k) * WALL_H + Math.cos(t * 33) * 4 - Math.sin(k * Math.PI) * 16;
+    const w = wall.current.parentElement.offsetWidth;
+    const h = wall.current.parentElement.offsetHeight;
+    const to = (v, view, all) => Math.max(0, Math.min(all - view, v - view / 2));
+    const cx = to(WALL_W / 2 + (x - WALL_W / 2) * 0.86, w, WALL_W);
+    const cy = to(WALL_H / 2 + (y - WALL_H / 2) * 0.98, h, WALL_H);
+    wall.current.style.transform = `translate3d(${(-cx).toFixed(2)}px,${(-cy).toFixed(2)}px,0)`;
+    light.current.style.transform = `translate3d(${(x - cx).toFixed(2)}px,${(y - cy).toFixed(2)}px,0)`;
+  }, []);
+  useEffect(() => place(0), [place]);
+  useLoop(on, 15400, place);
+  return (
+    <div className="a-posters">
+      <img ref={wall} src={posters} alt="" draggable="false" width={WALL_W} height={WALL_H} />
+      <i ref={light} aria-hidden="true" />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- warm-ups: say what's bothering you, and the moves for it come up
+const SORE = [['hips', ['leg-swings', 'cossack', 'couch-stretch']], ['back', ['cat-cow', 'bird-dog', 'childs-pose']], ['desk', ['open-book', 'wall-angels', 'chin-tucks']]];
+export function WarmArt({ on }) {
+  const k = useSteps(on, SORE.length, 2900);
+  return (
+    <div className="a-warm">
+      <span className="a-warm-c">
+        {SORE.map(([id], i) => (
+          <b key={id} className={i === k ? 'on' : ''}>
+            {PREP_SORE.find((x) => x.id === id).name}
+          </b>
+        ))}
+      </span>
+      <span key={k} className="a-warm-l">
+        {SORE[k][1].map((id, i) => {
+          const ex = LIBRARY_BY_ID[id];
+          return (
+            <span key={id} style={{ '--i': i }}>
+              <KindIcon kind={ex.prep.kind} />
+              <b>{ex.name}</b>
+              <small>{doseText(moveFor(ex, 'warmup'))}</small>
+            </span>
+          );
+        })}
+      </span>
     </div>
   );
 }
@@ -708,7 +862,7 @@ export function MapArt({ on }) {
   const full = Math.min(k, 3) / 3;
   return (
     <div className="a-map">
-      <MiniBody muscles={{ Chest: full * 9, Back: full * 10, Quads: full * 8, Shoulders: full * 4, Biceps: full * 5, Triceps: full * 5, 'Hamstrings/Glutes': full * 4, x: 10 }} color={k >= 3 ? '#10B981' : 'var(--accent)'} className="a-body" />
+      <MiniBody muscles={{ Chest: full * 9, Back: full * 10, Quads: full * 8, Shoulders: full * 4, Biceps: full * 5, Triceps: full * 5, 'Hamstrings/Glutes': full * 4, x: 10 }} color={k >= 3 ? '#10B981' : 'var(--mm-low)'} className="a-body" />
       <div className="a-bars">
         {WEEK_BARS.map(([m, v]) => (
           <span key={m}>
@@ -776,27 +930,6 @@ export function SeasonArt({ on }) {
           </span>
         ))}
       </div>
-    </div>
-  );
-}
-export function StakesArt() {
-  return (
-    <div className="paper a-deal inked">
-      <i className="pin" />
-      <b>Last Place Pays</b>
-      {[
-        ['buy smoothies', 'Sam'],
-        ['50 burpees on camera', 'Alex'],
-        ['sing at the gym', 'You'],
-      ].map(([t, who], i) => (
-        <p key={who}>
-          <span className="deal-box">{i === 1 && <Tick i={24} />}</span>
-          <q>{t}</q>
-          <span className="sig" style={{ animationDelay: `${300 + i * 260}ms` }}>
-            {who}
-          </span>
-        </p>
-      ))}
     </div>
   );
 }

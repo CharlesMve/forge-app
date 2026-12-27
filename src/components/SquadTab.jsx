@@ -203,8 +203,8 @@ function JoinSquad({ onCreate, onJoin }) {
 }
 
 export function SquadTab({
-  onOpenSettings, onHelp, squad, house, profile, isCloudSynced, showToast, onStreak,
-  stakes, onSetIdea, onPickPunishment, onCheer, talk, feed, build,
+  onOpenSettings, onHelp, squad, house, profile, isCloudSynced, showToast,
+  onCheer, talk, feed, build,
 }) {
   const [manage, setManage] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -235,9 +235,7 @@ export function SquadTab({
               <span aria-hidden="true">·</span>
               <span>{alone ? 'just you so far' : `${others.length + 1} of you`}</span>
             </>
-          ) : (
-            <span>Train together, sort of</span>
-          )
+          ) : null
         }
         compactExtra={!alone && me && !me.out ? `${ordinal(me.place)} · ${me.score}` : null}
         actions={code ? [{ icon: MoreHorizontal, label: 'Manage squad', onClick: () => setManage(true) }] : []}
@@ -273,7 +271,7 @@ export function SquadTab({
 
         {code && !alone && (
           <>
-            <LeagueCard people={people} weekKey={weekKey} stakes={stakes} onSetIdea={onSetIdea} onPickPunishment={onPickPunishment} onStreak={onStreak} bodies={bodies} />
+            <LeagueCard people={people} weekKey={weekKey} bodies={bodies} />
             <TrashTalkCard rivals={talk.rivals} buildContext={talk.buildContext} recentTids={talk.recentTids} limits={talk.limits} onSend={talk.onSend} hasSquad />
           </>
         )}

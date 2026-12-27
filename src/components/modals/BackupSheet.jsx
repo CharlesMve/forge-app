@@ -303,7 +303,7 @@ export function BackupSheet({ profile, workouts, bodyweightLogs, user, updatePro
                 </span>
                 <span className="min-w-0">
                   <span className="block text-[18px] font-black tracking-tight">
-                    {protectedNow ? (autoOn ? 'Backing up automatically' : 'Your gains are protected') : backup.lastCloudAt ? 'Automatic backup is off' : 'Not backed up yet'}
+                    {protectedNow ? (autoOn ? 'Backing up automatically' : 'Backed up') : backup.lastCloudAt ? 'Automatic backup is off' : 'Not backed up yet'}
                   </span>
                   <span className="block text-[13px] opacity-80 mt-0.5">
                     {workouts.length} workouts · last backup {ago(backup.lastCloudAt || backup.lastFileAt)}

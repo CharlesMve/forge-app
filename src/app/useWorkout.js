@@ -19,9 +19,10 @@ import { convertSession } from '../lib/units.js';
 import { planDay, wantsLight } from '../lib/coach.js';
 import { isTimed } from '../lib/exerciseData.js';
 import { notifyServer } from '../lib/push.js';
+import { tidyPrepIn } from '../lib/prep.js';
 
 // Remembered per workout; cleared when it's saved or dropped
-const STICKY = ['wk-minimized', 'wk-abs', 'wk-run', 'wk-stretch', 'wk-scroll', 'wk-now', 'finish-note', 'finish-template', 'finish-feel', 'finish-anyway'];
+const STICKY = ['wk-minimized', 'wk-prep', 'wk-open-warmup', 'wk-open-cooldown', 'wk-scroll', 'wk-now', 'finish-note', 'finish-template', 'finish-feel', 'finish-anyway'];
 const byNewest = (a, b) => new Date(b.date || 0) - new Date(a.date || 0);
 const timeZone = () => {
   try {
@@ -46,7 +47,7 @@ export function useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf,
   const { user, profile, updateProfile, workouts, setRawWorkouts, withUser, saveSession, unitBase, weighIns } = cloud;
   const unit = profile.unit;
 
-  const [aw, setAw] = useState(() => convertSession(readLocalJSON(LOCAL_SESSION_KEY, null), unit, unitBase));
+  const [aw, setAw] = useState(() => tidyPrepIn(convertSession(readLocalJSON(LOCAL_SESSION_KEY, null), unit, unitBase)));
   const awRef = useRef(aw);
   awRef.current = aw;
   const [minimized, setMinimized] = useSticky('wk-minimized', false, { ttl: 12 * HOUR, scope: aw?.startedAt });
@@ -272,9 +273,9 @@ export function useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf,
               r.id === cur.routineId
                 ? {
                     ...r,
-                    warmup: cur.warmup.map(({ completed, ...x }) => x),
+                    warmup: cur.warmup.map(({ completed, did, doneSets, ...x }) => x),
                     exercises: cur.exercises.map(({ sets, coach, effort, k, ...x }) => ({ ...x, targetSets: Math.max(1, sets.filter((s) => s.type !== 'W').length + (cur.light ? 1 : 0)) })),
-                    cooldown: cur.cooldown.map(({ completed, ...x }) => x),
+                    cooldown: cur.cooldown.map(({ completed, did, doneSets, ...x }) => x),
                   }
                 : r
             ),
@@ -363,7 +364,7 @@ export function useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf,
     (w) => {
       if (!canResume(w)) return showToast('That one can only be resumed the same day');
       if (awRef.current) return showToast('Finish the workout you have going first');
-      const s = convertSession(w.autoFinished.session, unit, unitBase);
+      const s = tidyPrepIn(convertSession(w.autoFinished.session, unit, unitBase));
       triggerHaptic(12);
       // the clock carries on from the time you'd actually trained
       setAw({ ...s, startedAt: Date.now() - Math.max(0, Number(w.durationSec) || 0) * 1000, lastProgressAt: Date.now(), resumedFrom: w.id });

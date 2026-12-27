@@ -11,6 +11,7 @@ import { TIERS, tierOf, repMax } from '../lib/dayIdentity.js';
 import { isTimed, measureOf } from '../lib/exerciseData.js';
 import { MuscleTags } from './MuscleTags.jsx';
 import { HowToButton } from './HowTo.jsx';
+import { PrepHow, PrepTag } from './PrepHow.jsx';
 import { setText, fmtSecs, prLabel, prFigure } from '../lib/records.js';
 import { EFFORTS } from '../lib/coach.js';
 import { triggerHaptic } from '../lib/feedback.js';
@@ -35,9 +36,29 @@ export function Medal({ tier, size = 'sm' }) {
   );
 }
 
-export function LiftSheet({ lift, meta, unit, onClose, onLoadBar = null }) {
+// the medal you've got, and how far it is to the next
+function Climb({ tier, times, last = null }) {
+  return (
+    <div className="rounded-2xl bg-[#1C1C21] px-3.5 py-3">
+      <div className="flex justify-between text-[13px] font-bold">
+        <span className="text-zinc-100">
+          {tier.name} · {times} session{times === 1 ? '' : 's'}
+          {last && <span className="text-zinc-400 font-semibold">, last on {shortDate(last)}</span>}
+        </span>
+        <span className="text-zinc-400 font-semibold">{tier.next ? `${tier.toNext} more to ${tier.next.name}` : 'Top tier'}</span>
+      </div>
+      <div className="h-2 rounded-full bg-[#131316] mt-2 overflow-hidden">
+        <div className={`h-full rounded-full forge-xp-fill ${tier.cls}-bar`} style={{ width: `${Math.max(5, tier.progress * 100)}%` }} />
+      </div>
+    </div>
+  );
+}
+
+export function LiftSheet({ lift, prep = null, meta, unit, onClose, onLoadBar = null }) {
   const [all, setAll] = useState(false);
-  const tier = lift ? tierOf(lift.sessions) : null;
+  const words = Boolean(meta.prepOnly); // a stretch or a drill: how to do it, and how often you have
+  const times = (lift?.sessions || 0) + (prep?.sessions || 0);
+  const tier = words ? tierOf(times) : lift ? tierOf(lift.sessions) : null;
   const y = yardstick(meta, unit);
   const pts = useMemo(() => chartPoints(lift, meta), [lift, meta]);
   const weighted = measureOf(meta) === 'reps';
@@ -50,17 +71,27 @@ export function LiftSheet({ lift, meta, unit, onClose, onLoadBar = null }) {
             {tier && <Medal tier={tier} size="lg" />}
             <div className="flex-1 min-w-0">
               <h3 className="font-extrabold text-[20px] leading-tight text-zinc-50 text-balance">{meta.name}</h3>
-              <MuscleTags ex={meta} className="mt-2" />
+              {meta.prep && <PrepTag className="mt-2" />}
+              {!words && <MuscleTags ex={meta} className="mt-2" />}
             </div>
             <button onClick={close} className="min-w-[44px] min-h-[44px] -mr-2 -mt-1 flex items-center justify-center text-zinc-400" aria-label="Close">
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          <HowToButton meta={meta} kind="row" />
+          {words ? <PrepHow meta={meta} /> : <HowToButton meta={meta} kind="row" />}
 
-          {!lift ? (
-            <p className="text-[15px] text-zinc-400 leading-relaxed py-6 text-center">Nothing logged yet. Do it once and its story starts here.</p>
+          {words ? (
+            <>
+              <MuscleTags ex={meta} />
+              {tier ? (
+                <Climb tier={tier} times={times} last={prep?.last || lift?.last} />
+              ) : (
+                <p className="text-[15px] text-zinc-400 text-center py-2">Not done yet. Add it to a warm-up or a cool-down.</p>
+              )}
+            </>
+          ) : !lift ? (
+            <p className="text-[15px] text-zinc-400 leading-relaxed py-6 text-center">Nothing logged yet.</p>
           ) : (
             <>
               <div className="grid grid-cols-3 gap-2">
@@ -78,18 +109,11 @@ export function LiftSheet({ lift, meta, unit, onClose, onLoadBar = null }) {
 
               {pts.length >= 2 && <LineChart points={pts} unit={y.unit} format={y.fmt} height={184} label={`${meta.name} ${y.name}`} />}
 
-              {tier && (
-                <div className="rounded-2xl bg-[#1C1C21] px-3.5 py-3">
-                  <div className="flex justify-between text-[13px] font-bold">
-                    <span className="text-zinc-100">
-                      {tier.name} · {lift.sessions} session{lift.sessions === 1 ? '' : 's'}
-                    </span>
-                    <span className="text-zinc-400 font-semibold">{tier.next ? `${tier.toNext} more to ${tier.next.name}` : 'Top tier'}</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-[#131316] mt-2 overflow-hidden">
-                    <div className={`h-full rounded-full forge-xp-fill ${tier.cls}-bar`} style={{ width: `${Math.max(5, tier.progress * 100)}%` }} />
-                  </div>
-                </div>
+              {tier && <Climb tier={tier} times={lift.sessions} />}
+              {prep && (
+                <p className="text-[14px] font-semibold text-zinc-400">
+                  And in {prep.sessions} warm-up{prep.sessions === 1 ? '' : 's'} or cool-down{prep.sessions === 1 ? '' : 's'}.
+                </p>
               )}
 
               <div className="space-y-2">

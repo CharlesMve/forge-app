@@ -81,7 +81,6 @@ export default async function handler(req, res) {
         const rows = placeWeek(people, prevWeek);
         const verdict = weekVerdict(rows);
         const row = rows.find((r) => r.isMe);
-        const hasStakes = [me, ...rivals].some((m) => m?.stakesIdeas?.[prevWeek]);
         if (verdict && row && !row.out) {
           const won = verdict.winners.some((r) => r.isMe);
           const lost = verdict.losers.some((r) => r.isMe);
@@ -90,7 +89,7 @@ export default async function handler(req, res) {
           const other = won ? inIt.find((r) => !r.isMe) : verdict.winners[0];
           await fire(
             kind,
-            { mine: row.score, theirs: other.score, rivalName: other.name, hasStakes, place: row.place, size: inIt.length, pts: row.pts, loserName: verdict.losers.length === 1 ? verdict.losers[0].name : '' },
+            { mine: row.score, theirs: other.score, rivalName: other.name, place: row.place, size: inIt.length, pts: row.pts },
             'duelWeek',
             weekKey
           );

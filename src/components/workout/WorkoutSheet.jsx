@@ -10,7 +10,7 @@ import { formatDuration, clampNumber } from '../../lib/utils.js';
 import { MIN_MINUTES, MIN_SETS } from '../../lib/rules.js';
 import { supersetLayout, tidySupersets } from '../../lib/supersets.js';
 import { prOfSet, addSetToBest, setText, prLabel, secsOf } from '../../lib/records.js';
-import { isTimed, measureOf, swapReps } from '../../lib/exerciseData.js';
+import { isTimed, measureOf, repsFor, swapReps } from '../../lib/exerciseData.js';
 import { versusTarget } from '../../lib/coach.js';
 import { say, shortLift } from '../../lib/coachLines.js';
 import { normalizeMuscle } from '../../lib/muscles.js';
@@ -218,7 +218,7 @@ function LiftMenu({ meta, ex, note, onClose, onPlates, onRamp, onSwap, onOrder, 
 }
 
 export function WorkoutSheet({
-  aw, edit, stats, bests, lifts, profile, allExercises, getExerciseMeta, lastNote = null, planLift, onLight,
+  aw, edit, stats, bests, lifts, profile, allExercises, getExerciseMeta, lastNote = null, planLift, onLight, onAddCustomExercise,
   rest, onStartRest, onAdjustRest, onStopRest, onMinimize, onDiscard, onFinish, onPlates, onPinNote, showToast,
 }) {
   const unit = profile.unit;
@@ -286,6 +286,7 @@ export function WorkoutSheet({
 
   // ---- your place on the page: each phase remembers how far down you were
   const scroller = useRef(null);
+  const settle = useRef({ y: 0, until: 0 });
   const places = useRef(readSticky('wk-scroll', aw.startedAt) || {});
   const savePlaces = useRef(null);
   savePlaces.current = () => writeSticky('wk-scroll', places.current, opts);
@@ -295,6 +296,7 @@ export function WorkoutSheet({
     const y = places.current[aw.phase] || 0;
     el.scrollTop = y;
     const raf = requestAnimationFrame(() => (el.scrollTop = y));
+    settle.current = { y, until: performance.now() + 500 }; // (a scroll that was still gliding on the last page doesn't carry over)
     return () => cancelAnimationFrame(raf);
   }, [aw.phase]);
   useEffect(() => {
@@ -463,7 +465,7 @@ export function WorkoutSheet({
     showToast(`Swapped to ${ex.name}`, () => edit((p) => (p ? { ...p, exercises: before } : p)));
   };
   const addLift = (ex) => {
-    const fresh = { ...planLift({ id: ex.id, targetSets: 3, targetReps: isTimed(ex) ? '30-60' : '8-12', restSec: 120, supersetGroup: null, note: '' }, aw.light), k: newSetId(ex.id) };
+    const fresh = { ...planLift({ id: ex.id, targetSets: ex.prepOnly ? ex.prep.sets : 3, targetReps: ex.prepOnly ? repsFor(ex) : isTimed(ex) ? '30-60' : '8-12', restSec: ex.prepOnly ? 30 : 120, supersetGroup: null, note: '' }, aw.light), k: newSetId(ex.id) };
     edit((p) => ({ ...p, exercises: [...p.exercises, fresh] }));
     setNow({ k: fresh.k, set: null });
     show(aw.exercises.length, 140);
@@ -502,7 +504,9 @@ export function WorkoutSheet({
   const setPhase = (id) => {
     edit((p) => ({ ...p, phase: id }));
   };
-  const phases = [['warmup', 'Warm-up'], ['lifts', 'Lifts'], ['cooldown', 'Cool-down']];
+  // how far along the warm-up and the cool-down are
+  const far = (l) => (l.length ? ` ${l.filter((x) => x.completed).length}/${l.length}` : '');
+  const phases = [['warmup', `Warm-up${far(aw.warmup)}`], ['lifts', 'Lifts'], ['cooldown', `Cool-down${far(aw.cooldown)}`]];
 
   return (
     <div className="fixed inset-0 z-50 ws inked text-zinc-100 flex flex-col w-full max-w-[480px] mx-auto forge-sheet">
@@ -537,14 +541,17 @@ export function WorkoutSheet({
         <Segmented value={aw.phase} onChange={setPhase} options={phases.map(([value, label]) => ({ value, label }))} size="sm" />
       </header>
 
-      <div ref={scroller} onScroll={(e) => (places.current[aw.phase] = e.currentTarget.scrollTop)} className="forge-solo relative z-[1] flex-1 overflow-y-auto overscroll-contain px-3.5 pt-4 space-y-3 pb-40">
+      <div ref={scroller} onPointerDown={() => (settle.current.until = 0)} onScroll={(e) => { if (performance.now() < settle.current.until && Math.abs(e.currentTarget.scrollTop - settle.current.y) > 1) e.currentTarget.scrollTop = settle.current.y; places.current[aw.phase] = e.currentTarget.scrollTop; }} className="forge-solo relative z-[1] flex-1 overflow-y-auto overscroll-contain px-3.5 pt-4 space-y-3 pb-40">
         {aw.phase !== 'lifts' ? (
-          <Phases aw={aw} edit={edit} sound={sound} showToast={showToast} phase={aw.phase} onNext={() => setPhase('lifts')} />
+          <Phases
+            key={aw.phase} aw={aw} edit={edit} sound={sound} showToast={showToast} phase={aw.phase} onNext={() => setPhase('lifts')} onFinish={onFinish}
+            metaOf={getExerciseMeta} allExercises={allExercises} recentIds={recentIds} onAddCustom={onAddCustomExercise}
+          />
         ) : (
           <>
             {aw.offerLight ? (
               <div className="ws-card p-3.5">
-                <CoachSays className="flat" size={78} mood="chill" title="Lighter week?" line={say(aw.offerLight, {}, seed)} why="Less weight and one set fewer on each lift, just this once. Your league week is held to a lighter bar too, so it won't cost you.">
+                <CoachSays className="flat" size={78} mood="chill" title="Lighter week?" line={say(aw.offerLight, {}, seed)} why="Less weight and one set fewer on each lift, just this once. This won't hurt your league score.">
                   <div className="flex gap-2 mt-3">
                     <button onClick={() => { triggerHaptic(12); onLight(true); }} className="relative flex-1 min-h-[46px] rounded-2xl accent-bg font-bold text-[14.5px] forge-tap">
                       Go light

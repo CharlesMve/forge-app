@@ -23,6 +23,7 @@ export const LiftCard = memo(function LiftCard({
   const done = working.filter((s) => s.completed).length;
   const over = ex.sets.length > 0 && ex.sets.every((s) => s.completed);
   const timed = isTimed(meta);
+  const restSec = Number(ex.restSec) || 90;
   const measure = measureOf(meta);
   const talk = useMemo(() => onTarget(ex.coach, meta, unit, seed), [ex.coach, meta, unit, seed]);
   const active = ex.sets.find((s) => s.id === focusId) || (over ? null : ex.sets.find((s) => !s.completed));
@@ -144,7 +145,7 @@ export const LiftCard = memo(function LiftCard({
               <Plus className="w-4 h-4" strokeWidth={2.6} /> Set
             </button>
             <HowToButton meta={meta} />
-            <span className="flex-1 text-right text-[13px] font-semibold text-zinc-500">{ss && !ss.last ? `No rest, straight into ${nextSS?.label}` : `${ex.restSec >= 60 ? `${Math.floor(ex.restSec / 60)}:${String(ex.restSec % 60).padStart(2, '0')}` : `${ex.restSec}s`} rest`}</span>
+            <span className="flex-1 text-right text-[13px] font-semibold text-zinc-500">{ss && !ss.last ? `No rest, straight into ${nextSS?.label}` : `${restSec >= 60 ? `${Math.floor(restSec / 60)}:${String(restSec % 60).padStart(2, '0')}` : `${restSec}s`} rest`}</span>
           </div>
         </div>
       )}

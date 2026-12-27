@@ -3,7 +3,7 @@ import { dateText } from './textFormat.js';
 // TRASH TALK ENGINE
 // Lines are written for what's actually happening in the squad this week:
 // the duel score, who's showing up, days off, PRs, streaks, live sessions,
-// stakes, time of day. Each template has [a|b|c] alternations and {slots}, a
+// time of day. Each template has [a|b|c] alternations and {slots}, a
 // shared memory keeps recently seen templates out of rotation (both people's),
 // and optional openers/closers add another layer, so repeats are very rare.
 // ============================================================================
@@ -47,8 +47,6 @@ const P = {
   endSoon: (c) => c.duel.has && c.duel.hoursLeft <= 30,
   wonLast: (c) => c.duel.lastWeek === 'won',
   lostLast: (c) => c.duel.lastWeek === 'lost',
-  theirStakes: (c) => Boolean(c.duel.theirStakes),
-  myStakes: (c) => Boolean(c.duel.myStakes),
   // attendance
   goalHit: (c) => c.me.week >= c.me.goal,
   moreThanThem: (c) => c.me.week > c.them.week,
@@ -123,9 +121,9 @@ const LINES = {
     ['goal3', 'goalHit', '{mw} sessions already. the front desk has stopped asking for my card'],
     ['more1', 'moreThanThem', 'attendance so far: me {mw}, {them} {tw}. I\'ll let the numbers talk. they\'re very loud'],
     ['more2', 'moreThanThem', 'I\'ve been {mw} times this week. you\'ve been {tw}. I\'m not saying anything. the math is'],
-    ['ahead1', 'ahead', 'up {d} in the duel and I haven\'t even tried yet. that\'s the scary part'],
-    ['ahead2', 'ahead', 'duel: {ms} to {ts}. I\'d call it close but I respect you too much to lie'],
-    ['ahead3', 'bigLead', '{ms} to {ts}. at this point it\'s less of a duel and more of a nature documentary'],
+    ['ahead1', 'ahead', 'up {d} in the league and I haven\'t even tried yet. that\'s the scary part'],
+    ['ahead2', 'ahead', 'league score: {ms} to {ts}. I\'d call it close but I respect you too much to lie'],
+    ['ahead3', 'bigLead', '{ms} to {ts}. at this point it\'s less of a league and more of a nature documentary'],
     ['pr1', 'myPR', 'new PR on {lift}: {wt}. the plates are scared of me now'],
     ['pr2', 'myPR', '{lift}, {wt}. the bar made a noise. I think it was respect'],
     ['pr3', 'myPR', 'put {wt} on {lift} today. not for the bragging rights. ok, entirely for the bragging rights'],
@@ -141,7 +139,7 @@ const LINES = {
     ['late1', 'late', 'trained tonight. the gym was quiet, the weights were heavy, and you were asleep. perfect'],
     ['morn1', 'morning', 'trained before you woke up. I\'ve lived a whole life since then'],
     ['less1', 'lessThanThem', 'you\'ve trained more than me this week, but I look better doing it. so it\'s a tie'],
-    ['behind1', 'behind', 'down {d} in the duel, but my form is immaculate and that should count. it doesn\'t. but it should'],
+    ['behind1', 'behind', 'down {d} in the league, but my form is immaculate and that should count. it doesn\'t. but it should'],
     ['theylive1', 'theyLive', 'oh you\'re training right now? cute. I finished hours ago'],
   ],
 
@@ -156,14 +154,14 @@ const LINES = {
     ['t8', '', 'every rep I do is a strongly worded letter addressed to you'],
     ['t9', '', 'can\'t wait to beat you again this week. no hard feelings. lots of hard feelings, actually'],
     ['t10', '', '{them} is about to learn a valuable lesson, and the lesson is me'],
-    ['t11', '', 'I\'m the reason {them} checks the duel score at 3am'],
+    ['t11', '', 'I\'m the reason {them} checks the league at 3am'],
     ['t12', '', 'real question, {them}: do you still go here?'],
     ['t13', '', 'send me your best excuse and I\'ll rate it out of 10'],
     ['t14', '', 'I think about beating you every day. it\'s very motivating. thank you for your service'],
     ['t15', '', 'pick a lift. any lift. I\'ll wait. I\'m good at waiting, you\'re good at not lifting'],
     ['t16', '', '{them}, I want you to know I\'m rooting for you. that was a lie. I\'m rooting for me'],
     ['t17', '', 'remember this moment, {them}. this is right before it gets worse'],
-    ['t18', '', 'the duel isn\'t a competition. it\'s a tutorial and you\'re the one taking it'],
+    ['t18', '', 'the league isn\'t a competition. it\'s a tutorial and you\'re the one taking it'],
     ['t19', '', 'I\'d say good luck, but I\'d hate for you to think I meant it'],
     ['t20', '', 'my rest day had more output than your week'],
     ['t21', '', 'the squat rack asked who you were. I said a friend. it didn\'t believe me'],
@@ -175,23 +173,20 @@ const LINES = {
     ['ahead1', 'ahead', '{ms} to {ts}. I\'d say it\'s close, but I don\'t lie to friends'],
     ['ahead2', 'ahead', 'I\'m up {d}. start drafting your concession speech. keep it short, like your workouts'],
     ['ahead3', ['ahead', 'endSoon'], '{hl} left and I\'m up {d}. you can still win. mathematically. barely. no'],
-    ['ahead4', 'bigLead', 'up {d}. it stopped being a duel a while ago. now it\'s a crime scene'],
+    ['ahead4', 'bigLead', 'up {d}. it stopped being a league a while ago. now it\'s a crime scene'],
     ['behind1', 'behind', 'you\'re up {d}. enjoy it. I\'m just letting you feel something'],
     ['behind2', 'behind', 'your lead is a rental, {them}. it\'s due back sunday'],
     ['behind3', ['behind', 'endSoon'], '{hl} left and I\'m down {d}. this is the part of the movie where the music changes'],
     ['behind4', 'bigDeficit', 'down {d} and I\'m not even worried. that should worry you'],
     ['tied1', 'tied', 'dead even at {ms}. next workout decides everything. it\'ll be mine'],
-    ['end1', 'endSoon', 'duel ends in {hl}. tick tock, {them}'],
+    ['end1', 'endSoon', 'the league week ends in {hl}. tick tock, {them}'],
     ['mon1', 'monday', 'new week, same result. let\'s get it over with'],
     ['lost1', 'lostLast', 'you got last week. enjoy the memory. it\'s all you\'re getting'],
     ['won1', 'wonLast', 'won last week, by the way. in case it slipped your mind. it didn\'t slip mine'],
-    ['stakes1', 'theirStakes', 'you suggested "{stakes}" as the punishment. bold of you to pick your own'],
-    ['stakes2', 'theirStakes', '"{stakes}." interesting choice. can\'t wait to watch you do it'],
-    ['stakes3', 'myStakes', 'I\'ve written down the punishment. I\'m already picturing you doing it'],
     ['live1', 'theyLive', 'I can see you\'re training right now. lift faster. I\'m timing your rest'],
     ['live2', 'theyLive', 'you\'re at the gym? somebody get a photo. nobody will believe it'],
     ['zero1', 'theyZero', '{tw} sessions this week. I\'m not mad, just taking notes on what not to do'],
-    ['off1', 'off2', '{off} days off. I\'m not saying I\'m winning by default, but the duel has gotten very quiet'],
+    ['off1', 'off2', '{off} days off. I\'m not saying I\'m winning by default, but the league has gotten very quiet'],
     ['week1', 'lessThanThem', 'you\'ve trained more than me this week. cute. quality over quantity'],
     ['tt1', 'theyTrained', 'nice workout today. shame it won\'t be enough'],
     ['morn1', 'morning', 'good morning to everyone except whoever\'s in second place'],
@@ -253,7 +248,6 @@ const LINES = {
     ['late1', 'late', 'it\'s late and {them} is definitely in bed planning tomorrow\'s excuse'],
     ['mon1', 'monday', '{them}\'s "I\'ll start monday" era begins again today. see you next monday'],
     ['wknd1', 'weekend', 'weekend {them} is a different person. a horizontal one'],
-    ['stakes1', 'theirStakes', '{them} suggested "{stakes}" as the punishment, which is brave for someone about to do it'],
   ],
 
   glaze: [
@@ -353,7 +347,7 @@ const LINES = {
     ['n57', '', 'the hardest part is getting there. the rest is just lifting'],
     ['n58', '', 'one workout is infinitely more than zero workouts. that\'s just math'],
     ['n59', '', 'sending you a spotter in spirit. now go use them'],
-    ['n60', '', '{them}, the duel scoreboard refreshes every minute. it\'s hungry'],
+    ['n60', '', '{them}, the league scoreboard refreshes every minute. it\'s hungry'],
     ['n61', '', 'what if you just went? crazy idea. hear me out'],
     ['n62', '', 'the weights don\'t care about your mood. that\'s what makes them great company'],
     ['morn1', 'morning', 'morning, {them}. the gym is empty and all yours'],
@@ -368,7 +362,7 @@ const LINES = {
     ['fri1', 'friday', 'it\'s friday. squeeze one in before the weekend'],
     ['fri2', 'friday', 'friday gym beats friday couch. ask anyone'],
     ['wknd1', 'weekend', 'weekend workouts count double. they don\'t, but go anyway'],
-    ['sun1', 'sunday', 'last day of the duel week. finish strong'],
+    ['sun1', 'sunday', 'last day of the league week. finish strong'],
     ['off1', 'off2', 'it\'s been {offWord} since your last workout. the gym is starting to worry'],
     ['off2', 'off4', '{offWord}, {them}. {offWord}. send proof of life'],
     ['off3', 'off2', '{offWord} off is a vacation. the vacation is over'],
@@ -376,9 +370,9 @@ const LINES = {
     ['zero2', ['theyZero', 'weekend'], 'it\'s the weekend and still zero this week. one session saves the stats'],
     ['goal1', 'theyBehindGoal', '{tw}/{tg} this week. {tleft} more to go. it\'s doable. go'],
     ['goal2', 'theyBehindGoal', '{tleft} more to hit your goal. {day} is a great day to start'],
-    ['duel1', 'ahead', 'you\'re down {d} in the duel. one workout is worth about {ppw}. just saying'],
+    ['duel1', 'ahead', 'you\'re down {d} in the league. one workout is worth about {ppw}. just saying'],
     ['duel2', 'behind', 'you\'re up {d}. don\'t get comfortable. go protect it'],
-    ['duel3', 'endSoon', 'the duel ends in {hl}. every session counts now'],
+    ['duel3', 'endSoon', 'the league week ends in {hl}. every session counts now'],
     ['duel4', 'ahead', 'one session and you\'re back in this. right now you\'re a spectator'],
     ['me1', 'iTrained', 'I already trained today. your turn'],
     ['me2', 'meLive', 'I\'m at the gym right now. where are you'],
@@ -428,7 +422,6 @@ const fill = (text, c, rnd) =>
         case 'day': return c.time.dayName;
         case 'time': return c.time.clock;
         case 'hl': return hoursText(c.duel.hoursLeft);
-        case 'stakes': return c.duel.theirStakes || 'pay up';
         default: return '';
       }
     })
@@ -549,8 +542,6 @@ export function buildTalkContext({ me, them, duel = {}, unit = 'lbs', now = new 
       diff: myScore - theirScore,
       hoursLeft: Math.max(0, (nextMonday - now) / 3600000),
       lastWeek: duel.lastWeek || null,
-      myStakes: duel.myStakes || '',
-      theirStakes: duel.theirStakes || '',
       ppw: duel.ppw || 18,
     },
     time: {
@@ -571,8 +562,6 @@ export const flipContext = (c) => ({
     ...c.duel,
     diff: -c.duel.diff,
     lastWeek: c.duel.lastWeek === 'won' ? 'lost' : c.duel.lastWeek === 'lost' ? 'won' : c.duel.lastWeek,
-    myStakes: c.duel.theirStakes,
-    theirStakes: c.duel.myStakes,
   },
 });
 
