@@ -24,4 +24,6 @@
 .forge-light .day-trend.new { color: #6D28D9; background: rgba(139,92,246,0.15); }
 .forge-light .day-short { background: rgba(84,62,32,0.078); }
 
-.week-frozen { background-image: radial-gradient(120% 90% at 85% 0%, rgba(125,211,252,0.16), transparent 60%); }
+/* paused: a cold light from the top corner, over the whole card (the scratches and the panel stay as they are underneath) */
+.niche.week-frozen { background: radial-gradient(120% 90% at 85% 0%, rgba(125,211,252,0.16), transparent 60%) 0 0 / 100% 100% no-repeat, var(--t-wear) 40px 90px / 360px, var(--panel); }
+.forge-light .niche.week-frozen { background: radial-gradient(120% 90% at 85% 0%, rgba(56,160,220,0.20), transparent 62%) 0 0 / 100% 100% no-repeat, var(--t-wear) 40px 90px / 360px, var(--panel) !important; background-blend-mode: normal, soft-light, normal !important; }
