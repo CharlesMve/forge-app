@@ -7,7 +7,8 @@ import { admin, APP_ID, paths, squadMembers, squadOf } from './_lib/firebase.js'
 import { sendToUser, sendJson, localParts, toMinutes } from './_lib/send.js';
 import { buildNotification, DEFAULT_NOTIFY_PREFS } from '../src/lib/notifyContent.js';
 import { weekKeyFor, shiftDate } from './_lib/dates.js';
-import { leaguePerson, placeWeek, weekVerdict, pointsPerWorkout, seasonOf, seasonTable, seasonChampion, seasonName, SEASONS_FROM } from '../src/lib/league.js';
+import { leaguePerson, placeWeek, weekVerdict, pointsPerWorkout, seasonOf, seasonName, SEASONS_FROM } from '../src/lib/league.js';
+import { payOf, seasonPlaces } from '../src/lib/hardware.js';
 import { autoFinishPass } from './_lib/autofinish.js';
 
 const FEED_DAYS = 30;
@@ -89,7 +90,7 @@ export default async function handler(req, res) {
           const other = won ? inIt.find((r) => !r.isMe) : verdict.winners[0];
           await fire(
             kind,
-            { mine: row.score, theirs: other.score, rivalName: other.name, place: row.place, size: inIt.length, pts: row.pts },
+            { mine: row.score, theirs: other.score, rivalName: other.name, place: row.place, size: inIt.length, pts: row.pts, pay: won ? payOf(prevWeek) : 0 },
             'duelWeek',
             weekKey
           );
@@ -97,10 +98,11 @@ export default async function handler(req, res) {
         // ...and if that was the month's last week, the season
         const season = seasonOf(prevWeek);
         if (season !== seasonOf(weekKey) && season >= SEASONS_FROM && sent.season !== season && marks.duelWeek) {
-          const champ = seasonChampion(people, season, weekKey);
-          const table = seasonTable(people, season, weekKey);
-          const mine = table.rows.find((r) => r.isMe);
-          if (champ) await fire(champ.isMe ? 'seasonWin' : 'seasonOver', { season: seasonName(season), pts: champ.pts, theirs: champ.pts, mine: mine?.pts, rivalName: champ.name }, 'season', season);
+          const places = seasonPlaces(people, season, weekKey); // { uid: [place, of, points, tied] }
+          const mine = places[uid];
+          const champ = people.find((p) => p.uid !== uid && places[p.uid]?.[0] === 1);
+          if (mine?.[0] === 1) await fire('seasonWin', { season: seasonName(season), pts: mine[2], pay: payOf(season), rivalName: champ?.name }, 'season', season);
+          else if (champ) await fire('seasonOver', { season: seasonName(season), theirs: places[champ.uid][2], mine: mine?.[2], rivalName: champ.name }, 'season', season);
           else marks.season = season;
         }
       }

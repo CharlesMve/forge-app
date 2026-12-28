@@ -4,7 +4,7 @@
 // see useLeaving in app/useDays.js.
 // ============================================================================
 import { useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react';
-import { Check, Copy, Plus, Play, ChevronLeft, ChevronUp, ChevronDown, Trash2, Link2, Timer, Dumbbell, Palette } from 'lucide-react';
+import { Check, Copy, Plus, Play, ChevronLeft, ChevronUp, ChevronDown, Trash2, Link2, Timer, Dumbbell, Palette, X } from 'lucide-react';
 import { Bend } from '../../lib/glass/bend.jsx';
 import { triggerHaptic } from '../../lib/feedback.js';
 import { dayMuscles, DAY_COLORS, DAY_EMOJIS, estimateMinutes } from '../../lib/dayIdentity.js';
@@ -453,7 +453,7 @@ export function DayEditor({
                             aria-label={`Unlink ${ss?.label} and ${nextSS?.label}`}
                           >
                             <Link2 className="w-3.5 h-3.5" /> {ss?.label} + {nextSS?.label}
-                            <span className="ml-0.5 w-4 h-4 rounded-full bg-black/25 flex items-center justify-center text-[10px]">✕</span>
+                            <span className="ml-0.5 w-4 h-4 rounded-full bg-black/25 flex items-center justify-center"><X className="w-2.5 h-2.5" strokeWidth={3.5} /></span>
                           </button>
                         </>
                       ) : (

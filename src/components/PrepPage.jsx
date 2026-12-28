@@ -1,13 +1,15 @@
 // ============================================================================
 // THE PREP & RECOVERY PAGE of the Lift Collection: by kind, by part of the body,
 // or by what's bothering you. The picker uses it to add from, and the collection
-// to look through (each brings its own `row`).
+// to look through (`cased`: on shelves). Each brings its own `row`.
 // ============================================================================
 import { useMemo, useState } from 'react';
 import { Bandage, Sparkles } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { searchExercises } from '../lib/exerciseLibrary.js';
 import { PREP_AREAS, PREP_KINDS, PREP_SORE } from '../lib/prepLibrary.js';
+import { OnWall } from '../app/Wall.jsx';
+import { Bookcase, PER_BOARD } from './Books.jsx';
 import { KindIcon } from './PrepHow.jsx';
 
 // which kinds come first, before the lifts and after them
@@ -15,7 +17,7 @@ const ORDER = { warmup: ['cardio', 'move', 'on', 'stretch', 'roll'], cooldown: [
 const FEW = 5;
 
 // The Prep & recovery page: by kind, by part of the body, or by what's bothering you
-export function PrepPage({ list, q, at, forDay = [], forName = '', row, more = null }) {
+export function PrepPage({ list, q, at, forDay = [], forName = '', row, more = null, cased = false }) {
   const [kind, setKind] = useState(null);
   const [spot, setSpot] = useState(null); // 'hips' or 'sore:knees'
   const order = ORDER[at] || ORDER.warmup;
@@ -40,7 +42,9 @@ export function PrepPage({ list, q, at, forDay = [], forName = '', row, more = n
       {body}
     </button>
   );
+  const shelve = (rows) => (cased && rows.length ? <Bookcase>{rows}</Bookcase> : rows);
   let i = 0;
+  const some = cased ? PER_BOARD : FEW;
   return (
     <>
       <div className="pick-chips" data-no-sheet-drag>
@@ -52,7 +56,7 @@ export function PrepPage({ list, q, at, forDay = [], forName = '', row, more = n
         <i aria-hidden="true" />
         {PREP_SORE.map((a) => chip(spot === `sore:${a.id}`, () => setSpot(spot === `sore:${a.id}` ? null : `sore:${a.id}`), `s-${a.id}`, <><Bandage /> {a.name}</>, 'sore'))}
       </div>
-      <div key={`${kind}|${spot}`} className="flex-1 overflow-y-auto space-y-1.5 -mx-1 px-1 pb-1 overscroll-contain">
+      <div key={`${kind}|${spot}`} className={cased ? '' : 'flex-1 overflow-y-auto space-y-1.5 -mx-1 px-1 pb-1 overscroll-contain'}>
         {day.length > 0 && (
           <>
             <p className="pick-head !pt-1">
@@ -62,14 +66,26 @@ export function PrepPage({ list, q, at, forDay = [], forName = '', row, more = n
           </>
         )}
         {found
-          ? found.map((r) => row({ key: r.ex.id, ex: r.ex, via: r.via, i: i++ }))
+          ? shelve(found.map((r) => row({ key: r.ex.id, ex: r.ex, via: r.via, i: i++ })))
           : order.map((k) => {
               const all = pool.filter((e) => e.prep.kind === k);
               if (!all.length) return null;
-              const few = !kind && !spot ? all.slice(0, FEW) : all;
+              const few = !kind && !spot ? all.slice(0, some) : all;
               return (
-                <div key={k} className="space-y-1.5">
-                  {!kind && (
+                <div key={k} className={cased ? '' : 'space-y-1.5'}>
+                  {!kind && cased && (
+                    <div className="tro-tier">
+                      <OnWall as="h4" className="tro-name">
+                        {PREP_KINDS.find((x) => x.id === k).name}
+                      </OnWall>
+                      {all.length > few.length && (
+                        <button type="button" className="chip forge-tap" onClick={() => { triggerHaptic(6); setKind(k); }}>
+                          All {all.length}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {!kind && !cased && (
                     <p className="pick-head">
                       <KindIcon kind={k} /> {PREP_KINDS.find((x) => x.id === k).name}
                       {all.length > few.length && (
@@ -79,7 +95,7 @@ export function PrepPage({ list, q, at, forDay = [], forName = '', row, more = n
                       )}
                     </p>
                   )}
-                  {few.map((ex) => row({ key: ex.id, ex, i: i++ }))}
+                  {shelve(few.map((ex) => row({ key: ex.id, ex, i: i++ })))}
                 </div>
               );
             })}

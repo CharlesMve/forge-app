@@ -114,6 +114,7 @@
   "goblet-squat": [36,25,92,96],
   "hack-squat": [34,27,94,97],
   "leg-press": [22,41,96,97],
+  "leg-press-calf": [21,42,96,97],
   "leg-ext": [36,30,92,97],
   "seated-leg-curl": [36,30,92,97],
   "bb-rdl": [36,25,92,96],
@@ -151,6 +152,7 @@
   "hanging-leg-raise": [34,14,94,96],
   "situp": [30,42,98,97],
   "lying-leg-raise": [29,60,99,97],
+  "v-ups": [23,43,105,98],
   "captains-chair": [34,18,94,96],
   "ab-wheel": [27,40,101,97],
   "side-plank": [27,49,101,100],
@@ -161,5 +163,7 @@
   "russian-twist": [33,41,95,99],
   "pallof-press": [23,24,105,97],
   "dead-bug": [25,60,103,98],
-  "mountain-climbers": [27,43,101,97]
+  "mountain-climbers": [27,43,101,97],
+  "superman": [25,54,103,99],
+  "hollow-hold": [23,55,105,97]
 }

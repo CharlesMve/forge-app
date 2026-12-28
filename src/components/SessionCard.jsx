@@ -16,6 +16,7 @@ import { FEEL_EMOJI } from './modals/FinishWorkoutModal.jsx';
 import { dateText, numText } from '../lib/textFormat.js';
 import { formatDuration } from '../lib/utils.js';
 import { isCardio, metaOfPrep } from '../lib/prep.js';
+import { Pics } from './DayIcon.jsx';
 
 const fmtVol = (v) => (v >= 10000 ? `${(v / 1000).toFixed(1)}k` : numText(Math.round(v)));
 // "until 2 AM" / "until midnight": how long an auto-completed workout can still be resumed
@@ -75,7 +76,7 @@ export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResu
         <span className="min-w-0">
           <span className="font-bold text-[16px] flex items-center gap-1.5">
             <span className="truncate">{w.name}</span>
-            {w.feel && FEEL_EMOJI[w.feel] && <span className="text-[15px]">{FEEL_EMOJI[w.feel]}</span>}
+            {w.feel && FEEL_EMOJI[w.feel] && <span className="text-[15px]"><Pics>{FEEL_EMOJI[w.feel]}</Pics></span>}
             {prs.length > 0 && (
               <span className="text-[13px] font-bold text-amber-400 flex items-center gap-0.5 flex-shrink-0">
                 <Trophy className="w-3.5 h-3.5" />
@@ -135,7 +136,7 @@ export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResu
               return (
                 <div key={i}>
                   <p className="text-[15px] font-semibold flex items-baseline gap-1.5">
-                    {meta.name} {eff && <span className="text-[13px]" title={eff.label}>{eff.emoji}</span>}
+                    {meta.name} {eff && <span className="text-[13px]" title={eff.label}><Pics>{eff.emoji}</Pics></span>}
                   </p>
                   <p className="text-[14px] text-zinc-400 font-medium tabular-nums">{setsLine(meta, done)}</p>
                   {ex.note && <p className="text-[13.5px] text-zinc-500">{ex.note}</p>}

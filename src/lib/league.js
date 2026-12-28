@@ -21,7 +21,7 @@ import { MIN_SETS, setsOf } from './rules.js';
 import { dateText } from './textFormat.js';
 
 export const LEAGUE_FROM = '2026-12-21'; // weeks before this keep the score they got under the old rules
-export const SEASONS_FROM = '2027-01'; // the first season with a trophy (December is the preseason)
+export const SEASONS_FROM = '2027-01'; // the first season (December is the preseason)
 export const PLACE_POINTS = [10, 7, 5, 3, 1];
 export const LIGHT_BAR = 0.7;
 // 1st, 2nd, 3rd … (a squad goes up to 12)
@@ -171,8 +171,8 @@ export function weekVerdict(rows) {
   return { tied: false, winner: winners[0], winners, losers: inIt.filter((r) => r.score === low) };
 }
 
-// ---------------------------------------------------------------- seasons: one calendar month
-// A week belongs to the month its Sunday is in
+// ---------------------------------------------------------------- seasons: a month, in whole weeks
+// A week belongs to the month its Sunday is in, so a season always starts on a Monday and ends on the month's last Sunday
 export const seasonOf = (weekKey) => shiftKey(weekKey, 6).slice(0, 7);
 export const seasonWeeks = (season) => {
   const [y, m] = season.split('-').map(Number);
@@ -217,16 +217,6 @@ export function seasonTable(people, season, thisWeekKey) {
   rows.forEach((r, i) => (r.place = i > 0 && sum(rows[i - 1]) === sum(r) && rows[i - 1].wins === r.wins ? rows[i - 1].place : i + 1));
   return { season, weeks, week: Math.max(1, weeks.filter((k) => k <= thisWeekKey).length), rows, over: weeks.every((k) => k < thisWeekKey) };
 }
-// Who won a finished season (null: too few weeks or people, a dead heat, or before seasons had trophies)
-export function seasonChampion(people, season, thisWeekKey) {
-  if (season < SEASONS_FROM) return null;
-  const t = seasonTable(people, season, thisWeekKey);
-  if (!t.over || people.length < 2) return null;
-  const [a, b] = t.rows;
-  if (!a || a.pts <= 0 || (b && b.pts === a.pts && b.wins === a.wins && b.total === a.total)) return null;
-  return a;
-}
-
 // Weeks you both have a score for
 export const headToHead = (mine, theirs, excludeKey) => {
   let w = 0;
@@ -247,6 +237,7 @@ export const leaguePerson = (m, thisWeekKey) => ({
   avatarColor: m.avatarColor,
   streak: m.streak || 0,
   trophies: Array.isArray(m.trophies) ? m.trophies : [],
+  placings: m.placings && typeof m.placings === 'object' ? m.placings : null,
   pausedUntil: (Array.isArray(m.pauses) ? m.pauses : []).find((p) => p && p.from <= getDateKey(new Date()) && getDateKey(new Date()) <= p.to)?.to || null,
   // a score from an older week: they haven't opened the app since, so that week is final and this one is empty
   history: { ...(m.duelHistory || {}), ...(m.duelWeek && m.duelWeek < thisWeekKey && m.duel && !m.duel.out ? { [m.duelWeek]: Number(m.duel.score) || 0 } : {}) },

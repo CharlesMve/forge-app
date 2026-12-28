@@ -8,7 +8,8 @@ import { readLocalJSON, writeLocalJSON } from '../lib/storage.js';
 import { AVATAR_COLORS } from '../constants.js';
 import { isActiveMember, isRemoved, removeMembership, handOnHouse, squadCheck, joinTrouble, squadOwnerOf, kickMember, readmitMember, claimOwner, transferOwner, dropOwnerClaim } from '../lib/squad.js';
 import { generateSquadCode, streakNow } from '../lib/utils.js';
-import { buildLeague, leaguePerson, weeksToSave, keepWeeks, seasonOf, prevSeason, seasonChampion, seasonName, SEASONS_FROM } from '../lib/league.js';
+import { buildLeague, leaguePerson, weeksToSave, keepWeeks, seasonOf, prevSeason, seasonName, seasonTable, placeWeek } from '../lib/league.js';
+import { PAYS_FROM, PRESEASON, championsOf, medalsOf, payOf, placingsOut, placingsToSave, seasonPlaces, trophiesOf } from '../lib/hardware.js';
 import { activePause } from '../lib/trainPlan.js';
 import { monthKeyOf } from '../lib/recap.js';
 import { isLive } from '../components/LiveTraining.jsx';
@@ -20,6 +21,8 @@ const CHEERS_SEEN_KEY = 'forge_cheers_seen';
 const squadCol = (name) => collection(db, 'artifacts', appId, 'public', 'data', name);
 const read = (d) => ({ id: d.id, ...d.data() });
 const first = (m) => String(m?.name || 'They').split(' ')[0];
+// (a name as the little letters in the Club can write it)
+const clubName = (n) => String(n || '').split(' ')[0].normalize('NFD').replace(/[^A-Za-z0-9.-]/g, '').toUpperCase().slice(0, 8);
 
 export function useSquad({ user, profile, updateProfile, showToast, settled, counted, plan, todayKey }) {
   const myUid = user?.uid || 'me';
@@ -227,34 +230,60 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
   }, [settled, league, profile.leagueWeeks, updateProfile]);
   const weekKey = league.current.weekKey;
   const pausedNow = activePause(profile.pauses);
+  const placings = profile.placings || null;
+  const won = useMemo(() => trophiesOf(placings).map((t) => t.key), [placings]);
   const meInIt = useMemo(
     () => ({
       uid: myUid, name: profile.displayName || 'You', avatarColor: profile.avatarColor, isMe: true,
-      trophies: profile.trophies || [], pausedUntil: pausedNow?.to || null,
+      placings, trophies: won, pausedUntil: pausedNow?.to || null,
       history: league.history, satOut: league.satOut, current: league.current,
     }),
-    [myUid, profile.displayName, profile.avatarColor, profile.trophies, pausedNow?.to, league]
+    [myUid, profile.displayName, profile.avatarColor, placings, won, pausedNow?.to, league]
   );
   const people = useMemo(() => [meInIt, ...others.map((m) => inLeague(m, weekKey, todayKey))], [meInIt, others, inLeague, weekKey, todayKey]);
-  // a month ended: did you win the season?
-  const [seasonNews, setSeasonNews] = useState(null);
+  // where everyone finished is written down once it's over (hardware.js), as soon as the whole squad's in
+  const allIn = settled && profile.onboarded && (!code || (docs.code === code && (docs.fromServer || Boolean(docs.local))));
   useEffect(() => {
-    const last = prevSeason(seasonOf(weekKey));
-    if (!settled || last < SEASONS_FROM || people.length < 2 || !(docs.fromServer || docs.local) || profile.seasonSeen === last) return undefined;
-    // (a moment for everyone's docs to settle)
+    if (!allIn) return undefined;
     const t = setTimeout(() => {
-      const champ = seasonChampion(people, last, weekKey);
-      const patch = { seasonSeen: last };
-      if (champ?.isMe) patch.trophies = [...new Set([...(profile.trophies || []), last])];
-      updateProfile(patch);
-      if (champ) setSeasonNews({ season: last, name: seasonName(last), champ: { uid: champ.uid, name: champ.name, mine: Boolean(champ.isMe), pts: champ.pts } });
-    }, 2500);
+      const add = placingsToSave(profile.placings || null, { uid: myUid, code: code || '', people, thisWeekKey: weekKey });
+      if (add) updateProfile({ placings: add });
+    }, 900);
     return () => clearTimeout(t);
-  }, [settled, weekKey, people, docs.fromServer, docs.local, profile.seasonSeen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [allIn, code, myUid, people, weekKey, profile.placings, updateProfile]);
+  // whose trophy's up in the Club: { key: '01'..'12' or 'pre', names }
+  const champ = useMemo(() => {
+    const c = code ? championsOf(people, weekKey) : null;
+    return c ? { key: c.season === PRESEASON ? 'pre' : c.season.slice(5), names: c.uids.map((id) => clubName(people.find((p) => p.uid === id)?.name)).filter(Boolean) } : null;
+  }, [code, people, weekKey]);
+  // what ended since you were last here: the week, then the season. Shown one at a time (components/Results.jsx)
+  const [results, setResults] = useState([]);
+  const clearResult = useCallback(() => setResults((q) => q.slice(1)), []);
+  const lastWeek = league.prevWeekKey;
+  const lastSeason = prevSeason(seasonOf(weekKey));
+  const saw = profile.resultsSeen || {};
+  const weekDue = lastWeek >= PAYS_FROM && saw.w !== lastWeek && Boolean(placings?.w?.[lastWeek]);
+  const seasonDue = lastSeason >= PRESEASON && saw.s !== lastSeason && Boolean(placings?.s?.[lastSeason]);
+  useEffect(() => {
+    if (!allIn || !code || people.length < 2 || (!weekDue && !seasonDue)) return undefined;
+    const t = setTimeout(() => {
+      const list = [];
+      if (weekDue) list.push({ kind: 'week', key: lastWeek, rows: placeWeek(people, lastWeek), mine: placings.w[lastWeek], pay: placings.w[lastWeek][0] === 1 ? payOf(lastWeek) : 0 });
+      if (seasonDue) {
+        const at = seasonPlaces(people, lastSeason, weekKey);
+        const rows = seasonTable(people, lastSeason, weekKey).rows.filter((r) => at[r.uid]).map((r) => ({ ...r, place: at[r.uid][0] })).sort((a, b) => a.place - b.place);
+        const first = placings.s[lastSeason][0] === 1;
+        if (rows.length) list.push({ kind: 'season', key: lastSeason, name: seasonName(lastSeason), rows, mine: placings.s[lastSeason], pay: first ? payOf(lastSeason) : 0, medals: lastSeason === PRESEASON ? medalsOf(placings).length : 0, also: weekDue && placings.w[lastWeek][0] === 1 ? lastWeek : null }); // (also: a medal that came with it)
+      }
+      updateProfile({ resultsSeen: { ...saw, ...(weekDue ? { w: lastWeek } : {}), ...(seasonDue ? { s: lastSeason } : {}) } });
+      setResults(list);
+    }, 1600);
+    return () => clearTimeout(t);
+  }, [allIn, code, people, weekDue, seasonDue, lastWeek, lastSeason]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
     code, myUid, members, others, livePeople, docs, feedDown, onFeedRef, onCheersRef, onAloneRef,
-    ownerUid, removed, iOwn, people, league, weekKey, prevWeekKey: league.prevWeekKey, seasonNews, clearSeasonNews: () => setSeasonNews(null),
+    ownerUid, removed, iOwn, people, league, weekKey, prevWeekKey: league.prevWeekKey, results, clearResult, placings, champ,
     join, create, leave, remove, readmit, claim, handOver, setLocalSquad, localEdit,
   };
 }
@@ -275,7 +304,8 @@ export function usePublishMe({ user, profile, stats, workouts, counted, league, 
       avatarColor: profile.avatarColor || AVATAR_COLORS[0],
       weeklyTarget: stats.goal,
       pauses: (profile.pauses || []).slice(-4),
-      trophies: profile.trophies || [],
+      trophies: trophiesOf(profile.placings).map((t) => t.key),
+      ...(profile.placings ? { placings: placingsOut(profile.placings) } : {}),
       workoutsCountWeek: league.current.workouts,
       workoutsCountMonth: stats.uniqueMonthDays,
       monthKey: monthKeyOf(new Date()),
@@ -306,7 +336,7 @@ export function usePublishMe({ user, profile, stats, workouts, counted, league, 
     // Each field is replaced as a whole: a removed hat, an old week's score or idea doesn't linger
     setDoc(doc(squadCol('squad_members'), `${code}_${user.uid}`), me, { mergeFields: Object.keys(me) }).catch(() => {});
   }, [
-    user, code, profile.avatar, profile.avatarV, profile.face, profile.unit, profile.displayName, profile.avatarColor, profile.pauses, profile.trophies,
+    user, code, profile.avatar, profile.avatarV, profile.face, profile.unit, profile.displayName, profile.avatarColor, profile.pauses, profile.placings,
     clubGains.snap.g, clubGains.snap.day, clubGains.snap.trained, clubGains.snap.used, bestLift?.v, bestLift?.lift, league, stats, workouts, last,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 

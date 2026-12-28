@@ -149,14 +149,14 @@ export function buildNotification(kind, d = {}, rnd = Math.random) {
           ? `📊 ${ord(d.place)} of ${d.size} this week`
           : '🤝 Tied at the top';
       const line1 = kind === 'duelWin' ? `${d.mine} points, ${rival} next with ${d.theirs}${pts}` : kind === 'duelTie' ? `You and ${rival}, ${d.mine} each${pts}` : `You ${d.mine}, ${rival} won with ${d.theirs}${pts}`;
-      return { kind, title, body: `${line1}\nNew week starts now.`, tag: 'duel', url: '/?tab=squad' };
+      return { kind, title, body: `${line1}\n${d.pay ? `The medal’s in your Trophy Case, with ${d.pay} Plates.` : 'New week starts now.'}`, tag: 'duel', url: '/?tab=squad' };
     }
 
     // The month's league season is over
     case 'seasonWin':
-      return { kind, title: `🏆 You won the ${d.season} season`, body: `${d.pts} points. The trophy's next to your name now.`, tag: 'season', url: '/?tab=squad' };
+      return { kind, title: d.rivalName ? `🏆 You and ${firstName(d.rivalName)} won the ${d.season} season` : `🏆 You won the ${d.season} season`, body: `${d.pts} league points. The trophy’s in your Trophy Case${d.pay ? `, with ${d.pay} Plates` : ''}.`, tag: 'season', url: '/?tab=squad' };
     case 'seasonOver':
-      return { kind, title: `🏁 The ${d.season} season is over`, body: `${firstName(d.rivalName)} took it with ${d.theirs} points${d.mine !== undefined ? `, you had ${d.mine}` : ''}.\nEveryone's back to zero.`, tag: 'season', url: '/?tab=squad' };
+      return { kind, title: `🏁 The ${d.season} season is over`, body: `${firstName(d.rivalName)} took it with ${d.theirs} league points${d.mine !== undefined ? `, you had ${d.mine}` : ''}.\nEveryone’s back to zero.`, tag: 'season', url: '/?tab=squad' };
 
     // A workout that finished itself after 90 idle minutes
     case 'autoFinished':

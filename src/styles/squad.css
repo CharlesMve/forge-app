@@ -161,9 +161,5 @@
 .forge-light .live-lamp { box-shadow: 0 0 0 2px #FFFCF4, 0 0 0 3px rgba(var(--sh),0.35), 0 0 10px 2px rgba(229,56,59,0.35); }
 @keyframes liveLamp { 0%, 100% { opacity: 1; } 47% { opacity: 0.72; } 50% { opacity: 1; } }
 
-/* ---------- the season is over ---------- */
-.so-cup { position: relative; width: 104px; height: 104px; margin: 14px auto 0; }
-.so-face { box-shadow: 0 0 0 4px #E9B949; animation: podiumHop 720ms var(--spring) 120ms backwards; z-index: 1; }
-.so-trophy { position: absolute; right: -14px; bottom: -8px; z-index: 2; width: 52px; height: 52px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #3B2203; background: #E9B949; box-shadow: 0 3px 0 #9A6D16; animation: forgePopIn 560ms var(--spring) 620ms backwards; }
 @media (prefers-reduced-motion: reduce) { .sig.fresh, .react.invite i, .live-lamp, .talk-kind.on i { animation: none; } }
 @keyframes forgeEmojiBounce { 0% { transform: scale(0.5) rotate(-20deg); } 55% { transform: scale(1.4) rotate(10deg); } 100% { transform: none; } }

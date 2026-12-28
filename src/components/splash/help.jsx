@@ -38,7 +38,7 @@ const HELP = {
     label: 'How Squad works',
     pages: [
       { k: 'points', title: 'A fair fight', body: 'You’re scored on your own plan, never on how much you lift.', art: () => <PointsArt /> },
-      { k: 'season', tone: '#FBBF24', title: 'Win the month', body: 'Your place each week earns points. The most takes the trophy.', art: (on) => <SeasonArt on={on} /> },
+      { k: 'season', tone: '#FBBF24', title: 'Win the month', body: 'First each week gets a medal and 40 Plates. The most points in the month gets the trophy and 250.', art: (on) => <SeasonArt on={on} /> },
       { k: 'talk', tone: '#A855F7', title: 'Talk that talk', body: 'It lands on their Lock Screen. You get two every six hours.', art: (on) => <TalkArt on={on} /> },
     ],
   },

@@ -1,0 +1,127 @@
+/* ==========================================================================
+   THE CONTROL PANEL (Settings, and the muscle goals): steel faceplates bolted to
+   the wall with a pipe running behind them, and real switches on them. A lamp is
+   lit when the thing it's for is on, a knob clicks round, a rocker stays pressed.
+   ========================================================================== */
+.cps { position: relative; isolation: isolate; }
+/* the conduit: it goes behind everything, so you see it between the plates */
+.cps::before, .cps::after { content: ''; position: absolute; z-index: -1; top: 40px; bottom: 30px; width: 13px; border-radius: 4px; background: linear-gradient(90deg, #17151A, #5C5862 32%, #7A7580 42%, #3A373F 72%, #141217); box-shadow: 3px 2px 4px rgba(var(--sh),0.5); }
+.cps::before { left: 34px; } .cps::after { left: 54px; width: 8px; }
+.forge-light .cps::before, .forge-light .cps::after { background: linear-gradient(90deg, #A19171, #F0E6D4 32%, #F9F3E5 42%, #D4C6AA 72%, #907E60); }
+
+.cp { position: relative; margin-top: 24px; padding: 17px 18px 20px; border-radius: 9px; color: var(--ink);
+  background: var(--t-wear) 90px 30px / 380px, repeating-linear-gradient(90deg, rgba(255,255,255,0.014) 0 1px, transparent 1px 3px), linear-gradient(172deg, #2E2C32, #242227 55%, #1F1D22);
+  box-shadow: inset 0 0 0 1px var(--edge), inset 0 1.5px 0 rgba(255,255,255,0.15), inset 0 -2px 0 rgba(0,0,0,0.4), var(--contact); }
+.forge-light .cp { background: var(--t-wear) 90px 30px / 380px, repeating-linear-gradient(90deg, rgba(255,255,255,0.10) 0 1px, transparent 1px 3px), linear-gradient(172deg, #EFE5D3, #E8DDC7 55%, #DFD3BA); background-blend-mode: soft-light, normal, normal; box-shadow: inset 0 0 0 1px var(--edge), inset 0 1.5px 0 rgba(255,255,255,0.75), inset 0 -2px 0 rgba(var(--sh),0.18), var(--contact); }
+/* its name, engraved, and the groove that runs on from it */
+.cp-name { display: flex; align-items: center; gap: 12px; margin: 0 14px 15px 8px; font-size: 17px; line-height: 22px; font-weight: 800; letter-spacing: -0.015em; text-shadow: 0 -1px 0 rgba(0,0,0,0.85); }
+.cp-name::after { content: ''; flex: 1; height: 2px; border-radius: 1px; background: rgba(0,0,0,0.5); box-shadow: 0 1px 0 rgba(255,255,255,0.1); }
+.forge-light .cp-name { text-shadow: 0 1px 0 rgba(255,255,255,0.6); } .forge-light .cp-name::after { background: rgba(var(--sh),0.36); box-shadow: 0 1px 0 rgba(255,255,255,0.7); }
+.cp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.cp-l { font-size: 15px; font-weight: 650; color: var(--ink); }
+.cp-s { font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.cp-note { font-size: 13.5px; line-height: 1.35; font-weight: 600; color: var(--ink-2); } .cp-note.on { color: var(--accent-soft); }
+.cp-gap { margin-top: 17px; }
+/* let into the steel */
+.cp-well { border-radius: 9px; background: var(--well); box-shadow: inset 0 2px 5px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(0,0,0,0.4), 0 1px 0 var(--lip); }
+.forge-light .cp-well { background: #D9CCB1; box-shadow: inset 0 2px 5px rgba(var(--sh),0.42), inset 0 0 0 1px rgba(var(--sh),0.16), 0 1px 0 rgba(255,255,255,0.7); }
+
+/* ---------- you: your face in a frame, your name on a plate ---------- */
+.cp-you { display: flex; align-items: stretch; gap: 13px; }
+.cp-face { position: relative; flex: none; width: 66px; height: 66px; border-radius: 7px; overflow: hidden; display: grid; place-items: center; font-size: 27px; font-weight: 900; box-shadow: 0 0 0 3px #46424B, 0 0 0 4px #0D0C0E, 0 3px 6px 3px rgba(0,0,0,0.5); }
+.forge-light .cp-face { box-shadow: 0 0 0 3px #F9F3E5, 0 0 0 4px rgba(var(--sh),0.5), 0 3px 5px 3px rgba(var(--sh),0.3); }
+.cp-plate { flex: 1; min-width: 0; position: relative; display: flex; }
+.cp-plate input { width: 100%; padding: 0 16px; border: 0; border-radius: 6px; outline: none; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; color: #1D1A16; text-shadow: 0 1px 0 rgba(255,255,255,0.45);
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,0.10) 0 1px, transparent 1px 3px), linear-gradient(170deg, #D9DCE0, #A9AEB6 46%, #8B919B 62%, #BFC4CB); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35), inset 0 0 0 1.5px rgba(0,0,0,0.22), 0 2px 3px rgba(0,0,0,0.55); }
+.forge-light .cp-plate input { background: repeating-linear-gradient(90deg, rgba(255,255,255,0.18) 0 1px, transparent 1px 3px), linear-gradient(170deg, #FEFBF2, #F4ECDD 46%, #EADFCA 62%, #FBF6EA); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.6), inset 0 0 0 1.5px rgba(var(--sh),0.24), 0 2px 3px rgba(var(--sh),0.4); }
+.cp-plate input::placeholder { color: rgba(29,26,22,0.5) !important; }
+.cp-plate input:focus { box-shadow: 0 0 0 2.5px var(--accent), 0 2px 3px rgba(0,0,0,0.55); }
+
+/* ---------- pilot lamps: a colored lens in a steel ring. The one that's on is lit ---------- */
+.lamps { display: flex; justify-content: space-between; margin: 0 -5px; }
+.lamp { position: relative; flex: 0 1 44px; min-width: 0; height: 46px; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+.lamp > i { position: relative; display: block; width: 32px; height: 32px; border-radius: 50%; background: conic-gradient(from 210deg, #8E8A94, #34313A 18%, #6E6A75 34%, #2A2730 52%, #9893A0 70%, #3C3942 86%, #8E8A94); box-shadow: 0 2px 3px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(0,0,0,0.5); }
+.forge-light .lamp > i { background: conic-gradient(from 210deg, #FEFAF1, #CEC0A3 18%, #F8F1E4 34%, #B9AA8B 52%, #FFFBF3 70%, #D9CCB1 86%, #FEFAF1); box-shadow: 0 2px 3px rgba(var(--sh),0.5), inset 0 0 0 1px rgba(var(--sh),0.35); }
+.lamp > i > span { position: absolute; inset: 5px; border-radius: 50%; filter: brightness(0.5) saturate(0.85); transition: filter 220ms ease; }
+.forge-light .lamp > i > span { filter: brightness(0.78) saturate(0.7); }
+.lamp > i > span::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 36% 28%, rgba(255,255,255,0.75), rgba(255,255,255,0.10) 26%, transparent 42%), radial-gradient(circle at 50% 60%, transparent 48%, rgba(0,0,0,0.34)); }
+.lamp > i > b { position: absolute; inset: -7px; border-radius: 50%; opacity: 0; filter: blur(8px); transition: opacity 220ms ease; pointer-events: none; }
+.lamp.on > i > span, .forge-light .lamp.on > i > span { filter: brightness(1.16) saturate(1.15); }
+.lamp.on > i > span::after { background: radial-gradient(circle at 50% 46%, rgba(255,255,255,0.92), rgba(255,255,255,0.28) 38%, transparent 66%); }
+.lamp.on > i > b { opacity: 0.85; } .forge-light .lamp.on > i > b { opacity: 0.6; }
+.lamp:active > i { transform: scale(0.93); }
+/* the little ones that only tell you something */
+.pilot { flex: none; position: relative; width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #7A756C, #2E2B28 62%); box-shadow: 0 0 0 2.5px #47434C, 0 0 0 3.5px #0D0C0E; }
+.forge-light .pilot { background: radial-gradient(circle at 36% 30%, #EDE3CF, #8B7A5B 62%); box-shadow: 0 0 0 2.5px #F9F3E5, 0 0 0 3.5px rgba(var(--sh),0.45); }
+.pilot.good { background: radial-gradient(circle at 40% 34%, #E4FFEE, #37D67A 45%, #12894A); box-shadow: 0 0 0 2.5px #47434C, 0 0 0 3.5px #0D0C0E, 0 0 14px 3px rgba(55,214,122,0.55); }
+.pilot.warn { background: radial-gradient(circle at 40% 34%, #FFF6DA, #FFB02E 45%, #B36A00); box-shadow: 0 0 0 2.5px #47434C, 0 0 0 3.5px #0D0C0E, 0 0 14px 3px rgba(255,176,46,0.5); }
+.forge-light .pilot.good { box-shadow: 0 0 0 2.5px #F9F3E5, 0 0 0 3.5px rgba(var(--sh),0.45), 0 0 10px 3px rgba(30,170,90,0.5); } .forge-light .pilot.warn { box-shadow: 0 0 0 2.5px #F9F3E5, 0 0 0 3.5px rgba(var(--sh),0.45), 0 0 10px 3px rgba(235,150,20,0.5); }
+
+/* ---------- a rocker: the side you pressed stays down, and its light comes on ---------- */
+.rocker { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; padding: 5px; border-radius: 10px; background: #0B0A0C; box-shadow: inset 0 2px 5px rgba(0,0,0,0.9), 0 1px 0 var(--lip); }
+.forge-light .rocker { background: #A49474; box-shadow: inset 0 2px 5px rgba(var(--sh),0.55), 0 1px 0 rgba(255,255,255,0.7); }
+.rocker button { position: relative; min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 15.5px; font-weight: 750; color: var(--ink-2); border-radius: 4px; background: linear-gradient(180deg, #47434D, #35323A 62%, #2A272E); box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 3px 0 #0E0D10, 0 4px 5px rgba(0,0,0,0.6); transform: translateY(-2px); transition: transform 110ms ease, background 160ms ease, color 160ms ease, box-shadow 110ms ease; -webkit-tap-highlight-color: transparent; }
+.rocker button:first-child { border-radius: 7px 4px 4px 7px; } .rocker button:last-child { border-radius: 4px 7px 7px 4px; }
+.rocker.small button { min-height: 42px; }
+.rocker button svg { width: 19px; height: 19px; }
+.rocker button::before { content: ''; position: absolute; left: 50%; bottom: 6px; width: 22px; height: 3px; margin-left: -11px; border-radius: 2px; background: rgba(0,0,0,0.45); transition: background 160ms ease, box-shadow 160ms ease; }
+.rocker button.on { color: var(--ink); background: linear-gradient(180deg, #17151A, #211F25 60%, #28252C); box-shadow: inset 0 4px 7px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(0,0,0,0.5); transform: none; }
+.rocker button.on::before { background: color-mix(in srgb, var(--accent) 60%, #fff); box-shadow: 0 0 7px 1px var(--accent), 0 0 16px 3px color-mix(in srgb, var(--accent) 55%, transparent); }
+.rocker button.on svg { color: var(--accent-soft); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 80%, transparent)); }
+.forge-light .rocker button { background: linear-gradient(180deg, #FCF8ED, #F5EDDE 62%, #EDE3CF); box-shadow: inset 0 1px 0 #FFFCF4, 0 3px 0 #7C6A4D, 0 4px 5px rgba(var(--sh),0.4); }
+.forge-light .rocker button.on { background: linear-gradient(180deg, #D7C9AD, #E3D7BF 60%, #E9DFC9); box-shadow: inset 0 4px 7px rgba(var(--sh),0.36), inset 0 0 0 1px rgba(var(--sh),0.24); }
+.forge-light .rocker button.on::before { background: var(--accent); box-shadow: 0 0 8px 1px color-mix(in srgb, var(--accent) 70%, transparent); } .forge-light .rocker button.on svg { color: var(--accent); filter: none; }
+
+/* ---------- on or off: a slide switch, everywhere in the app ---------- */
+.tgl { position: relative; flex-shrink: 0; width: 58px; height: 32px; border-radius: 8px; background: #0C0B0D; box-shadow: inset 0 2px 4px rgba(0,0,0,0.85), inset 0 0 0 1px rgba(0,0,0,0.6), 0 1px 0 var(--lip); transition: background-color 200ms ease, box-shadow 200ms ease; -webkit-tap-highlight-color: transparent; }
+.tgl::before { content: ''; position: absolute; left: 11px; top: 50%; width: 4px; height: 12px; margin-top: -6px; border-radius: 2px; background: #fff; opacity: 0; box-shadow: 0 0 6px 1px #fff; transition: opacity 160ms ease; }
+.tgl > span { position: absolute; left: 3px; top: 3px; width: 28px; height: 26px; border-radius: 5.5px; background: repeating-linear-gradient(90deg, transparent 0 3px, rgba(0,0,0,0.34) 3px 4.5px) 50% 50% / 13.5px 12px no-repeat, linear-gradient(180deg, #F1F2F4, #C6CAD1 52%, #A2A8B1); box-shadow: inset 0 1px 0 #fff, 0 2px 4px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(0,0,0,0.5); transition: transform 260ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+.tgl.on { background: var(--accent); box-shadow: inset 0 2px 4px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(0,0,0,0.3), 0 0 12px 1px color-mix(in srgb, var(--accent) 42%, transparent); }
+.tgl.on::before { opacity: 0.95; } .tgl.on > span { transform: translateX(24px); }
+.forge-light .tgl { background: #A19171; box-shadow: inset 0 2px 4px rgba(var(--sh),0.55), 0 1px 0 rgba(255,255,255,0.6); } .forge-light .tgl.on { background: var(--accent); box-shadow: inset 0 2px 4px rgba(var(--sh),0.45), 0 1px 0 rgba(255,255,255,0.6); }
+
+/* ---------- days a week: a knob with a click for each ---------- */
+.dial-row { display: flex; align-items: center; gap: 16px; }
+.dial { position: relative; flex: none; width: 172px; height: 134px; touch-action: none; -webkit-user-select: none; user-select: none; }
+.dial > button { position: absolute; left: 50%; top: 84px; width: 40px; height: 40px; margin: -20px; display: grid; place-items: center; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink-2); transform: rotate(var(--at)) translateY(-66px) rotate(calc(var(--at) * -1)); transition: color 160ms ease; -webkit-tap-highlight-color: transparent; }
+.dial > button.on { color: var(--accent-soft); text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 80%, transparent); } .forge-light .dial > button.on { color: var(--accent); text-shadow: none; }
+.dial > i.tick { position: absolute; left: 50%; top: 84px; width: 2px; height: 6px; margin-left: -1px; border-radius: 1px; background: var(--ink-3); transform-origin: 50% 0; transform: rotate(var(--at)) translateY(-49px); }
+.knob { position: absolute; left: 50%; top: 84px; width: 82px; height: 82px; margin: -41px; border-radius: 50%; cursor: grab; background: repeating-conic-gradient(#56525C 0 3deg, #211F24 3deg 6deg); box-shadow: 0 6px 9px rgba(0,0,0,0.65), 0 2px 2px rgba(0,0,0,0.6), 0 0 0 1px #0B0A0C; transform: rotate(var(--turn)); transition: transform 300ms cubic-bezier(0.34, 1.7, 0.6, 1); }
+.knob.held { transition-duration: 90ms; cursor: grabbing; }
+.knob::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: radial-gradient(circle at 50% 30%, #4B4851, #2B2930 62%, #232127); box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 0 0 1px rgba(0,0,0,0.65); }
+.knob::after { content: ''; position: absolute; left: 50%; top: 10px; width: 5px; height: 21px; margin-left: -2.5px; border-radius: 2.5px; background: color-mix(in srgb, var(--accent) 55%, #fff); box-shadow: 0 0 8px 1px var(--accent); }
+.forge-light .knob { background: repeating-conic-gradient(#FDF9EE 0 3deg, #B9AA8B 3deg 6deg); box-shadow: 0 6px 9px rgba(var(--sh),0.42), 0 2px 2px rgba(var(--sh),0.4), 0 0 0 1px rgba(var(--sh),0.5); }
+.forge-light .knob::before { background: radial-gradient(circle at 50% 30%, #FEFAF1, #F2E9D9 62%, #EADFCA); box-shadow: inset 0 1px 0 #FFFCF4, 0 0 0 1px rgba(var(--sh),0.3); } .forge-light .knob::after { background: var(--accent); box-shadow: none; }
+.dial-say { flex: 1; min-width: 0; }
+.dial-say .led { display: inline-flex; align-items: baseline; }
+.dial-say .cp-s { display: block; margin-top: 11px; }
+
+/* a wide key that takes you somewhere */
+.cp-key { width: 100%; min-height: 54px; padding: 9px 14px 9px 17px; display: flex; align-items: center; gap: 15px; text-align: left; }
+.cp-key svg.go { width: 17px; height: 17px; flex: none; color: var(--ink-3); }
+/* a list of switches, like breakers */
+.cp-list > * { position: relative; } .cp-list > * + *::before { content: ''; position: absolute; left: 12px; right: 12px; top: 0; height: 1px; background: rgba(255,255,255,0.07); }
+.forge-light .cp-list > * + *::before { background: rgba(var(--sh),0.18); }
+.cp-line { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 12px 8px 14px; }
+.cp-time { border: 0; border-radius: 7px; padding: 8px 10px; font-size: 15px; font-weight: 700; color: var(--ink); outline: none; background: var(--plate-2); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 var(--lip); }
+
+/* ---------- muscle goals: what you're going for is a key that stays down ---------- */
+.goal-key { position: relative; display: flex; flex-direction: column; align-items: flex-start; text-align: left; min-height: 112px; padding: 14px 15px 15px; border-radius: 9px; color: var(--ink); background: linear-gradient(176deg, #3B3841, #2C2A31 58%, #26242A); box-shadow: inset 0 1px 0 rgba(255,255,255,0.17), inset 0 0 0 1px rgba(0,0,0,0.35), 0 4px 0 #0E0D10, 0 7px 8px -2px rgba(0,0,0,0.6); transition: transform 110ms ease, box-shadow 110ms ease, background 160ms ease; -webkit-tap-highlight-color: transparent; }
+.goal-key .pilot { position: absolute; right: 15px; top: 15px; width: 13px; height: 13px; }
+.goal-key > b { display: block; margin-top: 8px; font-size: 16px; line-height: 20px; font-weight: 750; } .goal-key > small { display: block; margin-top: 3px; font-size: 13px; line-height: 17px; font-weight: 550; color: var(--ink-2); }
+.goal-key.on { background: linear-gradient(176deg, #1A181D, #232127 70%, #29262D); box-shadow: inset 0 4px 8px rgba(0,0,0,0.65), inset 0 0 0 1px rgba(0,0,0,0.5), 0 1px 0 var(--lip); transform: translateY(3px); }
+.goal-key.on .pilot { background: radial-gradient(circle at 40% 34%, #fff, color-mix(in srgb, var(--accent) 88%, #fff) 48%, var(--accent)); box-shadow: 0 0 0 2.5px #47434C, 0 0 0 3.5px #0D0C0E, 0 0 14px 4px color-mix(in srgb, var(--accent) 65%, transparent); }
+.forge-light .goal-key { background: linear-gradient(176deg, #FCF8ED, #F6EFE1 58%, #F1E8D7); box-shadow: inset 0 1px 0 #FFFCF4, inset 0 0 0 1px rgba(var(--sh),0.16), 0 4px 0 #AE9E7F, 0 7px 8px -2px rgba(var(--sh),0.4); }
+.forge-light .goal-key.on { background: linear-gradient(176deg, #DACCB1, #E2D6BE 70%, #E8DDC8); box-shadow: inset 0 4px 8px rgba(var(--sh),0.34), inset 0 0 0 1px rgba(var(--sh),0.2), 0 1px 0 rgba(255,255,255,0.7); }
+.forge-light .goal-key.on .pilot { box-shadow: 0 0 0 2.5px #F9F3E5, 0 0 0 3.5px rgba(var(--sh),0.45), 0 0 10px 3px color-mix(in srgb, var(--accent) 55%, transparent); }
+.goal-tag { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 11px; border-radius: 6px; font-size: 13.5px; font-weight: 650; color: var(--ink); background: var(--plate-2); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 var(--lip); }
+.goal-tag b { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent-soft); } .forge-light .goal-tag b { color: var(--accent); }
+.goal-line { display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 7px 9px 7px 12px; }
+.goal-line.off { opacity: 0.62; }
+.goal-line > span { flex: 1; min-width: 0; font-size: 14px; letter-spacing: -0.01em; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-check { flex: none; width: 27px; height: 27px; border-radius: 7px; display: grid; place-items: center; background: var(--well); box-shadow: inset 0 2px 4px rgba(var(--sh),0.6), 0 1px 0 var(--lip); } .goal-check.on { background: var(--accent); color: var(--accent-fg); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 3px rgba(var(--sh),0.5); }
+.goal-step { display: flex; align-items: center; }
+.goal-step button { width: 26px; height: 34px; display: grid; place-items: center; color: var(--ink-2); border-radius: 6px; background: var(--plate-2); box-shadow: inset 0 1px 0 var(--lip), 0 2px 0 rgba(var(--sh),0.55); } .goal-step button:active { transform: translateY(1.5px); box-shadow: inset 0 1px 0 var(--lip); }
+.goal-step .led { min-width: 25px; padding: 0 1px; height: 28px; justify-content: center; margin: 0 4px; font-size: 21px; }
+@media (max-width: 350px) { .cp-time { font-size: 14px; padding: 8px 7px; } .cp-time::-webkit-calendar-picker-indicator { display: none; } .dial { width: 156px; } .dial-row { gap: 8px; } .cp { padding-left: 14px; padding-right: 14px; } .goal-step button { width: 23px; } .goal-line { gap: 6px; padding-left: 8px; } .goal-line > span { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .knob, .tgl > span, .rocker button { transition: none; } }

@@ -4,6 +4,7 @@ import { triggerHaptic } from '../lib/feedback.js';
 import { usePane } from '../app/pane.jsx';
 import { OnWall } from '../app/Wall.jsx';
 import { Bend } from '../lib/glass/bend.jsx';
+import { Pics } from './DayIcon.jsx';
 
 // ============================================================================
 // TAB HEADER: no flat bar. At the top of a tab the title is painted on the wall,
@@ -97,7 +98,7 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
             <span className="g-words" data-ink="">
               <span className="forge-topbar-glyph">{glyph(false)}</span>
               <span className="text-[16px] font-extrabold tracking-tight">{title}</span>
-              {compactExtra && <span className="forge-topbar-extra">{compactExtra}</span>}
+              {compactExtra && <span className="forge-topbar-extra"><Pics>{compactExtra}</Pics></span>}
             </span>
           </button>
           {main.length + rest.length > 0 && (

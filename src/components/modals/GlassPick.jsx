@@ -7,7 +7,7 @@ import { triggerHaptic } from '../../lib/feedback.js';
 import { Bend } from '../../lib/glass/bend.jsx';
 
 const KINDS = [
-  { id: 'clear', name: 'Clear', line: 'See right through it' },
+  { id: 'clear', name: 'Clear', line: 'See through it' },
   { id: 'frosted', name: 'Frosted', line: 'Easier to read' },
 ];
 

@@ -38,6 +38,7 @@ export function Segmented({ options, value, onChange, className = '', size = 'md
   );
 }
 
+// a slide switch (look: styles/panel.css)
 export function Toggle({ on, onChange, label }) {
   return (
     <button
@@ -49,12 +50,9 @@ export function Toggle({ on, onChange, label }) {
         triggerHaptic(8);
         onChange(!on);
       }}
-      className={`relative w-[52px] h-[32px] rounded-full flex-shrink-0 transition-colors duration-300 ${on ? 'accent-bg' : 'bg-zinc-700'}`}
+      className={`tgl ${on ? 'on' : ''}`}
     >
-      <span
-        className="absolute top-[3px] left-[3px] w-[26px] h-[26px] rounded-full bg-white shadow-md forge-toggle-knob"
-        style={{ transform: `translateX(${on ? 20 : 0}px)` }}
-      />
+      <span />
     </button>
   );
 }

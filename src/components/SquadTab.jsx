@@ -1,11 +1,12 @@
 // ============================================================================
 // SQUAD: who's training, the league, trash talk, and what everyone's been up to
 // ============================================================================
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Crown, LogOut, Users, MoreHorizontal, UserMinus, Undo2, Share, User, X } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { useSticky, HOUR } from '../hooks/useSticky.js';
 import { LeagueCard, useStandings } from './LeagueCard.jsx';
+import { CaseDoor, TrophyCase } from './TrophyCase.jsx';
 import { LiveTrainingCard } from './LiveTraining.jsx';
 import { TabHeader } from './TabHeader.jsx';
 import { TrashTalkCard } from './squad/TrashTalkCard.jsx';
@@ -15,8 +16,11 @@ import { FaceIcon } from './FaceIcon.jsx';
 import { Haptic } from './Haptic.jsx';
 import { Sheet } from './Sheet.jsx';
 import { OnWall } from '../app/Wall.jsx';
+import { usePane } from '../app/pane.jsx';
+import { still } from '../lib/slide.js';
 import { avatarOf, memberGains } from '../club/clubData.js';
 import { hasHouse, roomFor, SQUAD_ROOM } from '../club/house.js';
+import { medalsOf, trophiesOf } from '../lib/hardware.js';
 
 // Who's in the squad, and (for its owner) removing people / handing it over
 function SquadMembers({ me, house, members, ownerUid, removed = [], profile, onRemove, onReadmit, onClaim, onHandOver }) {
@@ -204,7 +208,7 @@ function JoinSquad({ onCreate, onJoin }) {
 
 export function SquadTab({
   onOpenSettings, onHelp, squad, house, profile, isCloudSynced, showToast,
-  onCheer, talk, feed, build,
+  onCheer, talk, feed, build, caseFor = null, onCaseShown,
 }) {
   const [manage, setManage] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -216,6 +220,31 @@ export function SquadTab({
     () => Object.fromEntries([[myUid, { look: avatarOf(profile), build }], ...others.map((m) => [m.uid, { look: avatarOf(m), build: memberGains(m) }])]),
     [myUid, others, build, profile.avatar, profile.avatarV] // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  // the Trophy Case, under the board. (On your own, it's there if there's something in it)
+  const [caseOpen, setCaseOpen] = useState(null); // { fresh: what's just been won }
+  const door = useRef(null);
+  const pane = usePane();
+  const full = trophiesOf(squad.placings).length + medalsOf(squad.placings).length > 0;
+  // (or something else opened it: the news that you've won. That one goes in while you're watching)
+  useEffect(() => {
+    if (!caseFor) return undefined;
+    const timers = [];
+    timers.push(setTimeout(() => {
+      // to where it hangs first, so you can see where it is
+      const at = door.current?.getBoundingClientRect();
+      const el = pane.scroller();
+      const away = at && el && (at.top < 90 || at.bottom > window.innerHeight - 190);
+      if (away) el.scrollBy({ top: at.top - window.innerHeight * 0.42, behavior: still() ? 'auto' : 'smooth' });
+      timers.push(setTimeout(() => {
+        setCaseOpen({ fresh: caseFor });
+        onCaseShown();
+      }, away ? 560 : 60));
+    }, 520));
+    return () => timers.forEach(clearTimeout);
+  }, [caseFor]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeCase = useCallback(() => setCaseOpen(null), []);
+  const caseDoor = <CaseDoor ref={door} full={full} away={Boolean(caseOpen)} onOpen={() => setCaseOpen({ fresh: [] })} />;
 
   return (
     <div className="flex flex-col">
@@ -272,9 +301,12 @@ export function SquadTab({
         {code && !alone && (
           <>
             <LeagueCard people={people} weekKey={weekKey} bodies={bodies} />
+            {caseDoor}
             <TrashTalkCard rivals={talk.rivals} buildContext={talk.buildContext} recentTids={talk.recentTids} limits={talk.limits} onSend={talk.onSend} hasSquad />
           </>
         )}
+
+        {alone && (full || caseFor || caseOpen) && caseDoor}
 
         {(code || feed.items.length > 0) && (
           <section className="pt-2">
@@ -285,6 +317,8 @@ export function SquadTab({
           </section>
         )}
       </div>
+
+      {caseOpen && <TrophyCase people={people} code={code || ''} weekKey={weekKey} door={door} fresh={caseOpen.fresh} onClose={closeCase} />}
 
       {manage && (
         <Sheet onClose={() => setManage(false)} label="Your squad" className="max-h-[90dvh] overflow-y-auto overscroll-contain p-5 pt-6 space-y-4">

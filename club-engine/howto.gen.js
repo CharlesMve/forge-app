@@ -117,6 +117,7 @@ export const HOWTO = {
   'goblet-squat': {"on":"One dumbbell","tips":["Hold it against your chest.","Sit straight down, elbows inside your knees.","Heels down, chest tall."],"box":[36,25,92,96]},
   'hack-squat': {"on":"Hack squat machine","tips":["Back and shoulders flat on the pads.","Lower until your thighs are level.","Push through your whole foot."],"box":[34,27,94,97]},
   'leg-press': {"on":"Leg press machine","tips":["Feet shoulder width on the plate.","Lower until your knees are near your chest.","Push through your heels, don’t lock out."],"box":[22,41,96,97]},
+  'leg-press-calf': {"on":"Leg press machine","tips":["Balls of your feet on the bottom edge.","Legs long, push the plate with your toes.","Let your heels sink back for the stretch."],"box":[21,42,96,97]},
   'leg-ext': {"on":"Leg extension machine","tips":["Pad on your shins, just above your feet.","Straighten your legs all the way.","Squeeze, then lower slow."],"box":[36,30,92,97]},
   'seated-leg-curl': {"on":"Leg curl machine","tips":["Pad behind your ankles, thighs locked in.","Curl your heels down and under you.","Come back up slow."],"box":[36,30,92,97]},
   'bb-rdl': {"on":"Barbell","tips":["Soft knees, push your hips straight back.","Slide the bar down your legs, back flat.","Stop at mid shin, then squeeze your glutes."],"box":[36,25,92,96]},
@@ -154,6 +155,7 @@ export const HOWTO = {
   'hanging-leg-raise': {"on":"Pull-up bar","tips":["Hang tall, legs together.","Raise your legs without swinging.","Curl your hips up, lower slow."],"box":[34,14,94,96]},
   'situp': {"on":"The floor","tips":["Knees bent, feet flat, arms crossed.","Roll up until you’re sitting tall.","Roll back down slowly, no dropping."],"box":[30,42,98,97]},
   'lying-leg-raise': {"on":"The floor","tips":["Lie flat, legs straight and together.","Raise your legs until they point up.","Lower slowly, your lower back stays down."],"box":[29,60,99,97]},
+  'v-ups': {"on":"The floor","tips":["Lie flat, legs straight, arms overhead.","Lift your legs and chest at the same time.","Reach for your toes, then lower slowly."],"box":[23,43,105,98]},
   'captains-chair': {"on":"Captain’s chair","tips":["Back on the pad, elbows under shoulders.","Lift your knees toward your chest.","Roll your hips up, lower without swinging."],"box":[34,18,94,96]},
   'ab-wheel': {"on":"Ab wheel and a mat","tips":["Kneel, wheel under your shoulders.","Roll forward, abs tight, back never sags.","Pull it back with your abs, arms straight."],"box":[27,40,101,97]},
   'side-plank': {"on":"The floor","tips":["Elbow right under your shoulder.","Hips up, one line from head to feet.","Top hand on your hip, keep breathing."],"box":[27,49,101,100]},
@@ -165,4 +167,6 @@ export const HOWTO = {
   'pallof-press': {"on":"Cable at chest height","tips":["Stand side-on to the cable, hands at chest.","Press straight out in front of your chest.","Hold, and don’t let the cable turn you."],"box":[23,24,105,97]},
   'dead-bug': {"on":"The floor","tips":["Arms straight up, knees over your hips.","Lower one arm and the opposite leg.","Lower back stays pressed to the floor."],"box":[25,60,103,98]},
   'mountain-climbers': {"on":"The floor","tips":["High plank, hands under your shoulders.","Drive one knee up toward your chest.","Switch fast, hips low, arms straight."],"box":[27,43,101,97]},
+  'superman': {"on":"The floor","tips":["Lie face down, arms straight ahead.","Lift your arms, chest and legs together.","Hold and squeeze your glutes, neck long."],"box":[25,54,103,99]},
+  'hollow-hold': {"on":"The floor","tips":["Lie flat, arms overhead, legs straight.","Lift your shoulders and legs off the floor.","Hold, lower back pressed to the floor."],"box":[23,55,105,97]},
 };

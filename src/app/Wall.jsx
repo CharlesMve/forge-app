@@ -128,7 +128,7 @@ export function OnWall({ as: Tag = 'span', className = '', style, children, ...r
   const ref = useRef(null);
   const pane = usePane();
   useLayoutEffect(() => {
-    const root = ref.current?.closest('.forge-pane-in, .forge-solo');
+    const root = ref.current?.closest('.forge-pane-in, .forge-solo, .wall-page');
     if (!root) return undefined;
     let was = '';
     return pinTo(root, {

@@ -611,6 +611,20 @@ const CLUB = (() => {
       talks.push({ kind, from: fromId, to: toId, said: said || '', at: S.t }); if (talks.length > 8) talks.shift();
       return true;
     }
+    // Nobody typed this one: somebody in here feels like it. Who, to whom and what about goes by how they're doing: a new
+    // PR gets shown off or cheered, somebody who hasn't trained in days gets nudged, and mostly it's just friends being friends
+    let lastStir = [];
+    function stir() {
+      if (S.night > 0.5 || cur || talks.length) return false;
+      const up = (o) => o.state !== 'sleep' && !o.partner && !o.talking && !o.withCat && !(o.big > S.t) && (o.state === 'idle' || o.state === 'walk' || (o.state === 'task' && o.task && o.task.soft));
+      const who = agents.filter((o) => up(o) && !o.training); if (!who.length || agents.length < 2) return false;
+      const other = who.filter((o) => !lastStir.includes(o.id)), a = rnd(other.length ? other : who), to = agents.filter((o) => o !== a && (up(o) || (o.training && o.state !== 'walk'))); if (!to.length) return false;
+      const b = to.find((o) => o.id === 'you' && Math.random() < 0.4) || rnd(to), now = nowSec(), A = CHATTER.view(a.facts, now), B = CHATTER.view(b.facts, now), DAY = 86400;
+      const w = { mock: 3, taunt: 3, flex: 2.4, glaze: 2.4, nudge: 1.6 };
+      if (B.idle >= 3 && B.idle < 60) { w.nudge += 3; w.mock += 1.5; } if (b.training || B.ago < 6 * 3600) { w.nudge = 0; w.glaze += 2; } if (B.pr && B.prAgo < 3 * DAY) w.glaze += 2.5; if (A.pr && A.prAgo < 3 * DAY) w.flex += 2.5; if (isCoach(a)) { w.nudge += 1; w.taunt -= 1.5; }
+      let q = Math.random() * Object.values(w).reduce((x, y) => x + y, 0), kind = 'taunt'; for (const k in w) if ((q -= w[k]) <= 0) { kind = k; break; }
+      lastStir = [a.id, ...lastStir].slice(0, Math.max(1, agents.length - 2)); talks.push({ kind, from: a.id, to: b.id, said: '', at: S.t, own: 1 }); return kind;
+    }
     const nameTo = (b) => (b.id === 'you' ? 'you' : b.name);
     // the person it's for stops what they're doing and waits (someone training or asleep just stays there)
     function holdFor(c, b) {
@@ -632,7 +646,8 @@ const CLUB = (() => {
       if (tx === null) tx = roomClamp(bx + (bx < 270 ? 30 : -30), ty, bx);
       c.phase = 'go'; a.talking = c; a.hurry = 1.7;
       a.status = `Going to ${c.kind === 'mock' ? 'roast' : c.kind} ${nameTo(b)}`;
-      focus(b.x, 2); S.follow = null; follow(a.id, b.id, 2, 20);
+      // (one of their own doesn't pull the camera away from what you're looking at)
+      if (!c.own) { focus(b.x, 2); S.follow = null; follow(a.id, b.id, 2, 20); } else focus(b.x, 1);
       walkTo(a, tx, ty, () => {
         // they're still on their way to the rack: wait there for them
         if (b.training && b.state === 'walk') { c.phase = 'wait'; c.until = S.t + 7; a.facing = Math.sign(b.x - a.x) || 1; doTask(a, 'pose', 600, { pose: 'idle', status: a.status }); return; }
@@ -643,11 +658,11 @@ const CLUB = (() => {
     // there? then say it. They've wandered off in the meantime: after them
     function reach(c) { const a = byId[c.from], b = byId[c.to]; if (c.tries < 6 && Math.abs(a.x - b.x) > 72) setOff(c); else sayIt(c); }
     function sayIt(c) {
-      const a = byId[c.from], b = byId[c.to], kind = c.kind, own = c.said ? null : CHATTER.talkLine(kind, isCoach(a)), side = a.x < b.x ? -1 : 1;
+      const a = byId[c.from], b = byId[c.to], kind = c.kind, own = c.said ? null : CHATTER.talkLine(kind, isCoach(a), { A: CHATTER.view(a.facts, nowSec()), B: CHATTER.view(b.facts, nowSec()) }), side = a.x < b.x ? -1 : 1;
       holdFor(c, b); a.hurry = 1; a.talking = c; c.phase = 'say'; c.t0 = S.t; c.until = S.t + 4.4;
       const line = c.said || own.text.replace('{him}', b.cfg.gender === 'f' ? 'HER' : 'HIM'), secs = clamp(1.8 + line.length * 0.045, 3, 4.6); c.until = S.t + Math.max(4.4, secs + 0.8);
       log(`${a.name} ${{ nudge: 'nudged', flex: 'flexed on', taunt: 'taunted', mock: 'roasted', glaze: 'glazed' }[kind]} ${nameTo(b)}`, kind, a.id);
-      S.follow = null; focus((a.x + b.x) / 2, 2, 5); a.facing = -side;
+      if (!c.own) { S.follow = null; focus((a.x + b.x) / 2, 2, 5); } else focus((a.x + b.x) / 2, 1, 5); a.facing = -side;
       doTask(a, 'pose', 600, { pose: kind === 'flex' ? 'flex' : kind === 'glaze' ? 'clap' : kind === 'nudge' ? 'wave' : 'idle', face: { flex: 'smug', taunt: 'smug', mock: 'laugh', glaze: 'happy', nudge: 'talk' }[kind], talk: true, status: 'Talking that talk' });
       say(a, line, kind, secs);
       if (kind === 'flex') burst(a.x, a.y - 40, 'spark', 14);
@@ -837,6 +852,7 @@ const CLUB = (() => {
       finishTraining(a, toBuild);
     }
     function setRace(vals) { S.race = vals || null; }
+    function setChamp(c) { S.champ = c || null; } // whose trophy's on the shelf (world.js kitShelf, board)
     function setPR(list) { S.pr = (list || []).map((e) => ({ ...e })).sort((p, q) => q.v - p.v); }
     function wakeAll() { agents.forEach((a, i) => timer(0.3 + i * 0.5, () => wake(a))); }
     function setBuild(id, v) { const a = byId[id]; if (a) { a.build = v; a.cfg.build = v; } }
@@ -1063,8 +1079,8 @@ const CLUB = (() => {
       } };
     // somebody for a staged picture (they don't live here)
     const actor = (cfg, x, y, o = {}) => { const a = mkAgent({ id: 'x' + Math.round(x * 7 + y), name: '', cfg, x, y, color: '#fff' }, 0); a.state = 'task'; a.task = { kind: 'pose', until: 1e9, pose: 'idle', yaw: 0, ...o.task }; a.yaw = a.task.yaw; return Object.assign(a, o.is || {}); };
-    return Object.assign(club, { actor, setHave, place, has, send: (a, x, y) => { interrupt(a); walkTo(a, x, y, () => stand(a)); }, S, agents, byId, kitkat, OUT, outing: (k) => OUT.start(k), setLight: (l) => { lightNow = l; }, setFacts, gossip, folk, fbed, talkQueue: () => talks.length + (cur ? 1 : 0), update, look, talk, train, pr, skip, setNight, setBuild, setCfg, focus, log, BEDS, SPOTS, burst, say, emote, on: (f) => S.listeners.push(f),
-      addAgent, removeAgent, finish, arrive, setSky, sleepNow: (id) => { const a = byId[id]; if (a) sleepNow(a); }, setRace, setPR, wakeAll, interrupt, stand: (id) => { const a = byId[id]; if (a) { interrupt(a); a.training = false; a.trainAt = null; a._toBuild = undefined; if (S.night > 0.5) goSleep(a); else stand(a); } } });
+    return Object.assign(club, { actor, stir, setHave, place, has, send: (a, x, y) => { interrupt(a); walkTo(a, x, y, () => stand(a)); }, S, agents, byId, kitkat, OUT, outing: (k) => OUT.start(k), setLight: (l) => { lightNow = l; }, setFacts, gossip, folk, fbed, talkQueue: () => talks.length + (cur ? 1 : 0), update, look, talk, train, pr, skip, setNight, setBuild, setCfg, focus, log, BEDS, SPOTS, burst, say, emote, on: (f) => S.listeners.push(f),
+      addAgent, removeAgent, finish, arrive, setSky, sleepNow: (id) => { const a = byId[id]; if (a) sleepNow(a); }, setRace, setChamp, setPR, wakeAll, interrupt, stand: (id) => { const a = byId[id]; if (a) { interrupt(a); a.training = false; a.trainAt = null; a._toBuild = undefined; if (S.night > 0.5) goSleep(a); else stand(a); } } });
   }
 
   // ------------------------------------------------------------------ renderer
@@ -1325,7 +1341,7 @@ const CLUB = (() => {
       const race = agents.filter((a) => S.race && S.race[a.id] !== undefined).map((a) => ({ color: a.color, v: S.race[a.id] })).sort((p, q) => q.v - p.v);
       const task = (p) => agents.some((a) => a.state === 'task' && a.task && a.task.pose === p);
       st = { view: [V0, V1], out: S.nightT, door: S.doorK, lock: S.lockK, fire: !club.has('fire') ? 0 : S.night > 0.5 ? 0.6 : nt > 0.12 || S.fireT > S.t ? 1 : 0, fireK: 1 + 0.12 * Math.sin(S.t * 7.3) + 0.07 * Math.sin(S.t * 13.7 + 1) + 0.06 * Math.sin(S.t * 2.1), grill: S.grillT > S.t, tub: agents.filter((a) => a.dip && a.dip.clip > 100).length, arcade: task('play'), arcadeT: S.t - (S.arcadeT0 || 0), music: S.musicT > S.t, bf: S.bf, aurora: S.aurora != null ? S.aurora : S.lights0 || 0, t: S.t, now: S.t, nt, tw, mug: S.mug.at === 'hand' ? null : S.mug, beds: club.BEDS.map((b) => !!b.who), bag: floorBed('bag'), mat: floorBed('mat'), squatting, treadmill: someoneTread, boxClear: S.boxClear, behind: [...agents.filter((a) => a.state !== 'sleep' && !(a.z > 0)).map((a) => [a.x, a.y]), [club.kitkat.cat.x, club.kitkat.cat.y]], fridgeOpen: S.fridgeOpenUntil > S.t,
-        tv: tvOn, tvK, prs: S.pr, prFlash: S.tvFlash > S.t && S.prFlash ? { name: S.prFlash.name, v: (S.pr.find((e) => e.name === S.prFlash.name) || {}).v, t: S.tvFlash - 4 } : null,
+        tv: tvOn, tvK, champ: S.champ || null, prs: S.pr, prFlash: S.tvFlash > S.t && S.prFlash ? { name: S.prFlash.name, v: (S.pr.find((e) => e.name === S.prFlash.name) || {}).v, t: S.tvFlash - 4 } : null,
         hour: S.hour, minute: S.minute, training: !!trainer, timer: trainer ? mmss(trainer.liveSince ? Math.max(0, (Date.now() - trainer.liveSince) / 1000) : trainer.anim) : `${String(S.hour).padStart(2, '0')}:${String(S.minute).padStart(2, '0')}`, race };
       club.setLight(st);
       WORLD.drawBase(g, st);

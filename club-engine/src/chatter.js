@@ -356,32 +356,44 @@ const CHATTER = (() => {
   };
 
   // ================================================================ Talk that Talk, when nobody typed the words: a line and the
-  // answers that go with it (someone's own words get an answer that fits anything of that kind)
+  // answers that go with it (someone's own words get an answer that fits anything of that kind). The third part says when
+  // it makes sense: a is the one talking, b the one it's for (see view() below); {slots} come from the same facts
+  const HOUR = 3600, bPR = (a, b) => b.pr && b.prAgo < 6 * 86400, aPR = (a) => a.pr && a.prAgo < 6 * 86400;
   const TALK = {
     nudge: {
-      pairs: [["gym. now. 👉", ["ok ok I'm going", "fine. FINE."]], ["the rack's open, get in here", ["save it for me", "five more minutes..."]], ["your shoes miss you", ["my couch would miss me more", "...okay, one set"]], ["you coming or what?", ["let me finish my snack", "yeah yeah, shoes"]], ["I'll count your reps for you", ["you skip numbers!", "...deal"]]],
-      reply: ["ok ok I'm going", "fine. FINE.", "five more minutes...", "okay, okay, shoes on", "you're right. I hate it."],
-      coach: [["Shoes on.", ["yes, coach", "how did you know"]], ["Half an hour. That's all.", ["...okay. half an hour.", "you always say that"]], ["The bar's not going to lift itself.", ["have you tried asking it?", "on my way"]]],
+      pairs: [["gym. now. 👉", ["ok ok I'm going", "fine. FINE."]], ["the rack's open, get in here", ["save it for me", "five more minutes..."]], ["your shoes miss you", ["my couch would miss me more", "...okay, one set"]], ["you coming or what?", ["let me finish my snack", "yeah yeah, shoes"]], ["I'll count your reps for you", ["you skip numbers!", "...deal"]],
+        ["one set. then you can go back to whatever this is", ["this is called resting", "one. I'm counting."]], ["you've been standing there for ten minutes", ["I'm warming up my mind", "nine, actually"]], ["what's the plan today?", ["I was hoping you had one", "legs. probably. maybe."]], ["race you to the squat rack", ["you're closer!", "no running in the gym"]], ["I put your playlist on. now you have to", ["that's dirty. okay.", "is it the good one?"]], ["get up, I need a spotter", ["you need a friend", "you need a lighter bar"]], ["ten minutes. I'll time you", ["starting when?", "make it nine"]],
+        ["it's been {bd} days. BLINK if you're okay", ["*blinks*", "I'm on a journey"], (a, b) => b.idle >= 3 && b.idle < 60], ["{bn} of {bg} this week. let's get one more", ["you're keeping count?", "...yeah, okay"], (a, b) => b.goal && b.week && b.week < b.goal], ["you're one workout from your goal", ["don't make it emotional", "getting my shoes"], (a, b) => b.goal && b.goal - b.week === 1]],
+      reply: ["ok ok I'm going", "fine. FINE.", "five more minutes...", "okay, okay, shoes on", "you're right. I hate it.", "after this song", "you sound like my watch", "carry me there"],
+      coach: [["Shoes on.", ["yes, coach", "how did you know"]], ["Half an hour. That's all.", ["...okay. half an hour.", "you always say that"]], ["The bar's not going to lift itself.", ["have you tried asking it?", "on my way"]], ["You and me. Five sets. Now.", ["what did I do", "...can I pick the lift?"]], ["You can stand there or you can get strong.", ["can I do both?", "that's fair"]], ["Day {bd}. I've been counting.", ["please stop counting", "I was going to go tomorrow"], (a, b) => b.idle >= 3 && b.idle < 60]],
     },
     flex: {
-      pairs: [["these? just arms 💪", ["put those away", "okay, wow"]], ["hold on, lighting's good", ["there he goes again", "...the lighting IS good"]], ["I didn't even warm up", ["we can tell", "please warm up"]], ["feel that. go on. feel it.", ["I'm good", "...okay that's solid"]], ["doors fear me", ["just turn sideways", "doors are doing fine"]]],
-      reply: ["...show-off", "wait, WHAT", "ok that's crazy", "put it on a poster", "fine. impressive."],
-      coach: [["Still got it.", ["you never lost it", "we know, Marcus"]], ["Front double. For science.", ["whose science?", "ten out of ten"]]],
+      pairs: [["these? just arms 💪", ["put those away", "okay, wow"]], ["hold on, lighting's good", ["there he goes again", "...the lighting IS good"]], ["I didn't even warm up", ["we can tell", "please warm up"]], ["feel that. go on. feel it.", ["I'm good", "...okay that's solid"]], ["doors fear me", ["just turn sideways", "doors are doing fine"]],
+        ["does this shirt look small on you? asking for me", ["it's a kids' medium", "it looks scared"]], ["I sneezed and hit a double biceps", ["bless you. and wow.", "see a doctor"]], ["guess how much I curl. higher. higher.", ["I didn't say anything", "a hundred? a thousand?"]], ["left one's Thunder. right one's also Thunder", ["you can't have two", "nice to meet you both"]], ["somebody take a picture", ["my phone's full. of you.", "say cheese"]], ["I could do this all day. I have done this all day.", ["we noticed", "you've been here since six"]], ["be honest. bigger?", ["than who?", "...yeah. annoyingly."]], ["I carried the couch in. with someone on it", ["that was me!", "nobody asked you to"]],
+        ["{apr} on {al}. ask me how.", ["how?", "I was there. you screamed."], aPR], ["{as} in a row. I don't miss", ["you missed my birthday", "okay, that's a lot"], (a) => a.streak >= 4], ["{an} workouts this week. what's a couch?", ["it's lovely, try it", "you're going to need one"], (a) => a.week >= 3]],
+      reply: ["...show-off", "wait, WHAT", "ok that's crazy", "put it on a poster", "fine. impressive.", "I've seen bigger. on a horse.", "do the other one", "who let you out like that"],
+      coach: [["Still got it.", ["you never lost it", "we know, Marcus"]], ["Front double. For science.", ["whose science?", "ten out of ten"]], ["This is from 1998. It's vintage.", ["it's aged well", "it's older than me"]], ["Sleeves were never an option.", ["we've noticed", "do you OWN sleeves?"]]],
     },
     taunt: {
-      pairs: [["catch me if you can 😈", ["I'm RIGHT behind you", "slow down then"]], ["scared of the squat rack?", ["it's scared of me", "...a little"]], ["I'll wait for you at the top", ["bring a chair", "don't get comfortable"]], ["is that your working weight?", ["it's my warm-up", "it's working fine, thanks"]]],
-      reply: ["say less.", "oh, it's ON", "we'll see", "write that down so you can eat it later", "big words. small plates."],
-      coach: [["I've seen you do better.", ["...okay, watch this", "ouch. fair."]], ["That's all you've got?", ["there's more. somewhere.", "give me a minute"]]],
+      pairs: [["catch me if you can 😈", ["I'm RIGHT behind you", "slow down then"]], ["scared of the squat rack?", ["it's scared of me", "...a little"]], ["I'll wait for you at the top", ["bring a chair", "don't get comfortable"]], ["is that your working weight?", ["it's my warm-up", "it's working fine, thanks"]],
+        ["loser does the winner's dishes", ["I don't own dishes", "you're ON"]], ["you hear that? that's me winning", ["that's the fridge", "sounds quiet"]], ["I set your high score as my warm-up", ["you did NOT", "bold. wrong, but bold."]], ["want a head start? I'll close my eyes", ["close them for a week", "I can see you peeking"]], ["pick any lift. any one.", ["napping", "okay. push-ups. go."]], ["you blinked. I win", ["we weren't playing", "best of three"]], ["my little cousin asked if you're new here", ["your cousin's four", "tell him I said hi"]], ["enjoy that spot on the board while it's yours", ["I put a lock on it", "I'm painting my name there"]],
+        ["me, {an}. you, {bn}. just reading the board", ["I can read", "rude. true."], (a, b) => a.week > b.week], ["you're ahead. for now. I'm being polite", ["be polite back there", "take your time"], (a, b) => b.week > a.week], ["{bpr} on {bl}? cute. watch this", ["I'm watching", "careful with your back"], bPR]],
+      reply: ["say less.", "oh, it's ON", "we'll see", "write that down so you can eat it later", "big words. small plates.", "who's been feeding you confidence", "tell me at the end of the week", "I'd be scared if I were you. I'm scared FOR you."],
+      coach: [["I've seen you do better.", ["...okay, watch this", "ouch. fair."]], ["That's all you've got?", ["there's more. somewhere.", "give me a minute"]], ["My mother squats that. She's 81.", ["your mother is SCARY", "...what's her program?"]], ["Beat me at pull-ups and I'll wear a shirt.", ["I need to train.", "nobody wants that, Marcus"]]],
     },
     mock: {
-      pairs: [["your warm-up needs a warm-up 🤡", ["it's a long process", "WOW."]], ["did you skip legs, or did they skip you?", ["we're taking a break", "that one hurt"]], ["those arms are a rumor", ["ask around", "I'm telling the squad"]], ["I've seen better form on a folding chair", ["that chair trains hard", "rude. and specific."]]],
-      reply: ["WOW.", "I'm telling the squad", "that one hurt", "who raised you", "...that was good, though"],
-      coach: [["Was that a rep or a sneeze?", ["it was both", "...I'll do it again"]], ["You curl like you're waving goodbye.", ["to my dignity, yeah", "I'm being friendly!"]]],
+      pairs: [["your warm-up needs a warm-up 🤡", ["it's a long process", "WOW."]], ["did you skip legs, or did they skip you?", ["we're taking a break", "that one hurt"]], ["those arms are a rumor", ["ask around", "I'm telling the squad"]], ["I've seen better form on a folding chair", ["that chair trains hard", "rude. and specific."]],
+        ["you count reps like you count snacks. low", ["one bag is one snack", "...they were small reps"]], ["nice outfit. who lost the bet?", ["I dressed in the dark", "me. I lost the bet."]], ["you rest so long the lights turned off", ["I like the quiet", "it was mood lighting"]], ["is that a plank or are you looking for something?", ["both. I dropped a chip.", "it's a plank! mostly!"]], ["you said cardio and walked to the fridge", ["it's far!", "I jogged back"]], ["you've been on that bench since lunch", ["it's a long set", "what year is it"]], ["you sweat when you open a jar", ["it was a TIGHT jar", "I was nervous"]], ["your gym bag still has the tags on", ["it's a loaner", "that's how you know it's nice"]], ["did you stretch or fall over slowly?", ["we'll never know", "that's yoga"]],
+        ["{bd} days off. your gym card filed for divorce", ["who gets the towel?", "we're in counseling"], (a, b) => b.idle >= 4 && b.idle < 60], ["{bn} workouts this week. I had to squint", ["it's quality", "it's early!"], (a, b) => b.week === 0 && b.idle < 60]],
+      reply: ["WOW.", "I'm telling the squad", "that one hurt", "who raised you", "...that was good, though", "I'll be thinking about that at 3am", "delete that", "okay, comedian"],
+      coach: [["Was that a rep or a sneeze?", ["it was both", "...I'll do it again"]], ["You curl like you're waving goodbye.", ["to my dignity, yeah", "I'm being friendly!"]], ["I've seen that squat before. On a deer.", ["was it a strong deer?", "I'm new here"]], ["You bounced that bar. Is it a basketball?", ["...nothing but net", "I'll slow it down"]]],
     },
     glaze: {
-      pairs: [["your form was CLEAN today 🍩", ["stop 🥹", "say it louder"]], ["you're actually {him}", ["okay, you're too kind", "I know. but thank you."]], ["that set belongs in a museum", ["next to the dinosaurs?", "ily"]], ["I want to be you when I grow up", ["we're the same age", "you're doing great already"]]],
-      reply: ["stop 🥹", "ok you're too kind", "ily", "say it again, slower", "I'm writing that down"],
-      coach: [["Good work today. I mean it.", ["Marcus... 🥹", "I'm framing that"]], ["You're getting strong.", ["you noticed?", "that's the nicest thing you've ever said"]]],
+      pairs: [["your form was CLEAN today 🍩", ["stop 🥹", "say it louder"], (a, b) => b.ago < 20 * HOUR], ["you're actually {him}", ["okay, you're too kind", "I know. but thank you."]], ["that set belongs in a museum", ["next to the dinosaurs?", "ily"], (a, b) => b.ago < 20 * HOUR], ["I want to be you when I grow up", ["we're the same age", "you're doing great already"]],
+        ["what's your secret? be honest", ["naps", "I cry in the car first"]], ["everybody's better when you're here", ["who told you to say that", "I'm going to need a minute"]], ["you walked in and I stood up straighter", ["your back says thanks", "at ease"]], ["you make that look easy. it's not easy", ["it's very hard", "my legs are lying to you"]], ["can I train with you forever?", ["let's start with today", "bring snacks"]], ["I told my mom about you", ["what did she say?", "all good things?"]], ["good hair day. good back day. unfair", ["it's all in the towel", "I woke up like this. at noon."]], ["you put your weights back. I saw that", ["somebody has to", "don't tell anyone, I have a reputation"]],
+        ["{bpr} on {bl}?? who ARE you", ["just a kid with a dream", "say it again, slower"], bPR], ["{bs} in a row. you're a machine", ["machines need oil. and pizza.", "I'm tired, but thank you"], (a, b) => b.streak >= 4], ["{bn} already this week? save some for us", ["there's plenty", "I can't stop. send help."], (a, b) => b.week >= 3]],
+      reply: ["stop 🥹", "ok you're too kind", "ily", "say it again, slower", "I'm writing that down", "you're making it weird. keep going.", "my mom's going to hear about this", "...are you okay? thank you, though"],
+      coach: [["Good work today. I mean it.", ["Marcus... 🥹", "I'm framing that"], (a, b) => b.ago < 20 * HOUR], ["You're getting strong.", ["you noticed?", "that's the nicest thing you've ever said"]], ["Best depth in this gym. Don't let it change you.", ["it's already changing me", "can you say it louder?"]], ["If I had ten like you, I'd have a team.", ["you'd have a mess", "I know nine people"]], ["{bpr} on {bl}. I wrote it on the wall.", ["you did?!", "which wall?"], bPR]],
     },
   };
 
@@ -422,7 +434,15 @@ const CHATTER = (() => {
   function line(key, coach) {
     const L = (coach && COACH[key]) || LINES[key] || ['…'], opts = L.length > 1 ? L.filter((t) => t !== lastSaid[key]) : L, t = rnd(opts); lastSaid[key] = t; return curly(t);
   }
-  function talkLine(kind, coach) { const T = TALK[kind], [t, r] = rnd(coach && T.coach ? T.coach : T.pairs); return { text: curly(t), replies: r.map(curly) }; }
+  // (one that hasn't been said in here lately, and that's true: o is { A, B }, both of them seen from now)
+  const said = [];
+  function talkLine(kind, coach, o = {}) {
+    const T = TALK[kind], A = o.A || view(null, 0), B = o.B || view(null, 0), all = (coach && T.coach ? T.coach : T.pairs).filter((q) => !q[2] || q[2](A, B)), fresh = all.filter((q) => !said.includes(q[0]));
+    // something only true right now is worth more than something anybody could say
+    const L = fresh.length ? fresh : all, bag = L.flatMap((q) => (q[2] ? [q, q, q] : [q])), q = rnd(bag); said.push(q[0]); if (said.length > 34) said.shift();
+    const lift = (l) => String(l || '').replace(/\b[A-Z][a-z]+/g, (w) => w.toLowerCase()), S = { apr: A.pr, al: lift(A.lift), as: A.streak, an: A.week, bpr: B.pr, bl: lift(B.lift), bs: B.streak, bn: B.week, bg: B.goal, bd: Math.floor(B.idle) }, fill = (t) => curly(t.replace(/\{(\w+)\}/g, (m, k) => (k === 'him' ? m : S[k] ?? '')));
+    return { text: fill(q[0]), replies: q[1].map(fill) };
+  }
   const talkReply = (kind) => curly(rnd(TALK[kind].reply));
   return { pick, line, talkLine, talkReply, view, typeOf, PACKS, LINES, COACH, TALK, parse, curly };
 })();

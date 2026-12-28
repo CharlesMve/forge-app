@@ -43,7 +43,6 @@
 .forge-light .divide-white\/\[0\.06\] > * + * { border-color: rgba(84,62,32,0.091); }
 .forge-light .text-indigo-300 { color: #4F46E5; }
 
-.gap-card { padding: 14px 16px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 13%, transparent); }
 
 /* ---------- toasts ---------- */
 .toast-at { position: fixed; left: 0; right: 0; bottom: calc(var(--tb-bottom) + 76px); z-index: 78; display: flex; justify-content: center; padding: 0 18px; pointer-events: none; }
@@ -74,3 +73,6 @@
 /* caught in the light */
 .rec-card-you { position: absolute; right: 83px; bottom: 0; transform: translateX(50%); overflow: hidden; max-height: 92px; image-rendering: pixelated; filter: sepia(0.34) saturate(0.86) brightness(0.86) drop-shadow(3px 2px 0 rgba(21,17,13,0.8)); }
 .rec-card-you img { position: absolute; max-width: none; image-rendering: pixelated; }
+
+/* a pixel picture in a line of text (components/DayIcon.jsx): as tall as a capital and a bit */
+.px-pic { display: inline-block; width: 1.18em; height: 1.18em; vertical-align: -0.24em; flex-shrink: 0; overflow: visible; }

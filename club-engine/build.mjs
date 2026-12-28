@@ -17,7 +17,7 @@ const STAGE = { W: 128, H: 104, AX: 64, AY: 90 }; // the how-to stage, in pixels
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (f) => readFileSync(join(here, 'src', f), 'utf8');
 const RENDER = ['av3.js', 'fig.js', 'hair3.js', 'wear.js', 'gear.js', 'kicks.js', 'cat.js', 'shim.js'];
-const WORLDF = ['font.js', 'world_data.js', 'world.js', 'outdoors.js', 'nav.js', 'chatter.js', 'catlife.js', 'outings.js', 'sim.js'];
+const WORLDF = ['font.js', 'world_data.js', 'champs.js', 'world.js', 'outdoors.js', 'nav.js', 'chatter.js', 'catlife.js', 'outings.js', 'sim.js'];
 
 // Plain scripts (no format): top-level names are kept, so the files still see each other's globals
 const min = async (files) => (await transform(files.map(read).join('\n;\n'), { minify: true, target: 'es2019', charset: 'utf8', legalComments: 'none' })).code;
@@ -47,6 +47,7 @@ writeFileSync(join(here, 'engine.gen.js'), out);
 // lifts.gen.js: "How to do it". The renderer again, set up twice (the normal size for heads, a big stage for the rest),
 // with the stage and every lift. A file of its own, so opening a workout never loads the whole clubhouse.
 //   bootLifts()         -> { size, info(id), paint(id, i, cfg) }
+//   cast(id, u, cfg)    -> one moment in metal, for the trophy shelf
 //   serveLifts(port, E) answers { job, id, cfg } with one picture at a time (runs in a worker, or on the page if it can't)
 // howto.gen.js: just the words (what it's done on, the tips) and how each picture is cropped.
 const stage = await min(['av3.js', 'fig.js', 'hair3.js', 'wear.js', 'gear.js', 'kicks.js', 'stage.js', 'lifts.js']);
@@ -60,11 +61,15 @@ ${stage}
 return { AV, FIG, LIFTSTAGE, LIFTS };
 };
 const small = make(null), big = make(SIZE), heads = big.LIFTSTAGE.heads(small.AV, small.FIG);
-return { size: SIZE, lifts: big.LIFTS, stage: big.LIFTSTAGE, info: (id) => big.LIFTSTAGE.info(big.LIFTS[id]), paint: (id, i, cfg) => big.LIFTSTAGE.paintOne(big.LIFTS[id], i, cfg, heads(cfg)) };
+return { size: SIZE, lifts: big.LIFTS, stage: big.LIFTSTAGE, info: (id) => big.LIFTSTAGE.info(big.LIFTS[id]), paint: (id, i, cfg) => big.LIFTSTAGE.paintOne(big.LIFTS[id], i, cfg, heads(cfg)), cast: (id, u, cfg) => big.LIFTSTAGE.castOne(big.LIFTS[id], u, cfg, heads(cfg)) };
 }
 export function serveLifts(port, E) {
-  let now = 0;
+  let now = 0, busy = false; const casts = [];
+  // a trophy is one moment (or a few, for one that moves): { cast: key, id, us, cfg } -> { cast: key, i, of, x, y, w, h, lv }
+  const pour = () => { const c = casts[0]; if (!c) { busy = false; return; } const i = c.i++; if (c.i >= c.us.length) casts.shift(); let one; try { one = E.cast(c.id, c.us[i], c.cfg); } catch { one = { w: 0, h: 0, x: 0, y: 0, lv: new Uint8Array(0) }; } port.postMessage({ cast: c.cast, i, of: c.us.length, ...one }, [one.lv.buffer]); setTimeout(pour, 0); };
   port.onmessage = (e) => {
+    if (e.data.cast) { casts.push({ ...e.data, i: 0 }); if (!busy) { busy = true; setTimeout(pour, 0); } return; }
+    if (e.data.drop) { for (let k = casts.length - 1; k >= 0; k--) if (casts[k].cast === e.data.drop) casts.splice(k, 1); return; }
     const { job, id, cfg } = e.data; now = job; if (!id) return;
     const about = E.info(id), n = about.count + 1, order = [], seen = new Set();
     // far apart first, then in between: it moves right away and gets smoother as the rest come in

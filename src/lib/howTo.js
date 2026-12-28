@@ -14,11 +14,12 @@ export const HOWTO_IDS = Object.keys(HOWTO);
 
 let engine = null; // { post } once it's up
 let hear = () => {};
+let hearCast = () => {};
 const load = () => import('../../club-engine/lifts.gen.js');
 
 // on the page itself, when there's no background worker to be had
 function onPage({ bootLifts, serveLifts }) {
-  const side = { postMessage: (m) => hear(m) };
+  const side = { postMessage: (m) => (m.cast ? hearCast(m) : hear(m)) };
   serveLifts(side, bootLifts());
   return { post: (data) => side.onmessage({ data }) };
 }
@@ -38,7 +39,8 @@ function inWorker(mod) {
         clearTimeout(late);
         URL.revokeObjectURL(url);
         done({ post: (d) => w.postMessage(d) });
-      } else hear(data);
+      } else if (data.cast) hearCast(data);
+      else hear(data);
     };
   });
 }
@@ -126,4 +128,35 @@ export function frameFor(film, u) {
     if (b < n && frames[b]) return frames[b];
   }
   return null;
+}
+
+// ---------- the same drawing, cast in metal (for the trophies: see lib/trophies.js) ----------
+// One lift at a few moments: [{ x, y, w, h, lv }], lv being how bright each spot is (0 is nothing there, 1 to 7).
+// Cast once and kept: a shelf you scroll back to is still there.
+const casts = new Map(); // key -> { all, done }
+const waiting = new Map(); // key -> { got, ok, no }
+const CASTS = 260;
+hearCast = (m) => {
+  const w = waiting.get(m.cast);
+  if (!w) return;
+  w.got[m.i] = m;
+  if (w.got.filter(Boolean).length < m.of) return;
+  waiting.delete(m.cast);
+  w.ok(w.got);
+};
+export function castLift(id, us, look) {
+  const key = `${id}|${us.join()}|${JSON.stringify(look)}`;
+  const old = casts.get(key);
+  if (old) return old;
+  const made = new Promise((ok, no) => {
+    waiting.set(key, { got: [], ok, no });
+    start().then((e) => e.post({ cast: key, id, us, cfg: look }), no);
+  });
+  casts.set(key, made);
+  made.catch(() => {
+    casts.delete(key);
+    waiting.delete(key);
+  });
+  while (casts.size > CASTS) casts.delete(casts.keys().next().value);
+  return made;
 }

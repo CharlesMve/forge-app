@@ -6,7 +6,8 @@ import { useMemo } from 'react';
 import { Trophy, Snowflake } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { ordinal, placeWeek, seasonTable, seasonOf, seasonName, weekEndsIn, pointsPerWorkout } from '../lib/league.js';
-import { shiftKey } from '../lib/trainPlan.js';
+import { dayFromKey, shiftKey } from '../lib/trainPlan.js';
+import { dateText } from '../lib/textFormat.js';
 import { getDateKey } from '../lib/utils.js';
 import { AVATAR_COLORS } from '../constants.js';
 import { useCountUp } from '../hooks/useCountUp.js';
@@ -15,6 +16,7 @@ import { FaceIcon } from './FaceIcon.jsx';
 import { Segmented } from './ui.jsx';
 import { useCutOuts } from './PasteUp.jsx';
 import { OnWall } from '../app/Wall.jsx';
+import { Pics } from './DayIcon.jsx';
 
 const first = (n) => String(n || '').split(' ')[0];
 const nameOf = (p) => (p.isMe ? 'You' : first(p.name));
@@ -129,6 +131,9 @@ export function LeagueCard({ people, weekKey, bodies = {} }) {
               : 'You’re in front.';
   const sum = (r) => r.pts + r.live;
   const preseason = seasonName(season.season) === 'Preseason';
+  const end = shiftKey(season.weeks.at(-1), 6); // (always a Sunday)
+  const ends = end === getDateKey(new Date());
+  const lastDay = dateText(dayFromKey(end), 'en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   return (
     <section className="space-y-4">
       <OnWall as="div" className="flex items-end justify-between gap-3 px-1">
@@ -165,6 +170,7 @@ export function LeagueCard({ people, weekKey, bodies = {} }) {
                 )}
               </div>
             ))}
+            <p className="board-foot">First on Sunday night gets a medal and 40 Plates.</p>
             <i className="board-tray" aria-hidden="true" />
           </div>
         </div>
@@ -181,7 +187,7 @@ export function LeagueCard({ people, weekKey, bodies = {} }) {
                   <span className="lg-weeks" aria-label="Place each week">
                     {r.weeks.map((w) => (
                       <i key={w.key} className={`${w.state} ${w.out ? 'out' : w.place && w.pts ? `p${Math.min(w.place, 4)}` : ''}`}>
-                        {w.state === 'later' ? '' : w.out ? '❄' : w.pts ? w.place : '–'}
+                        {w.state === 'later' ? '' : w.out ? <Pics>❄️</Pics> : w.pts ? w.place : '–'}
                       </i>
                     ))}
                   </span>
@@ -192,7 +198,7 @@ export function LeagueCard({ people, weekKey, bodies = {} }) {
                 </span>
               </div>
             ))}
-            <p className="board-foot">{preseason ? 'Warming up. The first season starts Monday, Dec 28, and the winner gets a trophy.' : 'Most points when the month ends wins the season.'}</p>
+            <p className="board-foot">{ends ? 'It ends tonight.' : `It ends ${lastDay}.`} First gets the trophy and 250 Plates.</p>
             <i className="board-tray" aria-hidden="true" />
           </div>
         </div>

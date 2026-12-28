@@ -313,5 +313,21 @@ const LIFTSTAGE = (() => {
     return out;
   }
 
-  return { info, paintOne, lies, W, H, render, heads, dressed, LIGHT, G, PART, camera, lean, frame, mul, mulT, mm, rig, bones, Kit, raster, clamp, lerp, mix3, ease, D2R, HIP, STAND, LEGS, ARMS };
+  // ONE MOMENT, CAST IN METAL (for the trophy shelf): how bright each spot is, 1 (the dark edge) to 7 (the glint), 0 where
+  // there's nothing. The app pours bronze, silver or gold into it. Half of it is how the light falls, half is what was
+  // there, so a dark pair of shorts and a light face still read. x, y: where the cut-out sits on the stage
+  function castOne(l, u, cfg, head) {
+    const p = render(cfg, { cam: l.cam, ...l.at(u) }, head); let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (p.out[y * W + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, lv = new Uint8Array(w * h), FALL = [4.6, 4.6, 3.7, 2.7, 1.8];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = (y0 + y) * W + x0 + x, c = p.out[k]; if (!c) continue;
+      const n = parseInt(c.slice(1), 16), v = (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255, t = p.tone[k]; let g = 0.35;
+      if (t >= 0) { g = FALL[Math.min(4, t)] * 0.42 + Math.pow(v, 0.82) * 3.65; if (v < 0.1) g = Math.min(g, 1.1); if (t !== 1) g = Math.min(g, 5.2); }
+      lv[y * w + x] = 1 + clamp(Math.round(g + ((h - y) / h - 0.5) * 0.7), 0, 6);
+    }
+    return { x: x0, y: y0, w, h, lv };
+  }
+
+  return { info, paintOne, castOne, lies, W, H, render, heads, dressed, LIGHT, G, PART, camera, lean, frame, mul, mulT, mm, rig, bones, Kit, raster, clamp, lerp, mix3, ease, D2R, HIP, STAND, LEGS, ARMS };
 })();

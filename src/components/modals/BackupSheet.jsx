@@ -14,6 +14,7 @@ import {
   readBackupFile,
 } from '../../lib/backup.js';
 import { dateText } from '../../lib/textFormat.js';
+import { Pics } from '../DayIcon.jsx';
 
 const ago = (ts) => {
   if (!ts) return 'never';
@@ -143,7 +144,7 @@ function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
         <div className="space-y-3.5">
           <div className="forge-backup-found">
             <p className="text-[14px] font-semibold text-emerald-400">
-              {found.source === 'code' ? 'Backup found 🎉' : 'Backup file loaded'}
+              {found.source === 'code' ? <Pics>Backup found 🎉</Pics> : 'Backup file loaded'}
             </p>
             <p className="text-[24px] font-black tracking-tight mt-1">{summary.name}</p>
             <div className="grid grid-cols-3 gap-2 mt-3">

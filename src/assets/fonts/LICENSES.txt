@@ -5,6 +5,7 @@ Jersey 10, Copyright 2023 The Soft Type Project Authors (https://github.com/scfr
 Saira Stencil One, Copyright 2019 The Saira Stencil Project Authors (https://github.com/Omnibus-Type/Saira)
 Sedgwick Ave Display, by Pedro Vergani, Kevin Burke (https://fonts.google.com/specimen/Sedgwick+Ave+Display)
 Caveat Brush, by Impallari Type (https://fonts.google.com/specimen/Caveat+Brush)
+Barlow Condensed, by The Barlow Project Authors (https://github.com/jpt/barlow)
 These are licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
 
 Permanent Marker, by Font Diner, and Special Elite, by Astigmatic, are licensed under the

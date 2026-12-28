@@ -8,6 +8,7 @@ import {
   ArrowDown, ArrowUp, Bell, Check, Dumbbell, Flame, Home, Lock, Pencil, Plus, Snowflake, TrendingUp, Trophy, Users, Moon } from 'lucide-react';
 import { TabBar } from '../TabBar.jsx';
 import { MuscleTags } from '../MuscleTags.jsx';
+import { Trophy as Prize, pixel } from '../Hardware.jsx';
 import { MiniBody } from '../Body.jsx';
 import { Podium } from '../LeagueCard.jsx';
 import { Cross, PenStar } from '../ink.jsx';
@@ -26,6 +27,8 @@ import { Bend } from '../../lib/glass/bend.jsx';
 import { doseText, moveFor } from '../../lib/prep.js';
 import { PREP_SORE } from '../../lib/prepLibrary.js';
 import { KindIcon } from '../PrepHow.jsx';
+import { Pics } from '../DayIcon.jsx';
+import { Shelf } from '../Trophies.jsx';
 
 const plate = { __html: PLATE_SVG };
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -172,7 +175,7 @@ export function NumbersArt() {
       <div className="a-feel">
         {[['🪶', 'Easy'], ['👌', 'Just right'], ['🥵', 'Brutal']].map(([e, l], i) => (
           <span key={l} style={{ '--i': i }}>
-            <i>{e}</i>
+            <i><Pics>{e}</Pics></i>
             {l}
           </span>
         ))}
@@ -387,21 +390,14 @@ export function DemoArt({ on, look }) {
   );
 }
 
-// ---------------------------------------------------------------- the lift collection: one more goes from locked to yours
-const TILES = [['Back squat', '🥇'], ['Bench press', '🥈'], ['Deadlift', '🥉'], ['Hip thrust', ''], ['Pull-up', '🥈'], ['Face pull', '']];
+// ---------------------------------------------------------------- the lift collection: a shelf of it, and one more goes up on it
+const lift = (id, tier, big, name) => ({ id, ex: LIBRARY_BY_ID[id], tier, big, unit: 'lbs', name });
+const ROW = [lift('bb-back-squat', 'Gold', '275', 'Back Squat'), lift('bb-bench', 'Silver', '185', 'Bench Press'), lift('conv-deadlift', 'Bronze', '225', 'Deadlift')];
 export function CollectionArt({ on }) {
   const k = useSteps(on, 7, 700);
   return (
-    <div className="a-coll">
-      {TILES.map(([name, medal], i) => {
-        const got = medal || (i === 3 && k > 2);
-        return (
-          <span key={name} className={`${got ? 'got' : ''} ${i === 3 && k === 3 ? 'new' : ''}`}>
-            <i>{medal || (got ? '🥉' : <Lock strokeWidth={2.4} />)}</i>
-            <b>{name}</b>
-          </span>
-        );
-      })}
+    <div className={`a-coll ${k === 3 ? 'new' : ''}`} inert="">
+      <Shelf tier="Gold" items={ROW.slice(0, k > 2 ? 3 : 2)} onOpen={() => {}} />
     </div>
   );
 }
@@ -722,11 +718,11 @@ export function WheelArt({ on }) {
       <span className="a-wheel-tip" />
       <div className="a-disc" style={{ transform: `rotate(${-at * seg}deg)`, background: `conic-gradient(from ${-seg / 2}deg, ${SLICES.map(([, c], i) => `${c} ${i * seg + 0.8}deg ${(i + 1) * seg - 0.8}deg, transparent ${(i + 1) * seg - 0.8}deg ${(i + 1) * seg + 0.8}deg`).join(', ')})` }}>
         {SLICES.map(([e], i) => (
-          <i key={e} style={{ transform: `rotate(${i * seg}deg) translateY(-73px)` }}>{e}</i>
+          <i key={e} style={{ transform: `rotate(${i * seg}deg) translateY(-73px)` }}><Pics>{e}</Pics></i>
         ))}
       </div>
       <span className="a-hub" key={at}>
-        <i>{now[0]}</i>
+        <i><Pics>{now[0]}</Pics></i>
         <b>{now[2]}</b>
       </span>
     </div>
@@ -758,14 +754,14 @@ export function LeverArt() {
         {REELS.map(([e, n, s], i) => (
           <span key={n} style={{ '--i': i }}>
             <u>
-              <i>🔥</i>
-              <i>🎯</i>
-              <i>⚡</i>
-              <i>🧲</i>
-              <i>💥</i>
+              <i><Pics>🔥</Pics></i>
+              <i><Pics>🎯</Pics></i>
+              <i><Pics>⚡</Pics></i>
+              <i><Pics>🧲</Pics></i>
+              <i><Pics>💥</Pics></i>
             </u>
             <em>
-              <i>{e}</i>
+              <i><Pics>{e}</Pics></i>
               <b>{n}</b>
               <small>{s}</small>
             </em>
@@ -917,8 +913,8 @@ export function SeasonArt({ on }) {
   const got = PLACES.slice(0, Math.min(k, 4)).reduce((a, [, p]) => a + p, 0);
   return (
     <div className={`a-season ${k >= 5 ? 'won' : ''}`}>
-      <span className="a-cup">
-        <Trophy strokeWidth={2} />
+      <span className="a-prize">
+        <Prize season="2027-01" px={pixel(1.7)} glint={k >= 5 ? 200 : null} />
         <b key={got}>{got}</b>
       </span>
       <div className="a-weeks">
@@ -944,7 +940,7 @@ export function TalkArt({ on }) {
         <b>9:41</b>
       </span>
       <span key={k} className="a-push">
-        <i>{e}</i>
+        <i><Pics>{e}</Pics></i>
         <span>
           <b>{t}</b>
           <small>{b}</small>

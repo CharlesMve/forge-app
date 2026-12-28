@@ -4,6 +4,7 @@ import { Toggle } from '../ui.jsx';
 import { triggerHaptic } from '../../lib/feedback.js';
 import { NOTIFY_CATEGORIES, DEFAULT_NOTIFY_PREFS } from '../../lib/notifyContent.js';
 import { pushSupport, enablePush, disablePush, hasPushSubscription, notifyServer, syncPushProfile } from '../../lib/push.js';
+import { Pics } from '../DayIcon.jsx';
 
 const STATUS_COPY = {
   preview: {
@@ -90,14 +91,14 @@ export function NotificationSettings({ user, profile, updateProfile, showToast, 
 
       <div className="flex gap-2">
         {on ? (
-          <button onClick={turnOff} className="flex-1 min-h-[50px] rounded-2xl bg-[#131316] font-semibold text-[14.5px] flex items-center justify-center gap-2 forge-tap">
+          <button onClick={turnOff} className="press steel flex-1 min-h-[50px] font-bold text-[14.5px] flex items-center justify-center gap-2">
             <BellOff className="w-4 h-4 text-zinc-400" /> Turn off
           </button>
         ) : (
           <button
             onClick={turnOn}
             disabled={busy || statusKey === 'denied'}
-            className="flex-1 min-h-[50px] rounded-2xl accent-bg font-extrabold text-[15px] flex items-center justify-center gap-2 forge-tap disabled:opacity-40"
+            className="press flex-1 min-h-[50px] font-extrabold text-[15px] flex items-center justify-center gap-2 disabled:opacity-40"
           >
             <BellRing className="w-5 h-5 forge-bell" /> {busy ? 'Asking…' : 'Turn on notifications'}
           </button>
@@ -109,7 +110,7 @@ export function NotificationSettings({ user, profile, updateProfile, showToast, 
               notifyServer(user, { kind: 'test', to: [user?.uid] });
               showToast('Test sent. Lock your phone to see it.');
             }}
-            className="min-h-[50px] px-4 rounded-2xl bg-[#131316] font-semibold text-[14px] flex items-center gap-1.5 forge-tap"
+            className="press steel min-h-[50px] px-4 font-bold text-[14px] flex items-center gap-1.5"
           >
             <Send className="w-4 h-4 accent-text" /> Test
           </button>
@@ -123,27 +124,21 @@ export function NotificationSettings({ user, profile, updateProfile, showToast, 
 
       {/* (what to send, once there's something being sent) */}
       {on && ['squad', 'you'].map((group) => (
-        <div key={group} className="space-y-1">
-          <p className="text-[14px] font-bold text-zinc-400 px-0.5 pt-1">{group === 'squad' ? 'From your squad' : 'For you'}</p>
-          <div className="rounded-2xl bg-[#131316] divide-y divide-white/[0.05]">
+        <div key={group}>
+          <p className="cp-s mb-2 mt-1">{group === 'squad' ? 'From your squad' : 'For you'}</p>
+          <div className="cp-well cp-list">
             {NOTIFY_CATEGORIES.filter((c) => c.group === group).map((c) => (
               <div key={c.id}>
-                <div className="flex items-center gap-3 px-3.5 py-2.5">
-                  <span className="text-[20px] w-7 text-center flex-shrink-0" aria-hidden="true">{c.emoji}</span>
-                  <span className="flex-1 min-w-0 text-[14.5px] font-semibold text-zinc-100">{c.label}</span>
+                <div className="cp-line">
+                  <span className="text-[20px] leading-none w-6 flex-shrink-0" aria-hidden="true"><Pics>{c.emoji}</Pics></span>
+                  <span className="flex-1 min-w-0 cp-l">{c.label}</span>
                   <Toggle on={prefs[c.id] !== false} onChange={(v) => savePrefs({ [c.id]: v })} label={c.label} />
                 </div>
                 {/* its time, right under the daily reminder */}
                 {c.id === 'reminder' && prefs.reminder !== false && (
-                  <label className="flex items-center gap-3 px-3.5 pb-3">
-                    <span className="w-7 flex-shrink-0" />
-                    <span className="flex-1 text-[14px] text-zinc-300">Remind me at</span>
-                    <input
-                      type="time"
-                      value={prefs.reminderTime}
-                      onChange={(e) => savePrefs({ reminderTime: e.target.value || '17:30' })}
-                      className="bg-[#1C1C21] rounded-xl px-3 py-2 text-[15px] font-semibold outline-none accent-focus"
-                    />
+                  <label className="flex items-center gap-3 pl-[50px] pr-3 pb-3">
+                    <span className="flex-1 cp-s">Remind me at</span>
+                    <input type="time" value={prefs.reminderTime} onChange={(e) => savePrefs({ reminderTime: e.target.value || '17:30' })} className="cp-time" />
                   </label>
                 )}
               </div>
@@ -152,20 +147,22 @@ export function NotificationSettings({ user, profile, updateProfile, showToast, 
         </div>
       ))}
 
-      {on && <div className="rounded-2xl bg-[#131316] px-3.5 py-3 space-y-2.5">
-        <div className="flex items-center gap-3">
-          <Moon className="w-5 h-5 text-indigo-300 flex-shrink-0" />
-          <span className="flex-1 min-w-0 text-[14.5px] font-semibold text-zinc-100">Quiet hours</span>
-          <Toggle on={prefs.quiet !== false} onChange={(v) => savePrefs({ quiet: v })} label="Quiet hours" />
-        </div>
-        {prefs.quiet !== false && (
-          <div className="flex items-center gap-2">
-            <input type="time" value={prefs.quietFrom} onChange={(e) => savePrefs({ quietFrom: e.target.value || '22:30' })} className="flex-1 min-w-0 bg-[#1C1C21] rounded-xl px-2.5 py-2 text-[14.5px] font-semibold outline-none" aria-label="Quiet from" />
-            <span className="text-zinc-500 text-sm">to</span>
-            <input type="time" value={prefs.quietTo} onChange={(e) => savePrefs({ quietTo: e.target.value || '07:30' })} className="flex-1 min-w-0 bg-[#1C1C21] rounded-xl px-2.5 py-2 text-[14.5px] font-semibold outline-none" aria-label="Quiet until" />
+      {on && (
+        <div className="cp-well">
+          <div className="cp-line">
+            <Moon className="w-5 h-5 text-indigo-300 flex-shrink-0" />
+            <span className="flex-1 min-w-0 cp-l">Quiet hours</span>
+            <Toggle on={prefs.quiet !== false} onChange={(v) => savePrefs({ quiet: v })} label="Quiet hours" />
           </div>
-        )}
-      </div>}
+          {prefs.quiet !== false && (
+            <div className="flex items-center gap-2 px-3 pb-3">
+              <input type="time" value={prefs.quietFrom} onChange={(e) => savePrefs({ quietFrom: e.target.value || '22:30' })} className="cp-time flex-1 min-w-0" aria-label="Quiet from" />
+              <span className="cp-s">to</span>
+              <input type="time" value={prefs.quietTo} onChange={(e) => savePrefs({ quietTo: e.target.value || '07:30' })} className="cp-time flex-1 min-w-0" aria-label="Quiet until" />
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

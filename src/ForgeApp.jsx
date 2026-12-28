@@ -63,7 +63,7 @@ import { useUpdates } from './app/useUpdates.js';
 import { useClubTour } from './app/useClubTour.js';
 import { ClubTour } from './components/ClubTour.jsx';
 import { tourPaid, tourTarget } from './club/tour.js';
-import { SeasonOver } from './components/SeasonOver.jsx';
+import { Results } from './components/Results.jsx';
 import { OnboardingFlow, clearOnboardingDraft } from './components/OnboardingFlow.jsx';
 import { WorkoutCompleteOverlay } from './components/WorkoutCompleteOverlay.jsx';
 import { CelebrationBurst } from './components/CelebrationBurst.jsx';
@@ -80,6 +80,7 @@ import { PlanSheet } from './components/modals/PlanSheet.jsx';
 import { AskSave } from './components/workouts/AskSave.jsx';
 import { SettingsModal } from './components/modals/SettingsModal.jsx';
 import { BackupSheet } from './components/modals/BackupSheet.jsx';
+import { Pics } from './components/DayIcon.jsx';
 import './styles/pager.css';
 import './styles/wall.css';
 import './styles/coach.css';
@@ -121,7 +122,7 @@ const TABS = [
 ];
 const IDX = Object.fromEntries(TABS.map((t, i) => [t.id, i]));
 // something full-screen that swiping between tabs would fight with
-const COVERED = '.forge-sheet, .ask-save, .club-sheet.on, .club-full, .sp, .tour';
+const COVERED = '.forge-sheet, .tc-room, .ask-save, .club-sheet.on, .club-full, .sp, .tour';
 
 export function ForgeAppInner() {
   // ---------------------------------------------------------------- your data
@@ -251,6 +252,12 @@ export function ForgeAppInner() {
   });
 
   platesNow.current = plates;
+  // straight to the Trophy Case, with what you've just won on its way in
+  const [caseFor, setCaseFor] = useState(null);
+  const openCase = (keys) => {
+    goTab('squad');
+    setCaseFor(keys);
+  };
   const badge = useMemo(() => ({ club: plates.readyCount }), [plates.readyCount]);
 
   const onSaved = useCallback(
@@ -359,8 +366,8 @@ export function ForgeAppInner() {
   const tourOn = useRef(false);
   const updates = useUpdates({
     profile, updateProfile, me: newsFor, ready: Boolean(settled && profile.onboarded),
-    free: tab === 'today' && !aw && !sheet && !done && !recap.data && !squad.seasonNews && !help && !news && !workout.switchTo && !tourOn.current,
-    moment: Boolean(aw || done || recap.data || squad.seasonNews),
+    free: tab === 'today' && !aw && !sheet && !done && !recap.data && !squad.results.length && !help && !news && !workout.switchTo && !tourOn.current,
+    moment: Boolean(aw || done || recap.data || squad.results.length),
   });
   // paying for things together: the tour of it, once, from the first time you're in the Club after that update
   const tour = useClubTour({
@@ -368,7 +375,7 @@ export function ForgeAppInner() {
     ready: Boolean(settled && profile.onboarded && (!profile.squadCode || (squad.docs.code === profile.squadCode && squad.docs.list.length))),
     announced: Boolean((profile.clubSeen?.glass || profile.clubSeen?.group) && profile.clubSeen?.splash), // (group: the update of December 25, which this one took over from)
     training: Boolean(aw),
-    free: !aw && !sheet && !done && !recap.data && !squad.seasonNews && !help && !news && !updates.open && !ask && !workout.switchTo && !comms.currentNotice,
+    free: !aw && !sheet && !done && !recap.data && !squad.results.length && !help && !news && !updates.open && !ask && !workout.switchTo && !comms.currentNotice,
   });
   tourOn.current = tour.on;
   // moving in counts as the end of the Club update: the next one waits its turn from here
@@ -586,7 +593,7 @@ export function ForgeAppInner() {
       node: (
         <SquadTab
           onOpenSettings={openSettings} onHelp={openHelp('squad')} squad={squad} house={house.have} profile={profile} isCloudSynced={synced} showToast={showToast}
-          build={club.gains.current} onCheer={cheer}
+          build={club.gains.current} onCheer={cheer} caseFor={caseFor} onCaseShown={() => setCaseFor(null)}
           talk={{ rivals, buildContext: talkCtx, recentTids: comms.recentTids, limits: comms.limits, onSend: comms.sendTalk }}
           feed={{ items: comms.feedItems, me: myUid, people: comms.people, onReact: comms.react, highlightId: comms.highlightId, down: Boolean(profile.squadCode) && squad.feedDown }}
         />
@@ -597,7 +604,7 @@ export function ForgeAppInner() {
       node: (
         <ClubPane
           onOpenSettings={openSettings} isCloudSynced={synced} profile={profile} myUid={myUid} myGains={club.gains.current} myLive={club.live} myLastWorkoutAt={counted[0]?.date || null} myLastWorkoutName={counted[0]?.name || ''}
-          myLastPR={club.lastPR} myBest={club.best} myWeek={stats.uniqueWeekDays} myStreak={stats.streak} members={others} weekKey={weekKey} todayKey={todayKey} feedItems={comms.feedItems} theme={clubTheme}
+          myLastPR={club.lastPR} myBest={club.best} myWeek={stats.uniqueWeekDays} myStreak={stats.streak} members={others} champ={squad.champ} weekKey={weekKey} todayKey={todayKey} feedItems={comms.feedItems} theme={clubTheme}
           onSaveAvatar={saveAvatar} plates={plates} house={house} splashSeen={Boolean(profile.clubSeen?.splash)} onSplashSeen={() => updates.mark(['splash'])} goTab={goTab}
         />
       ),
@@ -722,7 +729,7 @@ export function ForgeAppInner() {
             }}
           />
         )}
-        {squad.seasonNews && !done && !inWorkout && !tour.on && <SeasonOver news={squad.seasonNews} onClose={squad.clearSeasonNews} onCelebrate={() => celebrate(true)} />}
+        {squad.results.length > 0 && !done && !inWorkout && !tour.on && <Results key={squad.results[0].kind + squad.results[0].key} res={squad.results[0]} more={squad.results.length > 1} soundEnabled={profile.soundEnabled} onClose={squad.clearResult} onCase={openCase} />}
         {recap.data && (
           <MonthlyRecap
             key={recap.data.monthKey} recap={recap.data} crew={recap.crew} bodies={recap.bodies} look={recap.look} name={profile.displayName || ''} unit={profile.unit} accent={theme.accent} light={isLight}
@@ -743,11 +750,11 @@ export function ForgeAppInner() {
           />
         )}
         {inWorkout && <RestFlash n={workout.restDone} />}
-        {ui.toast && !recap.data && (
+        {ui.toast && !recap.data && !squad.results.length && (
           <Layer>
             <div className="toast-at" style={profile.onboarded ? undefined : { bottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 90px), 100px)' }} key={ui.toast.id}>
               <div className={`forge-toast-pill glass ${ui.toast.leaving ? 'forge-pill-out' : 'forge-pill-in'} ${ui.toast.undoFn ? 'pointer-events-auto' : ''}`} role="status">
-                <span data-ink="free">{ui.toast.msg}</span>
+                <span data-ink="free"><Pics>{ui.toast.msg}</Pics></span>
                 {ui.toast.undoFn && (
                   <button
                     onClick={() => {

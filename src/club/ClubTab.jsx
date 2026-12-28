@@ -94,6 +94,7 @@ export default function ClubTab({
   myStreak = 0,
   myLastWorkoutName = '',
   members = [],
+  champ = null, // whose trophy's on the shelf in the gym (useSquad.js)
   weekKey,
   todayKey,
   feedItems = [],
@@ -190,8 +191,8 @@ export default function ClubTab({
     if (without.length) notes.push(`${listNames(without.map((m) => first(m.name)))} ${without.length === 1 ? 'hasn’t' : 'haven’t'} made ${without.length === 1 ? 'an avatar' : 'their avatars'} yet.`);
     if (hidden > 0) notes.push(`${hidden} more ${hidden === 1 ? 'member isn’t' : 'members aren’t'} in the clubhouse. There’s room for ${fits}${hasHouse(house, 'yard') ? '' : ', and 12 once you unlock the yard'}.`);
     if (!others.length) notes.push('Your squad moves in here once they join with your code.');
-    return { ...base, cast: [...cast, marcus], ambient: [marcus.id], pr, race, note: notes.join(' ') };
-  }, [inSquad, myAvatar, hasAvatar, profile.avatarColor, profile.weeklyTarget, profile.soundEnabled, unit, myGains, myLive, myLastWorkoutAt, myLastPR, myBest, myWeek, members, weekKey, todayKey, feedItems, myUid, myStreak, myLastWorkoutName, house]);
+    return { ...base, cast: [...cast, marcus], ambient: [marcus.id], pr, race, champ, note: notes.join(' ') };
+  }, [champ, inSquad, myAvatar, hasAvatar, profile.avatarColor, profile.weeklyTarget, profile.soundEnabled, unit, myGains, myLive, myLastWorkoutAt, myLastPR, myBest, myWeek, members, weekKey, todayKey, feedItems, myUid, myStreak, myLastWorkoutName, house]);
 
   // ---- boot (after the first paint, so the tab appears at once) and attach
   const dataRef = useRef(data);

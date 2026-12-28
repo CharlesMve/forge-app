@@ -107,7 +107,7 @@ export const UPDATES = [
       { k: 'recap', bleed: true, tone: '#D9A441', title: 'Your month in posters', body: 'Take the flashlight and find each one. Every past month is in your calendar.', art: (on) => <PostersArt on={on} /> },
       { k: 'warm', tone: '#14B8A6', title: 'Warm-ups that fit you', body: `Pick what’s tight or sore and get the moves for it. There are ${PREP_COUNT} stretches, drills and cardio to choose from.`, art: (on) => <WarmArt on={on} /> },
       { k: 'demo', tone: '#3B82F6', title: 'See how it’s done', body: `${HOWTO_IDS.length} lifts have a video now, with ${me.hasAvatar ? 'your own avatar' : 'an avatar'} doing it. Look for How to.`, art: (on) => <DemoArt on={on} look={me.look} /> },
-      { k: 'coll', tone: '#F59E0B', title: 'Your lift collection', body: 'Every lift in the app, in one place. Do one and it’s yours. It’s in Progress.', art: (on) => <CollectionArt on={on} /> },
+      { k: 'coll', tone: '#F59E0B', title: 'Your lift collection', body: 'Every lift you do turns into a trophy of you doing it. The more you do it, the better the metal. They’re in Progress.', art: (on) => <CollectionArt on={on} /> },
       {
         k: 'group',
         bleed: true,

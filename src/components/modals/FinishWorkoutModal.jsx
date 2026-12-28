@@ -16,6 +16,7 @@ import { Toggle } from '../ui.jsx';
 import { Haptic } from '../Haptic.jsx';
 import { CoachSays } from '../Marcus.jsx';
 import { useSticky, HOUR } from '../../hooks/useSticky.js';
+import { Pics } from '../DayIcon.jsx';
 
 const FEELS = [
   { id: 1, emoji: '😮‍💨', label: 'Rough' },
@@ -171,7 +172,7 @@ export function FinishWorkoutModal({ activeWorkout, metaOf, profile, bw = 0, bus
                     aria-pressed={on}
                     className={`relative min-h-[60px] rounded-2xl flex flex-col items-center justify-center gap-0.5 forge-tap ${on ? 'accent-muted-bg' : 'bg-[#1C1C21] text-zinc-400'}`}
                   >
-                    <span className={`text-[24px] leading-none ${on ? 'forge-feel-on' : feel ? 'opacity-50 grayscale-[60%]' : ''}`}>{f.emoji}</span>
+                    <span className={`text-[24px] leading-none ${on ? 'forge-feel-on' : feel ? 'opacity-50 grayscale-[60%]' : ''}`}><Pics>{f.emoji}</Pics></span>
                     <span className="text-[11.5px] font-bold">{f.label}</span>
                     <Haptic />
                   </button>

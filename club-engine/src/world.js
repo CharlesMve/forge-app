@@ -97,10 +97,10 @@ const WORLD = (() => {
   };
 
   // ---------------------------------------------------------------- images
-  const IM = {}, KEYS = Object.keys(D.img); let ready = 0; const want = KEYS.length;
+  const IM = {}, KEYS = Object.keys(D.img); let ready = 0; const want = KEYS.length + 1;
   const onReady = [];
   function load(k, b64) { if (typeof Image === 'undefined') return; const im = new Image(); im.onload = () => { ready++; if (ready === want) init(); }; im.src = 'data:image/png;base64,' + b64; IM[k] = im; }
-  KEYS.forEach((k) => load(k, D.img[k]));
+  KEYS.forEach((k) => load(k, D.img[k])); load('champs', CHAMPS.img);
   let winMask = null, probe = null;
   const PRB = D.probe, PG = { gw: PRB.gw, gh: PRB.gh, NH: PRB.NH, PS: PRB.PS, gx0: PRB.gx0, gy0: PRB.gy0 };
   const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -283,7 +283,7 @@ const WORLD = (() => {
     if (s.boxClear) drawPatch(g, 'plyo1', nt);
     if (s.squatting) drawPatch(g, 'unracked', nt);
     if (s.treadmill) { const f = Math.floor(s.t * 14) % 3; if (f) drawPatch(g, 'belt' + f, nt); }
-    if (inView(180, 180)) board(g, s);
+    if (inView(180, 180)) { board(g, s); kitShelf(g, s); }
     if (LY0.clock && inView(360, 180)) for (const [cx, cy] of LY0.clock) {
       const hr = ((s.hour || 0) % 12 + (s.minute || 0) / 60) / 12 * Math.PI * 2, mn = (s.minute || 0) / 60 * Math.PI * 2;
       const hand = (a, len, c) => { g.fillStyle = c; for (let i = 1; i <= len; i++) g.fillRect(Math.round(cx + Math.sin(a) * i), Math.round(cy - Math.cos(a) * i), 1, 1); };
@@ -340,7 +340,7 @@ const WORLD = (() => {
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
     const glowA = 0.55 + nt * 0.45;
     g.fillStyle = 'rgba(6,12,30,0.86)'; g.fillRect(x, y, w, h);
-    const prs = s.prs || [], race = s.race || [], pp = Math.max(1, Math.ceil(Math.min(prs.length, 12) / 4)), rn = race.length > 5 ? 6 : 5, rp = s.race ? Math.max(1, Math.ceil(race.length / rn)) : 0, page = Math.floor(s.t / (pp + rp > 2 ? 5 : 7)) % (pp + rp), cxm = (t) => x + Math.round((w - T.width(t)) / 2);
+    const prs = s.prs || [], race = s.race || [], pp = Math.max(1, Math.ceil(Math.min(prs.length, 12) / 4)), rn = race.length > 5 ? 6 : 5, rp = s.race ? Math.max(1, Math.ceil(race.length / rn)) : 0, won = (s.champ && s.champ.names) || [], cp = won.length ? 1 : 0, all = pp + cp + rp, page = Math.floor(s.t / (all > 2 ? 5 : 7)) % all, cxm = (t) => x + Math.round((w - T.width(t)) / 2);
     if (s.prFlash && s.now - s.prFlash.t < 3.2) {
       const on = Math.floor(s.now * 5) % 2;
       T.draw(g, 'NEW PR!', cxm('NEW PR!'), y + 8, on ? '#fde047' : '#f59e0b');
@@ -352,19 +352,36 @@ const WORLD = (() => {
       for (let xx = x + 3; xx < x + w - 3; xx += 2) { g.fillStyle = 'rgba(125,211,252,0.45)'; g.fillRect(xx, y + 9, 1, 1); }
       prs.slice(page * 4, page * 4 + 4).forEach((e, i) => {
         const yy = y + 11 + i * 6, top = i === 0 && page === 0;
-        T.draw(g, String(e.name).slice(0, 6), x + 4, yy, top ? '#fde047' : '#e2e8f0');
+        T.draw(g, String(e.name).slice(0, 6), x + 2, yy, top ? '#fde047' : '#e2e8f0');
         const v = String(e.v); T.draw(g, v, x + w - 4 - T.width(v), yy, top ? '#fde047' : '#93c5fd');
       });
+    } else if (page < pp + cp) {
+      // who won the last season (level all the way: they share it)
+      const h1 = won.length > 1 ? 'CHAMPIONS' : 'CHAMPION', k = s.champ.key, m = k === 'pre' ? 'PRESEASON' : ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'][k - 1], few = won.length < 3;
+      T.draw(g, h1, cxm(h1), y + 2, '#7dd3fc');
+      for (let xx = x + 3; xx < x + w - 3; xx += 2) { g.fillStyle = 'rgba(125,211,252,0.45)'; g.fillRect(xx, y + 9, 1, 1); }
+      if (few) T.draw(g, m, cxm(m), y + 12, '#93c5fd');
+      won.slice(0, 4).forEach((n, i) => { const t = String(n).slice(0, 9); T.draw(g, t, cxm(t), y + (few ? (won.length > 1 ? 20 : 22) + i * 7 : 11 + i * 6), '#fde047'); });
     } else {
       T.draw(g, 'THIS WEEK', cxm('THIS WEEK'), y + 2, '#7dd3fc');
-      const q = page - pp, dy = rn > 5 ? 4 : 5; race.slice(q * rn, q * rn + rn).forEach((r, i) => { const yy = y + 11 + (rn > 5 ? 0 : 1) + i * dy; g.fillStyle = r.color; g.fillRect(x + 4, yy, Math.max(2, Math.round((w - 8) * r.v)), 3); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x + 4, yy, Math.max(2, Math.round((w - 8) * r.v)), 1); });
+      const q = page - pp - cp, dy = rn > 5 ? 4 : 5; race.slice(q * rn, q * rn + rn).forEach((r, i) => { const yy = y + 11 + (rn > 5 ? 0 : 1) + i * dy; g.fillStyle = r.color; g.fillRect(x + 4, yy, Math.max(2, Math.round((w - 8) * r.v)), 3); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x + 4, yy, Math.max(2, Math.round((w - 8) * r.v)), 1); });
     }
-    if (pp + rp > 2) for (let i = 0; i < pp + rp; i++) { g.fillStyle = i === page ? '#e2e8f0' : 'rgba(125,211,252,0.35)'; g.fillRect(x + w - 3, y + h - 3 - (pp + rp - 1 - i) * 3, 1, 2); }
+    if (all > 2) for (let i = 0; i < all; i++) { g.fillStyle = i === page ? '#e2e8f0' : 'rgba(125,211,252,0.35)'; g.fillRect(x + w - 3, y + h - 3 - (all - 1 - i) * 3, 1, 2); }
     g.fillStyle = 'rgba(255,255,255,0.05)'; for (let yy = y + 1; yy < y + h; yy += 2) g.fillRect(x, yy, w, 1);
     g.fillStyle = 'rgba(190,220,255,0.10)'; for (let i = 0; i < 9; i++) g.fillRect(x + w - 12 + i, y + i, 1, 1);
     g.restore();
     if (nt > 0.05) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.18 * nt * glowA; g.fillStyle = '#4f7dff'; g.fillRect(x - 2, y - 2, w + 4, h + 4); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   }
+
+  // ---------------------------------------------------------------- the kit shelf under it, by the dumbbells
+  // There all the time, with the towels on it. s.champ: { key: '01'..'12' or 'pre', names: [...] }: the last season's trophy
+  // stands on it until somebody else wins one (whose it is goes round on the screen above, board())
+  function onShelf(g, key, nt) {
+    const [x, y, w, h, ax, ay] = CHAMPS.at[key];
+    if (nt < 1) g.drawImage(IM.champs, ax, ay, w, h, x, y, w, h);
+    if (nt > 0) { g.globalAlpha = nt; g.drawImage(IM.champs, ax + w + 1, ay, w, h, x, y, w, h); g.globalAlpha = 1; }
+  }
+  function kitShelf(g, s) { onShelf(g, 'kit', s.nt); if (s.champ && CHAMPS.at[s.champ.key]) onShelf(g, s.champ.key, s.nt); }
 
   // ---------------------------------------------------------------- little live effects
   const motes = []; for (let i = 0; i < 26; i++) motes.push([Math.random(), Math.random(), 0.3 + Math.random() * 0.7, Math.random() * 7]);

@@ -3,9 +3,11 @@
 // measured against goals that fit YOUR program (plan, preset or custom)
 // ============================================================================
 import { useEffect, useMemo, useState } from 'react';
-import { Target, X, Check, Minus, Plus, Sparkles } from 'lucide-react';
+import { Target, X, Check, Minus, Plus } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { Sheet } from './Sheet.jsx';
+import '../styles/panel.css';
+import '../styles/musclemap.css';
 import { muscleLabel } from '../lib/muscleNames.js';
 import { Count } from './Count.jsx';
 import { Figure } from './Body.jsx';
@@ -25,6 +27,7 @@ import {
   gapFix,
 } from '../lib/muscles.js';
 import { Haptic } from './Haptic.jsx';
+import { Pics } from './DayIcon.jsx';
 
 const STATUS_COLOR = {
   hit: '#10B981',
@@ -47,9 +50,9 @@ function Side({ view, label, values, targets, selected, onSelect, revealed, scan
     return { fill: 'var(--mm-low)', opacity: 0 };
   };
   return (
-    <div className="flex-1 min-w-0 flex flex-col items-center">
+    <div className="mm-side">
       <Figure view={view} label={`${label} muscle map`} light={light} delay={(k) => (revealed ? Math.round(k * 700) : 0)} selected={selected} onSelect={onSelect} sweep={scanKey} className="w-full max-w-[182px]" />
-      <span className="fig-name mt-0.5">{label}</span>
+      <span className="fig-name">{label}</span>
     </div>
   );
 }
@@ -104,83 +107,74 @@ function GoalSheet({ goal, routines, weeklyTarget, getExerciseMeta, knownMuscles
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          {Object.entries(GOAL_PRESETS).map(([key, p], i) => {
+        <div className="grid grid-cols-2 gap-2.5">
+          {Object.entries(GOAL_PRESETS).map(([key, p]) => {
             const on = mode === key;
             const disabled = key === 'plan' && !planned;
             return (
               <button
                 key={key}
+                type="button"
                 disabled={disabled}
+                aria-pressed={on}
                 onClick={() => {
-                  triggerHaptic(8);
+                  triggerHaptic([10, 20, 6]);
                   setMode(key);
                   if (key === 'custom' && !Object.keys(custom).length) setCustom({ ...(planned || GOAL_PRESETS.muscle.targets) });
                 }}
-                style={{ animationDelay: `${i * 50}ms` }}
-                className={`relative text-left rounded-2xl p-3.5 min-h-[104px] forge-tap forge-pop-in disabled:opacity-40 ${
-                  on ? 'accent-muted-bg ring-2 ring-[color:var(--accent)]' : 'bg-[#1C1C21]'
-                } ${key === 'custom' ? 'col-span-2 min-h-0' : ''}`}
+                className={`goal-key disabled:opacity-40 ${on ? 'on' : ''} ${key === 'custom' ? 'col-span-2 !min-h-0' : ''}`}
               >
-                <span className="text-2xl leading-none">{p.emoji}</span>
-                <span className={`block font-bold text-[15px] mt-1.5 ${on ? 'accent-text' : 'text-zinc-100'}`}>{p.label}</span>
-                <span className="block text-[12px] text-zinc-400 leading-snug mt-0.5">
-                  {disabled ? 'Make a day first.' : p.blurb}
-                </span>
-                {on && (
-                  <span className="absolute top-3 right-3 w-6 h-6 rounded-full accent-bg flex items-center justify-center forge-pop-in">
-                    <Check className="w-4 h-4" />
-                  </span>
-                )}
+                <i className="pilot" aria-hidden="true" />
+                <span className="text-[27px] leading-none"><Pics>{p.emoji}</Pics></span>
+                <b>{p.label}</b>
+                <small>{disabled ? 'Make a day first.' : p.blurb}</small>
               </button>
             );
           })}
         </div>
 
         {mode !== 'custom' ? (
-          <div className="rounded-2xl bg-[#1C1C21] p-3.5 space-y-2">
-            <p className="text-[14px] font-bold text-zinc-400">
-              {mode === 'plan' ? 'Based on your days' : 'Targets'}
-            </p>
-            <div className="flex flex-wrap gap-1.5">
+          <div className="cp-well p-3.5">
+            <p className="cp-s mb-2.5">{mode === 'plan' ? 'Sets a week, based on your days' : 'Sets a week'}</p>
+            <div className="flex flex-wrap gap-2">
               {Object.entries(preview)
                 .sort(([a], [b]) => muscleSort(a, b))
-                .map(([m, t], i) => (
-                  <span key={m} className="px-2.5 py-1 rounded-full bg-[#131316] text-[12.5px] font-semibold text-zinc-200 forge-pop-in" style={{ animationDelay: `${i * 30}ms` }}>
-                    {m} <span className="accent-text tabular-nums">{t.min}–{t.max}</span>
+                .map(([m, t]) => (
+                  <span key={m} className="goal-tag">
+                    {muscleLabel(m)}{' '}
+                    <b>
+                      {t.min}–{t.max}
+                    </b>
                   </span>
                 ))}
             </div>
           </div>
         ) : (
-          <div className="space-y-1.5">
+          <div className="cp-well cp-list">
+            <p className="flex justify-end cp-s px-3 pt-2.5 pb-1">
+              <span className="w-[95px] text-center">Sets, from</span>
+              <span className="w-[95px] text-center">up to</span>
+            </p>
             {allMuscles.map((m) => {
               const t = custom[m];
               return (
-                <div key={m} className={`rounded-2xl px-3 py-2 flex items-center gap-2 ${t ? 'bg-[#1C1C21]' : 'bg-transparent border border-white/[0.07]'}`}>
-                  <button
-                    onClick={() => toggle(m)}
-                    className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 forge-tap ${t ? 'accent-bg' : 'bg-[#131316] border border-white/10'}`}
-                    aria-label={`${t ? 'Stop tracking' : 'Track'} ${m}`}
-                  >
-                    {t && <Check className="w-4 h-4" />}
+                <div key={m} className={`goal-line ${t ? '' : 'off'}`}>
+                  <button type="button" onClick={() => toggle(m)} className={`goal-check ${t ? 'on' : ''}`} aria-pressed={Boolean(t)} aria-label={`${t ? 'Stop tracking' : 'Track'} ${m}`}>
+                    {t && <Check className="w-4 h-4" strokeWidth={3} />}
                   </button>
-                  <span className={`flex-1 text-[14px] font-semibold truncate ${t ? 'text-zinc-100' : 'text-zinc-500'}`}>{m}</span>
-                  {t && (
-                    <div className="flex items-center gap-1 text-[13px] tabular-nums">
-                      {['min', 'max'].map((k) => (
-                        <div key={k} className="flex items-center rounded-xl bg-[#131316]">
-                          <button onClick={() => bump(m, k, -1)} className="w-7 h-8 flex items-center justify-center text-zinc-400 forge-tap" aria-label={`Lower ${k} for ${m}`}>
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                          <span className="w-6 text-center font-bold text-zinc-100">{t[k]}</span>
-                          <button onClick={() => bump(m, k, 1)} className="w-7 h-8 flex items-center justify-center text-zinc-400 forge-tap" aria-label={`Raise ${k} for ${m}`}>
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <span>{muscleLabel(m)}</span>
+                  {t &&
+                    ['min', 'max'].map((k) => (
+                      <div key={k} className="goal-step">
+                        <button type="button" onClick={() => bump(m, k, -1)} aria-label={`Lower ${k} for ${m}`}>
+                          <Minus className="w-3.5 h-3.5" strokeWidth={3} />
+                        </button>
+                        <span className="led">{t[k]}</span>
+                        <button type="button" onClick={() => bump(m, k, 1)} aria-label={`Raise ${k} for ${m}`}>
+                          <Plus className="w-3.5 h-3.5" strokeWidth={3} />
+                        </button>
+                      </div>
+                    ))}
                 </div>
               );
             })}
@@ -194,7 +188,7 @@ function GoalSheet({ goal, routines, weeklyTarget, getExerciseMeta, knownMuscles
             onSave({ mode, custom: mode === 'custom' ? custom : goal.custom || {} });
           }}
           disabled={mode === 'custom' && !Object.keys(custom).length}
-          className="w-full min-h-[54px] rounded-2xl accent-bg font-bold text-base forge-tap disabled:opacity-40"
+          className="press w-full min-h-[54px] font-bold text-base disabled:opacity-40"
         >
           Save goals
         </button>
@@ -216,29 +210,62 @@ function PlanCheck({ routines, weeklyTarget, getExerciseMeta, onAddLift }) {
   const lift = getExerciseMeta(fix.exerciseId).name;
   const need = Math.ceil(gap.floor);
   return (
-    <div onClick={(e) => e.stopPropagation()}>
-      <div className="gap-card">
-        <p className="text-[15px] font-bold leading-snug">Your plan is short on {gap.m === 'Hamstrings/Glutes' ? 'hamstrings and glutes' : gap.m.toLowerCase()}</p>
-        <p className="text-[14px] text-zinc-400 leading-snug mt-0.5">
-          {fmt(gap.planned)} sets a week, and it takes about {need}. {lift} on {fix.routine.name} would cover it.
-        </p>
-        <div className="flex gap-2 pt-3">
-          <button
-            onClick={() => {
-              triggerHaptic([10, 30, 14]);
-              onAddLift(fix);
-            }}
-            className="relative flex-1 min-h-[44px] px-3 rounded-[14px] accent-bg font-bold text-[14.5px] forge-tap"
-          >
-            Add {fix.sets} sets
-            <Haptic />
-          </button>
-          <button onClick={() => setSkipped([...skipped, gap.m])} className="min-h-[44px] px-4 rounded-[14px] text-[14.5px] font-bold text-zinc-400 forge-tap">
-            No thanks
-          </button>
-        </div>
+    <div className="paper mm-paper mm-gap" onClick={(e) => e.stopPropagation()}>
+      <i className="tape" aria-hidden="true" />
+      <b>Your plan is short on {gap.m === 'Hamstrings/Glutes' ? 'hamstrings and glutes' : gap.m.toLowerCase()}</b>
+      <p>
+        {fmt(gap.planned)} sets a week, and it takes about {need}. {lift} on {fix.routine.name} would cover it.
+      </p>
+      <div className="flex items-center gap-2 pt-3">
+        <button
+          onClick={() => {
+            triggerHaptic([10, 30, 14]);
+            onAddLift(fix);
+          }}
+          className="press flex-1 min-h-[44px] px-3 font-bold text-[15px]"
+        >
+          Add {fix.sets} sets
+          <Haptic />
+        </button>
+        <button onClick={() => setSkipped([...skipped, gap.m])} className="mm-no">
+          No thanks
+        </button>
       </div>
     </div>
+  );
+}
+
+// A circle somebody drew: the pencil one all the way round first, then a marker as far as you've got
+function Dial({ score, on }) {
+  const round = 'M33 5.4 C47 5 59 16.6 58.7 32 C58.4 47.6 47.4 58.8 32 58.7 C16.6 58.6 5.6 47.4 5.4 32.4 C5.2 17.2 16.8 6 31.4 5.3';
+  const path = { strokeDashoffset: 100 - (on ? score : 0) };
+  return (
+    <span className={`mm-dial ${score >= 100 ? 'all' : ''}`}>
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <path d={round} className="pencil" />
+        <path d={round} className="pencil two" />
+        {score > 0 && <path d={round} pathLength="100" className="pen" style={path} />}
+        {score > 0 && <path d={round} pathLength="100" className="pen dry" style={path} />}
+      </svg>
+      <b>
+        <Count to={on ? score : 0} duration={1000} delay={300} />%
+      </b>
+    </span>
+  );
+}
+// The word you've picked, circled
+const Loop = () => (
+  <svg viewBox="0 0 120 44" preserveAspectRatio="none" className="mm-loop" aria-hidden="true">
+    <path d="M74 4 C40 -1 5 7 3 21 C1 36 32 42 64 41 C96 40 118 33 117 20 C116 8 86 2 48 5" pathLength="1" />
+  </svg>
+);
+// Sets, coloured in with the side of a marker. The boxed-in bit is where you want to end up
+function Bar({ from, to, max, count, status, on, delay }) {
+  return (
+    <span className={`mm-bar ${status}`}>
+      <i className="want" style={{ left: `${(from / max) * 100}%`, width: `${((to - from) / max) * 100}%` }} />
+      <i className="got" style={{ width: on ? `${(count / max) * 100}%` : '0%', transitionDelay: `${delay}ms` }} />
+    </span>
   );
 }
 
@@ -324,30 +351,27 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
   })();
   const recovery =
     selAgo === null
-      ? { text: 'Never trained', cls: 'text-zinc-400' }
+      ? { text: 'Never trained', cls: '' }
       : selAgo <= 1
-      ? { text: selAgo === 0 ? 'Trained today · recovering' : 'Trained yesterday · recovering', cls: 'text-amber-400' }
+      ? { text: selAgo === 0 ? 'Trained today · recovering' : 'Trained yesterday · recovering', cls: 'ink-over' }
       : selAgo <= 4
-      ? { text: `Trained ${selAgo} days ago · ready to go`, cls: 'text-emerald-400' }
-      : { text: `Trained ${selAgo} days ago`, cls: 'text-sky-400' };
+      ? { text: `Trained ${selAgo} days ago · ready to go`, cls: 'ink-hit' }
+      : { text: `Trained ${selAgo} days ago`, cls: 'ink-low' };
   const histMax = Math.max(1, ...selHistory, selTarget ? selTarget.max : 0);
-
-  const r = 22;
-  const circ = 2 * Math.PI * r;
 
   return (
     <>
-    <section className="roll-up forge-mm space-y-4" onClick={() => setSelected(null)}>
+    <section className="roll-up forge-mm" onClick={() => setSelected(null)}>
       <svg className="cal-wire" viewBox="0 0 150 32" aria-hidden="true">
         <path d="M10 30 L75 3 L140 30" />
       </svg>
       <i className="cal-nail" aria-hidden="true" />
       <i className="rod top" aria-hidden="true" />
       <i className="rod low" aria-hidden="true" />
-      <div className="flex items-start justify-between gap-3">
+      <header className="mm-head">
         <div>
-          <h2 className="text-[19px] font-extrabold tracking-tight">Muscle map</h2>
-          <p className="text-[13.5px] font-medium text-zinc-400 mt-0.5">
+          <h2 className="w-head">Muscle map</h2>
+          <p>
             {view.done} set{view.done === 1 ? '' : 's'}, aiming for {goal.mode === 'plan' ? 'your plan' : goal.mode === 'custom' ? 'your goals' : (GOAL_PRESETS[goal.mode]?.label || 'your goals').toLowerCase()}
           </p>
         </div>
@@ -357,53 +381,37 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
             triggerHaptic(8);
             setShowGoals(true);
           }}
-          className="chip forge-tap"
+          className="mm-goals"
         >
-          <Target className="w-4 h-4 accent-text" /> Goals
+          <i className="tape" aria-hidden="true" />
+          <Target aria-hidden="true" /> Goals
         </button>
-      </div>
+      </header>
 
-      <div className="qb-seg grid grid-cols-[1fr_1fr_1.5fr] gap-1 p-1" onClick={(e) => e.stopPropagation()}>
+      <div className="mm-range" role="group" aria-label="Which weeks" onClick={(e) => e.stopPropagation()}>
         {RANGES.map(([k, label]) => (
           <button
             key={k}
+            aria-pressed={range === k}
             onClick={() => {
               triggerHaptic(6);
               setRange(k);
             }}
-            className={`min-h-[38px] rounded-lg text-[clamp(12px,3.65vw,14px)] font-bold whitespace-nowrap transition forge-tap ${range === k ? 'qb-seg-on text-zinc-50' : 'text-zinc-400'}`}
+            className={range === k ? 'on' : ''}
           >
             {label}
+            {range === k && <Loop />}
           </button>
         ))}
       </div>
 
-      {/* Score + callouts */}
-      <div className="flex items-center gap-3.5">
-        <div className="relative w-[58px] h-[58px] flex-shrink-0">
-          <svg viewBox="0 0 54 54" className="w-full h-full -rotate-90">
-            <circle cx="27" cy="27" r={r} fill="none" strokeWidth="6" className="stroke-zinc-800" />
-            <circle
-              cx="27"
-              cy="27"
-              r={r}
-              fill="none"
-              strokeWidth="6"
-              strokeLinecap="round"
-              stroke={score >= 100 ? '#10B981' : 'var(--mm-low)'}
-              strokeDasharray={circ}
-              strokeDashoffset={circ - (circ * (revealed ? score : 0)) / 100}
-              style={{ transition: 'stroke-dashoffset 1100ms cubic-bezier(0.22, 1, 0.36, 1) 300ms' }}
-            />
-          </svg>
-          <span className="absolute inset-0 flex items-center justify-center text-[15px] font-black tabular-nums text-zinc-50">
-            <Count to={revealed ? score : 0} duration={1000} delay={300} />%
-          </span>
-        </div>
-        <div className="min-w-0 space-y-0.5">
-          <p className="text-[15px] font-bold text-zinc-100">
+      {/* How many are where they should be */}
+      <div className="mm-score">
+        <Dial score={score} on={revealed} />
+        <div className="min-w-0">
+          <p>
             {onTarget} of {tracked.length} on target
-            {score >= 100 && <span className="ml-1 forge-pop-in inline-block">🏆</span>}
+            {score >= 100 && <span className="ml-1.5 forge-pop-in inline-block"><Pics>🏆</Pics></span>}
           </p>
           {neglected ? (
             <button
@@ -411,9 +419,8 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
                 e.stopPropagation();
                 select(neglected.m);
               }}
-              className="text-[13px] text-sky-400 font-semibold text-left"
             >
-              {muscleLabel(neglected.m)} {['Chest', 'Back', 'Core'].includes(neglected.m) ? 'hasn’t' : 'haven’t'} been {neglected.age >= 999 ? 'trained yet' : `hit in ${neglected.age} days`} →
+              {muscleLabel(neglected.m)} {['Chest', 'Back', 'Core'].includes(neglected.m) ? 'hasn’t' : 'haven’t'} been {neglected.age >= 999 ? 'trained yet' : `hit in ${neglected.age} days`}
             </button>
           ) : null}
         </div>
@@ -422,117 +429,84 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
       <PlanCheck routines={profile.routines} weeklyTarget={profile.weeklyTarget} getExerciseMeta={getExerciseMeta} onAddLift={onAddLift} />
 
       {/* The body */}
-      <div className="relative flex items-start justify-center gap-1 forge-mm-stage">
+      <div className="forge-mm-stage">
         <Side view="front" label="Front" values={view.sets} targets={targets} selected={sel} onSelect={select} revealed={revealed} scanKey={scanKey} />
         <Side view="back" label="Back" values={view.sets} targets={targets} selected={sel} onSelect={select} revealed={revealed} scanKey={scanKey} />
       </div>
-      <div className="flex items-center justify-center gap-3.5 text-[11.5px] font-semibold text-zinc-400 -mt-1">
-        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full forge-mm-legend-low" /> Building</span>
-        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> On target</span>
-        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Over max</span>
+      <div className="mm-key">
+        <span className="low"><i /> building</span>
+        <span className="hit"><i /> on target</span>
+        <span className="over"><i /> over max</span>
       </div>
 
-      {/* Selected muscle detail */}
+      {/* The muscle you tapped: a page of notes, taped on */}
       {sel && (
-        <div key={sel} onClick={(e) => e.stopPropagation()} className="rounded-2xl bg-[#1C1C21] p-4 space-y-3 forge-pop-in">
-          <div className="flex items-start justify-between gap-2">
+        <div key={sel} onClick={(e) => e.stopPropagation()} className="paper mm-paper mm-note">
+          <i className="tape" aria-hidden="true" />
+          <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[17px] font-extrabold text-zinc-50">{sel}</p>
-              <p
-                className={`text-[13px] font-semibold ${
-                  selStatus === 'hit' ? 'text-emerald-400' : selStatus === 'over' ? 'text-amber-400' : 'mm-low-text'
-                }`}
-              >
-                {statusLine}
+              <h3>{sel === 'Hamstrings/Glutes' ? 'Hams & glutes' : sel}</h3>
+              <p className={`ink-${selStatus}`}>
+                <Pics>{statusLine}</Pics>
               </p>
             </div>
-            <div className="text-right flex-shrink-0">
-              <p className="text-[26px] font-black tabular-nums leading-none text-zinc-50">{fmt(selCount)}</p>
-              <p className="text-[12px] text-zinc-400 mt-1">{selTarget ? `goal ${selTarget.min}–${selTarget.max}` : 'sets'}</p>
+            <div className="mm-count">
+              <b>{fmt(selCount)}</b>
+              <small>{selTarget ? `goal ${selTarget.min}–${selTarget.max}` : 'sets'}</small>
             </div>
           </div>
-          <p className={`text-[13px] font-semibold ${recovery.cls}`}>● {recovery.text}</p>
+          <p className={`mm-rec ${recovery.cls}`}>{recovery.text}</p>
 
           {/* last 8 weeks */}
-          <div>
-            <p className="text-[13px] font-semibold text-zinc-400 mb-1.5">Last 8 weeks</p>
-            <div className="relative h-[64px] flex items-end gap-1.5">
-              {selTarget && (
-                <div
-                  className="absolute inset-x-0 rounded-md bg-emerald-500/12 border-y border-emerald-500/25 pointer-events-none"
-                  style={{
-                    bottom: `${(selTarget.min / histMax) * 100}%`,
-                    height: `${((selTarget.max - selTarget.min) / histMax) * 100}%`,
-                  }}
-                />
-              )}
-              {selHistory.map((v, i) => {
-                const st = muscleStatus(v, selTarget);
-                const last = i === selHistory.length - 1;
-                return (
-                  <div key={i} className="flex-1 h-full flex flex-col justify-end items-center">
-                    <div
-                      className={`w-full rounded-t-md forge-bar-grow ${
-                        st === 'hit' ? 'bg-emerald-500' : st === 'over' ? 'bg-amber-500' : v > 0 ? 'mm-low' : 'bg-[#131316]'
-                      } ${last ? '' : 'opacity-70'}`}
-                      style={{ height: `${Math.max(4, (v / histMax) * 100)}%`, animationDelay: `${i * 45}ms` }}
-                    />
-                  </div>
-                );
-              })}
+          <div className="mm-weeks">
+            <div>
+              {selTarget && <i className="want" style={{ bottom: `${(selTarget.min / histMax) * 100}%`, height: `${((selTarget.max - selTarget.min) / histMax) * 100}%` }} />}
+              {selHistory.map((v, i) => (
+                <i key={i} className={`wk ${v > 0 ? muscleStatus(v, selTarget) : 'none'} ${i === selHistory.length - 1 ? 'now' : ''}`} style={{ height: `${Math.max(3, (v / histMax) * 100)}%`, animationDelay: `${i * 45}ms` }} />
+              ))}
             </div>
-            <div className="flex justify-between text-[12px] text-zinc-500 mt-1">
+            <p>
               <span>8 weeks ago</span>
               <span>this week</span>
-            </div>
+            </p>
           </div>
 
-          {selTop.some(([, n]) => n % 1) && <p className="text-[13px] text-zinc-500">Lifts that help this muscle count for half. Drills, stretches and cardio count for less than a hard set.</p>}
           {selTop.length > 0 && (
-            <div className="space-y-1">
-              <p className="text-[13px] font-semibold text-zinc-400">What hit it</p>
+            <div className="mm-did">
               {selTop.map(([name, n]) => (
-                <div key={name} className="flex justify-between text-[13.5px]">
-                  <span className="text-zinc-200 truncate pr-2">{name}</span>
-                  <span className="text-zinc-400 tabular-nums">{fmt(n)} sets</span>
-                </div>
+                <p key={name}>
+                  <span className="truncate">{name}</span>
+                  <b>
+                    {fmt(n)} set{n === 1 ? '' : 's'}
+                  </b>
+                </p>
               ))}
             </div>
           )}
+          {selTop.some(([, n]) => n % 1) && <p className="mm-small">Lifts that help this muscle count for half. Drills, stretches and cardio count for less than a hard set.</p>}
         </div>
       )}
 
       {/* Every tracked muscle with its target zone */}
-      <div className="grid grid-cols-2 gap-x-5 gap-y-3" onClick={(e) => e.stopPropagation()}>
+      <div className="mm-list" onClick={(e) => e.stopPropagation()}>
         {tracked.map((m, i) => {
           const count = view.sets[m] || 0;
           const t = targets[m];
           const st = muscleStatus(count, t);
-          const scaleMax = Math.max(t.max * 1.15, count, 1);
           return (
-            <button key={m} onClick={() => select(m)} aria-pressed={sel === m} className="text-left min-h-[44px] forge-tap">
-              <span className="flex items-baseline justify-between gap-1.5">
-                <span className={`${muscleLabel(m).length > 10 ? 'text-[13px] tracking-[-0.03em]' : 'text-[14px]'} font-bold truncate ${sel === m ? 'accent-text' : ''}`}>{muscleLabel(m)}</span>
-                <span className={`text-[13.5px] font-bold tabular-nums flex-shrink-0 ${st === 'hit' ? 'text-emerald-400' : st === 'over' ? 'text-amber-400' : 'text-zinc-400'}`}>
+            <button key={m} onClick={() => select(m)} aria-pressed={sel === m} className={`${st} ${sel === m ? 'on' : ''}`}>
+              <span>
+                <b className={muscleLabel(m).length > 11 ? 'long' : ''}>{muscleLabel(m)}</b>
+                <em>
                   {fmt(count)}
-                  <span className="font-medium opacity-70">/{t.min}</span>
-                </span>
+                  <small>/{t.min}</small>
+                </em>
               </span>
-              <span className="relative block h-2.5 mt-1.5 rounded-full bg-[#1C1C21] overflow-hidden">
-                <span className="absolute inset-y-0 bg-emerald-500/20" style={{ left: `${(t.min / scaleMax) * 100}%`, width: `${((t.max - t.min) / scaleMax) * 100}%` }} />
-                <span
-                  className={`relative block h-full rounded-full ${st === 'hit' ? 'bg-emerald-500' : st === 'over' ? 'bg-amber-500' : 'mm-low'}`}
-                  style={{ width: revealed ? `${(count / scaleMax) * 100}%` : '0%', transition: `width 900ms cubic-bezier(0.22, 1, 0.36, 1) ${200 + i * 50}ms` }}
-                />
-              </span>
+              <Bar from={t.min} to={t.max} max={Math.max(t.max * 1.15, count, 1)} count={count} status={st} on={revealed} delay={200 + i * 50} />
             </button>
           );
         })}
-        {extras.length > 0 && (
-          <p className="col-span-2 text-[13px] text-zinc-500 flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" /> Also trained: {extras.map((m) => `${m} (${fmt(view.sets[m])})`).join(', ')}
-          </p>
-        )}
+        {extras.length > 0 && <p>Also trained: {extras.map((m) => `${m.toLowerCase()} (${fmt(view.sets[m])})`).join(', ')}</p>}
       </div>
 
     </section>

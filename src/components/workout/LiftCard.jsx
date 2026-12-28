@@ -14,6 +14,7 @@ import { Haptic } from '../Haptic.jsx';
 import { HowToButton } from '../HowTo.jsx';
 import { Tick } from '../ink.jsx';
 import { SetOpen, SetRow, targetSetFor } from './SetEditor.jsx';
+import { Pics } from '../DayIcon.jsx';
 
 export const LiftCard = memo(function LiftCard({
   ex, meta, index, open, unit, barWeight, sound, seed, ss, nextSS, note, react, fx, focusId, glow, swapped, prev,
@@ -44,7 +45,7 @@ export const LiftCard = memo(function LiftCard({
             <span className="ws-name block">{meta.name}</span>
             <span className={`ws-sub block ${over && !open ? 'truncate' : ''}`}>
               {done > 0 && (open || !over) ? `${done} of ${working.length} done` : summary}
-              {effort && over ? ` ${effort.emoji}` : ''}
+              {effort && over && <Pics>{` ${effort.emoji}`}</Pics>}
             </span>
           </span>
         </button>
@@ -82,7 +83,7 @@ export const LiftCard = memo(function LiftCard({
                       onEffort(e.id);
                     }}
                   >
-                    <span aria-hidden="true">{e.emoji}</span>
+                    <span aria-hidden="true"><Pics>{e.emoji}</Pics></span>
                     {e.label}
                     <Haptic />
                   </button>

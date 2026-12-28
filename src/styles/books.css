@@ -1,0 +1,104 @@
+/* ==========================================================================
+   THE LIBRARY (components/Books.jsx): training manuals on mahogany shelves.
+   The case is rough boards of the same dark mahogany as the trophies
+   (assets/trophy): one across the top, two sides, and one under every four books.
+   ========================================================================== */
+.bkc { --board: url('../assets/trophy/board-dark.webp'); --stile: url('../assets/trophy/stile-dark.webp'); --in1: #0B0504; --in2: #1D0E0A;
+  position: relative; margin-top: 12px; padding: 0 9px; filter: drop-shadow(0 5px 6px rgba(var(--sh),0.55)); }
+.forge-light .bkc { --board: url('../assets/trophy/board-light.webp'); --stile: url('../assets/trophy/stile-light.webp'); --in1: #4A2A1D; --in2: #6A4030; }
+/* the sides */
+.bkc::before, .bkc::after { content: ''; position: absolute; top: 12px; bottom: 0; width: 11px;
+  background: linear-gradient(90deg, rgba(255,214,184,0.20), transparent 18% 60%, rgba(0,0,0,0.5)), var(--stile) 0 0 / 24px 300px; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.5); }
+.bkc::before { left: 0; } .bkc::after { right: 0; transform: scaleX(-1); }
+/* the top board, bolted on like the ones round a trophy */
+.bkc-top { position: relative; z-index: 1; display: block; height: 13px; margin: 0 -11px; border-radius: 1.5px;
+  background: radial-gradient(circle at 9px 6.5px, #8A837E 0 1px, #3A3532 2.4px, transparent 3px), radial-gradient(circle at calc(100% - 9px) 6.5px, #8A837E 0 1px, #3A3532 2.4px, transparent 3px), linear-gradient(180deg, rgba(255,214,184,0.26) 0 1px, transparent 3px 9px, rgba(0,0,0,0.5)), var(--board) 40px 0 / 480px 40px; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.5), 0 4px 5px -1px rgba(0,0,0,0.55); }
+/* inside: dark at the back, with the light coming in over the books */
+.bkc-in { position: relative; padding: 15px 7px 0; background: linear-gradient(180deg, rgba(0,0,0,0.6), transparent 16px), linear-gradient(90deg, rgba(0,0,0,0.45), transparent 9px calc(100% - 9px), rgba(0,0,0,0.45)), linear-gradient(180deg, var(--in1), var(--in2)); }
+.bkc-row + .bkc-row .bkc-in { padding-top: 13px; }
+/* a board: its front edge, rounded and polished */
+.bkc-board { position: relative; z-index: 1; display: block; height: 13px; background: linear-gradient(180deg, rgba(255,214,184,0.30) 0 1px, transparent 3px 8px, rgba(0,0,0,0.5)), var(--board) -60px -14px / 480px 40px; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.5); }
+.bkc-row:nth-of-type(2n) .bkc-board { background-position: 0 0, -190px -4px; }
+.bkc-row:last-child .bkc-board { height: 17px; margin: 0 -11px; border-radius: 1px 1px 2px 2px; }
+
+/* a book, lying on its side with the spine to you: worn cloth in the muscle's color, a line at each end */
+.bk { --cloth: #453C38; --foil: rgba(233,214,172,0.62); --bkink: #FBF1DD;
+  position: relative; display: flex; align-items: center; gap: 9px; width: calc(100% - var(--l) - var(--r)); margin-left: var(--l); min-height: calc(55px + var(--t)); padding: 7px 20px 7px 23px; text-align: left; color: var(--bkink); border-radius: 3px 3px 4px 4px / 7px 7px 6px 6px; -webkit-tap-highlight-color: transparent;
+  background:
+    linear-gradient(90deg, transparent 11px, var(--foil) 11px 13px, transparent 13px calc(100% - 11px), var(--foil) calc(100% - 11px) calc(100% - 9px), transparent calc(100% - 9px)),
+    linear-gradient(180deg, rgba(255,244,226,0.30), rgba(255,244,226,0.10) 9%, rgba(255,244,226,0.04) 34%, transparent 52%, rgba(0,0,0,0.30) 84%, rgba(0,0,0,0.62)),
+    linear-gradient(90deg, rgba(0,0,0,0.42), transparent 7px calc(100% - 7px), rgba(0,0,0,0.42)),
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.045) 0 1px, transparent 1px 2px), repeating-linear-gradient(90deg, rgba(0,0,0,0.13) 0 1px, transparent 1px 2px),
+    var(--t-wear) var(--at) 0 / 320px, var(--cloth);
+  box-shadow: 0 1px 0 rgba(0,0,0,0.8), 0 3px 4px rgba(0,0,0,0.5); }
+/* the cloth: old book colors, one for each muscle */
+.bk[data-muscle='Chest'] { --cloth: #5E2331; } .bk[data-muscle='Back'] { --cloth: #22395F; } .bk[data-muscle='Shoulders'] { --cloth: #44305E; } .bk[data-muscle='Biceps'] { --cloth: #1F4C39; } .bk[data-muscle='Triceps'] { --cloth: #1C4B4C; }
+.bk[data-muscle='Forearms'] { --cloth: #47511F; } .bk[data-muscle='Core'] { --cloth: #6B5118; } .bk[data-muscle='Quads'] { --cloth: #713A19; } .bk[data-muscle='Hamstrings/Glutes'] { --cloth: #6F2A22; } .bk[data-muscle='Calves'] { --cloth: #255068; }
+.forge-light .bk { background-color: color-mix(in srgb, var(--cloth) 84%, #D8C4AC); }
+.bk-name { flex: 1; min-width: 0; }
+.bk-name b { display: block; font-size: 15px; line-height: 18px; font-weight: 680; letter-spacing: -0.005em; text-wrap: balance; text-shadow: 0 1px 1px rgba(0,0,0,0.55); }
+.bk-name small { display: block; margin-top: 1px; font-size: 12.5px; line-height: 16px; font-weight: 550; color: rgba(251,241,221,0.78); text-shadow: 0 1px 1px rgba(0,0,0,0.5); }
+/* it has a video: a gold stamp */
+.bk-play { flex: none; width: 27px; height: 27px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--foil); box-shadow: inset 0 0 0 1.5px var(--foil); }
+.bk-play svg { width: 11px; height: 11px; margin-left: 2px; fill: currentColor; }
+/* the paper label at the end of the spine */
+.bk-label { flex: none; width: min-content; min-width: 40px; padding: 5px 7px 3px; border-radius: 1.5px; text-align: center; font-family: var(--typed); font-size: 12px; line-height: 13px; color: #2B211A; background: linear-gradient(180deg, #EFE4CC, #DCCDAE); box-shadow: 0 1px 1.5px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(120,84,40,0.25); }
+.bk-label.stamp { font-size: 15px; line-height: 16px; color: #A32A1F; }
+
+/* ==========================================================================
+   THE BOOKSHELF IN PROGRESS (LiftCollection.jsx, CollectionShelf): the same boards,
+   screwed to the wall with nothing behind them, so what's at the back of it is the
+   brick. The three lifts you do most, a row of ones you haven't tried, and a brass
+   plate on the bottom board that opens the rest.
+   ========================================================================== */
+.lib { --board: url('../assets/trophy/board-dark.webp'); --stile: url('../assets/trophy/stile-dark.webp'); --edge-hi: rgba(255,214,184,0.30); --shade: 0,0,0;
+  position: relative; margin: 14px 11px 12px; padding: 0 10px; }
+.forge-light .lib { --board: url('../assets/trophy/board-light.webp'); --stile: url('../assets/trophy/stile-light.webp'); --shade: 70,46,18; }
+/* the sides, and the shadow it throws on the wall */
+.lib::before, .lib::after { content: ''; position: absolute; z-index: 2; top: 12px; bottom: 4px; width: 12px;
+  background: linear-gradient(90deg, var(--edge-hi), transparent 18% 60%, rgba(0,0,0,0.5)), var(--stile) 0 0 / 24px 300px; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.5), 4px 6px 7px rgba(var(--shade),0.45); }
+.lib::before { left: 0; } .lib::after { right: 0; transform: scaleX(-1); }
+.lib .bkc-top { z-index: 3; height: 15px; margin: 0 -17px; background-position: 0 0, 0 0, 0 0, 50% 0; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.5), 0 5px 7px rgba(var(--shade),0.6), 0 12px 14px -4px rgba(var(--shade),0.45); }
+.lib-in { position: relative; overflow: hidden; margin: 0; padding: 24px 2px 0;
+  background: linear-gradient(180deg, rgba(var(--shade),0.62), transparent 26px), linear-gradient(90deg, rgba(var(--shade),0.55), transparent 15px calc(100% - 20px), rgba(var(--shade),0.36)); }
+.forge-light .lib-in { background: linear-gradient(180deg, rgba(var(--shade),0.46), transparent 24px), linear-gradient(90deg, rgba(var(--shade),0.38), transparent 14px calc(100% - 18px), rgba(var(--shade),0.24)); }
+.lib-in .tro-row { position: static; padding-top: 0; } .lib-in .tro-row::before { left: 0; right: 0; top: -10px; bottom: 0; }
+.lib-in .tro-stand { margin-bottom: -1px; } .lib-in .tro-tube { display: none; }
+.lib-tube { position: absolute; left: 15%; right: 15%; top: 5px; height: 4px; border-radius: 3px; background: color-mix(in srgb, var(--glow) 35%, #fff); box-shadow: 0 0 5px 1px var(--glow), 0 0 18px 3px color-mix(in srgb, var(--glow) 62%, transparent); }
+.forge-light .lib-tube { background: #fff; box-shadow: 0 0 4px 1px var(--glow), 0 0 16px 3px color-mix(in srgb, var(--glow) 70%, transparent); }
+.lib-tube::before, .lib-tube::after { content: ''; position: absolute; top: -3px; width: 13px; height: 10px; border-radius: 2px; background: linear-gradient(#5E5A64, #2C2A30); box-shadow: 0 1px 2px rgba(0,0,0,0.6); } .lib-tube::before { left: -9px; } .lib-tube::after { right: -9px; }
+.forge-light .lib-tube::before, .forge-light .lib-tube::after { background: linear-gradient(#E9DEC8, #A89A80); box-shadow: 0 1px 2px rgba(var(--sh),0.5); }
+.lib-board { position: relative; z-index: 1; display: block; height: 14px; background: linear-gradient(180deg, var(--edge-hi) 0 1px, transparent 3px 8px, rgba(0,0,0,0.5)), var(--board) -60px -14px / 480px 40px; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.5); }
+
+/* the books, standing up */
+.lib-books { display: flex; align-items: flex-end; gap: 1px; height: 154px; padding: 0 3px 0; }
+.bks { --cloth: #453C38; --foil: rgba(233,214,172,0.62); position: relative; flex: var(--g) 1 0; min-width: 0; height: var(--h); display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 3px 3px 1px 1px / 5px 5px 1px 1px; color: #FBF1DD; -webkit-tap-highlight-color: transparent; transition: transform 260ms var(--spring);
+  background:
+    linear-gradient(180deg, transparent 9px, var(--foil) 9px 11px, transparent 11px calc(100% - 11px), var(--foil) calc(100% - 11px) calc(100% - 9px), transparent calc(100% - 9px)),
+    linear-gradient(90deg, rgba(0,0,0,0.55), rgba(255,244,226,0.22) 20%, rgba(255,244,226,0.10) 38%, transparent 58%, rgba(0,0,0,0.30) 84%, rgba(0,0,0,0.62)),
+    linear-gradient(180deg, rgba(255,244,226,0.24), transparent 5px),
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.045) 0 1px, transparent 1px 2px), repeating-linear-gradient(90deg, rgba(0,0,0,0.13) 0 1px, transparent 1px 2px),
+    var(--t-wear) var(--at) 0 / 320px, var(--cloth);
+  box-shadow: 0 0 0 0.5px rgba(0,0,0,0.55), 2px 0 3px rgba(0,0,0,0.4); }
+.bks[data-muscle='Chest'] { --cloth: #5E2331; } .bks[data-muscle='Back'] { --cloth: #22395F; } .bks[data-muscle='Shoulders'] { --cloth: #44305E; } .bks[data-muscle='Biceps'] { --cloth: #1F4C39; } .bks[data-muscle='Triceps'] { --cloth: #1C4B4C; }
+.bks[data-muscle='Forearms'] { --cloth: #47511F; } .bks[data-muscle='Core'] { --cloth: #6B5118; } .bks[data-muscle='Quads'] { --cloth: #713A19; } .bks[data-muscle='Hamstrings/Glutes'] { --cloth: #6F2A22; } .bks[data-muscle='Calves'] { --cloth: #255068; }
+.forge-light .bks { background-color: color-mix(in srgb, var(--cloth) 84%, #D8C4AC); }
+.bks b { writing-mode: vertical-rl; max-height: calc(100% - 26px); overflow: hidden; white-space: nowrap; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 16px; line-height: 20px; letter-spacing: 0.02em; text-shadow: 0 1px 1px rgba(0,0,0,0.55); }
+.bks:active { transform: translateY(-9px); }
+/* (the last one's leaning on the rest) */
+.bks.lean { margin: 0 3px 0 17px; transform: rotate(-7deg); transform-origin: 100% 100%; } .bks.lean:active { transform: rotate(-5deg) translateY(-8px); }
+
+/* the bottom board, and the plate on it */
+.lib-open { position: relative; z-index: 3; display: flex; align-items: center; justify-content: center; width: calc(100% + 34px); height: 62px; margin: 0 -17px; border-radius: 1.5px 1.5px 3px 3px; -webkit-tap-highlight-color: transparent;
+  background: radial-gradient(circle at 11px 50%, #8A837E 0 1px, #3A3532 2.4px, transparent 3px), radial-gradient(circle at calc(100% - 11px) 50%, #8A837E 0 1px, #3A3532 2.4px, transparent 3px), linear-gradient(180deg, var(--edge-hi) 0 1.5px, rgba(255,214,184,0.06) 4px 40px, rgba(0,0,0,0.5)), var(--board) 50% 0 / 480px 62px; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.5), 0 5px 6px rgba(var(--shade),0.6), 0 13px 15px -4px rgba(var(--shade),0.45); }
+.lib-open span { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 42px; padding: 0 22px 1px 26px; border-radius: 2.5px; color: #2B1A05; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 21px; letter-spacing: 0.02em; white-space: nowrap; text-shadow: 0 0.5px 0 rgba(255,255,255,0.55); transition: transform 110ms ease, box-shadow 110ms ease, filter 110ms ease;
+  background: radial-gradient(circle at 10px 50%, rgba(0,0,0,0.55) 0 1.8px, transparent 2.6px), radial-gradient(circle at calc(100% - 10px) 50%, rgba(0,0,0,0.55) 0 1.8px, transparent 2.6px), repeating-linear-gradient(90deg, rgba(255,255,255,0.09) 0 1px, transparent 1px 3px), radial-gradient(120% 170% at 50% 50%, transparent 60%, rgba(60,30,0,0.34)), linear-gradient(172deg, #F0D184, #CC9C3C 46%, #A87722);
+  box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.65), inset 0 0 0 0.75px rgba(0,0,0,0.35), 0 2px 3px rgba(0,0,0,0.75), 0 0 0 0.5px rgba(0,0,0,0.5); }
+.lib-open svg { width: 18px; height: 18px; stroke-width: 2.6; margin-right: -4px; }
+.lib-open:active span { transform: translateY(1px); filter: brightness(0.9); box-shadow: inset 0 1px 2px rgba(0,0,0,0.45), 0 0 1px rgba(0,0,0,0.75); }
+
+/* the wall opens up around it */
+.forge-backdrop-in:has(+ .wall-opens), .forge-backdrop-out:has(+ .wall-opens) { display: none; }
+.wall-sheet.wall-opens { animation: wallOpens 460ms cubic-bezier(0.3, 0.9, 0.25, 1) both; } .wall-sheet.wall-opens.forge-sheet-out { animation: wallShuts 230ms cubic-bezier(0.5, 0, 0.9, 0.7) both; }
+@keyframes wallOpens { from { clip-path: inset(var(--c-top) 0 var(--c-bot) 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes wallShuts { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(var(--c-top) 0 var(--c-bot) 0); opacity: 0.4; } }

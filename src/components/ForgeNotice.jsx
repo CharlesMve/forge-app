@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AVATAR_COLORS } from '../constants.js';
 import { triggerHaptic } from '../lib/feedback.js';
 import { useFaces } from './FaceIcon.jsx';
+import { Pics } from './DayIcon.jsx';
 
 const initials = (n) => String(n || 'A').slice(0, 2).toUpperCase();
 
@@ -59,7 +60,7 @@ function Effects({ fx, a }) {
       <span className="forge-nfx" aria-hidden="true">
         {bits.slice(0, 9).map((p) => (
           <span key={p.i} className="forge-nfx-rain" style={{ left: `${p.x}%`, animationDelay: `${p.d * 1.2}s` }}>
-            😂
+            <Pics>😂</Pics>
           </span>
         ))}
       </span>
@@ -142,11 +143,11 @@ export function ForgeNotice({ notice, onDone, onOpen, duration = 5200, inline = 
       >
         <Effects fx={look.fx} a={look.a} />
         <span className="forge-notice-sticker" aria-hidden="true">
-          <span className="forge-notice-emoji">{notice.emoji || look.emoji}</span>
+          <span className="forge-notice-emoji"><Pics>{notice.emoji || look.emoji}</Pics></span>
         </span>
         <span className="min-w-0 flex-1 relative">
-          <span className="forge-notice-title">{notice.title}</span>
-          {notice.body && <span className="forge-notice-body">{notice.body}</span>}
+          <span className="forge-notice-title"><Pics>{notice.title}</Pics></span>
+          {notice.body && <span className="forge-notice-body"><Pics>{notice.body}</Pics></span>}
         </span>
         {look.stamp ? (
           <span className="forge-notice-stamp" aria-hidden="true">{look.stamp}</span>

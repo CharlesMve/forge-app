@@ -13,6 +13,7 @@ import { triggerHaptic } from '../lib/feedback.js';
 import { MuscleTags } from './MuscleTags.jsx';
 import { PrepHow, PrepTag } from './PrepHow.jsx';
 import { Sheet } from './Sheet.jsx';
+import { LookContext } from './Trophies.jsx';
 import '../styles/howto.css';
 
 const HowToContext = createContext(null);
@@ -28,10 +29,12 @@ export function HowToProvider({ profile, gains, children }) {
     setLift(meta);
   }, []);
   return (
-    <HowToContext.Provider value={open}>
-      {children}
-      {lift && <HowToSheet key={lift.id} meta={lift} look={look} yours={Boolean(mine)} onClose={() => setLift(null)} />}
-    </HowToContext.Provider>
+    <LookContext.Provider value={look}>
+      <HowToContext.Provider value={open}>
+        {children}
+        {lift && <HowToSheet key={lift.id} meta={lift} look={look} yours={Boolean(mine)} onClose={() => setLift(null)} />}
+      </HowToContext.Provider>
+    </LookContext.Provider>
   );
 }
 

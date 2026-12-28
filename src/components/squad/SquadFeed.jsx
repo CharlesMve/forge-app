@@ -5,6 +5,7 @@ import { SparkBurst } from '../fx.jsx';
 import { FaceIcon } from '../FaceIcon.jsx';
 import { OnWall } from '../../app/Wall.jsx';
 import { dateText } from '../../lib/textFormat.js';
+import { Pics } from '../DayIcon.jsx';
 
 const firstName = (n) => String(n || '').split(' ')[0];
 const PAGE = 4;
@@ -54,7 +55,7 @@ function Reactions({ item, me, people, onReact, list, invite }) {
             aria-label={`${label}${who.length ? `, ${names.join(', ')}` : ''}`}
             className={`react ${active ? 'on' : ''} ${invite && !who.length ? 'invite' : ''}`}
           >
-            <i>{emoji}</i>
+            <i><Pics>{emoji}</Pics></i>
             {who.length > 0 && <span className="tabular-nums">{who.length}</span>}
             {active && (
               <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -132,9 +133,9 @@ export function SquadFeed({ items, me, people, onReact, highlightId, down = fals
               </span>
               <span className="slip-when">{timeAgo(item.createdAt, now)}</span>
             </div>
-            <p className="slip-title">{title}</p>
+            <p className="slip-title"><Pics>{title}</Pics></p>
             <p className="slip-body">
-              {body}
+              <Pics>{body}</Pics>
               {isWorkout && item.prsCount > 0 && (
                 <span className="slip-pr">
                   {' '}

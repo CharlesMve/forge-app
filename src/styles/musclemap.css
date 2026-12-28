@@ -1,0 +1,78 @@
+/* ==========================================================================
+   THE MUSCLE CHART (components/MuscleMap.jsx): a cloth chart on two rods. The body's
+   printed on it; everything else is what somebody's added since: marker, pencil, and
+   notes taped on. (The cloth and the rods are in progress.css, tape and paper in wall.css.)
+   ========================================================================== */
+/* the three markers. (--mm-low: still building. Its own blue, whatever your accent is) */
+.forge-mm { --k-low: #7DB0F7; --k-hit: #4CC38E; --k-over: #F0B13C; --k: var(--ink-2); --pencil: color-mix(in srgb, var(--ink) 40%, transparent); font-family: var(--brush); }
+.forge-light .forge-mm { --k-low: #2459C9; --k-hit: #15804F; --k-over: #B4600C; --pencil: color-mix(in srgb, var(--ink) 46%, transparent); }
+.forge-mm .low { --k: var(--k-low); } .forge-mm .hit { --k: var(--k-hit); } .forge-mm .over { --k: var(--k-over); }
+
+.mm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.mm-head h2 { font-size: 28px; color: var(--ink); }
+.mm-head p { margin-top: 3px; font-size: 18.5px; line-height: 1.15; color: var(--ink-2); }
+/* a note taped to the corner */
+.mm-goals { --pp: #E0CE82; position: relative; flex: none; min-height: 46px; margin: -2px 0 0; padding: 9px 15px 7px 12px; display: inline-flex; align-items: center; gap: 7px; font-size: 21px; line-height: 1; color: #2A241C; transform: rotate(2.4deg); background: linear-gradient(180deg, rgba(var(--sh),0.16), transparent 13px), var(--pp); box-shadow: 0 1px 1px rgba(var(--sh),0.5), 0 3px 4px -1px rgba(var(--sh),0.45); transition: transform 200ms var(--spring); -webkit-tap-highlight-color: transparent; }
+.forge-light .mm-goals { --pp: #FBEBA0; } .mm-goals:active { transform: rotate(0.6deg) scale(0.96); }
+.mm-goals .tape { top: -8px; left: 50%; width: 38px; height: 14px; margin-left: -19px; transform: rotate(-5deg); } .mm-goals svg { width: 19px; height: 19px; stroke-width: 2.3; color: #A8402F; }
+
+/* which weeks: the one you want is circled */
+.mm-range { display: flex; justify-content: space-between; margin: 13px -4px 0; }
+.mm-range button { position: relative; min-height: 46px; padding: 0 9px; font-size: clamp(17px, 5.1vw, 20.5px); line-height: 1; white-space: nowrap; color: var(--ink-2); transition: color 220ms ease; -webkit-tap-highlight-color: transparent; }
+.mm-range button.on { color: var(--ink); }
+.mm-loop { position: absolute; left: -4px; right: -4px; top: 2px; bottom: 4px; width: calc(100% + 8px); height: calc(100% - 6px); overflow: visible; pointer-events: none; color: var(--accent-soft); } .forge-light .mm-loop { color: var(--accent); }
+.mm-loop path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; animation: ink 460ms ease-out 40ms forwards; }
+
+/* how many are where they should be */
+.mm-score { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.mm-score p { font-size: 23px; line-height: 1.1; color: var(--ink); }
+.mm-score button { margin-top: 2px; min-height: 32px; font-size: 18.5px; line-height: 1.1; text-align: left; color: var(--k-low); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.mm-dial { position: relative; flex: none; width: 68px; height: 68px; display: grid; place-items: center; } .mm-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform: rotate(-4deg); }
+.mm-dial b { position: relative; font-weight: 400; font-size: 23px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.mm-dial path { fill: none; stroke-linecap: round; } .mm-dial .pencil { stroke: var(--pencil); stroke-width: 1.3; } .mm-dial .pencil.two { transform: rotate(9deg) scale(0.965); transform-origin: 50% 50%; opacity: 0.55; }
+.mm-dial .pen { stroke: var(--k-low); stroke-width: 5.2; stroke-dasharray: 100; opacity: 0.94; transition: stroke-dashoffset 1100ms cubic-bezier(0.22, 1, 0.36, 1) 300ms, stroke 300ms ease; } .mm-dial .pen.dry { stroke-width: 1.7; transform: rotate(3deg) scale(1.05); transform-origin: 50% 50%; opacity: 0.6; }
+.mm-dial.all .pen { stroke: var(--k-hit); }
+
+/* the body: printed, and it's been rolled up and unrolled a good few times */
+.forge-mm-stage { position: relative; display: flex; align-items: flex-start; justify-content: center; gap: 4px; margin-top: 14px; }
+.forge-mm-stage::after { content: ''; position: absolute; inset: -20px -14px -10px; pointer-events: none; -webkit-mask: linear-gradient(transparent, #000 60px calc(100% - 50px), transparent); mask: linear-gradient(transparent, #000 60px calc(100% - 50px), transparent); background: var(--t-wear) 0 0 / 300px, repeating-linear-gradient(0deg, rgba(0,0,0,0.10) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(0,0,0,0.08) 0 1px, transparent 1px 3px); opacity: 0.75; }
+.forge-light .forge-mm-stage::after { background: var(--t-wear) 0 0 / 300px, repeating-linear-gradient(0deg, rgba(120,88,40,0.12) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(120,88,40,0.10) 0 1px, transparent 1px 3px); mix-blend-mode: soft-light; opacity: 1; }
+.mm-side { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; } .mm-side .fig-name { margin-top: 3px; font-size: 20px; }
+/* (ink on cloth: the colors sit in it, and there's a printed line round everything) */
+.forge-mm .body-skin path, .forge-mm .body-muscle { stroke: color-mix(in srgb, var(--cv) 72%, #000); stroke-width: 1.1; paint-order: stroke; } .forge-light .forge-mm .body-skin path, .forge-light .forge-mm .body-muscle { stroke: color-mix(in srgb, var(--ink) 40%, var(--cv)); stroke-width: 0.8; }
+.mm-key { display: flex; align-items: center; justify-content: center; gap: 17px; margin-top: 7px; font-size: 18px; line-height: 20px; color: var(--ink-2); }
+.mm-key span { display: inline-flex; align-items: center; gap: 6px; } .mm-key i { width: 17px; height: 12px; border-radius: 3px 5px 3px 4px; background: repeating-linear-gradient(-58deg, var(--k) 0 2.2px, color-mix(in srgb, var(--k) 45%, transparent) 2.2px 3.6px); }
+
+/* one line for each: its name, and a bar somebody's colored in */
+.mm-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin-top: 18px; }
+.mm-list button { min-height: 46px; text-align: left; -webkit-tap-highlight-color: transparent; transition: transform 160ms var(--spring); } .mm-list button:active { transform: scale(0.97); }
+.mm-list button > span:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; }
+.mm-list b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: 21px; line-height: 23px; color: var(--ink); } .mm-list b.long { font-size: 19px; letter-spacing: -0.02em; }
+.mm-list button.on b { text-decoration: underline; text-decoration-color: var(--accent-soft); text-decoration-thickness: 2.4px; text-underline-offset: 3px; } .forge-light .mm-list button.on b { text-decoration-color: var(--accent); }
+.mm-list em { flex: none; font-style: normal; font-size: 21px; line-height: 23px; color: var(--k); font-variant-numeric: tabular-nums; } .mm-list em small { font-size: 17px; color: var(--ink-2); } .mm-list .none em, .mm-list button:not(.low):not(.hit):not(.over) em { color: var(--ink-2); }
+.mm-list > p { grid-column: 1 / -1; font-size: 18px; line-height: 1.2; color: var(--ink-2); }
+.mm-bar { position: relative; display: block; height: 13px; margin-top: 4px; border: 1.5px solid var(--pencil); border-radius: 3px 5px 4px 3px; overflow: hidden; }
+.mm-bar i { position: absolute; top: 0; bottom: 0; }
+.mm-bar .want { background: color-mix(in srgb, var(--k-hit) 17%, transparent); border: dashed color-mix(in srgb, var(--k-hit) 62%, transparent); border-width: 0 1.3px; }
+.mm-bar .got { left: 0; border-radius: 0 4px 3px 0; background: repeating-linear-gradient(-58deg, var(--k) 0 2.2px, color-mix(in srgb, var(--k) 52%, var(--cv)) 2.2px 3.6px); transition: width 900ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* ---------- taped on: the muscle you tapped, and what the plan's missing ---------- */
+.mm-paper { --k-low: #1D4FC0; --k-hit: #1B7A4B; --k-over: #A9560A; --pencil: color-mix(in srgb, var(--pi) 42%, transparent); --cv: var(--pp); margin: 20px 2px 4px; padding: 20px 16px 15px; }
+.mm-paper .tape { top: -9px; left: 50%; margin-left: -23px; transform: rotate(-3deg); }
+.mm-paper .ink-low { color: var(--k-low); } .mm-paper .ink-hit { color: var(--k-hit); } .mm-paper .ink-over { color: var(--k-over); }
+.mm-note { animation: mmTape 420ms var(--spring); transform: rotate(-0.5deg); } @keyframes mmTape { 0% { opacity: 0; transform: translateY(-10px) rotate(-3deg) scale(1.05); } 100% { opacity: 1; transform: rotate(-0.5deg); } }
+.mm-note h3 { font-weight: 400; font-size: 28px; line-height: 1.05; } .mm-note h3 + p { font-size: 19.5px; line-height: 1.15; color: var(--pi2); } .mm-note h3 + p.ink-low { color: var(--k-low); } .mm-note h3 + p.ink-hit { color: var(--k-hit); } .mm-note h3 + p.ink-over { color: var(--k-over); }
+.mm-count { flex: none; text-align: right; } .mm-count b { display: block; font-weight: 400; font-size: 38px; line-height: 32px; font-variant-numeric: tabular-nums; } .mm-count small { font-size: 17.5px; line-height: 20px; color: var(--pi2); }
+.mm-rec { margin-top: 7px; font-size: 18.5px; line-height: 1.2; color: var(--pi2); }
+.mm-weeks { margin-top: 12px; } .mm-weeks > div { position: relative; height: 66px; display: flex; align-items: flex-end; gap: 7px; border-bottom: 1.6px solid color-mix(in srgb, var(--pi) 55%, transparent); }
+.mm-weeks .want { position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--k-hit) 13%, transparent); border: dashed color-mix(in srgb, var(--k-hit) 55%, transparent); border-width: 1.3px 0; }
+.mm-weeks .wk { position: relative; flex: 1; border-radius: 3px 4px 0 0; background: repeating-linear-gradient(-58deg, var(--k) 0 2.2px, color-mix(in srgb, var(--k) 50%, var(--pp)) 2.2px 3.6px); opacity: 0.72; transform-origin: 50% 100%; animation: mmGrow 460ms var(--spring-soft) backwards; } .mm-weeks .wk.now { opacity: 1; } .mm-weeks .wk.none { background: color-mix(in srgb, var(--pi) 30%, transparent); }
+.forge-mm .mm-weeks .extra { --k: var(--k-low); }
+@keyframes mmGrow { from { transform: scaleY(0); } to { transform: none; } }
+.mm-weeks > p { display: flex; justify-content: space-between; margin-top: 3px; font-size: 17px; line-height: 20px; color: var(--pi2); }
+.mm-did { margin-top: 11px; font-family: var(--typed); } .mm-did p { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 15.5px; line-height: 20px; } .mm-did b { flex: none; font-weight: 400; color: var(--pi2); }
+.mm-small { margin-top: 8px; font-size: 17px; line-height: 1.2; color: var(--pi2); }
+.mm-gap b { display: block; font-weight: 400; font-size: 23px; line-height: 1.1; } .mm-gap p { margin-top: 4px; font-size: 18.5px; line-height: 1.2; color: var(--pi2); } .mm-gap .press { font-family: 'Inter', system-ui, sans-serif; }
+.mm-no { min-height: 44px; padding: 0 12px; font-size: 19.5px; color: var(--pi2); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.4px; }
+@media (max-width: 350px) { .mm-list { column-gap: 15px; } .mm-list b { font-size: 19px; } .mm-list b.long { font-size: 16.5px; } .mm-list em { font-size: 19px; } .mm-key { gap: 12px; font-size: 17px; } }
+@media (prefers-reduced-motion: reduce) { .mm-loop path { animation: none; stroke-dashoffset: 0; } .mm-note, .mm-weeks .wk { animation: none; } }

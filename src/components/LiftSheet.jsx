@@ -4,18 +4,22 @@
 // Opens from the workout screen and from Progress.
 // ============================================================================
 import { useMemo, useState } from 'react';
-import { X, Trophy, ChevronDown } from 'lucide-react';
+import { X, Trophy as Cup, ChevronDown } from 'lucide-react';
 import { Sheet } from './Sheet.jsx';
 import { LineChart } from './LineChart.jsx';
 import { TIERS, tierOf, repMax } from '../lib/dayIdentity.js';
 import { isTimed, measureOf } from '../lib/exerciseData.js';
 import { MuscleTags } from './MuscleTags.jsx';
 import { HowToButton } from './HowTo.jsx';
+import { Trophy } from './Trophies.jsx';
+import { TierMark } from './TierMark.jsx';
+import { plateName } from '../lib/trophies.js';
 import { PrepHow, PrepTag } from './PrepHow.jsx';
 import { setText, fmtSecs, prLabel, prFigure } from '../lib/records.js';
 import { EFFORTS } from '../lib/coach.js';
 import { triggerHaptic } from '../lib/feedback.js';
 import { dateText, numText } from '../lib/textFormat.js';
+import { Pics } from './DayIcon.jsx';
 
 export const fmtVol = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 10000 ? `${(v / 1000).toFixed(1)}k` : numText(Math.round(v)));
 export const shortDate = (d) => dateText(new Date(d), 'en-US', { month: 'short', day: 'numeric' });
@@ -27,23 +31,14 @@ export const chartPoints = (lift, meta) => {
 export const yardstick = (meta, unit) =>
   ({ reps: { name: 'Est. max', unit, fmt: (v) => String(Math.round(v)) }, body: { name: 'Most reps', unit: 'reps', fmt: (v) => String(Math.round(v)) }, assist: { name: 'Most reps', unit: 'reps', fmt: (v) => String(Math.round(v)) }, time: { name: 'Longest hold', unit: '', fmt: fmtSecs }, carry: { name: 'Longest', unit: '', fmt: fmtSecs } })[measureOf(meta)];
 
-export function Medal({ tier, size = 'sm' }) {
-  if (!tier) return null;
-  return (
-    <span className={`forge-medal ${tier.cls} ${size === 'lg' ? 'forge-medal-lg' : ''}`} title={tier.name}>
-      {tier.medal}
-    </span>
-  );
-}
-
 // the medal you've got, and how far it is to the next
-function Climb({ tier, times, last = null }) {
+function Climb({ tier, times }) {
   return (
     <div className="rounded-2xl bg-[#1C1C21] px-3.5 py-3">
       <div className="flex justify-between text-[13px] font-bold">
-        <span className="text-zinc-100">
-          {tier.name} · {times} session{times === 1 ? '' : 's'}
-          {last && <span className="text-zinc-400 font-semibold">, last on {shortDate(last)}</span>}
+        <span className="text-zinc-100 flex items-center gap-1.5">
+          <TierMark tier={tier} size={18} />
+          {tier.name}, {times} session{times === 1 ? '' : 's'}
         </span>
         <span className="text-zinc-400 font-semibold">{tier.next ? `${tier.toNext} more to ${tier.next.name}` : 'Top tier'}</span>
       </div>
@@ -58,7 +53,7 @@ export function LiftSheet({ lift, prep = null, meta, unit, onClose, onLoadBar = 
   const [all, setAll] = useState(false);
   const words = Boolean(meta.prepOnly); // a stretch or a drill: how to do it, and how often you have
   const times = (lift?.sessions || 0) + (prep?.sessions || 0);
-  const tier = words ? tierOf(times) : lift ? tierOf(lift.sessions) : null;
+  const tier = !words && lift ? tierOf(lift.sessions) : null;
   const y = yardstick(meta, unit);
   const pts = useMemo(() => chartPoints(lift, meta), [lift, meta]);
   const weighted = measureOf(meta) === 'reps';
@@ -68,7 +63,6 @@ export function LiftSheet({ lift, prep = null, meta, unit, onClose, onLoadBar = 
       {(close) => (
         <>
           <div className="flex items-start gap-3">
-            {tier && <Medal tier={tier} size="lg" />}
             <div className="flex-1 min-w-0">
               <h3 className="font-extrabold text-[20px] leading-tight text-zinc-50 text-balance">{meta.name}</h3>
               {meta.prep && <PrepTag className="mt-2" />}
@@ -79,13 +73,22 @@ export function LiftSheet({ lift, prep = null, meta, unit, onClose, onLoadBar = 
             </button>
           </div>
 
+          {tier && (
+            <div className={`tro-solo m-${tier.name}`}>
+              <Trophy live u={1.6} ex={meta} big={lift.best ? y.fmt(lift.best.e1rm) : ''} unit={y.unit} name={plateName(meta)} tier={tier.name} />
+            </div>
+          )}
+
           {words ? <PrepHow meta={meta} /> : <HowToButton meta={meta} kind="row" />}
 
           {words ? (
             <>
               <MuscleTags ex={meta} />
-              {tier ? (
-                <Climb tier={tier} times={times} last={prep?.last || lift?.last} />
+              {times ? (
+                <p className="rounded-2xl bg-[#1C1C21] px-3.5 py-3 text-[14.5px] font-bold text-zinc-100">
+                  Done {times === 1 ? 'once' : `${times} times`}
+                  {(prep?.last || lift?.last) && <span className="text-zinc-400 font-semibold">, last on {shortDate(prep?.last || lift.last)}</span>}
+                </p>
               ) : (
                 <p className="text-[15px] text-zinc-400 text-center py-2">Not done yet. Add it to a warm-up or a cool-down.</p>
               )}
@@ -100,9 +103,9 @@ export function LiftSheet({ lift, prep = null, meta, unit, onClose, onLoadBar = 
                   ['Best set', lift.best ? setText(meta, lift.best) : '—'],
                   isTimed(meta) ? ['Sessions', lift.sessions] : ['Total lifted', `${fmtVol(lift.volume)}`],
                 ].map(([l, v]) => (
-                  <div key={l} className="rounded-2xl bg-[#1C1C21] px-3 py-3">
+                  <div key={l} className="rounded-2xl bg-[#1C1C21] px-2.5 py-3">
                     <p className="text-[12px] font-semibold text-zinc-400 leading-tight">{l}</p>
-                    <p className="text-[18px] font-extrabold tabular-nums text-zinc-50 leading-tight mt-1">{v}</p>
+                    <p className={`${String(v).length > 7 ? 'text-[min(16px,4.4vw)] tracking-tight' : 'text-[min(18px,4.9vw)]'} font-extrabold tabular-nums text-zinc-50 leading-tight mt-1 whitespace-nowrap`}>{v}</p>
                   </div>
                 ))}
               </div>
@@ -126,7 +129,7 @@ export function LiftSheet({ lift, prep = null, meta, unit, onClose, onLoadBar = 
                         <span className="text-[14px] font-bold text-zinc-100">{shortDate(s.date)}</span>
                         <span className="text-[13px] text-zinc-400 truncate">
                           {s.name}
-                          {e ? ` ${e.emoji}` : ''}
+                          {e && <Pics>{` ${e.emoji}`}</Pics>}
                         </span>
                       </div>
                       <p className="text-[14px] text-zinc-300 mt-1 tabular-nums leading-relaxed">{s.sets.map((x) => setText(meta, x)).join('  ·  ')}</p>
@@ -173,7 +176,7 @@ export function LiftSheet({ lift, prep = null, meta, unit, onClose, onLoadBar = 
                       return (
                         <div key={i} className="relative">
                           <span className={`absolute -left-5 top-1 w-4 h-4 rounded-full flex items-center justify-center ${i === 0 ? 'bg-amber-400' : 'bg-[#1C1C21] border-2 border-amber-400/50'}`}>
-                            {i === 0 && <Trophy className="w-2.5 h-2.5 text-zinc-900" />}
+                            {i === 0 && <Cup className="w-2.5 h-2.5 text-zinc-900" />}
                           </span>
                           <p className="text-[14.5px] font-bold text-zinc-100">
                             {f ? `${f.big} ${f.small}` : setText(meta, p, unit)}

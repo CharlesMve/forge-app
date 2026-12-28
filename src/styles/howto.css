@@ -40,12 +40,4 @@
 .ht-row small { display: block; font-size: 13px; color: #A1A1AA; }
 .forge-light .ht-row small { color: #6B5B40; }
 
-/* a lift you haven't done yet, in the collection */
-.lift-locked { width: 100%; min-height: 58px; padding: 9px 12px 9px 14px; display: flex; align-items: center; gap: 12px; text-align: left; }
-.lift-more { width: 100%; min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 700; }
-.lift-locked .lk { width: 16px; height: 16px; flex: none; color: #71717A; }
-.lift-locked > span > b { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; }
-.lift-locked > i { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-muted); color: var(--accent-soft); }
-.lift-locked > i svg { width: 13px; height: 13px; margin-left: 2px; fill: currentColor; }
-.forge-light .lift-locked .lk { color: #8A7A5E; }
 .ht-dot i.words svg, .ht-row i.words svg { width: 17px; height: 17px; margin-left: 0; fill: none; stroke-width: 2.3; }

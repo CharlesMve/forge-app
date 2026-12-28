@@ -23,7 +23,7 @@ const sigOf = ({ profile, rawWorkouts, rawWeighIns }) =>
   hashText(
     JSON.stringify([
       rawWorkouts, rawWeighIns, profile.routines, profile.customExercises, profile.pinnedNotes, profile.displayName, profile.goalLog, profile.pauses, profile.unit,
-      profile.muscleGoal, profile.squadCode, profile.avatar, profile.plates, profile.leagueWeeks, profile.trophies, profile.goalWeight,
+      profile.muscleGoal, profile.squadCode, profile.avatar, profile.plates, profile.leagueWeeks, profile.placings, profile.goalWeight,
     ])
   );
 

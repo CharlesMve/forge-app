@@ -19,6 +19,7 @@ import { PLATE_SVG } from './plateIcon.js';
 import { flyCoins, bump } from './coinFx.js';
 import { HouseUI } from './HouseUI.js';
 import { SQUAD_ROOM } from './house.js';
+import { textHtml } from '../lib/pixelIcons.js';
 import { triggerHaptic, playCoin, playTone, playPurr } from '../lib/feedback.js';
 import './club.css';
 
@@ -383,6 +384,7 @@ export class ClubView {
     this.mode = 'edit';
     this.studio = { yaw: 0, auto: true, drag: null, last: null, t0: 0, flexUntil: 0 };
     this.nextAmbient = 40 + Math.random() * 30;
+    this.nextStir = 14 + Math.random() * 12;
     this.build();
     // start empty: the cast arrives with the first setData
     this.club = E.CLUB.create([], { clock: () => new Date(), logs: [], pr: [], memory: SAID, unit: () => this.data?.unit, have: [] });
@@ -476,7 +478,7 @@ export class ClubView {
           <div class="bodypick cglass"><button data-g="m">Guy</button><button data-g="f">Girl</button></div>
           <div class="gains cglass"><b>Average</b><div class="bar"><i></i></div><em>Train to grow it</em></div>
           <button class="dice cglass" aria-label="Shuffle a look">${SVG(DICE)}</button>
-          <button class="spin cglass">💪 Flex</button>
+          <button class="spin cglass">${textHtml('💪')} Flex</button>
           <div class="unlocked" aria-hidden="true"><span>Unlocked!</span></div>
         </div>
         <div class="cats">${CATS.map((c) => `<button class="cat" data-c="${c}">${SVG(ICON[c])}<span>${c}</span></button>`).join('')}</div>
@@ -831,7 +833,7 @@ export class ClubView {
 
   // ---------------------------------------------------------------- data from the app
   // d: { me: { cfg, build, color, live, lastWorkoutAt, lastPR }, hasAvatar, cast: [{ id, name, cfg, build, color, live,
-  //      lastWorkoutAt, lastPR }], ambient: [ids the clubhouse runs itself], feed, myUid, pr, race, note, sound }
+  //      lastWorkoutAt, lastPR }], ambient: [ids the clubhouse runs itself], feed, myUid, pr, race, champ: { key, names }, note, sound }
   setData(d) {
     const club = this.club;
     const S = club.S;
@@ -908,6 +910,7 @@ export class ClubView {
     if (arrived) this.welcomeIn(arrived);
     // ---- the gym screen: weekly race and the PR board
     club.setRace(d.race || null);
+    club.setChamp?.(d.champ || null);
     if (d.pr) club.setPR(d.pr);
     // ---- trash talk out loud
     this.feedEvents(d.feed || []);
@@ -1101,7 +1104,15 @@ export class ClubView {
       .forEach((f) => this.club.talk(f.type === 'nudge' ? 'nudge' : f.mode, idOf(f.uid), idOf(f.toUid), bubbleLine(f.text || f.summary || '')));
   }
 
-  // the club regulars live their lives: a workout now and then, some trash talk between them
+  // Real people don't send each other much, so the avatars start it themselves: a roast, a flex, a compliment, a nudge.
+  // The first one soon after you come in, then one every minute or so (what somebody really sent always goes first)
+  stirTick() {
+    const S = this.club.S;
+    if (S.t < this.nextStir) return;
+    this.nextStir = S.t + (this.club.stir() ? 52 + Math.random() * 62 : 6);
+  }
+
+  // the club regulars live their lives: a workout now and then
   ambientTick() {
     const ids = this.data?.ambient || [];
     const S = this.club.S;
@@ -1122,12 +1133,6 @@ export class ClubView {
       const name = rnd(REG_WORKOUTS);
       club.train(a.id, stationFor(name), 45 + Math.random() * 60, false, name);
       a._fakeGains = true;
-    } else if (r < 0.85 && !club.talkQueue()) {
-      const from = rnd(regs);
-      const others = club.agents.filter((o) => o !== from && o.state !== 'sleep' && !o.training && !o.talking);
-      if (!others.length) return;
-      const to = others.find((o) => o.id === 'you' && Math.random() < 0.3) || rnd(others);
-      club.talk(rnd(['flex', 'taunt', 'mock', 'glaze', 'nudge']), from.id, to.id);
     }
   }
 
@@ -1489,7 +1494,7 @@ export class ClubView {
       const c = this.club.kitkat.cat;
       this.whoEl.querySelector('.n').textContent = c.name;
       this.whoEl.querySelector('.s').textContent = c.status;
-      this.whoEl.querySelector('.g').textContent = c.loved > 4 ? 'Loves you. Purring ♥' : c.loved > 1 ? 'Likes you ♥' : 'The club cat ♥';
+      this.whoEl.querySelector('.g').innerHTML = textHtml(c.loved > 4 ? 'Loves you. Purring ♥' : c.loved > 1 ? 'Likes you ♥' : 'The club cat ♥');
       return undefined;
     }
     const a = this.club.byId[this.whoId];
@@ -1580,9 +1585,8 @@ export class ClubView {
         if (k) {
           inner.style.setProperty('--a', k.a);
           inner.style.setProperty('--b', k.b);
-          inner.innerHTML = `<b>${k.emoji}</b>`;
-          inner.append(document.createTextNode(b.text));
-        } else inner.textContent = b.text;
+          inner.innerHTML = `<b>${textHtml(k.emoji)}</b>${textHtml(b.text)}`;
+        } else inner.innerHTML = textHtml(b.text);
         el.append(inner);
         this.layer.append(el);
         this.bubbleEls[a.id] = el;
@@ -2731,6 +2735,7 @@ export class ClubView {
         this.syncNight();
         this.syncSky();
         this.ambientTick();
+        this.stirTick();
       }
     }
     CLUB.pump(3);

@@ -138,11 +138,6 @@
 .swap button.on { background: #37343A; color: var(--ink); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 3px rgba(0,0,0,0.5); }
 .forge-light .swap button.on { background: #fff; box-shadow: 0 1px 3px rgba(var(--sh),0.4); }
 
-/* one lift from the collection */
-.lift-tile { position: relative; overflow: hidden; border-radius: 12px; background: var(--t-wear) 60px 20px / 360px, var(--plate); box-shadow: inset 0 0 0 1px var(--edge), inset 0 2px 0 var(--lip), var(--contact); }
-.forge-light .lift-tile { background-blend-mode: soft-light; }
-.sheet-in .lift-tile, .glass-sheet .lift-tile { box-shadow: inset 0 0 0 1px var(--edge); }
-
 /* ---------- the muscle chart: rolled out on two rods, hung off a nail ---------- */
 .roll-up { position: relative; margin: 44px 4px 22px !important; padding: 26px 16px 28px; --cv: #211D1A;
   background: var(--t-wear) 0 40px / 400px, linear-gradient(90deg, rgba(0,0,0,0.28), transparent 5% 95%, rgba(0,0,0,0.28)), linear-gradient(180deg, rgba(0,0,0,0.42), transparent 34px calc(100% - 30px), rgba(0,0,0,0.42)), var(--cv); box-shadow: var(--contact); }

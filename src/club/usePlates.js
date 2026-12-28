@@ -17,9 +17,10 @@ import { TOUR } from './tour.js';
 import { coinsHome } from './coinFx.js';
 import { avatarOf } from './clubData.js';
 import { goalAt } from '../lib/trainPlan.js';
+import { winsToPay } from '../lib/hardware.js';
 
 // what the message at the bottom says you've got goes to your balance
-const fromToast = (n) => setTimeout(() => !document.querySelector('.sp') && coinsHome(document.querySelector('.forge-toast-pill'), n), 700); // (not across something you're reading)
+const fromToast = (n) => setTimeout(() => !document.querySelector('.sp, .rs-page') && coinsHome(document.querySelector('.forge-toast-pill'), n), 700); // (not across something you're reading)
 
 const mergePlates = (cur = {}, patch = {}) => ({
   ...cur,
@@ -102,6 +103,13 @@ export function usePlates({
     const up = levelCredits(ledger, profile.routines, workouts, first);
     if (first || Object.keys(up).length) write({ ledger: up, ...(first ? { lv: LEVELS_V } : {}) });
   }, [started, ready, workouts, profile.routines, ledger, plates?.lv, write]);
+
+  // ---- a week or a season you won (hardware.js). The pop-up that says so shows how much
+  useEffect(() => {
+    if (!started || !ready) return;
+    const pay = winsToPay(profile.placings, ledger);
+    if (Object.keys(pay).length) write({ ledger: pay });
+  }, [started, ready, profile.placings, ledger, write]);
 
   // ---- a deleted workout gives back what it paid (if it was that day's only one that counted)
   const unpay = useCallback(

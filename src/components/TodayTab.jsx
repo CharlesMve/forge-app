@@ -19,6 +19,7 @@ import { prFigure, prLabel } from '../lib/records.js';
 import { countsFull } from '../lib/rules.js';
 import { activePause, pauseDaysLeft } from '../lib/trainPlan.js';
 import { dateText } from '../lib/textFormat.js';
+import { Pics } from './DayIcon.jsx';
 
 // The week: ring, streak, and seven lamps
 function WeekCard({ stats, pause, workouts, onStreak, onCalendar }) {
@@ -209,7 +210,7 @@ export function TodayTab({
             <i className="tape" aria-hidden="true" />
             <span className="last-log-h">
               Last one
-              {last?.feel && FEEL_EMOJI[last.feel] && <span className="text-[17px]">{FEEL_EMOJI[last.feel]}</span>}
+              {last?.feel && FEEL_EMOJI[last.feel] && <span className="text-[17px]"><Pics>{FEEL_EMOJI[last.feel]}</Pics></span>}
             </span>
             {last ? (
               <>

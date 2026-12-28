@@ -3,6 +3,7 @@ import { triggerHaptic } from '../../lib/feedback.js';
 import { useSticky, FOREVER } from '../../hooks/useSticky.js';
 import { TALK_MODES, TALK_LIMIT, generateLine, talkMode, talkAction, talkDone, limitGroup, formatCountdown } from '../../lib/trashTalk.js';
 import { FaceIcon } from '../FaceIcon.jsx';
+import { Pics } from '../DayIcon.jsx';
 
 const firstName = (n) => String(n || '').split(' ')[0];
 
@@ -101,7 +102,7 @@ export function TrashTalkCard({ rivals, buildContext, recentTids, limits, onSend
               }}
               className={`talk-kind ${on ? 'on' : ''} ${empty ? 'empty' : ''}`}
             >
-              <i aria-hidden="true">{m.emoji}</i>
+              <i aria-hidden="true"><Pics>{m.emoji}</Pics></i>
               <span>{m.label}</span>
             </button>
           );
@@ -116,7 +117,7 @@ export function TrashTalkCard({ rivals, buildContext, recentTids, limits, onSend
         ) : (
           <>
             <span className="text-[19px] leading-none" aria-hidden="true">
-              {meta.emoji}
+              <Pics>{meta.emoji}</Pics>
             </span>
             <span>{sent ? talkDone(sent, name) : talkAction(mode, name)}</span>
           </>

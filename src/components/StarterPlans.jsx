@@ -7,6 +7,7 @@ import { LIBRARY_BY_ID } from '../lib/exerciseLibrary.js';
 import { shortLift } from '../lib/coachLines.js';
 import { estimateMinutes } from '../lib/dayIdentity.js';
 import { Haptic } from './Haptic.jsx';
+import { Pics } from './DayIcon.jsx';
 
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const avgMin = (p) => Math.round(p.routines.reduce((a, r) => a + estimateMinutes(r), 0) / p.routines.length / 5) * 5;
@@ -46,7 +47,7 @@ export function StarterPlans({ goal, onPick, cta = 'Use this plan' }) {
                   <div className="space-y-2">
                     {p.routines.map((r) => (
                       <div key={r.name} className="flex gap-3">
-                        <span className="text-[20px] leading-6 w-7 text-center flex-shrink-0" aria-hidden="true">{r.emoji}</span>
+                        <span className="text-[20px] leading-6 w-7 text-center flex-shrink-0" aria-hidden="true"><Pics>{r.emoji}</Pics></span>
                         <p className="text-[14px] leading-snug text-zinc-400">
                           <b className="text-zinc-100 font-bold">{r.name}.</b> {cap(r.exercises.map((e) => shortLift(LIBRARY_BY_ID[e.id].name)).join(', '))}
                         </p>

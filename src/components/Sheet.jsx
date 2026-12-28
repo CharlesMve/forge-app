@@ -2,6 +2,7 @@
 // SHEET: the one bottom sheet every modal uses. Springs up, fades the page,
 // closes with an animation, and can be swiped down to dismiss (like iOS).
 // Children can be a function: (close) => ..., so buttons inside animate out too.
+// `wall`: not a sheet but another stretch of the wall, the whole screen of it (what's in it scrolls with the brick).
 // ============================================================================
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Layer } from '../app/pane.jsx';
@@ -30,7 +31,9 @@ export function Sheet({
   z = 50,
   dismissible = true,
   center = true,
+  wall = false,
   label,
+  style = undefined,
 }) {
   const [closing, setClosing] = useState(false);
   const panelRef = useRef(null);
@@ -135,7 +138,7 @@ export function Sheet({
   return (
     <Layer>
     <div
-      className={`fixed inset-0 flex items-end ${center ? 'sm:items-center' : ''} justify-center p-3`}
+      className={`fixed inset-0 flex items-end ${center && !wall ? 'sm:items-center' : ''} justify-center ${wall ? '' : 'p-3'}`}
       style={{ zIndex: z }}
       role="dialog"
       aria-modal="true"
@@ -148,10 +151,10 @@ export function Sheet({
       />
       <div
         ref={panelRef}
-        style={{ maxWidth, paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 14px), 20px)' }}
-        className={`relative w-full rounded-[28px] glass-sheet border border-white/10 ${closing ? 'forge-sheet-out' : 'forge-sheet'} ${className}`}
+        style={wall ? style : { maxWidth, paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 14px), 20px)' }}
+        className={`relative w-full ${wall ? 'wall-sheet h-full' : 'rounded-[28px] glass-sheet border border-white/10'} ${closing ? 'forge-sheet-out' : 'forge-sheet'} ${className}`}
       >
-        {dismissible && (
+        {dismissible && !wall && (
           <div data-sheet-grabber className="absolute top-0 inset-x-0 h-6 flex justify-center pt-2 cursor-grab z-[2]" aria-hidden="true">
             <span className="w-10 h-[5px] rounded-full bg-white/25 forge-grabber" />
           </div>

@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { SparkBurst } from './fx.jsx';
 import { FaceIcon } from './FaceIcon.jsx';
+import { Pics } from './DayIcon.jsx';
 
 export const CHEERS = [
-  { emoji: '🔥', text: 'is fired up for you' },
-  { emoji: '💪', text: 'says keep pushing' },
-  { emoji: '👏', text: 'is cheering you on' },
+  { emoji: '🔥', name: 'a flame', text: 'is fired up for you' },
+  { emoji: '💪', name: 'a flex', text: 'says keep pushing' },
+  { emoji: '👏', name: 'a clap', text: 'is cheering you on' },
 ];
 
 // A squad member's session counts as live if they updated it in the last 3 hours
@@ -69,15 +70,15 @@ export function LiveTrainingCard({ people, onCheer, compact = false }) {
                       onCheer(p, c);
                     }}
                     className="press steel min-h-[46px] text-[22px] flex items-center justify-center"
-                    aria-label={`Send ${c.emoji}`}
+                    aria-label={`Send ${p.name} ${c.name}`}
                   >
                     <span key={justSent ? `on-${sent[key]}` : 'off'} className={justSent ? 'forge-icon-bounce' : ''}>
-                      {c.emoji}
+                      <Pics>{c.emoji}</Pics>
                     </span>
                     {justSent && <SparkBurst key={sent[key]} count={9} radius={28} />}
                     {justSent && (
                       <span key={`f-${sent[key]}`} className="forge-emoji-fly" aria-hidden="true">
-                        {c.emoji}
+                        <Pics>{c.emoji}</Pics>
                       </span>
                     )}
                   </button>
@@ -115,12 +116,12 @@ export function CheerOverlay({ cheer }) {
           className="forge-emoji-rain"
           style={{ left: d.left, animationDelay: d.delay, animationDuration: d.dur, fontSize: d.size, '--drift': d.drift }}
         >
-          {cheer.emoji}
+          <Pics>{cheer.emoji}</Pics>
         </span>
       ))}
       <div className="absolute inset-x-0 flex justify-center" style={{ top: 'max(calc(env(safe-area-inset-top, 0px) + 64px), 72px)' }}>
         <div className="glass forge-cheer-banner rounded-full pl-2 pr-5 py-2 flex items-center gap-2.5">
-          <span className="text-[30px] leading-none forge-icon-bounce">{cheer.emoji}</span>
+          <span className="text-[30px] leading-none forge-icon-bounce"><Pics>{cheer.emoji}</Pics></span>
           <span className="text-[15px] font-bold" data-ink="free">
             {cheer.fromName} <span className="font-semibold">{cheer.text}</span>
           </span>

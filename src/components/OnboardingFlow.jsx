@@ -13,6 +13,7 @@ import { OnWall } from '../app/Wall.jsx';
 import { Segmented } from './ui.jsx';
 import { useSticky, clearSticky, HOUR } from '../hooks/useSticky.js';
 import { myDefaultAvatar } from '../club/clubData.js';
+import { Pics } from './DayIcon.jsx';
 
 // Setup answers survive iOS reloading the app halfway through (for an hour)
 const ONB = { ttl: HOUR };
@@ -339,7 +340,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                     <div key={r.id} className="flex items-center justify-between gap-3 py-3">
                       <span className="min-w-0">
                         <b className="block text-[16.5px] font-bold truncate">
-                          {r.emoji ? `${r.emoji} ` : ''}
+                          {r.emoji && <Pics>{`${r.emoji} `}</Pics>}
                           {r.name}
                         </b>
                         {r.subtitle ? <span className="block text-[14px] text-zinc-400 truncate">{r.subtitle}</span> : null}
