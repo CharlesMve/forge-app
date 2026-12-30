@@ -22,6 +22,7 @@ import { RUN, distUnit } from './lib/runs.js';
 import { storyOf } from './lib/person.js';
 import { picsOf } from './lib/pics.js';
 import { usePics } from './app/usePics.js';
+import { CamSpot } from './components/CamSpot.jsx';
 import { PicsContext, PicView } from './components/GymPics.jsx';
 import { PersonPage } from './components/PersonPage.jsx';
 import { buildTalkContext } from './lib/trashTalk.js';
@@ -870,6 +871,8 @@ export function VexelAppInner() {
           />
         )}
         {inWorkout && <RestFlash n={workout.restDone} />}
+        {/* the first workout they open: here's the camera */}
+        {inWorkout && settled && !profile.clubSeen?.cam && !sheet && !done && !workout.switchTo && <CamSpot inSquad={others.length > 0} onDone={() => updates.mark(['cam'], false)} />}
         {ui.toast && !recap.data && !squad.results.length && (
           <Layer>
             <div className="toast-at" style={profile.onboarded ? undefined : { bottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 90px), 100px)' }} key={ui.toast.id}>

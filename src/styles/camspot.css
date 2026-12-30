@@ -1,0 +1,24 @@
+/* ---------- everything dark but the camera (components/CamSpot.jsx) ---------- */
+/* it covers the whole screen from the first moment, so nothing under it can be tapped */
+.cs-spot { position: fixed; inset: 0; z-index: 95; overflow: hidden; touch-action: none; overscroll-behavior: contain; color: #F6F1E7; }
+/* the light closes in on the button */
+.cs-hole { position: absolute; border-radius: 15px; box-shadow: 0 0 0 200vmax rgba(8,6,5,0.87); opacity: 0; transform: scale(5); transition: opacity 260ms ease, transform 620ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+.vexel-light .cs-hole { box-shadow: 0 0 0 200vmax rgba(8,6,5,0.92); }
+.cs-spot.lit .cs-hole { opacity: 1; transform: none; }
+.cs-ring, .cs-ring::after { border-radius: 15px; box-shadow: 0 0 0 2.5px #F2C14A, 0 0 18px 3px rgba(242,193,74,0.5); } .cs-ring { position: absolute; opacity: 0; transition: opacity 240ms ease 420ms; } .cs-spot.lit .cs-ring { opacity: 1; }
+.cs-ring::after { content: ''; position: absolute; inset: 0; box-shadow: 0 0 0 2px #F2C14A; animation: csRing 1.9s ease-out 900ms infinite both; } @keyframes csRing { 0% { opacity: 0.8; transform: none; } 70%, 100% { opacity: 0; transform: scale(1.28); } }
+/* chalk */
+.cs-arrow { position: absolute; inset: 0; width: 100%; height: 100%; } .cs-arrow path { fill: none; stroke: #F6F1E7; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1; stroke-dashoffset: 1.02; } .cs-spot.lit .cs-arrow path { stroke-dashoffset: 0; transition: stroke-dashoffset 420ms cubic-bezier(0.5, 0, 0.3, 1) 520ms; } .cs-spot.lit .cs-arrow .tip { transition: stroke-dashoffset 200ms ease 900ms; }
+.cs-say { position: absolute; left: 50%; width: min(310px, calc(100% - 44px)); translate: -50% 0; display: flex; flex-direction: column; align-items: center; text-align: center; opacity: 0; transform: translateY(12px); transition: opacity 260ms ease 380ms, transform 520ms var(--spring) 380ms; } .cs-spot.lit .cs-say { opacity: 1; transform: none; }
+/* (whatever's under the words goes darker still) */
+.cs-say::before { content: ''; position: absolute; z-index: -1; inset: -34px -60px; background: radial-gradient(closest-side, rgba(8,6,5,0.96) 55%, rgba(8,6,5,0.7) 76%, transparent); }
+.cs-say h2 { margin-top: 12px; font-family: 'Permanent Marker', var(--brush); font-size: 29px; line-height: 1.1; font-weight: 400; } .cs-say p { margin-top: 8px; font-size: 16.5px; line-height: 1.42; font-weight: 550; color: #D8D0C3; text-wrap: balance; }
+.cs-ok { position: relative; width: 100%; min-height: 54px; margin-top: 20px; font-size: 17.5px; font-weight: 800; } .cs-ok:focus { outline: none; }
+/* today's X, going gold */
+.cs-x { position: relative; width: 46px; height: 50px; } .cs-x > i { position: absolute; inset: 0; color: #7FD8AC; background: linear-gradient(to top right, transparent 45%, currentColor 46% 54%, transparent 55%), linear-gradient(to bottom right, transparent 45%, currentColor 46% 54%, transparent 55%); }
+.cs-x > .gold { color: #F2C14A; opacity: 0; } .cs-x svg { position: absolute; right: -12px; top: -9px; width: 27px; height: 23px; }
+.cs-spot.lit .cs-x > i:first-child { animation: csOff 1ms linear 1500ms both; } @keyframes csOff { to { opacity: 0; } } .cs-spot.lit .cs-x > .gold { animation: csGold 620ms var(--spring) 1500ms both; } @keyframes csGold { 0% { opacity: 1; transform: scale(1.7) rotate(-9deg); } 100% { opacity: 1; transform: none; } }
+/* and back to normal */
+.cs-spot.out { opacity: 0; transition: opacity 280ms ease; }
+@media (max-height: 640px) { .cs-say h2 { font-size: 25px; margin-top: 8px; } .cs-say p { font-size: 15px; margin-top: 6px; } .cs-ok { margin-top: 14px; min-height: 50px; } }
+@media (prefers-reduced-motion: reduce) { .cs-hole { transform: none; } .cs-ring::after { animation: none; opacity: 0; } }
