@@ -831,8 +831,7 @@ export function VexelAppInner() {
                     label: c.label,
                     onClick: () => {
                       setNews(false);
-                      if (c.sheet) setSheet({ kind: c.sheet });
-                      else goTab(c.go);
+                      goTab(c.go);
                     },
                   }
                 : null;

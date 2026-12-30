@@ -15,7 +15,7 @@ import { PAYS } from '../../lib/hardware.js';
 import { runRule } from '../../lib/runs.js';
 import { CalendarArt, ClubArt, CollectionArt, CountsArt, DemoArt, FitsArt, GlassArt, LeagueArt, LeverArt, LooksArt, NumbersArt, PostersArt, SignArt, SlideArt, WarmArt, YardArt } from './art.jsx';
 import { CountArt, GoldArt, PersonArt, PlanArt, SquadsArt } from './helpArt.jsx';
-import { CaseArt, GymArt, IconArt, VexelArt } from './newsArt.jsx';
+import { CaseArt, GymArt, VexelArt } from './newsArt.jsx';
 
 export const UPDATES = [
   {
@@ -119,7 +119,7 @@ export const UPDATES = [
     key: 'vexel',
     date: 'December 30',
     name: 'Forge is now Vexel',
-    line: 'New name, new icon, a real gym in the Club, trophies to win, and plans made for your goals.',
+    line: 'New name, a real gym in the Club, trophies to win, and plans made for your goals.',
     also: 'Also new: the yard opens with workouts now, so your Plates are back, and graphs show the weight you really lifted.',
     art: (on) => <VexelArt on={on} />,
     pages: (me) => [
@@ -131,9 +131,7 @@ export const UPDATES = [
       { k: 'squads', tone: '#F472B6', title: 'Up to three squads', body: 'Each one gets its own Club. Start another in the three dots on Squad.', art: (on) => <SquadsArt on={on} /> },
       { k: 'plan', tone: '#10B981', title: 'Plans for your goals', body: 'Pick what you’re after and it builds one. Switch plans at the top of Workouts.', art: (on) => <PlanArt on={on} /> },
       { k: 'run', tone: '#FB923C', title: 'Runs count now', body: `${runRule(me.du)[0].toUpperCase()}${runRule(me.du).slice(1)} is a whole workout.`, art: (on) => <CountArt on={on} look={me.look} accent={me.accent} only /> },
-      { k: 'icon', tone: '#A855F7', title: 'Get the new icon', body: 'The old one still works. If you swap, save your code first or you’ll start from zero.', art: (on) => <IconArt on={on} /> },
     ],
-    cta: () => ({ label: 'Save my code', sheet: 'backup' }),
   },
 ];
 export const ALL_SEEN = Object.fromEntries(UPDATES.map((u) => [u.key, true]));

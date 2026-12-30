@@ -1,14 +1,11 @@
 // ============================================================================
 // THE PICTURES IN THE VEXEL UPDATE: the sign changing its name, everybody in the
-// gym, the Trophy Case opening, and the three steps to the new icon.
+// gym, and the Trophy Case opening.
 // ============================================================================
-import { Check, KeyRound, SquarePlus } from 'lucide-react';
 import { Medal, Trophy, pixel } from '../Hardware.jsx';
 import { Tube } from '../NeonSign.jsx';
 import { useSteps } from './art.jsx';
 import gym from '../../assets/gym.webp';
-import icon from '../../assets/icon.webp';
-import oldIcon from '../../assets/icon-old.webp';
 import '../../styles/newsart.css';
 
 // ---------------------------------------------------------------- one tube goes out for good, and the new one catches
@@ -74,32 +71,6 @@ export function CaseArt({ on }) {
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- how to swap the icon, in order
-const STEPS = [[KeyRound, 'Save your code'], [SquarePlus, 'Add it again in Safari'], [Check, 'Put your code in']];
-export function IconArt({ on }) {
-  const k = useSteps(on, 10, 760);
-  const n = on ? Math.min(3, Math.floor((k + 1) / 2)) : 3;
-  return (
-    <div className="n-swap">
-      <span className={`n-icon ${n >= 2 ? 'new' : ''}`}>
-        <img src={oldIcon} alt="" draggable="false" />
-        <img src={icon} alt="" draggable="false" />
-        <b key={n >= 2 ? 'v' : 'f'}>{n >= 2 ? 'Vexel' : 'Forge'}</b>
-      </span>
-      <ol className="plate">
-        {STEPS.map(([Icon, t], i) => (
-          <li key={t} className={i < n ? 'on' : ''}>
-            <i>
-              <Icon strokeWidth={2.5} />
-            </i>
-            {t}
-          </li>
-        ))}
-      </ol>
     </div>
   );
 }
