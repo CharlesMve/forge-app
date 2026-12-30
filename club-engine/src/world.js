@@ -1,33 +1,34 @@
-/* FORGE Club world v5: a lodge by the lake. One open house (bunk room | bedroom | gym | kitchen) and the yard outside,
+/* Vexel Club world v5: a lodge by the lake. One open house (bunk room | bedroom | gym | kitchen) and the yard outside,
    modelled in 3D, lit (sun, sky, lamps, neon, screens, a camp fire) and rendered offline to pixel art as one continuous
-   picture, six screens wide. The camera shows one screen at a time and glides between them. At runtime we blend the baked
+   picture, seven screens wide. The camera shows one screen at a time and glides between them. At runtime we blend the baked
    day/night pictures, swap in baked patches for things that change (beds, fridge, bar, belt, TV light...), draw the live
-   bits (PR screen, clock, steam, dust; everything past the bank and the yard's own life is in outdoors.js) and hand back
+   bits (clock, steam, dust; everything past the bank and the yard's own life is in outdoors.js) and hand back
    furniture "fronts" for depth sorting. People are lit from baked SH light probes: 3 body heights on a grid over the
    floor, so they pick up the colour, strength and direction of the light exactly where they stand.
-   World x runs from -180 (the bunk room's end wall) to 900 (the pines); 0 is where the first bedroom starts. */
+   World x runs from -360 (the bunk room's end wall) to 900 (the pines): bunk room -360, bedroom -180, the gym 0 .. 360 (two
+   screens), kitchen 360, yard 540. */
 const WORLD = (() => {
   const D = WORLDDATA, LY0 = D.layout;
   const W = D.W, H = D.H, VW = D.VW, RW = VW, X0 = D.X0, X1 = D.X0 + D.W;
   const [CF, CCX, CCY, CY, CD] = D.cam, [, ROOM_D] = D.room, PM = CF / CD; // PM: pixels per metre at the front edge
   // ---------------------------------------------------------------- floor geometry (same camera as the offline renderer)
+  const rowUp = (h, z) => CCY + (CF * (CY - h)) / (z + CD);          // the same, for something h up off the floor
   const floorZ = (y) => (CF * CY) / (y - CCY) - CD;                 // screen row -> depth (m, 0 = front edge)
   const rowOf = (z) => CCY + (CF * CY) / (z + CD);                  // depth -> screen row of the floor
-  // how far a sight line drifts sideways per metre of depth, by where it crosses the front plane: one vanishing point over
-  // the middle rooms, straightening out past both ends
-  const slope = (x0) => (x0 < -7.5 ? -(0.25 + 0.04 * (1 - Math.exp((7.5 + x0) / 1.2))) : x0 > 7.5 ? 0.25 - 0.012 * (x0 - 7.5) : x0 / 30);
+  // how far a sight line drifts sideways per metre of depth, by where it crosses the front plane (the same as in the painter):
+  // the bedrooms and the kitchen each look at their own middle, the long gym at its middle, and both ends straighten out
+  const slope = (x0) => (x0 < -12.5 ? -(0.25 + 0.04 * (1 - Math.exp((12.5 + x0) / 1.2))) : x0 < -7.5 ? (x0 + 5) / 30 : x0 < 2.5 ? (x0 + 2.5) / 60 : x0 > 7.5 ? 0.25 - 0.012 * (x0 - 7.5) : x0 / 30);
   const worldX = (x, y) => { const f = (x - CCX) / PM; return f + slope(f) * floorZ(y); };     // screen -> metres
   function screenX(X, y) {
-    const z = floorZ(y), c = (X * 30) / (30 + z); if (Math.abs(c) <= 7.5) return CCX + PM * c;
-    if (X > 0) return CCX + (PM * (X - 0.34 * z)) / (1 - 0.012 * z);
-    let a = X + 0.27 * z; for (let i = 0; i < 8; i++) if (a < -7.5) a = X - slope(a) * z; return CCX + PM * a;
+    const z = floorZ(y); let a = X; for (let i = 0; i < 12; i++) { const b = X - slope(a) * z; if (Math.abs(b - a) < 1e-4) { a = b; break; } a = b; }
+    return CCX + PM * a;
   }
   const pxPerM = (y) => CF / (floorZ(y) + CD);
-  // the places you can go to. `stops`: where the camera rests (the bedroom and the yard are two screens each)
-  const ZONES = [{ id: 'rest', label: 'Bedroom', x0: X0, x1: VW }, { id: 'gym', label: 'Gym', x0: VW, x1: 2 * VW }, { id: 'kitchen', label: 'Kitchen', x0: 2 * VW, x1: 3 * VW }, { id: 'yard', label: 'Yard', x0: 3 * VW, x1: X1 }].map((z) => ({ ...z, stops: Array.from({ length: (z.x1 - z.x0) / VW }, (_, i) => z.x0 + i * VW) }));
+  // the places you can go to. `stops`: where the camera rests (all but the kitchen are two screens each)
+  const ZONES = [{ id: 'rest', label: 'Bedroom', x0: X0, x1: 0 }, { id: 'gym', label: 'Gym', x0: 0, x1: 2 * VW }, { id: 'kitchen', label: 'Kitchen', x0: 2 * VW, x1: 3 * VW }, { id: 'yard', label: 'Yard', x0: 3 * VW, x1: X1 }].map((z) => ({ ...z, stops: Array.from({ length: (z.x1 - z.x0) / VW }, (_, i) => z.x0 + i * VW) }));
   const ROOMS = ZONES.map((z) => ({ name: z.id, x0: z.x0 }));
-  const zoneAt = (x, y = 170) => { const X = worldX(x, y); return X < -2.5 ? 0 : X < 2.5 ? 1 : X < 7.58 ? 2 : 3; }; // which part of the place
-  const roomAt = (x, y) => (y === undefined ? Math.max(X0 / VW, Math.min(X1 / VW - 1, Math.floor(x / VW))) : zoneAt(x, y)); // (without y: which screen, -1 .. 4)
+  const zoneAt = (x, y = 170) => { const X = worldX(x, y); return X < -7.5 ? 0 : X < 2.5 ? 1 : X < 7.58 ? 2 : 3; }; // which part of the place
+  const roomAt = (x, y) => (y === undefined ? Math.max(X0 / VW, Math.min(X1 / VW - 1, Math.floor(x / VW))) : zoneAt(x, y)); // (without y: which screen, -2 .. 4)
   const outside = (x, y = 170) => zoneAt(x, y) === 3;
   const LANE = Math.round(rowOf(1.72)), FLOOR_MAX = Math.round(rowOf(0.22)), CROSS = LANE;
   // ---- the end wall, and the door in it: where it stands at each row, and the rows you can walk through at
@@ -43,7 +44,7 @@ const WORLD = (() => {
   const DE = LY0.dockedge, DOCK = { y0: Math.ceil(DE[DE.length - 1][0][1]) + 1, y1: 113, at: (y) => { let i = 0; while (i < DE.length - 2 && y < DE[i + 1][0][1]) i++; const [p, q] = [DE[i], DE[i + 1]], u = Math.max(0, Math.min(1, (y - p[0][1]) / (q[0][1] - p[0][1]))); return [p[0][0] + (q[0][0] - p[0][0]) * u, p[1][0] + (q[1][0] - p[1][0]) * u]; } };
   function floorX(y, margin = 0) {
     if (y < DOCK.y1) { const [a, b] = DOCK.at(y), k = scaleAt(y); return shutOut ? [0, -1] : [a + margin * 0.3 * k, b - margin * 0.3 * k]; }
-    return [screenX(-12.5 + 0.3, y) + margin, (shutOut ? wall(y)[0] - 2 : screenX(17.55, y)) - margin];
+    return [screenX(-17.5 + 0.3, y) + margin, (shutOut ? wall(y)[0] - 2 : screenX(17.55, y)) - margin];
   }
   // how big somebody looks, by the row they're standing at: one size in the house and the yard, then smaller and smaller
   // out along the dock and into the lake
@@ -55,6 +56,9 @@ const WORLD = (() => {
   const LAYOUT = {
     squat: P(ST.squat, { pose: 'squat', label: 'Squats' }), curl: P(ST.curl, { pose: 'curl', label: 'Curls' }),
     mirror: P(ST.mirror, { pose: 'flex', label: 'Mirror check' }), tread: P(ST.tread, { pose: 'run', label: 'Treadmill' }),
+    bench: P(ST.bench, { pose: 'g:bench', label: 'Bench press' }), cable: P(ST.cable, { pose: 'g:pulldown', label: 'Pulldowns' }), row: P(ST.row, { pose: 'g:row', label: 'Rowing' }), punch: P(ST.bagR, { pose: 'g:bagL', label: 'Punching bag' }), treadin: P(ST.treadin), rackbar: LY0.rackbar,
+    // the ring: the way in (front right corner), where two people square up in it, and how much higher its floor is
+    ring: { inX: ST.ringin[0], inY: ST.ringin[1], L: ST.ringL, R: ST.ringR, C: ST.ringC, z: Math.round(rowOf(2.12) - LY0.ringbox[0][1]), box: [LY0.ringbox[2][0], LY0.ringbox[2][1], LY0.ringbox[1][0], LY0.ringbox[0][1]] }, trophy: P(ST.trophy), ropeat: ST.rope, bellat: [Math.round(LY0.bellat[0]) - 1, Math.round(LY0.bellat[1]) + 9],
     fridge: P(ST.fridge), counter: [P(ST.counter0), P(ST.counter1)], couch: [P(ST.couch0, { probe: 'couch0' }), P(ST.couch1, { probe: 'couch1' })].map((q) => ({ ...q, y: q.y + 2 })), // (feet on the floor, right in front of it)
     // the couch from the front: whoever's at it (sitting, or just getting there) is in front of its cushions, never in them
     sofa: (() => { const f = frontOf('couch'); return { x0: f.x, x1: f.x + f.w, y0: ST.couch0[1] - 6, row: f.sortY }; })(),
@@ -66,10 +70,8 @@ const WORLD = (() => {
     ].map((q) => ({ ...q, x: Math.round(q.b.head[0]), headY: Math.round(q.b.head[1]) - 19 - (q.lift || 0), bubbleY: Math.round(q.b.head[1]) - 15 - (q.lift || 0), sortY: frontOf(q.k).sortY - (q.up ? 0.02 : 0.1), sx: q.sx === undefined ? Math.round(q.b.head[0]) : Math.round(q.sx), sy: q.sy === undefined ? LANE : Math.round(q.sy) })),
     ladder: { x: Math.round(LY0.stations.ladder[0]), y: Math.round(LY0.stations.ladder[1]), top: LY0.bunks[1].top },
     bag: { x: Math.round(LY0.bag.head[0]), y: ST.bag[1], headY: Math.round(LY0.bag.head[1]) - 19, sortY: frontOf('bag').sortY - 0.1, probe: 'bag' },
-    // Marcus's futon in the gym: rolled up by the rack by day, rolled out over the yoga mat at night
-    mat: { x: Math.round(LY0.mbed.head[0]), y: ST.mbed[1], headY: Math.round(LY0.mbed.head[1]) - 19, sortY: frontOf('mbed').sortY - 0.1, standY: 197, probe: 'mbed' },
-    // what the floor beds cover while they're out (nobody walks across them)
-    beddings: { bag: [66, 126, 112, 186], mat: [186, 138, 242, 194] },
+    // Marcus's futon: rolled up by the plant in the bunk room, out on the round rug at night
+    mat: { x: Math.round(LY0.mbed.head[0]), y: ST.mbed[1], headY: Math.round(LY0.mbed.head[1]) - 19, sortY: frontOf('mbed').sortY - 0.1, standX: ST.mbed[0], standY: ST.mbed[1], probe: 'mbed' },
     // Kitkat: his window seat, the foot of each bed, the couch cushions (where he's drawn on them), his bowls
     catseat: LY0.catseat, bedfoot: LY0.bedfoot, couchtop: LY0.couchtop, bowl: P(ST.bowl), bowlW: P(ST.bowlW),
     // the living room table: solid (nobody walks over it), with a top he can get up on and a mug he can't leave alone
@@ -77,18 +79,20 @@ const WORLD = (() => {
     // the jump box: solid, with a top to land on
     box: { x: LY0.plyotop[0], topY: LY0.plyotop[1], x0: LY0.plyobox[2][0], x1: LY0.plyobox[1][0], y0: LY0.plyobox[2][1], y1: LY0.plyobox[0][1], sortY: frontOf('plyo').sortY, probe: 'plyo' },
     // everything on the floor that isn't floor: [x0, y0, x1, y1, how much room to leave at the sides, in front]. The
-    // beds that come out at night and Marcus's rolled up futon change places, so they're named
+    // bed that comes out at night changes place, so it's named
     solids: {
-      fixed: [[22, 0, 60, 153], [68, 0, 137, 111], [80, 0, 126, 120], [130, 0, 167, 153], [184, 0, 196, 113], [196, 0, 236, 124], [230, 0, 240, 149.3, 5, 2], [240, 0, 296, 112], [245, 0, 261, 122, 4, 2], [292, 0, 304, 136.3, 5, 2], [299, 0, 333, 119.5], [313, 133, 321, 148.3, 5, 1.5], [342, 0, 354, 113], [364, 0, 392, 119], [391, 0, 458, 116], [401, 135, 420, 143.5, 5, 1.5], [454, 0, 509, 118.5], [508, 0, 526, 142.5],
+fixed: [[-158, 0, -120, 153], [-112, 0, -43, 111], [-100, 0, -54, 120], [-50, 0, -13, 153], [342, 0, 354, 113], [364, 0, 392, 119], [391, 0, 458, 116], [401, 135, 420, 143.5, 5, 1.5], [454, 0, 509, 118.5], [508, 0, 526, 142.5],
+        // the gym: against the wall (nobody goes behind those), then what stands out on the floor (the 1: too big for the cat to go under)
+        [4, 0, 17, 113], ...['rack', 'cable', 'dbs', 'kbs', 'gcol', 'tread', 'ring', 'rsteps'].map((k) => { const q = LY0.solidbox[k]; return [q[0], 0, q[2], q[3]]; }), ...['bench', 'rower'].map((k) => [...LY0.solidbox[k], 5, 2, 1]), [...LY0.solidbox.gbag, 5, 2],
         // the bunk room and the yard: the box round each thing's own footprint
         ...['bunkA', 'ladder', 'bunkB', 'dresser', 'rail', 'bankL', 'bankR', 'tent', 'bush4'].map((k) => { const q = LY0.solidbox[k]; return [q[0], 0, q[2], q[3]]; }),
-        ...['bean', 'figL'].map((k) => [...LY0.solidbox[k], 5, 2, 1])], // (the 1: too big for the cat to go under)
+        ...['bean', 'figL'].map((k) => [...LY0.solidbox[k], 5, 2, 1]), ...['mroll', 'mlamp'].map((k) => [...LY0.solidbox[k], 4, 2])], // (the 1: too big for the cat to go under)
       // these are only there once somebody's bought them
       bought: Object.fromEntries(Object.entries({ arcade: ['arcade'], grill: ['grill', 'cooler'], tub: ['tub'], hoop: ['hoop'], fire: ['fire', 'benchL', 'benchR', 'benchB'], scope: ['scope'], rods: ['rods'] }).map(([id, L]) => [id, L.map((k) => { const q = LY0.solidbox[k]; return ['arcade', 'grill', 'tub'].includes(k) ? [q[0], 0, q[2], q[3]] : [...q, 5, 2, ...(['scope', 'benchL', 'benchR', 'benchB'].includes(k) ? [] : [1])]; })])),
       box: [LY0.plyobox[2][0], LY0.plyobox[2][1], LY0.plyobox[1][0], LY0.plyobox[0][1]], table: [LY0.tablebox[2][0], LY0.tablebox[2][1], LY0.tablebox[1][0], LY0.tablebox[0][1]],
-      roll: [190, 0, 214, 149], bag: [66, 126, 112, 186], mat: [186, 138, 242, 194],
+      bag: [[-114, 126, -68, 186]], mat: [0, 1, 2, 3].map((i) => [...LY0.solidbox['mat' + i], 5, 2]),
     },
-    night: 0, LANE, DOCK,
+    night: -180, LANE, DOCK,
     out: Object.fromEntries(['grill', 'grill2', 'scope', 'tubin', 'tub0', 'tub1', 'hoop', 'fireL', 'fireR', 'fireB0', 'fireB1', 'dock0', 'dock1', 'dockin', 'startline', 'finish', 'planter', 'planter2', 'cooler', 'tentin', 'rods', 'mat'].map((k) => [k, P(ST[k])])),
     // two at the end of the dock, side by side
     dockseats: [-1, 1].map((d) => { const y = DOCK.y0 + 3, [p, q] = DOCK.at(y); return { x: Math.round((p + q) / 2 + d * 7), y }; }),
@@ -97,10 +101,10 @@ const WORLD = (() => {
   };
 
   // ---------------------------------------------------------------- images
-  const IM = {}, KEYS = Object.keys(D.img); let ready = 0; const want = KEYS.length + 1;
+  const IM = {}, KEYS = Object.keys(D.img); let ready = 0; const want = KEYS.length;
   const onReady = [];
   function load(k, b64) { if (typeof Image === 'undefined') return; const im = new Image(); im.onload = () => { ready++; if (ready === want) init(); }; im.src = 'data:image/png;base64,' + b64; IM[k] = im; }
-  KEYS.forEach((k) => load(k, D.img[k])); load('champs', CHAMPS.img);
+  KEYS.forEach((k) => load(k, D.img[k])); 
   let winMask = null, probe = null;
   const PRB = D.probe, PG = { gw: PRB.gw, gh: PRB.gh, NH: PRB.NH, PS: PRB.PS, gx0: PRB.gx0, gy0: PRB.gy0 };
   const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -140,7 +144,7 @@ const WORLD = (() => {
           if (glow) { for (let y = 0; y < q.h; y++) for (let x = 0; x < q.w; x++) { const s4 = ((a[1] + y) * A.width + a[0] + x) * 4, p = (q.y + y) * w + q.x - bx + x; if (mineOf[p] === i + 1 || !E[p * 4 + 3]) continue; const c4 = (Math.round(y / CS) * cw + Math.round(x / CS)) * 4; for (let c = 0; c < 3; c++) sum[c4 + c] += A.data[s4 + 3] ? Math.min(2.4, (A.data[s4 + c] + 10) / (E[p * 4 + c] + 10)) : 1; sum[c4 + 3]++; } for (let k = 0; k < cw * ch; k++) for (let c = 0; c < 3; c++) sum[k * 4 + c] = sum[k * 4 + 3] ? sum[k * 4 + c] / sum[k * 4 + 3] : 1; }
           const near = (x, y, c) => { const gx = x / CS, gy = y / CS, ix = Math.min(cw - 2, gx | 0), iy = Math.min(ch - 2, gy | 0), fx = gx - ix, fy = gy - iy, o4 = (iy * cw + ix) * 4 + c; return (sum[o4] * (1 - fx) + sum[o4 + 4] * fx) * (1 - fy) + (sum[o4 + cw * 4] * (1 - fx) + sum[o4 + cw * 4 + 4] * fx) * fy; };
           for (let y = 0; y < q.h; y++) for (let x = 0; x < q.w; x++) {
-            const s4 = ((a[1] + y) * A.width + a[0] + x) * 4; const p = (q.y + y) * w + q.x - bx + x, p4 = p * 4; if (mineOf[p] && mineOf[p] !== i + 1) { if (glow) for (let c = 0; c < 3; c++) light[p * 3 + c] *= Math.max(1, Math.min(1.9, near(x, y, c))); continue; } if (!A.data[s4 + 3]) continue;
+            const s4 = ((a[1] + y) * A.width + a[0] + x) * 4; const p = (q.y + y) * w + q.x - bx + x, p4 = p * 4; if (mineOf[p] && mineOf[p] !== i + 1) { if (glow) { const top = LIT[L0[mineOf[p] - 1].id] ? 1.12 : 1.45; /* (lights add up, only so far; and something that glows hardly shows anybody else's light) */ for (let c = 0; c < 3; c++) light[p * 3 + c] = Math.max(light[p * 3 + c], Math.min(top, light[p * 3 + c] + Math.max(0, near(x, y, c) - 1))); } continue; } if (!A.data[s4 + 3]) continue;
             if (mineOf[p] === i + 1) { o[p4] = A.data[s4]; o[p4 + 1] = A.data[s4 + 1]; o[p4 + 2] = A.data[s4 + 2]; o[p4 + 3] = 255; }
             else if (E[p4 + 3]) for (let c = 0; c < 3; c++) { const r = (A.data[s4 + c] + 4) / (E[p4 + c] + 4); light[p * 3 + c] *= Math.max(0.3, Math.min(3.2, r)); }
           }
@@ -148,7 +152,7 @@ const WORLD = (() => {
         for (let p = 0; p < n; p++) { const l = p * 3; if (light[l] !== 1 || light[l + 1] !== 1 || light[l + 2] !== 1) { const p4 = p * 4; o[p4] = (o[p4] + 4) * light[l] - 4; o[p4 + 1] = (o[p4 + 1] + 4) * light[l + 1] - 4; o[p4 + 2] = (o[p4 + 2] + 4) * light[l + 2] - 4; } }
         const put = (key, im) => { const c = PIC[key] && PIC[key].width === im.width && PIC[key].height === im.height ? PIC[key] : (PIC[key] = cv(im.width, im.height)); c.getContext('2d').putImageData(im, 0, 0); };
         // the camp fire breathing: the same picture a little brighter and a little darker where its light falls
-        if (hi) { const q = ITEM.fire, a = pos['item:fire'], h2 = ['firehi', 'firelo'].map((k) => pos['item:' + k]); for (let y = 0; y < q.h; y++) for (let x = 0; x < q.w; x++) { const s0 = ((a[1] + y) * A.width + a[0] + x) * 4; if (!A.data[s0 + 3]) continue; const p4 = ((q.y + y) * w + q.x - bx + x) * 4; if (!o[p4 + 3]) continue; h2.forEach((b, k) => { const s1 = ((b[1] + y) * A.width + b[0] + x) * 4, t = hi[k].data; if (!A.data[s1 + 3]) return; const own = mineOf[p4 / 4], other = own && L0[own - 1].id !== 'fire'; for (let c = 0; c < 3; c++) t[p4 + c] = (o[p4 + c] + 4) * (other ? (k ? 0.93 : 1.06) : (A.data[s1 + c] + 4) / (A.data[s0 + c] + 4)) - 4; t[p4 + 3] = 255; }); } put('firehi', hi[0]); put('firelo', hi[1]); }
+        if (hi) { const q = ITEM.fire, a = pos['item:fire'], h2 = ['firehi', 'firelo'].map((k) => pos['item:' + k]); for (let y = 0; y < q.h; y++) for (let x = 0; x < q.w; x++) { const s0 = ((a[1] + y) * A.width + a[0] + x) * 4, p4 = ((q.y + y) * w + q.x - bx + x) * 4, own = mineOf[p4 / 4]; if (!A.data[s0 + 3] || !o[p4 + 3] || (own && L0[own - 1].id !== 'fire')) continue; /* (only what the fire's light really falls on. Whatever else stands there keeps its own picture: this one is of the ground and the rail behind it) */ h2.forEach((b, k) => { const s1 = ((b[1] + y) * A.width + b[0] + x) * 4, t = hi[k].data; if (!A.data[s1 + 3]) return; for (let c = 0; c < 3; c++) t[p4 + c] = (o[p4 + c] + 4) * ((A.data[s1 + c] + 4) / (A.data[s0 + c] + 4)) - 4; t[p4 + 3] = 255; }); } put('firehi', hi[0]); put('firelo', hi[1]); }
         // the loose pieces (beds, doors, whatever moves) in the same light; the ones that are part of the picture, exactly as they are in it
         const B = new ImageData(new Uint8ClampedArray(A.data), A.width, A.height), b = B.data, gl = nm === 'day' ? GLASS_DAY : GLASS_NIGHT;
         const redo = (key, x0, y0, same) => { const a = pos[key]; if (!a) return; for (let y = 0; y < a[3]; y++) for (let x = 0; x < a[2]; x++) { const s4 = ((a[1] + y) * A.width + a[0] + x) * 4; if (!b[s4 + 3]) continue; const p = (y0 + y) * w + x0 - bx + x, p4 = p * 4; if (same) { b[s4] = o[p4]; b[s4 + 1] = o[p4 + 1]; b[s4 + 2] = o[p4 + 2]; } else for (let c = 0; c < 3; c++) b[s4 + c] = (b[s4 + c] + 4) * light[p * 3 + c] - 4; } };
@@ -157,6 +161,17 @@ const WORLD = (() => {
         put(`${kind}_${nm}`, out); put(`a${kind}_${nm}`, B);
         // each thing on its own, for dropping it in and for the shop
         for (const q of ITEMS) if (q.s === kind && !CUT[q.id + nm]) { const a = pos['item:' + q.id], [ix, iy] = D.dpos[q.id], bb = q.box, c = cv(bb[2], bb[3]), g = c.getContext('2d'), im = g.createImageData(bb[2], bb[3]); for (let y = 0; y < bb[3]; y++) for (let x = 0; x < bb[2]; x++) { const lx = bb[0] - q.x + x, ly = bb[1] - q.y + y, s4 = ((a[1] + ly) * A.width + a[0] + lx) * 4, d = RAW.idepth.data[((iy + ly) * RAW.idepth.width + ix + lx) * 4], t = (y * bb[2] + x) * 4; if (d && A.data[s4 + 3]) { im.data[t] = A.data[s4]; im.data[t + 1] = A.data[s4 + 1]; im.data[t + 2] = A.data[s4 + 2]; im.data[t + 3] = 255; } } g.putImageData(im, 0, 0); CUT[q.id + nm] = c; }
+      }
+    }
+    // the two bars that get lifted: cut out of the picture, so the one in the rack can go up and down with whoever's under it. (And with it
+    // out of the rack there's nothing in front of them where it was)
+    const barBox = (q, m) => [Math.floor(Math.min(q[0][0], q[1][0])) - m, Math.ceil(Math.max(q[0][0], q[1][0])) + m, Math.floor(Math.min(q[0][1], q[1][1])) - m, Math.ceil(Math.max(q[0][1], q[1][1])) + m];
+    for (const [key, x0, x1, y0, y1] of [['unracked', ...barBox(LY0.rackbar, 2)], ['benchout', ...barBox(LY0.benchbox, 2)]]) {
+      const p = PATCH[key]; if (!p) continue;
+      for (const nm of ['day', 'night']) {
+        const a = atlas.h[nm][key], A = RAW['ah_' + nm], E = RAW['h_' + nm], c = cv(x1 - x0, y1 - y0), im = c.getContext('2d').createImageData(x1 - x0, y1 - y0);
+        for (let y = Math.max(y0, p.y); y < Math.min(y1, p.y + p.h); y++) for (let x = Math.max(x0, p.x); x < Math.min(x1, p.x + p.w); x++) { const s = ((a[1] + y - p.y) * A.width + a[0] + x - p.x) * 4, e = (y * E.width + x - X0) * 4, t = ((y - y0) * (x1 - x0) + x - x0) * 4; if (!A.data[s + 3]) continue; const dif = Math.abs(A.data[s] - E.data[e]) + Math.abs(A.data[s + 1] - E.data[e + 1]) + Math.abs(A.data[s + 2] - E.data[e + 2]); if (dif < 34) continue; im.data[t] = E.data[e]; im.data[t + 1] = E.data[e + 1]; im.data[t + 2] = E.data[e + 2]; im.data[t + 3] = 255; if (nm === 'day') DEPTH[y * W + x - X0] = 0; }
+        c.getContext('2d').putImageData(im, 0, 0); CUT[key + nm] = c; c.at = [x0, y0];
       }
     }
     // where shadows can land, and what's yard (for keeping it dark until it's yours)
@@ -206,9 +221,10 @@ const WORLD = (() => {
     const nt = st.nt || 0, f = at ? (L, w) => samplePoint(at, LIGHT, L, w) : (L, w) => sample(L, x, y, LIGHT, w);
     f('day', 1 - nt); f('night', nt);
     if (st.tv && nt > 0) f('tv', nt * (st.tvK || 1));
+    if (nt > 0 && (at ? /^(ring|bench|plyo|tread)$/.test(at) : x > 90 && x < 380)) f('gtv', nt * GYMSCREEN.glow());
     if (nt > 0 && HAVE.has('fire') && (st.fireK || 0) > 0 && (at || x > 540)) f('fire', nt * st.fireK);
     if (nt > 0 && HAVE.has('tub') && (at || x > 540)) f('tub', nt);
-    if (nt > 0 && HAVE.has('arcade') && (at || x < 60)) f('arc', nt);
+    if (nt > 0 && HAVE.has('arcade') && (at || x < -120)) f('arc', nt);
     if (st.fridgeOpen) { f('fridgeDay', 1 - nt); f('fridgeNight', nt); }
     return LIGHT;
   }
@@ -273,6 +289,8 @@ const WORLD = (() => {
     }
     // changes to the light first (each repaints a good part of the room), then the things that move on top of them
     if (nt > 0.3 && (Math.sin(s.t / 1.3) > 0.985 || (Math.sin(s.t * 10.3) > 0.96 && Math.sin(s.t / 2.1) > 0.6))) drawPatch(g, 'neonoff', 1, nt);
+    // (what's on the gym's TV lights up the wall round it, the ring and the floor: brighter and dimmer with the picture)
+    { const k = GYMSCREEN.tick(s); if (nt > 0.02) drawPatch(g, 'gtv', 1, nt * k); }
     if (s.fridgeOpen) { drawPatch(g, 'fo', nt); if (s.tv && nt > 0) drawPatch(g, 'fotv', 1, nt * (s.tvK || 1)); }
     else if (s.tv && nt > 0) drawPatch(g, 'tv', 1, nt * (s.tvK || 1));
     // the camp fire: its light breathes over the lawn
@@ -280,10 +298,11 @@ const WORLD = (() => {
     s.beds.forEach((occ, i) => { if (occ) drawPatch(g, LAYOUT.beds[i].patch, nt); });
     if (s.bag) drawPatch(g, 'bag' + s.bag, nt);
     if (s.mat) drawPatch(g, 'mbed' + s.mat, nt);
-    if (s.boxClear) drawPatch(g, 'plyo1', nt);
-    if (s.squatting) drawPatch(g, 'unracked', nt);
-    if (s.treadmill) { const f = Math.floor(s.t * 14) % 3; if (f) drawPatch(g, 'belt' + f, nt); }
-    if (inView(180, 180)) { board(g, s); kitShelf(g, s); }
+    if (s.bean) drawPatch(g, 'sunk' + s.bean, nt);
+    if (s.squatting) drawPatch(g, 'unracked', nt); if (s.benching) drawPatch(g, 'benchout', nt);
+    if (s.boxClear) drawPatch(g, 'plyo1', nt); if (s.bellOut) drawPatch(g, 'bell1', nt);
+    if (s.treadmill) { const f = Math.floor(s.belt) % 3; if (f) drawPatch(g, 'belt' + f, nt); }
+    if (inView(0, 360)) GYMLIFE.room(g, s, V0, V1, { drawPatch, blit2, FRONT, PATCH });
     if (LY0.clock && inView(360, 180)) for (const [cx, cy] of LY0.clock) {
       const hr = ((s.hour || 0) % 12 + (s.minute || 0) / 60) / 12 * Math.PI * 2, mn = (s.minute || 0) / 60 * Math.PI * 2;
       const hand = (a, len, c) => { g.fillStyle = c; for (let i = 1; i <= len; i++) g.fillRect(Math.round(cx + Math.sin(a) * i), Math.round(cy - Math.cos(a) * i), 1, 1); };
@@ -313,11 +332,16 @@ const WORLD = (() => {
     s.beds.forEach((occ, i) => (i > 5 && s.lock >= 1) || add(occ ? LAYOUT.beds[i].occ : LAYOUT.beds[i].base, i > 1 && i < 6 && i % 2 ? 0.05 : 0));
     if (s.bag === 3) add('bag:bag3');
     if (s.mat === 3) add('mbed:mbed3');
+    if (inView(0, 360)) GYMLIFE.fronts(out, s, { blit2, FRONT, inView });
     // the things on the gym floor only need drawing again when somebody's behind them (they're in the picture already)
     const kit = (key) => { const f = FRONT[key]; if (!f || !s.behind) return; if (s.behind.some(([x, y]) => y < f.sortY && y > f.sortY - 40 && x > f.x - 24 && x < f.x + f.w + 24)) add(key); };
-    for (const k of ['bean', 'ladder']) kit(k + ':base');
-    kit(s.boxClear ? 'plyo:plyo1' : s.fridgeOpen ? 'plyo:fo' : 'plyo:base'); kit('medball:base'); kit('roller:base'); if (!s.mat) kit('mbedroll:base'); if (!s.mat) kit('lantern:base');
-    add('figL:base'); add('rackfront:base'); add('rail:base'); add(`door:door${Math.max(0, Math.min(3, Math.round((s.door || 0) * 3)))}`);
+    if (s.bean) { kit('beans:sunk' + s.bean); if (s.beaner) add('beanl:sunk' + s.bean); } else kit('bean:base');
+    kit('ladder:base'); kit('lantern:base');
+    kit(s.boxClear ? 'plyo:plyo1' : 'plyo:base'); if (!s.benching) kit('benchbar:base');
+    for (const k of ['bkpost0', 'bkpost1']) add(k + ':base'); add('figL:base'); if (s.squatting && CUT.unrackedday) out.push({ y: LAYOUT.squat.y - 0.2, draw: (g) => { const dy = 3 + Math.round(5 * s.squatting.down), B = nt > 0.5 ? CUT.unrackednight : CUT.unrackedday; g.fillStyle = nt > 0.5 ? '#5a6a92' : '#8d94a6'; g.fillRect(Math.round(LY0.rackbar[0][0]) + 3, Math.round(LY0.rackbar[2][1]) + dy, Math.round(LY0.rackbar[1][0] - LY0.rackbar[0][0]) - 6, 1); g.drawImage(B, B.at[0], B.at[1] + dy); } });
+    // (whatever stands in front of the wall there catches the light of the gym's TV as well)
+    const lit = (key, tv) => { const f = FRONT[key]; if (!f || !inView(f.x, f.w)) return; out.push({ y: f.sortY, draw: (g) => { blit2(g, key, f.x, f.y, nt, 1); if (nt > 0.02) blit2(g, tv, f.x, f.y, 1, nt * GYMSCREEN.glow()); } }); };
+    lit('rackfront:base', 'rackfront:gtv'); lit('ropesF:base', 'ropesF:gtv'); lit('rail:base', 'rail:gtv'); add(`door:door${Math.max(0, Math.min(3, Math.round((s.door || 0) * 3)))}`);
     const cf = FRONT['couch:base'], ck = inView(360, 180);
     if (cf && ck) out.push({ y: cf.sortY, draw: (g) => { blit2(g, cf.key, cf.x, cf.y, nt, 1); if (s.tv && nt > 0) blit2(g, 'couch:tv', cf.x, cf.y, 1, nt * (s.tvK || 1)); } });
     if (s.fridgeOpen) add('fdoor:fo');
@@ -332,56 +356,6 @@ const WORLD = (() => {
     OUTDOORS.fronts(out, s, V0, V1, { blit2, FRONT });
     return out;
   }
-
-  // ---------------------------------------------------------------- the gym's PR screen
-  function board(g, s) {
-    const b = LY0.board; if (!b) return; const [x, y, w, h] = b;
-    const T = FONT3, nt = s.nt;
-    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
-    const glowA = 0.55 + nt * 0.45;
-    g.fillStyle = 'rgba(6,12,30,0.86)'; g.fillRect(x, y, w, h);
-    const prs = s.prs || [], race = s.race || [], pp = Math.max(1, Math.ceil(Math.min(prs.length, 12) / 4)), rn = race.length > 5 ? 6 : 5, rp = s.race ? Math.max(1, Math.ceil(race.length / rn)) : 0, won = (s.champ && s.champ.names) || [], cp = won.length ? 1 : 0, all = pp + cp + rp, page = Math.floor(s.t / (all > 2 ? 5 : 7)) % all, cxm = (t) => x + Math.round((w - T.width(t)) / 2);
-    if (s.prFlash && s.now - s.prFlash.t < 3.2) {
-      const on = Math.floor(s.now * 5) % 2;
-      T.draw(g, 'NEW PR!', cxm('NEW PR!'), y + 8, on ? '#fde047' : '#f59e0b');
-      const nm = String(s.prFlash.name).slice(0, 7); T.draw(g, nm, cxm(nm), y + 17, '#e2e8f0');
-      const v = String(s.prFlash.v); T.draw(g, v, cxm(v), y + 25, '#7dd3fc');
-    } else if (page < pp) {
-      const hdr = s.training ? s.timer : 'PR BOARD';
-      T.draw(g, hdr, cxm(hdr), y + 2, s.training ? '#f87171' : '#7dd3fc');
-      for (let xx = x + 3; xx < x + w - 3; xx += 2) { g.fillStyle = 'rgba(125,211,252,0.45)'; g.fillRect(xx, y + 9, 1, 1); }
-      prs.slice(page * 4, page * 4 + 4).forEach((e, i) => {
-        const yy = y + 11 + i * 6, top = i === 0 && page === 0;
-        T.draw(g, String(e.name).slice(0, 6), x + 2, yy, top ? '#fde047' : '#e2e8f0');
-        const v = String(e.v); T.draw(g, v, x + w - 4 - T.width(v), yy, top ? '#fde047' : '#93c5fd');
-      });
-    } else if (page < pp + cp) {
-      // who won the last season (level all the way: they share it)
-      const h1 = won.length > 1 ? 'CHAMPIONS' : 'CHAMPION', k = s.champ.key, m = k === 'pre' ? 'PRESEASON' : ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'][k - 1], few = won.length < 3;
-      T.draw(g, h1, cxm(h1), y + 2, '#7dd3fc');
-      for (let xx = x + 3; xx < x + w - 3; xx += 2) { g.fillStyle = 'rgba(125,211,252,0.45)'; g.fillRect(xx, y + 9, 1, 1); }
-      if (few) T.draw(g, m, cxm(m), y + 12, '#93c5fd');
-      won.slice(0, 4).forEach((n, i) => { const t = String(n).slice(0, 9); T.draw(g, t, cxm(t), y + (few ? (won.length > 1 ? 20 : 22) + i * 7 : 11 + i * 6), '#fde047'); });
-    } else {
-      T.draw(g, 'THIS WEEK', cxm('THIS WEEK'), y + 2, '#7dd3fc');
-      const q = page - pp - cp, dy = rn > 5 ? 4 : 5; race.slice(q * rn, q * rn + rn).forEach((r, i) => { const yy = y + 11 + (rn > 5 ? 0 : 1) + i * dy; g.fillStyle = r.color; g.fillRect(x + 4, yy, Math.max(2, Math.round((w - 8) * r.v)), 3); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x + 4, yy, Math.max(2, Math.round((w - 8) * r.v)), 1); });
-    }
-    if (all > 2) for (let i = 0; i < all; i++) { g.fillStyle = i === page ? '#e2e8f0' : 'rgba(125,211,252,0.35)'; g.fillRect(x + w - 3, y + h - 3 - (all - 1 - i) * 3, 1, 2); }
-    g.fillStyle = 'rgba(255,255,255,0.05)'; for (let yy = y + 1; yy < y + h; yy += 2) g.fillRect(x, yy, w, 1);
-    g.fillStyle = 'rgba(190,220,255,0.10)'; for (let i = 0; i < 9; i++) g.fillRect(x + w - 12 + i, y + i, 1, 1);
-    g.restore();
-    if (nt > 0.05) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.18 * nt * glowA; g.fillStyle = '#4f7dff'; g.fillRect(x - 2, y - 2, w + 4, h + 4); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
-  }
-
-  // ---------------------------------------------------------------- the kit shelf under it, by the dumbbells
-  // There all the time, with the towels on it. s.champ: { key: '01'..'12' or 'pre', names: [...] }: the last season's trophy
-  // stands on it until somebody else wins one (whose it is goes round on the screen above, board())
-  function onShelf(g, key, nt) {
-    const [x, y, w, h, ax, ay] = CHAMPS.at[key];
-    if (nt < 1) g.drawImage(IM.champs, ax, ay, w, h, x, y, w, h);
-    if (nt > 0) { g.globalAlpha = nt; g.drawImage(IM.champs, ax + w + 1, ay, w, h, x, y, w, h); g.globalAlpha = 1; }
-  }
-  function kitShelf(g, s) { onShelf(g, 'kit', s.nt); if (s.champ && CHAMPS.at[s.champ.key]) onShelf(g, s.champ.key, s.nt); }
 
   // ---------------------------------------------------------------- little live effects
   const motes = []; for (let i = 0; i < 26; i++) motes.push([Math.random(), Math.random(), 0.3 + Math.random() * 0.7, Math.random() * 7]);
@@ -402,14 +376,24 @@ const WORLD = (() => {
     if (LY0.steam) for (const [sx, sy] of LY0.steam) for (let i = 0; i < 4; i++) { const k = (t * 0.45 + i / 4) % 1; g.fillStyle = `rgba(255,255,255,${0.55 * (1 - k)})`; g.fillRect(Math.round(sx + Math.sin(k * 6 + i) * 1.5), Math.round(sy - k * 10), 1, 1); }
   }
   const MIRROR = LY0.mirror ? { x: LY0.mirror[0], y: LY0.mirror[1], w: LY0.mirror[2], h: LY0.mirror[3], z: ROOM_D - 0.04 } : null;
-  function mirrorGlint(g, k) {
-    if (!MIRROR) return; const m = MIRROR;
-    g.fillStyle = `rgba(255,255,255,${0.35 * k})`;
-    for (let i = 0; i < Math.min(m.h, 18); i++) g.fillRect(m.x + 6 + i, m.y + m.h - 4 - i, 1, 1);
-    for (let i = 0; i < Math.min(m.h, 10); i++) g.fillRect(m.x + 14 + i, m.y + m.h - 4 - i, 1, 1);
+  // the light lying across its glass: one broad slanting streak and a thin one, over whoever's in it
+  function mirrorGlint(g, nt) {
+    if (!MIRROR) return; const m = MIRROR; g.fillStyle = nt > 0.5 ? 'rgba(190,205,255,0.10)' : 'rgba(255,255,255,0.17)';
+    for (const [q, n] of [[20, 7], [31, 2], [74, 5]]) for (let j = 0; j < m.h; j++) { const X = q - Math.floor(j * 0.62), a = Math.max(0, X), b = Math.min(m.w, X + n); if (b > a) g.fillRect(m.x + a, m.y + j, b - a, 1); }
   }
 
-  return { W, H, X0, X1, RW, VW, IM, D, DEPTH, ITEM, CUT, masked, hides, setHave, has: (k) => HAVE.has(k), version: () => version, locked: () => shutOut, ground: () => ground, wall, wallX, atWall, inDoorway, DOOR, scaleAt, blit: blit2, drawFront: (g, k, nt) => { const f = FRONT[k]; if (f) blit2(g, k, f.x, f.y, nt, 1, f.s); }, mask: () => winMask, outside, DOCK, ROOMS, ZONES, LAYOUT, LANE, CROSS, FLOOR_MAX, MIRROR, roomAt, zoneAt, floorX, floorZ, rowOf, worldX, screenX, pxPerM,
+  // the hot tub's opening, row by row at the water: anybody in it stays inside the rim
+  const TUBAT = LY0.tubat, tubRow = (y) => { const [l, r, f, b] = TUBAT, cy = (f[1] + b[1]) / 2, u = (y + 1 - cy) / ((f[1] - b[1]) / 2); if (Math.abs(u) >= 1) return null; const h = ((r[0] - l[0]) / 2) * Math.sqrt(1 - u * u), cx = (l[0] + r[0]) / 2 + ((f[0] - b[0]) / 2) * u; return [cx - h, cx + h]; };
+  // which pixels are its water: seen from here the near side of the rim hides some of it, so it's read off the picture, column by column
+  let tubCol = null;
+  const inTub = (x, y) => {
+    if (!tubCol && CUT.tubday) { const [bx, by, bw, bh] = ITEM.tub.box, d = CUT.tubday.getContext('2d').getImageData(0, 0, bw, bh).data; tubCol = {}; for (let i = 0; i < bw; i++) { let lo = -1, hi = -1; for (let j = 0; j < bh; j++) { const o = (j * bw + i) * 4; if (d[o + 3] && d[o + 2] > d[o] + 60 && d[o + 1] > d[o] + 45 && tubRow(by + j)) { if (lo < 0) lo = j; hi = j; } } if (hi - lo > 1) tubCol[bx + i] = [by + lo, by + hi]; } }
+    if (tubCol) { const q = tubCol[Math.round(x)]; return !!q && y >= q[0] && y <= q[1]; }
+    const q = tubRow(y); return !!q && x >= q[0] && x <= q[1];
+  };
+  // (and as far as the outside of the rim: an arm can lie along it)
+  const onRim = (x, y) => { const [l, r, f, b] = TUBAT, u = (x - (l[0] + r[0]) / 2) / ((r[0] - l[0]) / 2 + 5), v = (y + 3 - (f[1] + b[1]) / 2) / ((f[1] - b[1]) / 2 + 5); return u * u + v * v <= 1; };
+  return { W, H, X0, X1, RW, VW, IM, D, DEPTH, picture: (k, nm) => PIC[`${k}_${nm}`], inTub, onRim, ITEM, CUT, masked, hides, setHave, has: (k) => HAVE.has(k), version: () => version, locked: () => shutOut, ground: () => ground, wall, wallX, atWall, inDoorway, DOOR, scaleAt, blit: blit2, drawFront: (g, k, nt) => { const f = FRONT[k]; if (f) blit2(g, k, f.x, f.y, nt, 1, f.s); }, mask: () => winMask, outside, DOCK, ROOMS, ZONES, LAYOUT, LANE, CROSS, FLOOR_MAX, MIRROR, roomAt, zoneAt, floorX, floorZ, rowOf, rowUp, worldX, screenX, pxPerM,
     drawBase, fronts, fx, light, ambient, mirrorGlint, grade, isReady, onReady: (f) => (probe ? f() : onReady.push(f)) };
 })();
 if (typeof module !== 'undefined') module.exports = WORLD;

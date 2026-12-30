@@ -9,9 +9,10 @@ import { triggerHaptic } from '../lib/feedback.js';
 import { muscleSort } from '../lib/muscles.js';
 import { muscleLabel } from '../lib/muscleNames.js';
 import { creditsOf, isTimed } from '../lib/exerciseData.js';
-import { canEdit, countsFull, editableUntil, isWorking, leftText, setsOf } from '../lib/rules.js';
+import { canEdit, countsFull, editableUntil, isRun, isWorking, leftText, setsOf } from '../lib/rules.js';
 import { prFigure, prLabel, scoredPRs, setText } from '../lib/records.js';
 import { EFFORTS } from '../lib/coach.js';
+import { runLine } from '../lib/runs.js';
 import { FEEL_EMOJI } from './modals/FinishWorkoutModal.jsx';
 import { dateText, numText } from '../lib/textFormat.js';
 import { formatDuration } from '../lib/utils.js';
@@ -48,7 +49,7 @@ function PrepDone({ list, at, label, metaOf }) {
   );
 }
 
-export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResume, defaultOpen = false, index = 0 }) {
+export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResume, defaultOpen = false, index = 0, du = 'mi' }) {
   const [open, setOpen] = useState(defaultOpen);
   const [sure, setSure] = useState(false);
   const muscles = useMemo(() => {
@@ -64,7 +65,7 @@ export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResu
   const resumable = w.autoFinished && onResume && canResume(w);
   const tag = w.autoFinished ? { text: 'Auto-completed', cls: 'text-amber-400' } : w.late ? { text: 'Added later', cls: 'text-sky-400' } : !countsFull(w) ? { text: 'Too short to count', cls: 'text-zinc-500' } : w.light ? { text: 'Light day', cls: 'text-emerald-400' } : null;
   return (
-    <div className="niche session forge-pop-in" style={{ animationDelay: `${index * 50}ms` }}>
+    <div className="niche session vexel-pop-in" style={{ animationDelay: `${index * 50}ms` }}>
       <button
         onClick={() => {
           triggerHaptic(6);
@@ -85,7 +86,7 @@ export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResu
             )}
           </span>
           <span className="block text-[13.5px] font-medium text-zinc-400 mt-0.5">
-            {w.late ? '' : `${dateText(d, 'en-US', { hour: 'numeric', minute: '2-digit' })}, `}{Math.round((w.durationSec || 0) / 60)} min, {setsOf(w)} sets
+            {w.late ? '' : `${dateText(d, 'en-US', { hour: 'numeric', minute: '2-digit' })}, `}{isRun(w) ? runLine(w.run, du) : `${Math.round((w.durationSec || 0) / 60)} min, ${setsOf(w)} sets`}
             {tag && (
               <span className={`font-bold ${tag.cls}`}>
                 {' · '}
@@ -97,13 +98,13 @@ export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResu
         <ChevronDown className={`w-5 h-5 text-zinc-500 flex-shrink-0 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
       </button>
       {resumable && (
-        <button onClick={() => onResume(w)} className="w-full min-h-[48px] mt-2 rounded-2xl accent-bg font-bold text-[15px] flex items-center justify-center gap-2 forge-tap">
+        <button onClick={() => onResume(w)} className="w-full min-h-[48px] mt-2 rounded-2xl accent-bg font-bold text-[15px] flex items-center justify-center gap-2 vexel-tap">
           <RotateCcw className="w-4 h-4" /> Resume workout
           <span className="font-semibold opacity-80 text-[13px]">until {resumeUntil(w)}</span>
         </button>
       )}
       {open && (
-        <div className="pt-3 mt-2 border-t border-white/[0.07] space-y-3 forge-fade">
+        <div className="pt-3 mt-2 border-t border-white/[0.07] space-y-3 vexel-fade">
           {muscles.length > 0 && (
             <p className="text-[13.5px] font-semibold text-zinc-400">
               {muscles.map(muscleLabel).join(', ')}
@@ -149,20 +150,20 @@ export function SessionCard({ w, unit, getExerciseMeta, onDelete, onEdit, onResu
           {open_ ? (
             sure ? (
               <div className="grid grid-cols-2 gap-2">
-                <button onClick={() => { setSure(false); onDelete(w.id); }} className="min-h-[46px] rounded-2xl bg-rose-500 text-white font-bold text-[15px] forge-tap">
+                <button onClick={() => { setSure(false); onDelete(w.id); }} className="min-h-[46px] rounded-2xl bg-rose-500 text-white font-bold text-[15px] vexel-tap">
                   Delete it
                 </button>
-                <button onClick={() => setSure(false)} className="min-h-[46px] rounded-2xl ses-btn font-bold text-[15px] forge-tap">
+                <button onClick={() => setSure(false)} className="min-h-[46px] rounded-2xl ses-btn font-bold text-[15px] vexel-tap">
                   Keep it
                 </button>
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <button onClick={() => onEdit(w)} className="flex-1 min-h-[46px] rounded-2xl ses-btn font-bold text-[15px] flex items-center justify-center gap-2 forge-tap">
+                <button onClick={() => onEdit(w)} className="flex-1 min-h-[46px] rounded-2xl ses-btn font-bold text-[15px] flex items-center justify-center gap-2 vexel-tap">
                   <Pencil className="w-4 h-4 accent-text" /> Edit
                   <span className="text-[13px] font-semibold text-zinc-400">{leftText(editableUntil(w) - Date.now())} left</span>
                 </button>
-                <button onClick={() => { triggerHaptic(8); setSure(true); }} className="w-[52px] min-h-[46px] rounded-2xl ses-btn text-rose-400 flex items-center justify-center forge-tap" aria-label={`Delete ${w.name}`}>
+                <button onClick={() => { triggerHaptic(8); setSure(true); }} className="w-[52px] min-h-[46px] rounded-2xl ses-btn text-rose-400 flex items-center justify-center vexel-tap" aria-label={`Delete ${w.name}`}>
                   <Trash2 className="w-[18px] h-[18px]" />
                 </button>
               </div>

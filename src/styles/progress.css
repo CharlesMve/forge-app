@@ -34,12 +34,12 @@
 /* the months still under this one */
 .cal-under { position: absolute; inset: 6px 2px -5px 3px; border-radius: 2px; background: #B9AE98; box-shadow: var(--contact); transform: rotate(0.5deg); }
 .cal-under + .cal-under { inset: 6px 4px -2.5px 1px; background: #C6BCA7; transform: rotate(-0.25deg); box-shadow: 0 1px 1px rgba(var(--sh),0.5); }
-.forge-light .cal-under { background: #E7DCC4; } .forge-light .cal-under + .cal-under { background: #F2E9D6; }
+.vexel-light .cal-under { background: #E7DCC4; } .vexel-light .cal-under + .cal-under { background: #F2E9D6; }
 .cal-page { padding: 0 14px 15px; overflow: hidden; transform-origin: 50% 0; box-shadow: 0 1px 1px rgba(var(--sh),0.5); }
 .cal .paper { --pp: #CBC1AD; }
-.forge-light .cal .paper { --pp: #FFFDF5; }
+.vexel-light .cal .paper { --pp: #FFFDF5; }
 .cal-head { display: flex; align-items: center; justify-content: space-between; margin: 0 -14px 12px; padding: 13px 6px 5px; color: #FFFBF0; background: var(--t-wear) 0 0 / 380px, color-mix(in srgb, var(--accent) 72%, #3A2E26); position: relative; }
-.forge-light .cal-head { background: var(--t-wear) 0 0 / 380px, color-mix(in srgb, var(--accent) 86%, #7A6A50); background-blend-mode: soft-light; }
+.vexel-light .cal-head { background: var(--t-wear) 0 0 / 380px, color-mix(in srgb, var(--accent) 86%, #7A6A50); background-blend-mode: soft-light; }
 /* the coil it's bound with */
 .cal-head::before { content: ''; position: absolute; left: 10px; right: 10px; top: -7px; height: 17px; background: radial-gradient(ellipse 2.6px 8px at 50% 50%, transparent 0 1.2px, #A39C90 1.4px 2.4px, transparent 2.8px) 0 0 / 14px 17px; pointer-events: none; }
 .cal-head h2 { font-size: 21px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; text-align: center; }
@@ -58,7 +58,7 @@
 .cal-day.off .cal-n { opacity: 0.74; }
 .cal-day.ice { background: repeating-linear-gradient(135deg, rgba(62,140,190,0.26) 0 2px, transparent 2px 6px); }
 .cal-day.sel { background: rgba(255,214,64,0.62); }
-.forge-light .cal-day.sel { background: rgba(255,224,94,0.75); }
+.vexel-light .cal-day.sel { background: rgba(255,224,94,0.75); }
 .cal .cross { position: absolute; inset: 9% 9%; width: 82%; height: 82%; color: color-mix(in srgb, var(--accent) 84%, #1D1A3A); }
 .cross.p1 path { stroke-width: 2.4; opacity: 0; } .cross.p2 path { stroke-width: 3.7; } .cross.p3 path { stroke-width: 4.4; }
 .cal .cross.p1 { opacity: 0.74; }
@@ -94,7 +94,7 @@
     repeating-linear-gradient(91deg, rgba(20,10,2,0.16) 0 1px, transparent 1px 5px, rgba(20,10,2,0.10) 5px 6.5px, transparent 6.5px 13px),
     linear-gradient(90deg, #7D5C3C, #94704B 45%, #7A5838);
   box-shadow: inset 0 1px 0 rgba(255,235,200,0.25), inset 0 0 0 1px rgba(20,10,2,0.5), var(--contact); }
-.forge-light .plank { color: rgba(66,38,12,0.78); background: var(--t-wear) 30px 0 / 300px, repeating-linear-gradient(91deg, rgba(120,72,24,0.16) 0 1px, transparent 1px 5px, rgba(120,72,24,0.10) 5px 6.5px, transparent 6.5px 13px), linear-gradient(90deg, #D6AE79, #E6C493 45%, #D2A871); background-blend-mode: soft-light, normal, normal; }
+.vexel-light .plank { color: rgba(66,38,12,0.78); background: var(--t-wear) 30px 0 / 300px, repeating-linear-gradient(91deg, rgba(120,72,24,0.16) 0 1px, transparent 1px 5px, rgba(120,72,24,0.10) 5px 6.5px, transparent 6.5px 13px), linear-gradient(90deg, #D6AE79, #E6C493 45%, #D2A871); background-blend-mode: soft-light, normal, normal; }
 .plank .bolt { left: 50%; margin-left: -5.5px; top: 7px; } .plank .bolt.low { top: auto; bottom: 8px; }
 .plank svg { position: absolute; inset: 0; overflow: hidden; }
 .plank line { stroke: currentColor; stroke-width: 1.6; } .plank line.s { stroke-width: 1; opacity: 0.7; }
@@ -103,8 +103,8 @@
 .marks .tries path { stroke-width: 1.4; color: rgba(20,10,4,0.62); --each: 14ms; }
 .marks .mark { color: #1C130B; } .marks .mark path { stroke-width: 2.6; --dur: 300ms; --each: 26ms; }
 /* on the brick the line needs to be chalk at night */
-.marks .mark { color: #F1E6CF; } .forge-light .marks .mark { color: #3A2C1C; }
-.marks .mark.on, .forge-light .marks .mark.on { color: var(--accent-soft); } .forge-light .marks .mark.on { color: var(--accent); }
+.marks .mark { color: #F1E6CF; } .vexel-light .marks .mark { color: #3A2C1C; }
+.marks .mark.on, .vexel-light .marks .mark.on { color: var(--accent-soft); } .vexel-light .marks .mark.on { color: var(--accent); }
 .marks .mark.on path { stroke-width: 4; }
 .marks-list { position: absolute; top: 0; right: 0; bottom: 0; margin: 0; padding: 0; list-style: none; --hold: 0.6; }
 .marks-list li { position: absolute; left: 0; right: 0; top: 0; transition: transform 380ms var(--spring-soft); }
@@ -123,26 +123,27 @@
 /* ---------- or a plain graph, on a sheet of graph paper ---------- */
 .graph { padding: 14px 10px 8px 4px; border-radius: 2px; }
 .graph::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(70,120,160,0.20) 0 1px, transparent 1px 14px), repeating-linear-gradient(90deg, rgba(70,120,160,0.20) 0 1px, transparent 1px 14px); }
-.forge-shell .graph .forge-chart-grid { stroke: rgba(60,100,140,0.4); }
-.forge-shell .graph .forge-chart-tick { fill: #4C463C; font-family: var(--brush); font-size: 16px; font-weight: 400; }
-.graph .forge-chart-area { display: none; }
-.forge-shell .graph .forge-chart-star { fill: #F6C445; stroke: #7A3417; stroke-width: 1.8; }
-.forge-shell .graph .forge-chart-now { stroke: #FFFCF2; }
-.forge-shell .graph .forge-chart-hair { stroke: rgba(60,46,26,0.6); }
-.graph .forge-chart-line { stroke: color-mix(in srgb, var(--accent) 84%, #1D1A3A); }
+.vexel-shell .graph .vexel-chart-grid { stroke: rgba(60,100,140,0.4); }
+.vexel-shell .graph .vexel-chart-tick { fill: #4C463C; font-family: var(--brush); font-size: 16px; font-weight: 400; }
+.graph .vexel-chart-area { display: none; }
+.vexel-shell .graph .vexel-chart-star { fill: #F6C445; stroke: #7A3417; stroke-width: 1.8; }
+.vexel-shell .graph .vexel-chart-now { stroke: #FFFCF2; }
+.vexel-shell .graph .vexel-chart-hair { stroke: rgba(60,46,26,0.6); }
+.graph .vexel-chart-line { stroke: color-mix(in srgb, var(--accent) 84%, #1D1A3A); }
 .tape.t1 { left: -14px; top: -6px; transform: rotate(-38deg); } .tape.t2 { right: -14px; top: -6px; transform: rotate(36deg); }
 
+.sv-one { min-height: 50px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
 /* marks or graph */
 .swap { display: flex; border-radius: 10px; padding: 3px; }
 .swap button { width: 42px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: var(--ink-2); }
 .swap button.on { background: #37343A; color: var(--ink); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 3px rgba(0,0,0,0.5); }
-.forge-light .swap button.on { background: #fff; box-shadow: 0 1px 3px rgba(var(--sh),0.4); }
+.vexel-light .swap button.on { background: #fff; box-shadow: 0 1px 3px rgba(var(--sh),0.4); }
 
 /* ---------- the muscle chart: rolled out on two rods, hung off a nail ---------- */
 .roll-up { position: relative; margin: 44px 4px 22px !important; padding: 26px 16px 28px; --cv: #211D1A;
   background: var(--t-wear) 0 40px / 400px, linear-gradient(90deg, rgba(0,0,0,0.28), transparent 5% 95%, rgba(0,0,0,0.28)), linear-gradient(180deg, rgba(0,0,0,0.42), transparent 34px calc(100% - 30px), rgba(0,0,0,0.42)), var(--cv); box-shadow: var(--contact); }
-.forge-light .roll-up { --cv: #FFFBF0; background: var(--t-wear) 0 40px / 400px, linear-gradient(90deg, rgba(120,88,40,0.10), transparent 5% 95%, rgba(120,88,40,0.10)), linear-gradient(180deg, rgba(120,88,40,0.20), transparent 34px calc(100% - 30px), rgba(120,88,40,0.20)), var(--cv); background-blend-mode: soft-light, normal, normal, normal; }
-.forge-shell .roll-up.forge-mm { --mm-base: #4A4239; --mm-empty: #665B4F; } .forge-shell.forge-light .roll-up.forge-mm { --mm-base: #EDDFC4; --mm-empty: #D8C6A3; }
+.vexel-light .roll-up { --cv: #FFFBF0; background: var(--t-wear) 0 40px / 400px, linear-gradient(90deg, rgba(120,88,40,0.10), transparent 5% 95%, rgba(120,88,40,0.10)), linear-gradient(180deg, rgba(120,88,40,0.20), transparent 34px calc(100% - 30px), rgba(120,88,40,0.20)), var(--cv); background-blend-mode: soft-light, normal, normal, normal; }
+.vexel-shell .roll-up.vexel-mm { --mm-base: #4A4239; --mm-empty: #665B4F; } .vexel-shell.vexel-light .roll-up.vexel-mm { --mm-base: #EDDFC4; --mm-empty: #D8C6A3; }
 /* printed frame */
 .roll-up::before { content: ''; position: absolute; inset: 17px 7px; pointer-events: none; border: 1px solid color-mix(in srgb, var(--ink) 26%, transparent); box-shadow: inset 0 0 0 2.5px var(--cv), inset 0 0 0 3.5px color-mix(in srgb, var(--ink) 13%, transparent); }
 .roll-up > * { position: relative; }
@@ -150,8 +151,8 @@
 .rod.top { top: -6px; } .rod.low { bottom: -6px; }
 .rod::before, .rod::after { content: ''; position: absolute; top: -2px; width: 8px; height: 17px; border-radius: 5px; background: linear-gradient(180deg, #6E5034, #3A2715); }
 .rod::before { left: -5px; } .rod::after { right: -5px; }
-.forge-light .rod { background: linear-gradient(180deg, #C99C68, #A87844 45%, #805527); }
-.forge-light .rod::before, .forge-light .rod::after { background: linear-gradient(180deg, #B08450, #7A5024); }
+.vexel-light .rod { background: linear-gradient(180deg, #C99C68, #A87844 45%, #805527); }
+.vexel-light .rod::before, .vexel-light .rod::after { background: linear-gradient(180deg, #B08450, #7A5024); }
 .roll-up > .cal-wire { position: absolute; top: -34px; } .roll-up > .cal-nail { position: absolute; top: -40px; }
 .fig-name { font-family: var(--brush); font-size: 18px; color: var(--ink-2); }
 

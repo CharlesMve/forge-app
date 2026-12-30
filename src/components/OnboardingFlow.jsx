@@ -1,23 +1,26 @@
-import { useState, useRef, useEffect } from 'react';
-import { Users, ChevronLeft, Sun, Moon, ArrowRight, CheckCircle2, Shirt, House, ClipboardPaste, FileUp } from 'lucide-react';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { Users, ChevronLeft, ChevronRight, Sun, Moon, ArrowRight, CheckCircle2, Shirt, House, Dices } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
-import { clampNumber, generateSquadCode, readFileAsText } from '../lib/utils.js';
+import { clampNumber, generateSquadCode } from '../lib/utils.js';
 import { ACCENT_THEMES, AVATAR_COLORS, avatarColorFor } from '../constants.js';
-import { readPlan } from '../lib/planText.js';
+import { LIBRARY_BY_ID } from '../lib/exerciseLibrary.js';
+import { GOAL_BY_ID, goalsText, planTitle, tidyGoals, weightGoalOf } from '../lib/goals.js';
+import { makePlan, plantDays } from '../lib/planMaker.js';
 import { plantPlan } from '../lib/starterPlans.js';
 import { MIN_MINUTES, MIN_SETS } from '../lib/rules.js';
+import { runRule } from '../lib/runs.js';
 import { StarterPlans } from './StarterPlans.jsx';
-import { Haptic } from './Haptic.jsx';
+import { GoalPicker, PlanSetup } from './plans/Goals.jsx';
+import { PlanDays } from './plans/PlanDays.jsx';
 import { Tube } from './NeonSign.jsx';
 import { OnWall } from '../app/Wall.jsx';
-import { Segmented } from './ui.jsx';
 import { useSticky, clearSticky, HOUR } from '../hooks/useSticky.js';
 import { myDefaultAvatar } from '../club/clubData.js';
-import { Pics } from './DayIcon.jsx';
+import { DayIcon } from './DayIcon.jsx';
 
 // Setup answers survive iOS reloading the app halfway through (for an hour)
 const ONB = { ttl: HOUR };
-export const ONBOARDING_STICKY_KEYS = ['onb-step', 'onb-name', 'onb-avatar', 'onb-unit', 'onb-target', 'onb-squad', 'onb-import-text', 'onb-imported', 'onb-plan-tab', 'onb-look', 'onb-club'];
+export const ONBOARDING_STICKY_KEYS = ['onb-step', 'onb-name', 'onb-avatar', 'onb-unit', 'onb-target', 'onb-squad', 'onb-squad-new', 'onb-goals', 'onb-goal-weight', 'onb-plan', 'onb-plan-page', 'onb-look', 'onb-club'];
 export const clearOnboardingDraft = () => ONBOARDING_STICKY_KEYS.forEach(clearSticky);
 
 // The Club's code (avatar editor) is loaded the first time it's needed
@@ -61,8 +64,8 @@ function ClubAvatarPreview({ look, ghost }) {
 // ============================================================================
 // FIRST-TIME ONBOARDING WIZARD
 // ============================================================================
-export const ONBOARDING_STEPS = ['welcome', 'profile', 'avatar', 'training', 'split', 'squad'];
-export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, onPreviewTheme, onComplete, onRestore, showToast }) {
+export const ONBOARDING_STEPS = ['welcome', 'profile', 'avatar', 'training', 'goals', 'plan', 'squad'];
+export function OnboardingFlow({ profile, activeTheme, isLight, onPreviewTheme, onComplete, onRestore, showToast }) {
   const [kept, setStep] = useSticky('onb-step', 0, ONB);
   const step = Math.min(kept, ONBOARDING_STEPS.length - 1);
   const [dir, setDir] = useState('right');
@@ -71,9 +74,13 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
   const [unit, setUnit] = useSticky('onb-unit', profile.unit || 'lbs', ONB);
   const [weeklyTarget, setWeeklyTarget] = useSticky('onb-target', clampNumber(profile.weeklyTarget || 5, 3, 7), ONB);
   const [squadCode, setSquadCode] = useSticky('onb-squad', '', ONB);
-  const [importText, setImportText] = useSticky('onb-import-text', '', ONB);
-  const [imported, setImported] = useSticky('onb-imported', null, ONB);
-  const [planTab, setPlanTab] = useSticky('onb-plan-tab', 'ready', ONB);
+  const [started, setStarted] = useSticky('onb-squad-new', '', ONB); // the code of a squad you're starting (any other one is a squad to join)
+  const [goals, setGoals] = useSticky('onb-goals', { list: [], gear: ['gym'], level: 1 }, ONB);
+  const [goalWeight, setGoalWeight] = useSticky('onb-goal-weight', 0, ONB);
+  const [plan, setPlan] = useSticky('onb-plan', null, ONB); // { name, kind, made?, days }
+  const [planPage, setPlanPage] = useSticky('onb-plan-page', 'pick', ONB); // pick | setup | look | ready | done
+  const [planBack, setPlanBack] = useState(false);
+  const [turn, setTurn] = useState(0);
   const [look, setLook] = useSticky('onb-look', null, ONB);
   const [clubLook, setClubLook] = useSticky('onb-club', null, ONB); // { look, face } once you've made your avatar
   const draftLook = myDefaultAvatar(avatarColor);
@@ -102,44 +109,29 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
     onPreviewTheme(patch);
   };
   const [launching, setLaunching] = useState(false);
-  const fileRef = useRef(null);
 
   const stepId = ONBOARDING_STEPS[step];
   const isLast = step === ONBOARDING_STEPS.length - 1;
   const initials = (displayName.trim() || 'A').slice(0, 2).toUpperCase();
 
-  const tryParse = (raw) => {
-    try {
-      const result = readPlan(raw, allExercises);
-      setImported(result);
-      triggerHaptic([10, 30, 14]);
-    } catch (err) {
-      setImported(null);
-      showToast(err?.message || 'I couldn’t read that one');
-    }
+  // ---- the plan step has a few pages of its own
+  const days = Math.min(6, weeklyTarget);
+  const made = useMemo(() => (stepId === 'plan' && planPage === 'look' && goals.list.length ? plantDays(makePlan({ goals, days, turn }), 1) : null), [stepId, planPage, goals, days, turn]);
+  const toPlan = (p, back = false) => {
+    triggerHaptic(6);
+    setPlanBack(back);
+    setPlanPage(p);
+    window.scrollTo?.(0, 0);
   };
 
-  const handleFile = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      const raw = await readFileAsText(file);
-      setImportText(raw);
-      tryParse(raw);
-    } catch {
-      showToast('Could not read that file');
-    }
-  };
-
-  // typed a plan but didn't tap Read it: read it now instead of skipping past it
-  const unread = stepId === 'split' && !imported && planTab === 'type' && Boolean(importText.trim());
   const goNext = async () => {
     triggerHaptic(8);
-    if (unread) {
-      tryParse(importText);
+    if (stepId === 'plan' && planPage === 'setup') {
+      setTurn(0);
+      toPlan('look');
       return;
     }
+    if (stepId === 'plan' && planPage === 'look') setPlan({ name: planTitle(goals), kind: 'goals', made: { goals: goals.list, gear: goals.gear, level: goals.level, days, turn }, days: made });
     if (!isLast) {
       setDir('right');
       setStep((s) => s + 1);
@@ -156,8 +148,11 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
         unit,
         weeklyTarget,
         squadCode,
-        routines: imported?.routines || [],
-        customExercises: [...(profile.customExercises || []), ...(imported?.newCustomExercises || [])],
+        newSquad: Boolean(started) && started === squadCode.trim(),
+        goals: tidyGoals(goals),
+        goalWeight: weightGoalOf(goals) && goalWeight ? goalWeight : null,
+        plan,
+        customExercises: profile.customExercises || [],
         avatar: clubLook?.look || null,
         face: clubLook?.face || null,
       });
@@ -184,13 +179,13 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
         ))}
       </div>
 
-      <div key={stepId} className={`flex-1 flex flex-col pt-8 pb-6 ${dir === 'left' ? 'forge-step-in-left' : 'forge-step-in-right'}`}>
+      <div key={stepId} className={`flex-1 flex flex-col pt-8 pb-6 ${dir === 'left' ? 'vexel-step-in-left' : 'vexel-step-in-right'}`}>
         {stepId === 'welcome' && (
           <div className="flex-1 flex flex-col items-center justify-center text-center">
             <OnWall as="p" className="w-head !text-[27px] mb-4">
               Welcome to
             </OnWall>
-            <h1 className="sign on onb-sign" aria-label="FORGE" style={{ '--accent': activeTheme.accent }}>
+            <h1 className="sign on onb-sign" aria-label="Vexel" style={{ '--accent': activeTheme.accent }}>
               <span className="sign-board" aria-hidden="true">
                 <i className="bolt tl" />
                 <i className="bolt tr" />
@@ -198,7 +193,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                 <i className="bolt br" />
               </span>
               <span className="sign-sheen" aria-hidden="true" />
-              <Tube text="Forge" className="line" />
+              <Tube text="Vexel" className="line" />
             </h1>
             <OnWall as="p" className="w-note !text-[24px] mt-8">
               Log your lifts. Race your squad.
@@ -209,7 +204,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                   triggerHaptic(8);
                   onRestore();
                 }}
-                className="min-h-[48px] mt-5 px-4 text-[15px] font-bold accent-text forge-pop-in forge-tap"
+                className="min-h-[48px] mt-5 px-4 text-[15px] font-bold accent-text vexel-pop-in vexel-tap"
                 style={{ animationDelay: '420ms' }}
               >
                 Been here before? Restore a backup
@@ -248,7 +243,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                         previewTheme({ accentColor: theme.id });
                         setAvatarColor(avatarColorFor(theme.id));
                       }}
-                      className={`w-10 h-10 rounded-full forge-tap ${active ? 'on-dot scale-110' : 'opacity-80'}`}
+                      className={`w-10 h-10 rounded-full vexel-tap ${active ? 'on-dot scale-110' : 'opacity-80'}`}
                       style={{ backgroundColor: isLight ? theme.lightAccent : theme.accent }}
                       aria-label={theme.name}
                       aria-pressed={active}
@@ -279,8 +274,8 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
               <OnWall as="h2" className="w-head !text-[29px]">Make your Club avatar</OnWall>
               <OnWall as="p" className="w-note">Your squad&apos;s pixel clubhouse. Train and it gets bigger. Earn Plates and it gets dressed.</OnWall>
             </div>
-            <div className="forge-onb-stage">
-              <span className="forge-onb-badge">
+            <div className="vexel-onb-stage">
+              <span className="vexel-onb-badge">
                 <House /> The Club
               </span>
               <ClubAvatarPreview look={clubLook?.look || draftLook} ghost={!clubLook} />
@@ -292,7 +287,7 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
               <Shirt className={`w-5 h-5 ${clubLook ? 'accent-text' : ''}`} /> {clubLook ? 'Edit my avatar' : 'Create my avatar'}
             </button>
             {clubLook && (
-              <p className="text-sm text-zinc-400 text-center flex items-center justify-center gap-1.5 forge-pop-in">
+              <p className="text-sm text-zinc-400 text-center flex items-center justify-center gap-1.5 vexel-pop-in">
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Looking good. You can change it any time in the Club.
               </p>
             )}
@@ -324,84 +319,90 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                 ))}
               </div>
               <OnWall as="p" className="w-note">
-                {7 - weeklyTarget === 0 ? 'No rest days' : <>That&apos;s <b className="accent-text">{7 - weeklyTarget} rest day{7 - weeklyTarget === 1 ? '' : 's'}</b></>} a week before your streak starts over. A workout counts from {MIN_SETS} sets and {MIN_MINUTES} minutes.
+                {7 - weeklyTarget === 0 ? 'No rest days' : <>That&apos;s <b className="accent-text">{7 - weeklyTarget} rest day{7 - weeklyTarget === 1 ? '' : 's'}</b></>} a week before your streak starts over. A workout counts from {MIN_SETS} sets and {MIN_MINUTES} minutes, a run from {runRule(unit === 'kg' ? 'km' : 'mi')}.
               </OnWall>
             </div>
           </div>
         )}
 
-        {stepId === 'split' && (
+        {stepId === 'goals' && (
           <div className="space-y-4">
-            <OnWall as="h2" className="w-head !text-[29px]">{imported ? 'That’s your week' : 'What’s the plan?'}</OnWall>
-            {imported ? (
+            <OnWall as="h2" className="w-head !text-[29px]">What are you going for?</OnWall>
+            <GoalPicker list={goals.list} onChange={(list) => setGoals((g) => ({ ...g, list }))} />
+          </div>
+        )}
+
+        {stepId === 'plan' && (
+          <div key={planPage} className={`space-y-4 ${planBack ? 'step-in-l' : 'step-in-r'}`}>
+            <OnWall as="h2" className="w-head !text-[29px]">
+              {{ pick: 'Pick your plan', setup: 'A few quick ones', look: 'Here’s your week', ready: 'Ready-made', done: 'That’s your week' }[planPage]}
+            </OnWall>
+            {planPage === 'pick' && (
+              <div className="space-y-2.5">
+                <button className="pl-main vexel-tap" onClick={() => toPlan('setup')}>
+                  <span className="pl-pics" aria-hidden="true">
+                    {goals.list.map((g) => (
+                      <DayIcon key={g.id} emoji={GOAL_BY_ID[g.id].emoji} size={36} />
+                    ))}
+                  </span>
+                  <b>Made for your goals</b>
+                  <span>{goalsText(goals)}</span>
+                  <em>Recommended</em>
+                </button>
+                {[
+                  ['ready', '🗓️', 'Ready-made', 'Three to choose from'],
+                  ['own', '✏️', 'Build your own', 'Day by day, your way'],
+                ].map(([to, pic, title, line]) => (
+                  <button
+                    key={to}
+                    className={`way vexel-tap ${to === 'own' && plan?.kind === 'own' ? 'on' : ''}`}
+                    onClick={() => {
+                      if (to === 'ready') return toPlan('ready');
+                      triggerHaptic([10, 20, 6]);
+                      return setPlan({ name: '', kind: 'own', days: [] });
+                    }}
+                  >
+                    <span className="way-ic">
+                      <DayIcon emoji={pic} size={30} />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <b>{title}</b>
+                      <span>{to === 'own' && plan?.kind === 'own' ? 'You’ll add your days in the Workouts tab' : line}</span>
+                    </span>
+                    {to === 'own' && plan?.kind === 'own' ? <CheckCircle2 className="w-6 h-6 accent-text flex-shrink-0" /> : <ChevronRight className="w-5 h-5 text-zinc-500 flex-shrink-0" />}
+                  </button>
+                ))}
+              </div>
+            )}
+            {planPage === 'setup' && (
+              <div className="niche p-5">
+                <PlanSetup goals={goals} onChange={setGoals} weight={{ value: goalWeight, now: null, unit, onChange: setGoalWeight }} />
+              </div>
+            )}
+            {planPage === 'look' && made && (
               <>
-                <div className="rounded-[24px] bg-[#131316] border border-white/[0.07] px-5 py-3 pr-rows">
-                  {imported.routines.map((r) => (
-                    <div key={r.id} className="flex items-center justify-between gap-3 py-3">
-                      <span className="min-w-0">
-                        <b className="block text-[16.5px] font-bold truncate">
-                          {r.emoji && <Pics>{`${r.emoji} `}</Pics>}
-                          {r.name}
-                        </b>
-                        {r.subtitle ? <span className="block text-[14px] text-zinc-400 truncate">{r.subtitle}</span> : null}
-                      </span>
-                      <span className="text-[14px] font-semibold text-zinc-400 flex-shrink-0">{r.exercises.length} lift{r.exercises.length === 1 ? '' : 's'}</span>
-                    </div>
-                  ))}
-                </div>
-                <button onClick={() => setImported(null)} className="w-full min-h-[44px] text-[15px] font-bold text-zinc-400">
-                  Pick something else
+                <PlanDays days={made} metaOf={(id) => LIBRARY_BY_ID[id]} turn={turn} />
+                <button
+                  onClick={() => {
+                    triggerHaptic([8, 30, 8]);
+                    setTurn((t) => t + 1);
+                  }}
+                  className="press steel w-full min-h-[50px] font-bold text-[15.5px] flex items-center justify-center gap-2"
+                >
+                  <Dices className="w-5 h-5" /> Other lifts
                 </button>
               </>
-            ) : (
-              <>
-                <Segmented value={planTab} onChange={setPlanTab} options={[{ value: 'ready', label: 'Give me one' }, { value: 'type', label: 'I have one' }]} />
-                {planTab === 'ready' ? (
-                  <StarterPlans goal={weeklyTarget} onPick={(p) => setImported({ routines: plantPlan(p), newCustomExercises: [] })} />
-                ) : (
-                  <div className="space-y-3">
-                    <textarea
-                      value={importText}
-                      onChange={(e) => setImportText(e.target.value)}
-                      placeholder={'Push\nBench 4x5-8\nLateral raises 3x12\n\nPull\nPull-ups 3x8\nCable row 3x10'}
-                      rows={9}
-                      spellCheck={false}
-                      aria-label="Your plan"
-                      className="w-full bg-[#131316] border border-white/[0.08] rounded-[20px] p-4 text-base leading-relaxed outline-none accent-focus resize-none"
-                    />
-                    <div className={`grid gap-2 ${importText.trim() ? 'grid-cols-1' : 'grid-cols-2'}`}>
-                      {importText.trim() ? (
-                        <button onClick={() => tryParse(importText)} className="relative min-h-[52px] rounded-2xl accent-muted-bg text-[16px] font-bold forge-tap">
-                          Read it
-                          <Haptic />
-                        </button>
-                      ) : (
-                        <>
-                          <button
-                            onClick={async () => {
-                              try {
-                                const t = await navigator.clipboard.readText();
-                                if (t.trim()) setImportText(t);
-                                else showToast('Nothing copied yet');
-                              } catch {
-                                showToast('Hold your finger in the box to paste');
-                              }
-                            }}
-                            className="press steel min-h-[50px] text-[15px] font-bold flex items-center justify-center gap-2"
-                          >
-                            <ClipboardPaste className="w-[18px] h-[18px] accent-text" /> Paste
-                          </button>
-                          <button onClick={() => fileRef.current?.click()} className="press steel min-h-[50px] text-[15px] font-bold flex items-center justify-center gap-2">
-                            <FileUp className="w-[18px] h-[18px] accent-text" /> From a file
-                          </button>
-                        </>
-                      )}
-                      <input ref={fileRef} type="file" accept=".txt,.md,.json,text/plain,application/json" onChange={handleFile} className="hidden" />
-                    </div>
-                  </div>
-                )}
-              </>
             )}
+            {planPage === 'ready' && (
+              <StarterPlans
+                goal={weeklyTarget}
+                onPick={(p) => {
+                  setPlan({ name: p.name, kind: 'ready', days: plantPlan(p) });
+                  toPlan('done');
+                }}
+              />
+            )}
+            {planPage === 'done' && plan && <PlanDays days={plan.days} metaOf={(id) => LIBRARY_BY_ID[id]} />}
           </div>
         )}
 
@@ -418,7 +419,11 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
                 className="w-full field px-4 py-3.5 text-lg font-bold tracking-widest placeholder:font-semibold placeholder:tracking-normal outline-none accent-focus"
               />
               <button
-                onClick={() => setSquadCode(generateSquadCode())}
+                onClick={() => {
+                  const c = generateSquadCode();
+                  setSquadCode(c);
+                  setStarted(c);
+                }}
                 className="press steel w-full min-h-[50px] text-[15px] font-bold flex items-center justify-center gap-2"
               >
                 <Users className="w-4 h-4 accent-text" /> Start a new squad
@@ -441,11 +446,16 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
         {step > 0 && (
           <button
             onClick={() => {
+              if (stepId === 'plan' && planPage !== 'pick') {
+                if (planPage === 'done') setPlan(null);
+                toPlan(planPage === 'look' ? 'setup' : planPage === 'done' ? 'ready' : 'pick', true);
+                return;
+              }
               triggerHaptic(6);
               setDir('left');
               setStep((s) => s - 1);
             }}
-            className="min-w-[56px] min-h-[54px] rounded-2xl bg-[#131316] border border-white/[0.08] text-zinc-300 flex items-center justify-center forge-tap"
+            className="min-w-[56px] min-h-[54px] rounded-2xl bg-[#131316] border border-white/[0.08] text-zinc-300 flex items-center justify-center vexel-tap"
             aria-label="Back"
           >
             <ChevronLeft className="w-5 h-5" />
@@ -453,15 +463,19 @@ export function OnboardingFlow({ profile, allExercises, activeTheme, isLight, on
         )}
         <button
           onClick={goNext}
-          disabled={launching}
-          className="flex-1 min-h-[54px] rounded-2xl accent-bg font-bold text-base flex items-center justify-center gap-2 forge-tap shadow-lg disabled:opacity-60"
+          disabled={launching || (stepId === 'goals' && !goals.list.length) || (stepId === 'plan' && (planPage === 'ready' || (planPage === 'pick' && !plan)))}
+          className="flex-1 min-h-[54px] rounded-2xl accent-bg font-bold text-base flex items-center justify-center gap-2 vexel-tap shadow-lg disabled:opacity-60"
         >
           {stepId === 'welcome'
             ? 'Let’s go'
             : isLast
             ? 'Start training'
-            : (stepId === 'split' && !imported && !unread) || (stepId === 'avatar' && !clubLook)
+            : stepId === 'avatar' && !clubLook
             ? 'Skip for now'
+            : stepId === 'plan' && planPage === 'setup'
+            ? 'Make my plan'
+            : stepId === 'plan' && planPage === 'look'
+            ? 'Use this plan'
             : 'Continue'}
           <ArrowRight className="w-5 h-5" />
         </button>

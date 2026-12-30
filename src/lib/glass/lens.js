@@ -218,11 +218,11 @@ export async function pictureOf(row, { barW, barH, padX, padY, dpr, day }) {
   });
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  for (const el of row.querySelectorAll('.tb-label, .forge-tab-badge')) {
+  for (const el of row.querySelectorAll('.tb-label, .vexel-tab-badge')) {
     const cs = getComputedStyle(el);
     const b = box(el);
     c.shadowColor = 'transparent';
-    if (el.classList.contains('forge-tab-badge')) {
+    if (el.classList.contains('vexel-tab-badge')) {
       c.fillStyle = cs.backgroundColor === 'rgba(0, 0, 0, 0)' ? '#F59E0B' : cs.backgroundColor;
       c.beginPath();
       c.roundRect(b.x, b.y, b.w, b.h, b.h / 2);

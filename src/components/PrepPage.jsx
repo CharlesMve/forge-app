@@ -8,8 +8,7 @@ import { Bandage, Sparkles } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { searchExercises } from '../lib/exerciseLibrary.js';
 import { PREP_AREAS, PREP_KINDS, PREP_SORE } from '../lib/prepLibrary.js';
-import { OnWall } from '../app/Wall.jsx';
-import { Bookcase, PER_BOARD } from './Books.jsx';
+import { Board, Bookcase, Drawer, PER_BOARD, Rail } from './Books.jsx';
 import { KindIcon } from './PrepHow.jsx';
 
 // which kinds come first, before the lifts and after them
@@ -28,12 +27,16 @@ export function PrepPage({ list, q, at, forDay = [], forName = '', row, more = n
   }, [list, kind, spot, at]); // eslint-disable-line react-hooks/exhaustive-deps
   const found = q.trim() ? searchExercises(pool, q, 60) : null;
   const day = !kind && !spot && !found ? forDay.map((id) => list.find((e) => e.id === id)).filter(Boolean) : [];
-  const chip = (on, onClick, key, body, cls = '') => (
+  const chip = (on, onClick, key, body, cls = '') => cased ? (
+    <Drawer key={key} small on={on} onClick={(e) => { triggerHaptic(5); e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); onClick(); }}>
+      {body}
+    </Drawer>
+  ) : (
     <button
       key={key}
       type="button"
       aria-pressed={on}
-      className={`forge-tap ${on ? 'on' : ''} ${cls}`}
+      className={`vexel-tap ${on ? 'on' : ''} ${cls}`}
       onClick={() => {
         triggerHaptic(5);
         onClick();
@@ -45,17 +48,35 @@ export function PrepPage({ list, q, at, forDay = [], forName = '', row, more = n
   const shelve = (rows) => (cased && rows.length ? <Bookcase>{rows}</Bookcase> : rows);
   let i = 0;
   const some = cased ? PER_BOARD : FEW;
+  const kinds = (
+    <>
+      {chip(!kind, () => setKind(null), 'all', 'All')}
+      {order.map((k) => chip(kind === k, () => setKind(kind === k ? null : k), k, <><KindIcon kind={k} /> {PREP_KINDS.find((x) => x.id === k).name}</>))}
+    </>
+  );
+  const spots = (
+    <>
+      {PREP_AREAS.map((a) => chip(spot === a.id, () => setSpot(spot === a.id ? null : a.id), a.id, a.name))}
+      <i aria-hidden="true" />
+      {PREP_SORE.map((a) => chip(spot === `sore:${a.id}`, () => setSpot(spot === `sore:${a.id}` ? null : `sore:${a.id}`), `s-${a.id}`, <><Bandage /> {a.name}</>, 'sore'))}
+    </>
+  );
   return (
     <>
-      <div className="pick-chips" data-no-sheet-drag>
-        {chip(!kind, () => setKind(null), 'all', 'All')}
-        {order.map((k) => chip(kind === k, () => setKind(kind === k ? null : k), k, <><KindIcon kind={k} /> {PREP_KINDS.find((x) => x.id === k).name}</>))}
-      </div>
-      <div className="pick-chips" data-no-sheet-drag>
-        {PREP_AREAS.map((a) => chip(spot === a.id, () => setSpot(spot === a.id ? null : a.id), a.id, a.name))}
-        <i aria-hidden="true" />
-        {PREP_SORE.map((a) => chip(spot === `sore:${a.id}`, () => setSpot(spot === `sore:${a.id}` ? null : `sore:${a.id}`), `s-${a.id}`, <><Bandage /> {a.name}</>, 'sore'))}
-      </div>
+      {cased ? (
+        <>
+          <div className="lbc-cab more">
+            <div className="lbc-tabs no-scrollbar">{kinds}</div>
+            <div className="lbc-tabs no-scrollbar">{spots}</div>
+          </div>
+          <Board className="lbc-sill" />
+        </>
+      ) : (
+        <>
+          <div className="pick-chips" data-no-sheet-drag>{kinds}</div>
+          <div className="pick-chips" data-no-sheet-drag>{spots}</div>
+        </>
+      )}
       <div key={`${kind}|${spot}`} className={cased ? '' : 'flex-1 overflow-y-auto space-y-1.5 -mx-1 px-1 pb-1 overscroll-contain'}>
         {day.length > 0 && (
           <>
@@ -74,16 +95,13 @@ export function PrepPage({ list, q, at, forDay = [], forName = '', row, more = n
               return (
                 <div key={k} className={cased ? '' : 'space-y-1.5'}>
                   {!kind && cased && (
-                    <div className="tro-tier">
-                      <OnWall as="h4" className="tro-name">
-                        {PREP_KINDS.find((x) => x.id === k).name}
-                      </OnWall>
+                    <Rail name={PREP_KINDS.find((x) => x.id === k).name}>
                       {all.length > few.length && (
-                        <button type="button" className="chip forge-tap" onClick={() => { triggerHaptic(6); setKind(k); }}>
+                        <button type="button" className="brass" onClick={() => { triggerHaptic(6); setKind(k); }}>
                           All {all.length}
                         </button>
                       )}
-                    </div>
+                    </Rail>
                   )}
                   {!kind && !cased && (
                     <p className="pick-head">
@@ -99,8 +117,8 @@ export function PrepPage({ list, q, at, forDay = [], forName = '', row, more = n
                 </div>
               );
             })}
-        {!(found ? found.length : pool.length) && <p className="text-[14px] text-zinc-400 text-center py-4">{q ? 'Nothing like that here.' : 'Nothing that’s both of those. Try taking one off.'}</p>}
-        {spot?.startsWith('sore:') && <p className="pick-care">Go easy, and stop if it hurts. See a doctor about pain that sticks around.</p>}
+        {!(found ? found.length : pool.length) && <p className={cased ? 'lbc-note' : 'text-[14px] text-zinc-400 text-center py-4'}>{q ? 'Nothing like that here.' : 'Nothing that’s both of those. Try taking one off.'}</p>}
+        {spot?.startsWith('sore:') && <p className={cased ? 'lbc-note' : 'pick-care'}>Go easy, and stop if it hurts. See a doctor about pain that sticks around.</p>}
         {more}
       </div>
     </>

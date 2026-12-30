@@ -44,7 +44,7 @@ export function useClubTour({ plates, house, ready, free, training, tab, goTab, 
       const q = now.current;
       if (document.visibilityState !== 'visible' || Date.now() - Math.max(touched.current, since) < STILL_FOR || Date.now() - opened.current < AFTER_OPENING || document.querySelector(covered)) return;
       // (the first time: once the clubhouse is up)
-      if (!q.begun && !document.querySelector('.forge-pane:not([data-off]) .world:not(.gated) .world-wait.gone')) return;
+      if (!q.begun && !document.querySelector('.vexel-pane:not([data-off]) .world:not(.gated) .world-wait.gone')) return;
       if (!q.begun) q.plates.setTour({ on: Date.now(), id: q.target });
       setMode(tourPaid(q.ledger) ? 'back' : 'hello');
     }, 250);

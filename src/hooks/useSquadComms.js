@@ -70,6 +70,7 @@ export function useSquadComms({
     return it;
   }, []);
   const removeLocal = useCallback((match) => setLocalFeed((f) => f.filter((x) => !match(x))), []);
+  const patchLocal = useCallback((match, patch) => setLocalFeed((f) => (f.some(match) ? f.map((x) => (match(x) ? { ...x, ...patch } : x)) : f)), []);
 
   // ---------- notices ----------
   const pushNotice = useCallback((n) => {
@@ -81,14 +82,18 @@ export function useSquadComms({
     }
   }, [profile.soundEnabled]);
   const dismissNotice = useCallback(() => setNotices((q) => q.slice(1)), []);
+  const onSquadRef = useRef(() => {});
   const openNotice = useCallback(
     (n) => {
+      if (n.squad) onSquadRef.current(n.squad); // (it's from another of your squads: open that one)
+      if (n.go) return n.go();
       goTab(n.tab || 'squad');
       if (n.itemId) {
         setHighlightId(n.itemId);
         setTimeout(() => setHighlightId(null), 3600);
         setTimeout(() => document.getElementById(`feed-${n.itemId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 420);
       }
+      return undefined;
     },
     [goTab]
   );
@@ -137,7 +142,7 @@ export function useSquadComms({
       if (!user) return;
       const now = Date.now();
       const visible = all
-        .filter((f) => f.type !== 'cheer')
+        .filter((f) => f.type !== 'cheer' && f.type !== 'share') // (those are between two people)
         .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
       setRealFeed(visible.filter((f) => now - new Date(f.createdAt || 0).getTime() < FEED_DAYS * 86400000).slice(0, 120));
       setRealRecentTids(visible.filter((f) => f.tid).slice(0, 50).reverse().map((f) => f.tid));
@@ -184,6 +189,21 @@ export function useSquadComms({
         .forEach((f) => deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'squad_feed', f.id)).catch(() => {}));
     },
     [user, pushNotice] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  // trash talk and nudges aimed at you from a squad that isn't open: its feed isn't being watched, so they come this way
+  const awayLoaded = useRef(false);
+  const handleAway = useCallback(
+    (items) => {
+      const seen = readSeen();
+      const fresh = items.filter((f) => !seen.has(`item:${f.id}`) && Date.now() - new Date(f.createdAt || 0).getTime() < 12 * 3600 * 1000);
+      addSeen(fresh.map((f) => `item:${f.id}`));
+      const first = !awayLoaded.current;
+      awayLoaded.current = true;
+      const show = first ? (profileRef.current?.notify?.enabled ? [] : fresh.slice(0, 1)) : fresh.slice(0, 2);
+      show.map((f) => ({ ...noticeFromItem(f, () => null), squad: f.squadCode })).forEach(pushNotice);
+    },
+    [pushNotice] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // ---------- limits ----------
@@ -296,10 +316,10 @@ export function useSquadComms({
   );
 
   // ---------- something new in the Club ----------
-  // you put in the last of what something for the Club cost: it goes up on the wall, so everybody knows to go and look
+  // your workout was the one that opened something: it goes up on the wall, so everybody knows to go and look
   const postHouse = useCallback(
-    (id, names = []) => {
-      if (!inRealSquad) return;
+    (ids) => {
+      if (!inRealSquad || !ids.length) return;
       const item = {
         squadCode: profile.squadCode || '',
         uid: me,
@@ -307,8 +327,8 @@ export function useSquadComms({
         avatarColor: profile.avatarColor || AVATAR_COLORS[0],
         createdAt: nowIso(),
         type: 'house',
-        thing: id,
-        ...houseNews(id, names),
+        thing: ids[ids.length - 1],
+        ...houseNews(ids),
         reactions: { fire: [], fist: [], trophy: [] },
       };
       if (!db || !user) addLocal({ ...item, id: `local-house-${Date.now()}` });
@@ -338,9 +358,12 @@ export function useSquadComms({
     openNotice,
     highlightId,
     handleFeed,
+    handleAway,
+    onSquadRef,
     feedItems,
     addLocal,
     removeLocal,
+    patchLocal,
     people: peopleRef.current,
     recentTids,
     limits,

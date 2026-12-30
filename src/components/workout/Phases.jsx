@@ -235,7 +235,7 @@ export function Phases({ aw, edit, sound, showToast, phase, onNext, onFinish, me
             </span>
           </button>
           {open ? (
-            <button type="button" className="ws-tool forge-tap" onClick={() => setMenu(it.id)} aria-label={`${name} options`}>
+            <button type="button" className="ws-tool vexel-tap" onClick={() => setMenu(it.id)} aria-label={`${name} options`}>
               <MoreHorizontal className="w-[18px] h-[18px]" />
             </button>
           ) : (
@@ -247,7 +247,7 @@ export function Phases({ aw, edit, sound, showToast, phase, onNext, onFinish, me
             {meta && <MuscleTags ex={meta} small className="px-0.5" />}
             {meta?.prep?.how && !it.completed && <p className="pt-how">{meta.prep.how}</p>}
             {it.completed ? (
-              <button type="button" onClick={() => undo(it)} className="chip forge-tap">
+              <button type="button" onClick={() => undo(it)} className="chip vexel-tap">
                 <RotateCcw className="w-4 h-4" /> Do it again
               </button>
             ) : cardio ? (
@@ -385,7 +385,7 @@ export function Phases({ aw, edit, sound, showToast, phase, onNext, onFinish, me
   const timedLeft = list.some((x) => !x.completed && (x.circuit || (x.secs && !isCardio(x.ex ? metaOf(x.ex) : null))));
 
   return (
-    <div className="space-y-3 forge-fade">
+    <div className="space-y-3 vexel-fade">
       {list.length > 0 && (
         <div className="flex items-center justify-between gap-3 px-1 min-h-[34px]">
           <OnWall as="p" className="w-note">
@@ -427,7 +427,7 @@ export function Phases({ aw, edit, sound, showToast, phase, onNext, onFinish, me
         </button>
       ) : (
         allDone && (
-          <button onClick={onFinish} className="ws-done forge-pop-in">
+          <button onClick={onFinish} className="ws-done vexel-pop-in">
             <Check className="w-5 h-5" strokeWidth={3} /> That&apos;s everything. Finish
             <Haptic />
           </button>
@@ -439,7 +439,7 @@ export function Phases({ aw, edit, sound, showToast, phase, onNext, onFinish, me
           {(close) => (
             <>
               {m.circuit ? <CircuitCard {...cardProps} /> : <MoveCard {...cardProps} />}
-              <button onClick={close} className="w-full min-h-[50px] rounded-2xl accent-bg font-bold text-[16px] forge-tap">
+              <button onClick={close} className="w-full min-h-[50px] rounded-2xl accent-bg font-bold text-[16px] vexel-tap">
                 Done
               </button>
             </>

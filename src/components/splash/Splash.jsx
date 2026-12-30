@@ -194,7 +194,7 @@ export function Splash({ pages, label, onClose, cta = null, from = null, badge =
         <div className="sp-shade" onClick={dismissible && !must ? () => close() : undefined} aria-hidden="true" />
         <div ref={card} className="sp-card">
           {!must && (
-            <button className="sp-x forge-tap" onClick={() => close()} aria-label="Close">
+            <button className="sp-x vexel-tap" onClick={() => close()} aria-label="Close">
               <X strokeWidth={2.4} />
             </button>
           )}
@@ -216,7 +216,7 @@ export function Splash({ pages, label, onClose, cta = null, from = null, badge =
                 ))}
               </div>
             )}
-            <button className="sp-next forge-tap" onClick={next}>
+            <button className="sp-next vexel-tap" onClick={next}>
               <span key={page === last ? 'done' : 'next'} className="sp-next-in">
                 {page < last ? pages[page].next || 'Next' : cta?.label || 'Got it'}
                 {(page < last || cta?.onClick) && <ArrowRight strokeWidth={2.6} />}

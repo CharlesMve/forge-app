@@ -6,10 +6,10 @@ export default defineConfig({
   plugins: [
     react(),
     // Offline support: caches the app on the phone so it opens with no signal.
-    // New versions install automatically the next time the app is opened online.
+    // A new version downloads by itself, then waits: the app asks for it (src/app/useNewVersion.js).
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      registerType: 'prompt',
+      injectRegister: false, // (the app does it itself, once you're in)
       manifest: false, // the app manifest + icons live in public/ (manifest.webmanifest)
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,woff2}'],

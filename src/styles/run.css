@@ -1,0 +1,35 @@
+/* ---------- a run (components/run) ---------- */
+.tread { display: block; image-rendering: pixelated; flex-shrink: 0; }
+/* numbers you type on the LED */
+.led-num { font: inherit; font-size: 42px; line-height: 30px; height: 30px; letter-spacing: 0.02em; color: #FF9A4A; background: none; border: 0; padding: 0; outline: none; text-align: center; min-width: 0; border-radius: 0; caret-color: #FF9A4A; }
+.led-num::placeholder { color: #FF9A4A; opacity: 0.26; }
+.led-num::selection { background: rgba(255,154,74,0.32); }
+.vexel-light .led-num { color: #22260F; caret-color: #22260F; } .vexel-light .led-num::placeholder { color: #22260F; opacity: 0.28; } .vexel-light .led-num::selection { background: rgba(34,38,15,0.2); }
+label.led { cursor: text; } .led:focus-within { box-shadow: inset 0 2px 4px #000, 0 0 0 2px var(--accent) !important; }
+/* the screen while you're running */
+.rn .ws-top { padding-bottom: 13px; } 
+.rn-go { display: flex; gap: 10px; align-items: stretch; padding-top: 0 !important; } .rn .cam-btn, .rn .cam-got { margin: 0; height: 60px; width: 66px; } .rn .cam-btn svg { width: 25px; height: 25px; } .rn .cam-got { width: 50px; padding: 4px 4px 11px; margin: 0 5px; }
+.rn-room { position: relative; isolation: isolate; background: var(--t-dirt) 50% -500px / var(--wall-w) var(--dirt-h), var(--wall-c) var(--t-wall) 50% -90px / var(--wall-w) var(--wall-h); flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; } .rn-room::-webkit-scrollbar { display: none; }
+.rn-clock { position: relative; margin: 20px 16px 0; padding: 22px 22px 20px; flex-shrink: 0; }
+.rn-clock .led { display: flex; justify-content: center; }
+.rn-time { padding: 20px 10px 16px !important; } .rn-time b { font-size: 112px !important; line-height: 72px !important; } .rn-time b.long { font-size: 84px !important; }
+.paused .rn-time b { animation: ledBlink 1.2s steps(1) infinite; } @keyframes ledBlink { 50% { opacity: 0.28; } }
+.rn-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; } .rn-pair .led { padding: 10px 8px 8px; } .rn-pair small, .rf-read .led small { font-size: 21px; }
+/* the floor it stands on */
+.rn-floor { position: relative; margin-top: auto; padding-top: 14px; display: flex; justify-content: center; flex-shrink: 0; }
+.rn-floor::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: var(--t-wear) 0 0 / 360px, linear-gradient(#0D0C0E 0 2px, #2C2A30 2px, #1D1B20 60%, #17151A); }
+.vexel-light .rn-floor::before { background: var(--t-wear) 0 0 / 360px, linear-gradient(#8F8064 0 2px, #D8CAAB 2px, #C6B692 60%, #B9A883); background-blend-mode: soft-light; }
+.rn-floor .tread { position: relative; margin-bottom: 2px; }
+.rn-foot { position: relative; z-index: 1; padding: 14px 16px max(env(safe-area-inset-bottom, 0px), 8px); background: #17151A; } .rn-foot > div { padding-top: 8px; }
+.vexel-light .rn-foot { background: #B9A883; } .rn-foot .on-wall { -webkit-mask: none; mask: none; color: #A8A2AC; } .vexel-light .rn-foot .on-wall { color: #46391F; }
+/* saving one */
+.rf-read { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; }
+.rf-read .led { display: flex; justify-content: center; align-items: baseline; gap: 2px; padding: 16px 6px 12px; } .rf-read .led-num { font-size: 58px; line-height: 40px; height: 40px; } .rf-read .led i { font-style: normal; font-size: 50px; line-height: 40px; color: #FF9A4A; } .vexel-light .rf-read .led i { color: #22260F; }
+.rf-read > div > small { display: block; text-align: center; margin-top: 9px; font-size: 14px; line-height: 28px; font-weight: 700; color: #A1A1AA; } .vexel-light .rf-read > div > small { color: #6A5F4E; }
+.rf-du { display: flex; justify-content: center; gap: 4px; margin-top: 9px; } .rf-du button { position: relative; min-width: 46px; height: 28px; border-radius: 8px; font-size: 14px; font-weight: 700; color: #A1A1AA; } .rf-du button::after { content: ''; position: absolute; inset: -8px 0; } .rf-du button[aria-pressed='true'] { background: #37343A; color: #fff; } .vexel-light .rf-du button { color: #6A5F4E; } .vexel-light .rf-du button[aria-pressed='true'] { background: #fff; color: #2B2417; box-shadow: 0 1px 2px rgba(var(--sh),0.35); }
+.rf-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; } .rf-line .ws-need { margin: 0; font-size: 20px; white-space: nowrap; } .rf-line > span { font-family: var(--brush); font-size: 20px; line-height: 1; color: var(--ink-2); }
+/* on the Workouts page */
+.rp { position: relative; padding: 22px 20px 22px; } .rp-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+.rp-top > div { align-self: flex-start; padding-top: 2px; } .rp-top p { font-size: 14.5px; font-weight: 600; color: #A1A1AA; margin-top: 3px; line-height: 1.35; text-wrap: balance; } .vexel-light .rp-top p { color: #6A5F4E; }
+.rp-tread { margin: -2px -6px 0 0; }
+@media (prefers-reduced-motion: reduce) { .paused .rn-time b { animation: none; } }

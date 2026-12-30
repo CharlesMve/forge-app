@@ -27,7 +27,7 @@ const highlight = (text, query) => {
   const re = new RegExp(`(${q.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'ig');
   return String(text)
     .split(re)
-    .map((part, i) => (i % 2 === 1 ? <mark key={i} className="forge-mark">{part}</mark> : part));
+    .map((part, i) => (i % 2 === 1 ? <mark key={i} className="vexel-mark">{part}</mark> : part));
 };
 
 export function ExercisePickerModal({ title, exercises: everything, onClose, onSelect, onAddCustom, recentIds = [], subtitle, at = null, forDay = [], forName = '' }) {
@@ -78,8 +78,8 @@ export function ExercisePickerModal({ title, exercises: everything, onClose, onS
   };
 
   const renderRow = ({ ex, via, i, key }) => (
-    <div key={key} className="rounded-2xl bg-[#1C1C21]/70 forge-list-in flex items-center pr-2" style={{ animationDelay: `${Math.min(i, 12) * 22}ms` }}>
-      <button onClick={() => pick(ex)} className="flex-1 min-w-0 min-h-[56px] text-left pl-3.5 pr-1.5 py-2.5 forge-tap flex items-center gap-3">
+    <div key={key} className="rounded-2xl bg-[#1C1C21]/70 vexel-list-in flex items-center pr-2" style={{ animationDelay: `${Math.min(i, 12) * 22}ms` }}>
+      <button onClick={() => pick(ex)} className="flex-1 min-w-0 min-h-[56px] text-left pl-3.5 pr-1.5 py-2.5 vexel-tap flex items-center gap-3">
         <span className="min-w-0 flex-1">
           <span className="block font-semibold text-[15px] text-zinc-100 truncate">{highlight(ex.name, q)}</span>
           {via && !ex.name.toLowerCase().includes(via.toLowerCase()) && <span className="block text-[13px] text-zinc-400 truncate">aka “{highlight(via, q)}”</span>}
@@ -110,13 +110,13 @@ export function ExercisePickerModal({ title, exercises: everything, onClose, onS
                       triggerHaptic(8);
                       setCreating({ name: titleCase(q), muscle: guess.muscle, equipment: guess.equipment });
                     }}
-                    className="w-full min-h-[52px] rounded-2xl border border-dashed border-white/15 text-[14px] font-bold flex items-center justify-center gap-2 forge-tap"
+                    className="w-full min-h-[52px] rounded-2xl border border-dashed border-white/15 text-[14px] font-bold flex items-center justify-center gap-2 vexel-tap"
                   >
                     <Plus className="w-4 h-4 accent-text" /> Create “{titleCase(q)}”
                     {guess.muscle !== 'Other' && <span className="text-[12px] font-semibold text-zinc-400">· {muscleLabel(guess.muscle)}</span>}
                   </button>
                 ) : (
-                  <div className="rounded-2xl bg-[#1C1C21] p-3.5 space-y-3 forge-pop-in">
+                  <div className="rounded-2xl bg-[#1C1C21] p-3.5 space-y-3 vexel-pop-in">
                     <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 accent-text" /> New: {creating.name}
                     </p>
@@ -127,7 +127,7 @@ export function ExercisePickerModal({ title, exercises: everything, onClose, onS
                           <button
                             key={m}
                             onClick={() => setCreating((c) => ({ ...c, muscle: m }))}
-                            className={`px-2.5 py-1.5 rounded-xl text-[12.5px] font-semibold forge-tap ${creating.muscle === m ? 'accent-bg' : 'bg-[#131316] text-zinc-300'}`}
+                            className={`px-2.5 py-1.5 rounded-xl text-[12.5px] font-semibold vexel-tap ${creating.muscle === m ? 'accent-bg' : 'bg-[#131316] text-zinc-300'}`}
                           >
                             {muscleLabel(m)}
                           </button>
@@ -141,7 +141,7 @@ export function ExercisePickerModal({ title, exercises: everything, onClose, onS
                           <button
                             key={m}
                             onClick={() => setCreating((c) => ({ ...c, equipment: m }))}
-                            className={`px-2.5 py-1.5 rounded-xl text-[12.5px] font-semibold forge-tap ${creating.equipment === m ? 'accent-bg' : 'bg-[#131316] text-zinc-300'}`}
+                            className={`px-2.5 py-1.5 rounded-xl text-[12.5px] font-semibold vexel-tap ${creating.equipment === m ? 'accent-bg' : 'bg-[#131316] text-zinc-300'}`}
                           >
                             {m}
                           </button>
@@ -155,7 +155,7 @@ export function ExercisePickerModal({ title, exercises: everything, onClose, onS
                         onAddCustom(custom);
                         onSelect(custom);
                       }}
-                      className="w-full min-h-[48px] rounded-2xl accent-bg text-sm font-bold flex items-center justify-center gap-1.5 forge-tap"
+                      className="w-full min-h-[48px] rounded-2xl accent-bg text-sm font-bold flex items-center justify-center gap-1.5 vexel-tap"
                     >
                       <Check className="w-4 h-4" /> Add {creating.name}
                     </button>
@@ -213,7 +213,7 @@ export function ExercisePickerModal({ title, exercises: everything, onClose, onS
                   triggerHaptic(5);
                   setMuscle(m);
                 }}
-                className={`flex-shrink-0 min-h-[34px] px-3 rounded-full text-[12.5px] font-semibold forge-tap transition-colors ${muscle === m ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'}`}
+                className={`flex-shrink-0 min-h-[34px] px-3 rounded-full text-[12.5px] font-semibold vexel-tap transition-colors ${muscle === m ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'}`}
               >
                 {muscleLabel(m)}
               </button>

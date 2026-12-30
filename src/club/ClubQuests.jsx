@@ -39,14 +39,14 @@ function burstConfetti(el) {
   const r = el?.getBoundingClientRect?.();
   if (!r || !document.body.animate || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
   const layer = document.createElement('div');
-  layer.className = 'forge-coin-layer';
+  layer.className = 'vexel-coin-layer';
   document.body.append(layer);
   const cols = ['#FDE68A', '#F59E0B', '#F472B6', '#60A5FA', '#34D399', '#A78BFA', '#FB7185'];
   const n = 34;
   let left = n;
   for (let i = 0; i < n; i++) {
     const c = document.createElement('i');
-    c.className = 'forge-confetto';
+    c.className = 'vexel-confetto';
     c.style.background = cols[i % cols.length];
     layer.append(c);
     const x = r.left + r.width / 2;

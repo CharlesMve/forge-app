@@ -20,6 +20,16 @@ const INK = {
 };
 const FLAT = { x: '#1A171D', B: '#D8F1FF', R: '#FFC2B5', P: '#C75C88', V: '#5A3008' };
 const ART = {
+  '✏️': '...........kk/..........krrk/.........klrrrk/........kelrrrk/.......kyyelrk/......kyyyyek/.....kyyyoyk/....kyyyoyk/...kyyyoyk/..kyyyoyk/..kyyoyk/.kzkoyk/.kzzkk/kxzzk/kxxk/.kk',
+  '❤️': '/...kkkk..kkkk/..krrrrkkrrrrk/.krrrrrrrrrrrrk/krrRrrrrrrrrrrrk/krRrrrwrrrrrrrrk/krrrrrwrrrrrrrrk/krrrrwrwrrrrrrrk/kwwwwwrwrrwwwwwk/krrrrrrrwrwrrrrk/.krrrrrrwwwrrrk/..krrrrrrwrrrk/...krrrrrrrrk/....krrrrrrk/.....kkrrkk/.......kk',
+  '⚖️': '/..kkkkkkkkkkkk/.kwwwwwwwwwwwwk/kwwkkkkkkkkkkwwk/kwkxBxBxBxBxBkwk/kwkBBBBBrBBBBkwk/kwkBBBBrBBBBBkwk/kwwkkkkkkkkkkwwk/kwwwwwwwwwwwwwwk/kweeeewwwwweeewk/kweeeewwwwweeewk/kweeeewwwwweeewk/kweeeewwwwweeewk/kwwwwwwwwwwwwwwk/.klllllllllllkk/..kkkkkkkkkkkk',
+  '🍗': '......kkkkk/....kkoooookk/...kooooooooook/..kooooooooooook/..koozoooooooook/..koooooooooozok/..koooozoooooook/..kooooooooooook/...koooooooooook/....kooozooook/...kwkkoooook/..kwwk.kkkkk/kkwwk/kwwwk/kwwwwk/.kkkk',
+  '🤸': '.kk..........kk/kelkkkkkkkkkklek/kelllssllllssllk/kelkkssk.kksskek/kelk.kssk.kssk.k/kelk.ksskkkssk/kek..kssttttsk/kek...kstssssk/kek...ksssssk/kek...krrrrrk/kek...krrrrrk/kek...kaaaaak/kek...kaakaak/kek...kssksskk/kek...ksskkssk/kkk...kwwkkwwk',
+  '🦘': '.k..kkkk..k/ksk.ktttk.ksk/.kskktsskksk/..ksksssksk/...kkrrrrk/....krrrrk..k/....kaaaakk/....kaakaak..k/...ksskksskk/...kwwk.kwwk/....kk...kk/.kkkkkkkkkkkkkk/.kttttttttttttk/.ktuuttttttuutk/.kttttttttttttk/.kkkkkkkkkkkkkk',
+  '🧘': '......kkkk/.....kttttk/.....ktsssk/.....ksssk/......ksk/....kkgggkk/...ksgggggsk/...ksgggggsk/..kskkgggkksk/..ksk.ggg.ksk/.kksskgggksskk/kaaasskkkssaaak/kaaaaaaaaaaaaak/.kssaaaakaaassk/..kkkkkk.kkkkk/',
+  '🧍': '......kkkk/.....kttttk..k/.....ktsssk.kyk/.....ksssk.kyyyk/......ksk..kkykk/....kkbbbkk.kyk/...ksbbbbbsk.y/...ksbbbbbsk.y/...kskbbbksk.y/...kskbbbksk.y/...kskaaaksk.y/....kkaaakk.kyk/.....kakakkkkykk/.....kakak.kyyyk/.....kskskk.kyk/....kwwkwwk..k',
+  '🍎': '........kk/.......ktk.kkk/.......ktkkggk/...kkkkktkggk/..krrrrrtrkkrkk/.krrrrrrrrrrrrk/krRRrrrrrrrrrrrk/krRrrrrrrrrrrrrk/krRrrrrrrrrrrrrk/krrrrrrrrrrrrrrk/krrrrrrrrrrrrrrk/.krrrrrrrrrrrrk/.krrrrrrrrrrrrk/..krrrrrrrrrrk/...krrrkkrrrk/....kkk..kkk',
+  '📥': '......kkkk/......kggk/......kggk/...kkkkggkkkk/...kgggggggggk/....kgggggggk/.....kgggggk/kkkk..kgggk..kkk/kttk...kgk...ktk/kttk....k....ktk/kttkkkk...kkkktk/ktttttkkkkkttttk/kttttttttttttttk/kttttttttttttttk/kttttttttttttttk/.kkkkkkkkkkkkkk',
   '🙂': '.....kkkkkk/...kkyyyyyykk/..kyyyyyyyyyyk/.kyyyyyyyyyyyyk/.kyyyyyyyyyyyyk/kyyywxyyyywxyyyk/kyyyxxyyyyxxyyyk/kyyyxxyyyyxxyyyk/kyyyyyyyyyyyyyyk/kyyyyyyyyyyyyyyk/kyyxyyyyyyyyxyyk/.kyyxxyyyyxxyyk/.kyyyyxxxxyyyyk/..kyyyyyyyyyyk/...kkyyyyyykk/.....kkkkkk',
   '😂': '.....kkkkkk/...kkyyyyyykk/..kyyyyyyyyyyk/.kyyyyyyyyyyyyk/.kyyyyyyyyyyyyk/kyyyyyyyyyyyyyyk/kyyyxxyyyyxxyyyk/kyyxyyxyyxyyxyyk/kbbkyyyyyyyykbbk/kbbkxxxxxxxxkbbk/kBbkxwwwwwwxkBbk/.kkyyxrrrrxyykk/.kyyyyxxxxyyyyk/..kyyyyyyyyyyk/...kkyyyyyykk/.....kkkkkk',
   '😭': '.....kkkkkk/...kkyyyyyykk/..kyyyyyyyyyyk/.kyyyyyyyyyyyyk/.kyyyyyyyyyyyyk/kyyxxxxyyxxxxyyk/kyyxbbbyybbbxyyk/kyyybbbyybbbyyyk/kyyyBbbyyBbbyyyk/kyyybBbxxbBbyyyk/kyyybbbrrbbbyyyk/.kyybbBrrbbByyk/.kyybbbxxbbbyyk/..kyBbbyyBbbyk/...kkyyyyyykk/.....kkkkkk',

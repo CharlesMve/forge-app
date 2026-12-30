@@ -1,12 +1,15 @@
 // ============================================================================
 // HOW THE CLUB WORKS: shown the first time you open the tab, and from the ? any
-// time after. Three cards; the rest you find by poking around.
+// time after.
 // ============================================================================
 import { useEffect, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { clubEngine, canonLook } from './ClubView.js';
 import { Plate } from './ClubQuests.jsx';
 import { Splash } from '../components/splash/Splash.jsx';
+import { FitsArt, YardArt, useSteps } from '../components/splash/art.jsx';
+import { opensAt } from './house.js';
+import '../styles/helpart.css';
 
 // Looks for the pictures in here (nobody real)
 const LOOK_C = { gender: 'm', build: 1.5, skin: 'brown', hair: 'fade', hairColor: '#17110f', top: 'hoodie', topColor: '#2f5d50', bottom: 'cargo', bottomColor: '#3a3b40', shoeColor: '#f4f4f6', accent: '#f97316', expr: 'smile', shoe: 'court', shoeWay: 1, acc: { hat: 'cap', hatCol: 0, chain: true } };
@@ -52,6 +55,52 @@ const FLEX = [['flex', 0, 'smug'], ['flex', 1, 'smug'], ['flex', 2, 'strain'], [
 const IDLE = [['idle', 0, 'normal'], ['breath', 0, 'normal']];
 const CHEER = [['cheer', 0, 'laugh'], ['cheer', 1, 'laugh'], ['cheer', 2, 'laugh'], ['cheer', 3, 'laugh']];
 
+// tap somebody: what they're up to, and the way to their page
+const CURL = [['curl', 0, 'normal'], ['curl', 1, 'strain'], ['curl', 0, 'normal'], ['curl', 1, 'strain']];
+function TapArt({ on, me }) {
+  const k = useSteps(on, 8, 760);
+  const open = k >= 2 && k < 7;
+  return (
+    <div className="h-club">
+      <div className="cs-row">
+        <Sprite cfg={LOOK_B} steps={IDLE} every={760} scale={2.6} yaw={30} />
+        <Sprite cfg={me} steps={CHEER} every={260} scale={2.6} />
+        <span className="h-him">
+          <Sprite cfg={LOOK_C} steps={CURL} every={520} scale={2.6} />
+          <i className={`h-tap ${k === 1 ? 'go' : ''}`} />
+        </span>
+      </div>
+      <div className={`h-glass ${open ? 'in' : ''}`}>
+        <span>
+          <b>Sam</b>
+          <small>Dumbbell curls</small>
+          <u>
+            <i style={{ width: open ? '74%' : 0 }} />
+          </u>
+        </span>
+        <em>
+          Open profile
+          <i className={`h-tap ${k === 5 ? 'go' : ''}`} />
+        </em>
+      </div>
+    </div>
+  );
+}
+// the cat: twice, and he's yours for a second
+function CatArt({ on }) {
+  const k = useSteps(on, 9, 420);
+  const cfg = clubEngine().CATLIFE?.CFG || { cat: true };
+  const happy = k >= 4;
+  return (
+    <div className="h-cat">
+      <Sprite cfg={cfg} key={happy ? 'h' : 's'} steps={happy ? [['petted', 0, 'happy'], ['petted', 2, 'happy'], ['petted', 4, 'happy']] : [['sit', 0, 'normal'], ['sit', 1, 'normal']]} every={happy ? 180 : 420} scale={5} yaw={happy ? 40 : 0} />
+      <i className={`h-tap ${k === 2 ? 'go' : ''}`} style={{ top: '62%', animationDuration: '400ms' }} />
+      <i className={`h-tap ${k === 3 ? 'go' : ''}`} style={{ top: '62%', animationDuration: '400ms' }} />
+      {happy && [0, 1, 2].map((i) => <svg key={i} viewBox="0 0 7 6" style={{ '--i': i }}><path d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z" fill="#FF6B81" /></svg>)}
+    </div>
+  );
+}
+
 export function ClubSplash({ look, hasAvatar, from = null, onClose, onCreate }) {
   const me = { ...look, build: 1 };
   const drip = { ...look, build: 1.6, acc: { ...(look.acc || {}), hat: 'crown', chain: true } };
@@ -59,20 +108,14 @@ export function ClubSplash({ look, hasAvatar, from = null, onClose, onCreate }) 
     {
       k: 'welcome',
       title: 'Your clubhouse',
-      body: 'Your whole squad lives here. Avatars act out what you really do.',
-      art: () => (
-        <div className="cs-row">
-          <Sprite cfg={LOOK_B} steps={IDLE} every={760} className="cs-side" yaw={30} />
-          <Sprite cfg={me} steps={CHEER} every={260} scale={3.4} />
-          <Sprite cfg={LOOK_C} steps={IDLE} every={700} className="cs-side" yaw={-30} />
-        </div>
-      ),
+      body: 'Your whole squad lives here, doing what you really do. Tap anybody to see what they’re up to.',
+      art: (on) => <TapArt on={on} me={me} />,
     },
     {
       k: 'gains',
       tone: '#22C55E',
       title: 'Train and it grows',
-      body: 'Run out of rest days and it shrinks.',
+      body: 'The more you train, the bigger you get. Run out of rest days and you shrink.',
       art: () => (
         <div className="cs-row cs-gains">
           {[0.5, 1.1, 2].map((b, i) => (
@@ -108,6 +151,9 @@ export function ClubSplash({ look, hasAvatar, from = null, onClose, onCreate }) 
         </div>
       ),
     },
-  ].map((q) => ({ ...q, art: () => <div className="cs">{q.art()}</div> }));
+    { k: 'fits', tone: '#3B82F6', plain: true, title: 'Dress up', body: 'Plates buy hats, chains and jackets. Save up to nine outfits.', art: (on) => <FitsArt on={on} /> },
+    { k: 'house', bleed: true, plain: true, tone: '#10B981', title: 'The house grows', body: `Every workout your squad does counts. At ${opensAt('yard')} the yard opens, and there’s more after that.`, art: (on) => <YardArt on={on} at={opensAt('yard')} /> },
+    { k: 'cat', tone: '#F0994A', title: 'That’s Kitkat', body: 'He does what he wants. Double tap to pet him.', art: (on) => <CatArt on={on} /> },
+  ].map((q) => (q.plain ? q : { ...q, art: (on) => <div className="cs">{q.art(on)}</div> }));
   return <Splash pixel pages={pages} label="How the Club works" from={from} onClose={onClose} cta={hasAvatar ? null : { label: 'Create my avatar', onClick: onCreate }} />;
 }

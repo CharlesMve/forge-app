@@ -1,7 +1,7 @@
 /* ==========================================================================
    MARCUS, THE COACH
    ========================================================================== */
-.forge-marcus { display: block; background-repeat: no-repeat; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; flex-shrink: 0; }
+.vexel-marcus { display: block; background-repeat: no-repeat; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; flex-shrink: 0; }
 .coach { display: flex; align-items: flex-end; gap: 4px; }
 .coach-him { flex-shrink: 0; margin-bottom: -1px; border-radius: 16px; transform-origin: 50% 100%; }
 .coach-bubble { position: relative; flex: 1; min-width: 0; margin: 2px 0 14px 5px; padding: 10px 14px 12px; border-radius: 13px; color: #2A241C; background: #E4DCCA; box-shadow: 0 1px 1px rgba(var(--sh),0.6), 0 2px 4px -1px rgba(var(--sh),0.5); transform-origin: 0 100%; animation: coachBubble 420ms var(--spring) backwards; }
@@ -10,4 +10,4 @@
 @keyframes coachBubble { from { opacity: 0; transform: scale(0.7) translateY(8px); } to { opacity: 1; transform: none; } }
 .coach-title { font-family: var(--brush); font-size: 20px; line-height: 22px; font-weight: 400; color: color-mix(in srgb, var(--accent) 78%, #1D1A3A); margin-bottom: 1px; }
 .coach-line { font-size: 15px; line-height: 1.38; font-weight: 600; color: #2A241C; text-wrap: pretty; }
-.forge-light .coach-bubble { background: #FFFFFF; }
+.vexel-light .coach-bubble { background: #FFFFFF; }

@@ -9,11 +9,12 @@ import { Haptic } from './Haptic.jsx';
 import { triggerHaptic } from '../lib/feedback.js';
 import { activePause, dayFromKey, pauseDaysLeft, pausesLeft, shiftKey, keyOf, PAUSE_MAX_DAYS, PAUSES_PER_YEAR } from '../lib/trainPlan.js';
 import { MIN_MINUTES, MIN_SETS } from '../lib/rules.js';
+import { runRule } from '../lib/runs.js';
 import { dateText } from '../lib/textFormat.js';
 
 const dayName = (key) => dateText(dayFromKey(key), 'en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
-export function StreakSheet({ stats, pauses, onPause, onBack, onClose, startOpen = false }) {
+export function StreakSheet({ stats, du, pauses, onPause, onBack, onClose, startOpen = false }) {
   const now = activePause(pauses);
   const left = pausesLeft(pauses);
   const [setup, setSetup] = useState(startOpen && !now && left > 0);
@@ -37,7 +38,7 @@ export function StreakSheet({ stats, pauses, onPause, onBack, onClose, startOpen
             <>
               <div className="grid grid-cols-2 gap-2">
                 {[['sick', 'Sick or hurt', Thermometer], ['away', 'Away', Palmtree]].map(([id, label, Icon]) => (
-                  <button key={id} onClick={() => { triggerHaptic(6); setWhy(id); }} aria-pressed={why === id} className={`min-h-[74px] rounded-2xl flex flex-col items-center justify-center gap-1.5 text-[14.5px] font-bold forge-tap ${why === id ? 'pause-on' : 'bg-[#1C1C21] text-zinc-300'}`}>
+                  <button key={id} onClick={() => { triggerHaptic(6); setWhy(id); }} aria-pressed={why === id} className={`min-h-[74px] rounded-2xl flex flex-col items-center justify-center gap-1.5 text-[14.5px] font-bold vexel-tap ${why === id ? 'pause-on' : 'bg-[#1C1C21] text-zinc-300'}`}>
                     <Icon className="w-6 h-6" /> {label}
                   </button>
                 ))}
@@ -60,7 +61,7 @@ export function StreakSheet({ stats, pauses, onPause, onBack, onClose, startOpen
                   onPause({ days, why });
                   close();
                 }}
-                className="relative w-full min-h-[54px] rounded-2xl pause-go font-extrabold text-[16.5px] flex items-center justify-center gap-2 forge-tap"
+                className="relative w-full min-h-[54px] rounded-2xl pause-go font-extrabold text-[16.5px] flex items-center justify-center gap-2 vexel-tap"
               >
                 <Snowflake className="w-5 h-5" /> Freeze my streak
                 <Haptic />
@@ -87,7 +88,7 @@ export function StreakSheet({ stats, pauses, onPause, onBack, onClose, startOpen
                   onBack();
                   close();
                 }}
-                className="relative w-full min-h-[54px] rounded-2xl accent-bg font-extrabold text-[16.5px] forge-tap"
+                className="relative w-full min-h-[54px] rounded-2xl accent-bg font-extrabold text-[16.5px] vexel-tap"
               >
                 I&apos;m back early
                 <Haptic />
@@ -99,7 +100,7 @@ export function StreakSheet({ stats, pauses, onPause, onBack, onClose, startOpen
                 <li>
                   <Flame className="w-5 h-5 accent-text" />
                   <span>
-                    <b>A day counts</b> with {MIN_SETS} sets and {MIN_MINUTES} minutes.
+                    <b>A day counts</b> with {MIN_SETS} sets and {MIN_MINUTES} minutes, or a run of {runRule(du)}.
                   </span>
                 </li>
                 <li>
@@ -124,12 +125,12 @@ export function StreakSheet({ stats, pauses, onPause, onBack, onClose, startOpen
                   triggerHaptic(8);
                   setSetup(true);
                 }}
-                className="w-full min-h-[52px] rounded-2xl pause-soft font-bold text-[15.5px] flex items-center justify-center gap-2 forge-tap disabled:opacity-50"
+                className="w-full min-h-[52px] rounded-2xl pause-soft font-bold text-[15.5px] flex items-center justify-center gap-2 vexel-tap disabled:opacity-50"
               >
                 <Snowflake className="w-5 h-5" /> {left > 0 ? 'Pause my streak' : 'No pauses left this year'}
                 {left > 0 && <span className="opacity-70 font-semibold">{left} left</span>}
               </button>
-              <button onClick={close} className="w-full min-h-[52px] rounded-2xl accent-bg font-bold text-[16px] forge-tap">
+              <button onClick={close} className="w-full min-h-[52px] rounded-2xl accent-bg font-bold text-[16px] vexel-tap">
                 Got it
               </button>
             </>

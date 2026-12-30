@@ -2,7 +2,7 @@
 // TODAY: what's next on the neon sign (with today's numbers), your streak and week,
 // and the board from the Club.
 // ============================================================================
-import { Flame, Plus, Play, Check, ChevronRight, Sparkles, Snowflake, Users, Dumbbell, Zap, Megaphone, Moon } from 'lucide-react';
+import { Flame, Plus, Play, Check, ChevronRight, Sparkles, Snowflake, Users, Dumbbell, Footprints, Zap, Megaphone, Moon } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { useMounted } from '../hooks/useCountUp.js';
 import { Count } from './Count.jsx';
@@ -16,7 +16,8 @@ import { DayList } from './workouts/DayList.jsx';
 import { RecapCard } from './RecapCard.jsx';
 import { FEEL_EMOJI } from './modals/FinishWorkoutModal.jsx';
 import { prFigure, prLabel } from '../lib/records.js';
-import { countsFull } from '../lib/rules.js';
+import { countsFull, isRun } from '../lib/rules.js';
+import { distText, distUnit, timeText } from '../lib/runs.js';
 import { activePause, pauseDaysLeft } from '../lib/trainPlan.js';
 import { dateText } from '../lib/textFormat.js';
 import { Pics } from './DayIcon.jsx';
@@ -66,9 +67,9 @@ function WeekCard({ stats, pause, workouts, onStreak, onCalendar }) {
             <p className="text-[13px] text-zinc-400 font-semibold mt-1">this week</p>
           </div>
         </div>
-        <button onClick={onStreak} className="flex-1 min-w-0 text-left forge-tap" aria-label={`${stats.streak} day streak. ${note}. Open streak details`}>
+        <button onClick={onStreak} className="flex-1 min-w-0 text-left vexel-tap" aria-label={`${stats.streak} day streak. ${note}. Open streak details`}>
           <span className="flex items-center gap-2.5">
-            {pause ? <Snowflake className="w-8 h-8 text-sky-400" /> : <Flame className={`w-8 h-8 accent-text ${stats.streak > 0 ? 'forge-flame' : 'opacity-50'}`} />}
+            {pause ? <Snowflake className="w-8 h-8 text-sky-400" /> : <Flame className={`w-8 h-8 accent-text ${stats.streak > 0 ? 'vexel-flame' : 'opacity-50'}`} />}
             <Roll value={stats.streak} />
           </span>
           <span className="block text-[15px] font-bold mt-2">day streak</span>
@@ -82,14 +83,14 @@ function WeekCard({ stats, pause, workouts, onStreak, onCalendar }) {
           triggerHaptic(8);
           onCalendar();
         }}
-        className="w-full grid grid-cols-7 gap-1.5 forge-tap"
+        className="w-full grid grid-cols-7 gap-1.5 vexel-tap"
         aria-label="Open your training calendar"
       >
         {stats.weekStrip.map((d, i) => (
           <span key={d.key} className="flex flex-col items-center gap-2.5 pb-1">
             <span className={`text-[13px] font-bold ${d.isToday ? 'accent-text' : 'text-zinc-500'}`}>{d.label}</span>
             <span
-              className={`week-day ${d.done ? 'done forge-day-done' : d.paused ? 'ice' : d.isToday ? 'today' : d.rest ? 'rest' : ''}`}
+              className={`week-day ${d.done ? 'done vexel-day-done' : d.paused ? 'ice' : d.isToday ? 'today' : d.rest ? 'rest' : ''}`}
               style={d.done ? { animationDelay: `${200 + i * 60}ms` } : undefined}
             >
               {d.done ? <Check className="w-4 h-4 stroke-[3.6]" /> : d.paused ? <Snowflake className="w-4 h-4" /> : d.rest ? <Moon className="w-[15px] h-[15px]" fill="currentColor" strokeWidth={0} aria-label="Rest day" /> : null}
@@ -102,7 +103,7 @@ function WeekCard({ stats, pause, workouts, onStreak, onCalendar }) {
 }
 
 // The day: its lifts, and today's number on each
-function DaySign({ aw, next, targets, stats, sound, getExerciseMeta, onStart, onPreview, onShorter }) {
+function DaySign({ aw, next, targets, stats, sound, getExerciseMeta, onStart, onPreview, onShorter, onRun }) {
   const card = aw || next;
   return (
     <NeonSign
@@ -113,7 +114,7 @@ function DaySign({ aw, next, targets, stats, sound, getExerciseMeta, onStart, on
       sound={sound}
       aside={
         !aw && (
-          <button onClick={() => onPreview(next.id)} className="sign-edit forge-tap">
+          <button onClick={() => onPreview(next.id)} className="sign-edit vexel-tap">
             Edit <ChevronRight className="w-4 h-4" />
           </button>
         )
@@ -130,6 +131,11 @@ function DaySign({ aw, next, targets, stats, sound, getExerciseMeta, onStart, on
             <Zap className="w-[18px] h-[18px]" /> Quick
           </button>
         )}
+        {!aw && (
+          <button onClick={onRun} className="press steel min-h-[54px] px-4 font-bold text-[15px] flex items-center gap-1.5" aria-label="Go for a run instead">
+            <Footprints className="w-[18px] h-[18px]" /> Run
+          </button>
+        )}
       </div>
     </NeonSign>
   );
@@ -137,7 +143,7 @@ function DaySign({ aw, next, targets, stats, sound, getExerciseMeta, onStart, on
 
 export function TodayTab({
   profile, stats, workouts, workout, people, weekKey, livePeople, inSquad, isCloudSynced, getExerciseMeta,
-  onStart, onFreestyle, onQuick, onPreview, onCreateFirst, onStarter, onStreak, onSettings, onHelp, onNews, freshNews, onSquad, onHistory, onCheer, recapMonth, onRecap, build,
+  onStart, onRun, onFreestyle, onQuick, onPreview, onCreateFirst, onStarter, onStreak, onSettings, onHelp, onNews, freshNews, onSquad, onHistory, onCheer, recapMonth, onRecap, build,
 }) {
   const now = new Date();
   const hour = now.getHours();
@@ -169,27 +175,30 @@ export function TodayTab({
         onSettings={onSettings}
       />
 
-      <div className="px-4 pt-2 space-y-4 forge-stagger">
+      <div className="px-4 pt-2 space-y-4 vexel-stagger">
         {recapMonth && <RecapCard month={recapMonth} profile={profile} build={build} onPlay={onRecap} />}
 
         <LiveTrainingCard people={livePeople} onCheer={onCheer} compact />
 
         <div className="today-day">
           {next || aw ? (
-            <DaySign aw={aw} next={next} targets={targets} stats={stats} sound={profile.soundEnabled} getExerciseMeta={getExerciseMeta} onStart={onStart} onPreview={onPreview} onShorter={onQuick} />
+            <DaySign aw={aw} next={next} targets={targets} stats={stats} sound={profile.soundEnabled} getExerciseMeta={getExerciseMeta} onStart={onStart} onPreview={onPreview} onShorter={onQuick} onRun={onRun} />
           ) : (
             <NeonSign eyebrow="First things first" name="Set up your week" sound={profile.soundEnabled}>
               <div className="space-y-3 mt-4">
                 <button onClick={onStarter} className="press w-full min-h-[54px] font-extrabold text-[17px] flex items-center justify-center gap-2">
-                  <Sparkles className="w-5 h-5" /> Pick a ready-made plan
+                  <Sparkles className="w-5 h-5" /> Pick a plan
                   <Haptic />
                 </button>
+                <button onClick={onCreateFirst} className="press steel w-full min-h-[50px] font-bold text-[15px] flex items-center justify-center gap-1.5">
+                  <Plus className="w-4 h-4 stroke-[2.6]" /> Build my own
+                </button>
                 <div className="grid grid-cols-2 gap-2.5">
-                  <button onClick={onCreateFirst} className="press steel min-h-[50px] font-bold text-[15px] flex items-center justify-center gap-1.5">
-                    <Plus className="w-4 h-4 stroke-[2.6]" /> Build my own
-                  </button>
                   <button onClick={onFreestyle} className="press steel min-h-[50px] font-bold text-[15px] flex items-center justify-center gap-1.5">
                     <Dumbbell className="w-4 h-4" /> Just lift
+                  </button>
+                  <button onClick={onRun} className="press steel min-h-[50px] font-bold text-[15px] flex items-center justify-center gap-1.5">
+                    <Footprints className="w-4 h-4" /> Just run
                   </button>
                 </div>
               </div>
@@ -205,7 +214,7 @@ export function TodayTab({
               triggerHaptic(8);
               onHistory(last);
             }}
-            className="paper last-log text-left forge-tap flex flex-col"
+            className="paper last-log text-left vexel-tap flex flex-col"
           >
             <i className="tape" aria-hidden="true" />
             <span className="last-log-h">
@@ -216,7 +225,7 @@ export function TodayTab({
               <>
                 <b className="line-clamp-2">{last.name}</b>
                 <span className="last-log-n">
-                  {last.completedSets} sets, {Math.round((last.durationSec || 0) / 60)} min
+                  {isRun(last) ? [last.run.mi > 0 ? distText(last.run.mi, distUnit(profile)) : '', timeText(last.run.secs)].filter(Boolean).join(', ') : `${last.completedSets} sets, ${Math.round((last.durationSec || 0) / 60)} min`}
                   {!countsFull(last) && <span className="block">Too short to count</span>}
                 </span>
               </>
@@ -227,7 +236,7 @@ export function TodayTab({
           {inSquad ? (
             <LeagueMini people={people} weekKey={weekKey} onOpen={onSquad} />
           ) : (
-            <button onClick={onSquad} className="niche p-4 text-left forge-tap flex flex-col">
+            <button onClick={onSquad} className="niche p-4 text-left vexel-tap flex flex-col">
               <Users className="w-6 h-6 accent-text" />
               <b className="text-[17px] font-bold leading-snug mt-2">Bring a friend</b>
               <span className="text-[13.5px] font-semibold text-zinc-400 mt-0.5">Race each other every week</span>

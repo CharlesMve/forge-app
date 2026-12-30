@@ -6,11 +6,11 @@ import { useMemo } from 'react';
 // ============================================================================
 export function Aurora() {
   return (
-    <div className="forge-aurora" aria-hidden="true">
-      <span className="forge-aurora-blob forge-aurora-a" />
-      <span className="forge-aurora-blob forge-aurora-b" />
-      <span className="forge-aurora-blob forge-aurora-c" />
-      <span className="forge-aurora-grain" />
+    <div className="vexel-aurora" aria-hidden="true">
+      <span className="vexel-aurora-blob vexel-aurora-a" />
+      <span className="vexel-aurora-blob vexel-aurora-b" />
+      <span className="vexel-aurora-blob vexel-aurora-c" />
+      <span className="vexel-aurora-grain" />
     </div>
   );
 }
@@ -27,11 +27,11 @@ export function SparkBurst({ color = 'var(--accent)', count = 10, radius = 26, s
     [count, radius, size]
   );
   return (
-    <span className="forge-spark-wrap" aria-hidden="true">
+    <span className="vexel-spark-wrap" aria-hidden="true">
       {sparks.map((p) => (
         <span
           key={p.id}
-          className="forge-spark"
+          className="vexel-spark"
           style={{ '--sx': p.x, '--sy': p.y, width: p.s, height: p.s, backgroundColor: color }}
         />
       ))}

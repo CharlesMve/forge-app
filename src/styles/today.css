@@ -17,13 +17,13 @@
 .day-trend.same { background: rgba(255,255,255,0.09); color: #A1A1AA; }
 .day-trend.down { background: rgba(251,191,36,0.18); color: #FBBF24; }
 .day-trend.new { background: rgba(167,139,250,0.2); color: #C4B5FD; }
-.forge-light .day-trend.up { color: #047857; background: rgba(16,185,129,0.17); }
-.forge-light .day-trend.more { color: #0369A1; background: rgba(14,165,233,0.15); }
-.forge-light .day-trend.same { color: #6B7280; background: rgba(84,62,32,0.091); }
-.forge-light .day-trend.down { color: #B45309; background: rgba(245,158,11,0.17); }
-.forge-light .day-trend.new { color: #6D28D9; background: rgba(139,92,246,0.15); }
-.forge-light .day-short { background: rgba(84,62,32,0.078); }
+.vexel-light .day-trend.up { color: #047857; background: rgba(16,185,129,0.17); }
+.vexel-light .day-trend.more { color: #0369A1; background: rgba(14,165,233,0.15); }
+.vexel-light .day-trend.same { color: #6B7280; background: rgba(84,62,32,0.091); }
+.vexel-light .day-trend.down { color: #B45309; background: rgba(245,158,11,0.17); }
+.vexel-light .day-trend.new { color: #6D28D9; background: rgba(139,92,246,0.15); }
+.vexel-light .day-short { background: rgba(84,62,32,0.078); }
 
 /* paused: a cold light from the top corner, over the whole card (the scratches and the panel stay as they are underneath) */
 .niche.week-frozen { background: radial-gradient(120% 90% at 85% 0%, rgba(125,211,252,0.16), transparent 60%) 0 0 / 100% 100% no-repeat, var(--t-wear) 40px 90px / 360px, var(--panel); }
-.forge-light .niche.week-frozen { background: radial-gradient(120% 90% at 85% 0%, rgba(56,160,220,0.20), transparent 62%) 0 0 / 100% 100% no-repeat, var(--t-wear) 40px 90px / 360px, var(--panel) !important; background-blend-mode: normal, soft-light, normal !important; }
+.vexel-light .niche.week-frozen { background: radial-gradient(120% 90% at 85% 0%, rgba(56,160,220,0.20), transparent 62%) 0 0 / 100% 100% no-repeat, var(--t-wear) 40px 90px / 360px, var(--panel) !important; background-blend-mode: normal, soft-light, normal !important; }

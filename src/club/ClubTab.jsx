@@ -8,6 +8,7 @@
 // Loaded on demand (it's the heaviest screen), and the clubhouse keeps living
 // between visits.
 // ============================================================================
+import { squadTitle } from '../lib/squads.js';
 import { Bend } from '../lib/glass/bend.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -17,8 +18,7 @@ import { TabHeader } from '../components/TabHeader.jsx';
 import { getClubView, RESIDENT, faceOf } from './ClubView.js';
 import { usePane } from '../app/pane.jsx';
 import { memberGains, avatarOf, myDefaultAvatar, avatarHex, fromLbs, toLbs, shortLift, talkFacts } from './clubData.js';
-import { earnFor } from './plates.js';
-import { roomFor, hasHouse, chipperId } from './house.js';
+import { roomFor, hasHouse } from './house.js';
 import { useFaces } from '../components/FaceIcon.jsx';
 import { isLive } from '../components/LiveTraining.jsx';
 import { ClubQuests, Plate } from './ClubQuests.jsx';
@@ -60,20 +60,20 @@ function PlatesPill({ value, onClick, small = false }) {
   }, [value]);
   const inner = (
     <>
-      <Plate className="forge-plates-ic" />
+      <Plate className="vexel-plates-ic" />
       <b>{shown.toLocaleString('en-US')}</b>
     </>
   );
   // the collapsed bar is one big button already: there it's just a label
   if (small) {
     return (
-      <span className="forge-plates-pill small" data-plates-pill="compact" aria-label={`${value} Plates`}>
+      <span className="vexel-plates-pill small" data-plates-pill="compact" aria-label={`${value} Plates`}>
         {inner}
       </span>
     );
   }
   return (
-    <button className="forge-plates-pill glass cap forge-tap" onClick={onClick} data-plates-pill="big" aria-label={`${value} Plates. Open Customize`}>
+    <button className="vexel-plates-pill glass cap vexel-tap" onClick={onClick} data-plates-pill="big" aria-label={`${value} Plates. Open Customize`}>
       <Bend />
       {inner}
     </button>
@@ -100,8 +100,9 @@ export default function ClubTab({
   feedItems = [],
   theme,
   onSaveAvatar,
+  onPerson,
   plates,
-  house: squadHouse = null, // { have, chips }: see app/useHouse.js
+  house: squadHouse = null, // { have, total, did }: see app/useHouse.js
   splashSeen,
   onSplashSeen,
   goTab,
@@ -118,7 +119,6 @@ export default function ClubTab({
   const pane = usePane();
   const faces = useFaces();
   const house = squadHouse?.have || null;
-  const chips = squadHouse?.chips || null;
 
   // ---- who's in the club, in the shape the clubhouse wants
   const data = useMemo(() => {
@@ -197,13 +197,13 @@ export default function ClubTab({
   // ---- boot (after the first paint, so the tab appears at once) and attach
   const dataRef = useRef(data);
   dataRef.current = data;
-  // what the squad has bought for the Club, and what a workout pays you these days
+  // what's open in the Club, and how many workouts everybody's put in toward the rest
   const houseRef = useRef(null);
   const people = useMemo(
     () => Object.fromEntries([[myUid, { name: first(profile.displayName), face: faces.me || faces[myUid], hex: avatarHex(profile.avatarColor) }], ...members.map((m) => [m.uid, { name: first(m.name), face: faces[m.uid], hex: avatarHex(m.avatarColor) }])]),
     [myUid, profile.displayName, profile.avatarColor, members, faces]
   );
-  houseRef.current = [house || {}, { perWorkout: earnFor({ completedSets: 16, durationSec: 3000 }, Math.max(1, myStreak)), me: myUid, who: chipperId(profile.plates, myUid), chips: chips || {}, people, scope: profile.squadCode || 'me' }];
+  houseRef.current = [house || {}, { me: myUid, total: squadHouse?.total || 0, did: squadHouse?.did || [], people, scope: profile.squadCode || 'me' }];
   useEffect(() => {
     let alive = true;
     let r2 = 0;
@@ -240,7 +240,11 @@ export default function ClubTab({
 
   useEffect(() => {
     if (ready) viewRef.current?.house.setHouse(...houseRef.current);
-  }, [ready, squadHouse, people, myStreak, profile.squadCode]);
+  }, [ready, squadHouse, people, profile.squadCode]);
+  // tap somebody: their page (Marcus and Kitkat have a card right there)
+  useEffect(() => {
+    if (viewRef.current) viewRef.current.onPerson = onPerson;
+  }, [ready, onPerson]);
 
   useEffect(() => {
     if (ready) viewRef.current?.setData(data);
@@ -273,7 +277,6 @@ export default function ClubTab({
     v.onSave = (look, face) => onSaveAvatar(look, face, false);
     v.onCreate = (look, face) => onSaveAvatar(look, face, true);
     v.onBuy = (id) => platesRef.current.buy(id);
-    v.onChip = (id, n, stamp) => platesRef.current.chip(id, n, stamp);
   }, [ready, onSaveAvatar]);
 
   // coins fly to whichever balance is on screen (the big header, or the bar once you've scrolled)
@@ -300,7 +303,7 @@ export default function ClubTab({
     inSquad ? (
       <>
         <span>
-          Squad <b className="tracking-wider">{profile.squadCode}</b>
+          <b>{squadTitle(profile.squads?.find((s) => s.code === profile.squadCode) || { code: profile.squadCode })}</b>
         </span>
         {statusBits(status)}
       </>

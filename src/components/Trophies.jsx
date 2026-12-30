@@ -6,9 +6,9 @@
 // held up by a loaded bar: the better the metal, the more plates on it, and the
 // tube over it is lit in its color.
 //   <Shelf tier="Gold" items={[...]}>        one shelf (or as many as it takes)
-//   <Shelf bare ...>                         just what stands on it (the bookshelf in Progress has its own boards)
+//   <Shelf bare ...>                         just what stands on it (the Lift Collection's bookcase has its own boards)
 //   <Trophy ex tier big unit name u live />  just the one. `u` is its size
-// Progress has the three you do most, and the Lift Collection is a wall of them.
+// Progress has the three you do most, and the Lift Collection is a bookcase full of them.
 // (Lifts you haven't done, and stretches, are books: see Books.jsx)
 // ============================================================================
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -48,6 +48,38 @@ const inTurn = (fn) => {
   };
 };
 
+// The last few that were struck, so the same trophy somewhere else is there the moment it's asked for
+const struck = new Map(); // key -> { look, img }
+const KEEP = 24;
+const keyOf = (ex, tier, u) => `${ex.id}|${tier}|${dots(u)}`;
+const keep = (key, look, img) => {
+  struck.delete(key);
+  struck.set(key, { look, img });
+  if (struck.size > KEEP) struck.delete(struck.keys().next().value);
+};
+const kept = (key, look) => (struck.get(key)?.look === look ? struck.get(key).img : null);
+const strikeIn = (one, ex, tier, u, look) => {
+  const img = strike(one, tier, ...SHEET, dots(u), place(one, [one], ...SHEET));
+  keep(keyOf(ex, tier, u), look, img);
+  return img;
+};
+// strike these ahead of time: [{ ex, tier }]. Returns how to stop
+export function strikeAhead(items, u, look) {
+  let on = true;
+  (async () => {
+    for (const { ex, tier } of items) {
+      if (!on || kept(keyOf(ex, tier, u), look)) continue;
+      const one = await castTrophy(ex, look).catch(() => null);
+      if (!on || !one?.w) continue;
+      await new Promise((go) => inTurn(() => { if (on) raise(one); go(); }));
+      await new Promise((go) => inTurn(() => { if (on) strikeIn(one, ex, tier, u, look); go(); }));
+    }
+  })();
+  return () => {
+    on = false;
+  };
+}
+
 // Drawn once it's near the screen, not before
 function useNear(ref) {
   const [near, setNear] = useState(false);
@@ -70,22 +102,32 @@ function Front({ ex, tier, u }) {
   const ref = useRef(null);
   const near = useNear(ref);
   const [one, setOne] = useState(null);
+  const [done, setDone] = useState(false);
+  const has = useRef(''); // which one's on it
+  useLayoutEffect(() => {
+    const key = keyOf(ex, tier, u);
+    const img = kept(key, look);
+    if (!img || has.current === key) return;
+    paint(ref.current, img);
+    has.current = key;
+    setDone(true);
+  }, [ex, tier, u, look]);
   useEffect(() => {
-    if (!near || !look) return undefined;
+    if (!near || !look || has.current === keyOf(ex, tier, u)) return undefined;
     let on = true;
-    castTrophy(ex, look).then((c) => on && c.w && setOne(c), () => {});
+    castTrophy(ex, look).then((c) => on && c.w && setOne({ c, ex, look }), () => {});
     return () => {
       on = false;
     };
-  }, [near, ex, look]);
-  const [done, setDone] = useState(false);
+  }, [near, ex, tier, u, look]);
   useEffect(() => {
     if (!one) return undefined;
     let drop = inTurn(() => {
-      raise(one);
+      raise(one.c);
       drop = inTurn(() => {
         if (!ref.current) return;
-        paint(ref.current, strike(one, tier, ...SHEET, dots(u), place(one, [one], ...SHEET)));
+        paint(ref.current, strikeIn(one.c, one.ex, tier, u, one.look));
+        has.current = keyOf(one.ex, tier, u);
         setDone(true);
       });
     });
@@ -239,7 +281,7 @@ export function Shelf({ items, tier, onOpen, bare = false, className = '' }) {
               <button
                 key={t.id}
                 type="button"
-                className="tro forge-tap"
+                className="tro vexel-tap"
                 onClick={() => {
                   triggerHaptic(8);
                   onOpen(t);

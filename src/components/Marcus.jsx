@@ -60,7 +60,7 @@ export const Marcus = memo(function Marcus({ mood = 'smile', size = 64, talking 
   return (
     <span
       aria-hidden="true"
-      className={`forge-marcus ${className}`}
+      className={`vexel-marcus ${className}`}
       style={{
         width: size,
         height: size,
@@ -115,7 +115,7 @@ export function CoachSays({ line, title = null, why = null, mood = 'smile', size
     <div className={`coach ${tone} ${className}`}>
       <button
         type="button"
-        className="coach-him relative forge-tap"
+        className="coach-him relative vexel-tap"
         aria-label={why ? 'Ask Marcus why' : 'Marcus'}
         onClick={() => {
           triggerHaptic(8);

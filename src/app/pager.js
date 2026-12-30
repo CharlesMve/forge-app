@@ -49,6 +49,13 @@ export class Pager {
       this.show();
     }
   }
+  // the bricks behind the page you're on, moved up or down (something in front of it has scrolled the same wall)
+  shiftWall(by) {
+    const a = this.panes[this.page];
+    if (!a || !by) return;
+    a.wy = mod(a.wy + by, WALL_H);
+    a.outer.style.setProperty('--wy', `${a.wy}px`);
+  }
   setBar(bar) {
     this.bar = bar;
     this.place();

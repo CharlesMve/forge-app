@@ -41,13 +41,14 @@ const LIFTSTAGE = (() => {
   /* o: { hip: [x, y, z] in the room, lean: degrees, roll: degrees (on their side), spin: degrees (a twist through the waist), headSpin, head: 'up' | 'back' | 'down', nod,
           hands: [left, right] (where each fist is), elbows: [pole, pole], feet: [ankle, ankle], toes: [pitch, pitch], knees: [pole, pole],
           wrists: [left, right] (only when the wrist itself bends: where each one is),
+          leg, arm (how long theirs are, for this: 1 = as always),
           shrug, reach (shoulders forward), curl (degrees the spine is rounded, minus = arched), bi, tri (how hard each works),
           over: [left, right] (1 = this arm is always in front of the head and hair, -1 = always behind, 0 = whichever is nearer) }  everything in room space: x their right, y down, z forward, floor 0 */
   function rig(cfg, s, o) {
     const J = F.pose(s, 'idle', 0), T0 = o.roll ? mm(side(o.roll), lean(o.lean || 0)) : lean(o.lean || 0), T = o.spin ? mm(T0, spun(o.spin)) : T0, hip = o.hip || STAND;
     const toBody = (p) => V.add(mulT(T, V.sub(p, hip)), HIP), toRoom = (p) => V.add(mul(T, V.sub(p, HIP)), hip), dirBody = (v) => mulT(T, v);
     J.pose = 'lift'; J.only = 'body'; J.prop = null; J.flex = 0; J.toBody = toBody; J.toRoom = toRoom; J.T = T; J.hip = hip; J.bow = -3.5 * Math.tan((o.curl || 0) * D2R / 2);
-    const up = (o.shrug || 0), fw = (o.reach || 0), L1 = 7.7 * ARMS, L2 = 7.0 * ARMS, FI = s.fist * 0.75;
+    const up = (o.shrug || 0), fw = (o.reach || 0), L1 = 7.7 * ARMS * (o.arm || 1), L2 = 7.0 * ARMS * (o.arm || 1), FI = s.fist * 0.75;
     [J.armL, J.armR].forEach((arm, i) => {
       const d = i ? 1 : -1, hand = o.hands && o.hands[i]; arm.s = [arm.s[0] - d * Math.max(0, -fw) * 0.1, arm.s[1] - up, arm.s[2] + fw]; arm.hand = (o.grip && o.grip[i]) || 'fist'; arm.calm = true; arm.bi = o.bi || 0; arm.tri = o.tri || 0;
       if (!hand) return;
@@ -59,7 +60,7 @@ const LIFTSTAGE = (() => {
     });
     [J.legL, J.legR].forEach((leg, i) => {
       const d = i ? 1 : -1, foot = o.feet && o.feet[i]; leg.h = [leg.h[0], -17.2, 0]; if (o.spin) leg.h = mulT(spun(o.spin), leg.h); if (!foot) return;
-      const t = toBody(foot), pole = dirBody((o.knees && o.knees[i]) || [d * 0.25, -0.35, 1]); leg.k = bones(leg.h, t, 7.4 * LEGS, 6.4 * LEGS, pole); leg.a = t; leg.pitch = 0; leg.room = foot; leg.toe = (o.toes && o.toes[i]) || 0; leg.lying = true;
+      const t = toBody(foot), pole = dirBody((o.knees && o.knees[i]) || [d * 0.25, -0.35, 1]); leg.k = bones(leg.h, t, 7.4 * LEGS * (o.leg || 1), 6.4 * LEGS * (o.leg || 1), pole); leg.a = t; leg.pitch = 0; leg.room = foot; leg.toe = (o.toes && o.toes[i]) || 0; leg.lying = true;
     });
     return J;
   }
@@ -213,8 +214,9 @@ const LIFTSTAGE = (() => {
   /* scene: { cam: { yaw, el, at: [x, z] }, body: (what rig() takes), kit: (K) => {...} }
      head(yaw, face, light) -> { px, z, w, h, ax, ay } the head on its own, drawn upright by the normal renderer */
   function render(cfg0, scene, head) {
-    A.FIXED[G.PLATE] = A.ramp(cfg0.accent || '#3b82f6'); // (the big plates are in your own color)
-    const flat = scene.flat != null ? scene.flat : lies(scene.body.head), cfg = dressed(cfg0, flat), s = A.spec(cfg.gender, cfg.build), cam = { yaw: 40, el: 13, at: [0, 0], ...scene.cam }, C = camera(cam.yaw, cam.el), c0 = mul(C, [cam.at[0], 0, cam.at[1]]);
+    A.FIXED[G.PLATE] = A.ramp(scene.accent || cfg0.accent || '#3b82f6'); // (the big plates are in your own color)
+    { const w = scene.own && typeof KICKS !== 'undefined' ? KICKS.way(cfg0) : null, on = (k, c) => { A.FIXED[G[k]] = A.ramp(c); }; on('SHOE', w ? w.m : '#25272f'); on('HEEL', w ? w.a || w.m : '#3b3e49'); on('SOLE', w ? w.s || '#f1f2f6' : '#f1f2f6'); on('LACE', w ? w.l || (w.a || '#dfe2ea') : '#dfe2ea'); } // (in the Club: their own shoes' colors)
+    const flat = scene.flat != null ? scene.flat : lies(scene.body.head), cfg = scene.own ? cfg0 : dressed(cfg0, flat), LIT = scene.light ? V.norm(scene.light) : LIGHT, s = A.spec(cfg.gender, cfg.build), cam = { yaw: 40, el: 13, at: [0, 0], ...scene.cam }, C = camera(cam.yaw, cam.el), c0 = mul(C, [cam.at[0], 0, cam.at[1]]);
     const room = frame(C, [-c0[0], -c0[1] - (cam.up || 0), -c0[2]], cam.yaw), J = rig(cfg, s, scene.body); J.yaw = cam.yaw;
     const M = mm(C, J.T), o = V.sub(mul(C, V.sub(J.hip, mul(J.T, HIP))), c0); o[1] -= cam.up || 0; const body = frame(M, o, cam.yaw);
     const rctx = { front: true }, prims = F.build(cfg, J, s, rctx);
@@ -228,15 +230,15 @@ const LIFTSTAGE = (() => {
     const tilt = hd === 'up' && !scene.body.roll ? 0 : Math.atan2(upv[0], -upv[1]) / D2R, near90 = Math.round(tilt / 90) * 90, roll = Math.abs(tilt - near90) < (scene.body.headTol != null ? scene.body.headTol : 16) ? near90   : Math.round(tilt / (scene.body.headStep || 9)) * (scene.body.headStep || 9), rr = roll * D2R, ux = Math.cos(rr), uy = Math.sin(rr); // (close to a quarter turn it goes all the way: then not a pixel is lost)
     const yawH0 = Math.round(Math.atan2(fv[0] * ux + fv[1] * uy, fv[2]) / D2R / 3) * 3, yawH = Math.abs(yawH0) > 78 ? Math.sign(yawH0) * 78 : yawH0; // (lying down or leaning back, the face still turns to us enough to see it)
     // the light stays where it is while the head turns
-    const LH = [LIGHT[0] * ux + LIGHT[1] * uy, -LIGHT[0] * uy + LIGHT[1] * ux, LIGHT[2]], ho = mul(C, scene.body.headAt || [0, 0, 0]), hp = V.add(nk, ho);
-    const HS = head ? head(yawH, scene.face || 'normal', roll ? LH : null, roll, flat) : null;
+    const LH = [LIT[0] * ux + LIT[1] * uy, -LIT[0] * uy + LIT[1] * ux, LIT[2]], ho = mul(C, scene.body.headAt || [0, 0, 0]), hp = V.add(nk, ho);
+    const HS = head ? head(yawH, scene.face || 'normal', roll || scene.light ? LH : null, roll, flat) : null;
     if (roll === 0) prims.push(A.limb(body.from(V.sub(V.add(hp, [0, -2.4, 0]), [body.tx, body.ty, body.tz])), [0, -31.4, -0.6 - J.bow * 0.06], () => s.neck, P.NECK, 'skin'));
     else prims.push(A.limb(body.from(V.sub(V.add(hp, V.mul([uy, -ux, 0], 3.2)), [body.tx, body.ty, body.tz])), [0, -31.4, -0.6 - J.bow * 0.06], () => s.neck, P.NECK, 'skin'));
     // ---- the equipment
     const K = Kit(cam, ov); if (scene.kit) scene.kit(K, J, s); prims.push(...K.out);
     const B = raster(prims, (p) => (p.world ? room : body));
     const ctx = { cfg, s, J, view: { ...body, yaw: cam.yaw }, hairDef: F.HAIRS[cfg.hair] || F.HAIRS.crop, yaw: cam.yaw, wear: rctx.wear };
-    const out = F.paint(prims, B, ctx, { light: LIGHT, noFace: true });
+    const out = F.paint(prims, B, ctx, { light: LIT, noFace: true });
     // ---- set the head on
     const z = B.z, part = new Int8Array(W * H); for (let i = 0; i < W * H; i++) part[i] = B.prim[i] >= 0 ? prims[B.prim[i]].part : 0;
     const pic = { out, z, tone: out.tone, prim: B.prim, prims, room, B, W, H, body, J, headAt: [hp, yawH, roll, flat] };
@@ -253,6 +255,7 @@ const LIFTSTAGE = (() => {
       // what passes in front of the face keeps its edge
       for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (B.prim[i] !== -2 || pic.tone[i] < 0) continue; for (const j of [i - 1, i + 1, i - W, i + W]) if (B.prim[j] >= 0 && (z[j] > z[i] + 1.1 || prims[B.prim[j]].hov > 0) && !prims[B.prim[j]].fly) { out[i] = A.mix(out[i], '#0b0a10', 0.55); break; } }
     }
+    if (scene.own) return pic;
     // ---- the floor (rx across the picture, rz into it): a round mat, and under everything on it, its shadow (straight down)
     const floor = (pic.floor = new Uint8Array(W * H)), sh = (pic.shade = new Uint8Array(W * H)), fl = { rx: 27, rz: 25, x: cam.at[0], z: cam.at[1], ...scene.floor }, cy_ = Math.cos(cam.yaw * D2R), sy_ = Math.sin(cam.yaw * D2R), dn = room.from([0, 0, 1]);
     for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) { const b = room.from([X + 0.5 - AX - room.tx, Y + 0.5 - AY - room.ty, 0]); if (Math.abs(dn[1]) < 1e-4) continue; const t = -b[1] / dn[1], x = b[0] + dn[0] * t - fl.x, zz = b[2] + dn[2] * t - fl.z, q = Math.hypot((cy_ * x + sy_ * zz) / fl.rx, (cy_ * zz - sy_ * x) / fl.rz); if (q < 1) floor[Y * W + X] = fl.lines && ((((zz + (fl.slide || 0)) % fl.lines) + fl.lines) % fl.lines) < 1.1 ? 2 : 1; }
@@ -281,13 +284,15 @@ const LIFTSTAGE = (() => {
     return { map: out, N, C0 };
   }
   // The head by itself (from the normal-size renderer): kept, since it's the same in every frame
-  function heads(AV2, FIG2) {
+  // (headsOf: the same for the Club, in whatever they've got on)
+  const heads = (AV2, FIG2) => headsOf(AV2, FIG2, (cfg) => [dressed(cfg), dressed(cfg, true)]);
+  function headsOf(AV2, FIG2, looks = (cfg) => [cfg, cfg]) {
     const kept = new Map();
     return (cfg0) => {
-      const both = [dressed(cfg0), dressed(cfg0, true)], keys = both.map((c) => JSON.stringify(c));
+      const both = looks(cfg0), keys = both.map((c) => JSON.stringify(c));
       return (yaw, face, light, roll, flat) => {
         const cfg = both[flat ? 1 : 0], key0 = keys[flat ? 1 : 0];
-        const key = `${key0}|${yaw}|${face}|${roll}`; if (kept.has(key)) return kept.get(key);
+        const key = `${key0}|${yaw}|${face}|${roll}${light ? '|' + light.map((v) => v.toFixed(2)) : ''}`; if (kept.has(key)) return kept.get(key);
         const s = AV2.spec(cfg.gender, cfg.build); AV2.setHead(cfg.gender, cfg.head); const J = FIG2.pose(s, 'idle', 0); J.only = 'head';
         const px = FIG2.render(cfg, 'idle', 0, { yaw, face, J, light: light || undefined, debug: true }), w = AV2.W, h = AV2.H, zo = new Float32Array(w * h), z = px.B.z;
         // the outline sits just behind whatever it goes round
@@ -329,5 +334,5 @@ const LIFTSTAGE = (() => {
     return { x: x0, y: y0, w, h, lv };
   }
 
-  return { info, paintOne, castOne, lies, W, H, render, heads, dressed, LIGHT, G, PART, camera, lean, frame, mul, mulT, mm, rig, bones, Kit, raster, clamp, lerp, mix3, ease, D2R, HIP, STAND, LEGS, ARMS };
+  return { info, paintOne, castOne, lies, W, H, render, heads, headsOf, dressed, LIGHT, G, PART, camera, lean, frame, mul, mulT, mm, rig, bones, Kit, raster, clamp, lerp, mix3, ease, D2R, HIP, STAND, LEGS, ARMS };
 })();

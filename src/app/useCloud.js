@@ -10,6 +10,9 @@ import { doc, setDoc, onSnapshot, collection } from 'firebase/firestore';
 import { auth, db, appId } from '../lib/firebase.js';
 import { LOCAL_PROFILE_KEY, LOCAL_WORKOUTS_KEY, LOCAL_BW_KEY, LOCAL_SESSION_KEY, readLocalJSON, writeLocalJSON, removeLocalKey } from '../lib/storage.js';
 import { sanitizeRoutine, dayHasWork } from '../lib/routines.js';
+import { tidyPlans } from '../lib/plans.js';
+import { tidyGoals } from '../lib/goals.js';
+import { tidySquads } from '../lib/squads.js';
 import { AVATAR_COLORS } from '../constants.js';
 import { viewWorkouts, viewWeighIns } from '../lib/units.js';
 import { docsFrom, keepFields, sameList } from '../lib/same.js';
@@ -19,24 +22,30 @@ const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
 const list = (v) => (Array.isArray(v) ? v : []);
 
 // A profile with every field the app relies on, whatever was saved
-export const tidyProfile = (p = {}) => ({
-  ...p,
-  displayName: p.displayName || '',
-  avatarColor: p.avatarColor || AVATAR_COLORS[0],
-  accentColor: p.accentColor || 'cobalt',
-  colorMode: p.colorMode === 'light' ? 'light' : 'dark',
-  glass: p.glass === 'frosted' ? 'frosted' : 'clear',
-  unit: p.unit === 'kg' ? 'kg' : 'lbs',
-  barWeight: p.barWeight || (p.unit === 'kg' ? 20 : 45),
-  weeklyTarget: p.weeklyTarget || 5,
-  soundEnabled: p.soundEnabled !== false,
-  squadCode: p.squadCode || '',
-  routines: list(p.routines).map(sanitizeRoutine).filter(dayHasWork), // (empty days don't get to stay)
-  pinnedNotes: obj(p.pinnedNotes) || {},
-  customExercises: list(p.customExercises),
-  muscleGoal: obj(p.muscleGoal)?.mode ? p.muscleGoal : null,
-  pauses: list(p.pauses),
-});
+export const tidyProfile = (p = {}) => {
+  const routines = list(p.routines).map(sanitizeRoutine).filter(dayHasWork); // (empty days don't get to stay)
+  return {
+    ...p,
+    displayName: p.displayName || '',
+    avatarColor: p.avatarColor || AVATAR_COLORS[0],
+    accentColor: p.accentColor || 'cobalt',
+    colorMode: p.colorMode === 'light' ? 'light' : 'dark',
+    glass: p.glass === 'frosted' ? 'frosted' : 'clear',
+    unit: p.unit === 'kg' ? 'kg' : 'lbs',
+    barWeight: p.barWeight || (p.unit === 'kg' ? 20 : 45),
+    weeklyTarget: p.weeklyTarget || 5,
+    soundEnabled: p.soundEnabled !== false,
+    ...tidySquads(p.squads, p.squadCode), // squads, squadCode
+    placingsBy: obj(p.placingsBy) || {},
+    routines,
+    ...tidyPlans(p.plans, p.planId, routines), // plans, planId
+    goals: tidyGoals(p.goals),
+    pinnedNotes: obj(p.pinnedNotes) || {},
+    customExercises: list(p.customExercises),
+    muscleGoal: obj(p.muscleGoal)?.mode ? p.muscleGoal : null,
+    pauses: list(p.pauses),
+  };
+};
 
 const userDoc = (uid, ...path) => doc(db, 'artifacts', appId, 'users', uid, ...path);
 
@@ -128,7 +137,7 @@ export function useCloud({ onSession }) {
           // Empty on-device cache (first launch of a version, or offline): keep the profile saved on the phone
           if (readLocalJSON(LOCAL_PROFILE_KEY, null) || navigator.onLine === false) setProfileLoaded(true);
           return;
-        } else setProfile((prev) => ({ ...prev, routines: [], onboarded: false }));
+        } else setProfile((prev) => ({ ...prev, routines: [], plans: [], planId: '', onboarded: false }));
         setProfileLoaded(true);
       },
       (err) => {
@@ -233,14 +242,16 @@ export function useCloud({ onSession }) {
   }, []);
 
   // ---- saving the profile (never awaited: Firestore queues it on the phone and syncs when there's signal)
+  // `whole`: what's in the patch takes the place of what was there. (Without it, the cloud keeps the bits of an
+  // object that the new one hasn't got.)
   const updateProfile = useCallback(
-    (patch) => {
+    (patch, { whole = false } = {}) => {
       setProfile((prev) => {
         const next = { ...prev, ...patch };
         writeLocalJSON(LOCAL_PROFILE_KEY, next);
         return next;
       });
-      withUser((u) => setDoc(userDoc(u.uid, 'profile', 'main'), patch, { merge: true }).catch((err) => console.error('Update profile error:', err)));
+      withUser((u) => setDoc(userDoc(u.uid, 'profile', 'main'), patch, whole ? { mergeFields: Object.keys(patch) } : { merge: true }).catch((err) => console.error('Update profile error:', err)));
     },
     [withUser]
   );

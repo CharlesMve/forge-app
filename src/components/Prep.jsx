@@ -21,13 +21,13 @@ const TIMES = (cardio) => (cardio ? { min: 60, max: 5400, step: 60 } : { min: 5,
 function Tools({ name, first, last, onMove, onRemove }) {
   return (
     <div className="flex items-center flex-shrink-0">
-      <button type="button" onClick={() => onMove(-1)} disabled={first} className="w-9 min-h-[44px] flex items-center justify-center text-zinc-400 disabled:opacity-20 forge-tap" aria-label={`Move ${name} up`}>
+      <button type="button" onClick={() => onMove(-1)} disabled={first} className="w-9 min-h-[44px] flex items-center justify-center text-zinc-400 disabled:opacity-20 vexel-tap" aria-label={`Move ${name} up`}>
         <ChevronUp className="w-5 h-5" />
       </button>
-      <button type="button" onClick={() => onMove(1)} disabled={last} className="w-9 min-h-[44px] flex items-center justify-center text-zinc-400 disabled:opacity-20 forge-tap" aria-label={`Move ${name} down`}>
+      <button type="button" onClick={() => onMove(1)} disabled={last} className="w-9 min-h-[44px] flex items-center justify-center text-zinc-400 disabled:opacity-20 vexel-tap" aria-label={`Move ${name} down`}>
         <ChevronDown className="w-5 h-5" />
       </button>
-      <button type="button" onClick={onRemove} className="w-10 min-h-[44px] flex items-center justify-center text-zinc-500 forge-tap" aria-label={`Remove ${name}`}>
+      <button type="button" onClick={onRemove} className="w-10 min-h-[44px] flex items-center justify-center text-zinc-500 vexel-tap" aria-label={`Remove ${name}`}>
         <Trash2 className="w-5 h-5" />
       </button>
     </div>
@@ -42,8 +42,8 @@ export function MoveCard({ it, idx, n, meta, color, onPatch, onSwap, onMove, onR
   return (
     <div className="relative rounded-[24px] bg-[#131316] border border-white/[0.07] p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={onSwap} className="flex items-center gap-2.5 min-w-0 text-left forge-tap" aria-label={`Change ${name}`}>
-          <span className="w-8 h-8 rounded-xl font-black flex items-center justify-center flex-shrink-0 text-white text-[14px] forge-num-badge" style={{ background: color }}>
+        <button type="button" onClick={onSwap} className="flex items-center gap-2.5 min-w-0 text-left vexel-tap" aria-label={`Change ${name}`}>
+          <span className="w-8 h-8 rounded-xl font-black flex items-center justify-center flex-shrink-0 text-white text-[14px] vexel-num-badge" style={{ background: color }}>
             {idx + 1}
           </span>
           <span className="block font-bold text-[16.5px] leading-[1.2] line-clamp-2">{name}</span>
@@ -53,7 +53,7 @@ export function MoveCard({ it, idx, n, meta, color, onPatch, onSwap, onMove, onR
       {meta ? (
         <MuscleTags ex={meta} after={<span className="mus-gear ml-auto">{meta.prep ? kindName(meta.prep.kind) : meta.equipment}</span>} />
       ) : (
-        <button type="button" onClick={onSwap} className="chip forge-tap">
+        <button type="button" onClick={onSwap} className="chip vexel-tap">
           <ArrowLeftRight className="w-3.5 h-3.5" /> Pick it from the collection
         </button>
       )}
@@ -130,7 +130,7 @@ export function CircuitCard({ it, idx, n, metaOf, color, onPatch, onAddMove, onS
         {it.moves.map((m, i) => (
           <li key={`${m}-${i}`}>
             <b>{i + 1}</b>
-            <button type="button" className="circ-n forge-tap" onClick={() => onSwapMove(i)} aria-label={`Change ${nameOfMove(m, metaOf)}`}>
+            <button type="button" className="circ-n vexel-tap" onClick={() => onSwapMove(i)} aria-label={`Change ${nameOfMove(m, metaOf)}`}>
               {nameOfMove(m, metaOf)}
               {sideOf(it.moves, i) && <small>{sideOf(it.moves, i)}</small>}
             </button>
@@ -153,7 +153,7 @@ export function CircuitCard({ it, idx, n, metaOf, color, onPatch, onAddMove, onS
           </li>
         ))}
         <li>
-          <button type="button" className="circ-add forge-tap" onClick={onAddMove}>
+          <button type="button" className="circ-add vexel-tap" onClick={onAddMove}>
             <Plus /> Add a move
           </button>
         </li>
@@ -200,7 +200,7 @@ export function CircuitSheet({ at, onPick, onClose }) {
                   onPick(circuitFrom(p, at));
                   close();
                 }}
-                className="w-full rounded-2xl bg-[#1C1C21] px-4 py-3.5 text-left forge-tap"
+                className="w-full rounded-2xl bg-[#1C1C21] px-4 py-3.5 text-left vexel-tap"
               >
                 <span className="flex items-baseline justify-between gap-3">
                   <b className="text-[16px] font-bold">{p.name}</b>
@@ -216,7 +216,7 @@ export function CircuitSheet({ at, onPick, onClose }) {
                 onPick(circuitFrom(null, at), true);
                 close();
               }}
-              className="w-full min-h-[52px] rounded-2xl border border-dashed border-white/15 text-[15px] font-bold flex items-center justify-center gap-2 forge-tap"
+              className="w-full min-h-[52px] rounded-2xl border border-dashed border-white/15 text-[15px] font-bold flex items-center justify-center gap-2 vexel-tap"
             >
               <Plus className="w-4 h-4 accent-text" /> Make my own
             </button>
@@ -249,14 +249,14 @@ export function PrepList({ at, list, metaOf, color, leaving, onChange, onPick, o
     onChange(next);
   };
   return (
-    <div className="space-y-3 forge-fade">
+    <div className="space-y-3 vexel-fade">
       {list.length > 0 && (
         <p className="text-[14px] font-semibold text-zinc-400 px-1">
           About {Math.max(1, Math.round(listSecs(list) / 60))} min, and it counts on your muscle map.
         </p>
       )}
       {list.map((it, i) => (
-        <div key={it.id} className={leaving === `${at}:${it.id}` ? 'forge-collapse-out' : ''}>
+        <div key={it.id} className={leaving === `${at}:${it.id}` ? 'vexel-collapse-out' : ''}>
           {it.circuit ? (
             <CircuitCard
               it={it} idx={i} n={list.length} metaOf={metaOf} color={color}
@@ -288,9 +288,9 @@ export function PrepList({ at, list, metaOf, color, leaving, onChange, onPick, o
             triggerHaptic(8);
             onPick({});
           }}
-          className="min-h-[56px] rounded-2xl border border-dashed border-white/15 text-sm font-semibold text-zinc-300 flex items-center justify-center gap-2 forge-tap forge-add-btn"
+          className="min-h-[56px] rounded-2xl border border-dashed border-white/15 text-sm font-semibold text-zinc-300 flex items-center justify-center gap-2 vexel-tap vexel-add-btn"
         >
-          <Plus className="w-5 h-5 accent-text forge-add-plus" /> {w.add}
+          <Plus className="w-5 h-5 accent-text vexel-add-plus" /> {w.add}
         </button>
         <button
           type="button"
@@ -298,7 +298,7 @@ export function PrepList({ at, list, metaOf, color, leaving, onChange, onPick, o
             triggerHaptic(8);
             setCircuits(true);
           }}
-          className="min-h-[56px] px-5 rounded-2xl border border-dashed border-white/15 text-sm font-semibold text-zinc-300 flex items-center justify-center gap-2 forge-tap"
+          className="min-h-[56px] px-5 rounded-2xl border border-dashed border-white/15 text-sm font-semibold text-zinc-300 flex items-center justify-center gap-2 vexel-tap"
         >
           <Repeat className="w-4 h-4 accent-text" /> Circuit
         </button>

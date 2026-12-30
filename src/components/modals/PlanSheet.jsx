@@ -1,362 +1,546 @@
 // ============================================================================
-// PLANS. The front page says what a plan is (your days, in order) and what you
-// can do with one: take a ready-made one, bring your own the way you'd write it
-// in your notes, or send yours to a friend.
+// PLANS: every plan you've got (up to five), your goals, and making a new one:
+// built from your goals, ready-made, or day by day. Tap a plan to look inside,
+// put it on the wheel, rename it, send it or delete it.
 // ============================================================================
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { X, ClipboardPaste, FileUp, Share, Copy, Check, ChevronLeft, ChevronRight, CalendarDays, NotebookPen, Send, ArrowDown } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, Dices, Pencil, Plus, RefreshCw, Send, Trash2, X } from 'lucide-react';
 import { Sheet } from '../Sheet.jsx';
-import { Segmented } from '../ui.jsx';
 import { Haptic } from '../Haptic.jsx';
 import { AutoHeight } from '../AutoHeight.jsx';
 import { StarterPlans } from '../StarterPlans.jsx';
-import { readFileAsText } from '../../lib/utils.js';
-import { readPlan, planToText } from '../../lib/planText.js';
-import { plantPlan } from '../../lib/starterPlans.js';
-import { dayIdentity, splitColors } from '../../lib/dayIdentity.js';
-import { triggerHaptic } from '../../lib/feedback.js';
-import { useSticky, HOUR } from '../../hooks/useSticky.js';
 import { DayIcon } from '../DayIcon.jsx';
+import { FaceIcon } from '../FaceIcon.jsx';
+import { GoalLine, GoalPicker, PlanSetup } from '../plans/Goals.jsx';
+import { PlanDays } from '../plans/PlanDays.jsx';
+import { PlanPics } from '../workouts/PlanRoll.jsx';
+import { plantPlan } from '../../lib/starterPlans.js';
+import { makePlan, plantDays, PLAN_DAYS } from '../../lib/planMaker.js';
+import { MAX_PLANS, plansOf } from '../../lib/plans.js';
+import { GOAL_BY_ID, goalsText, planTitle, sameGoals, tidyGoals, weightGoalOf } from '../../lib/goals.js';
+import { squadTitle } from '../../lib/squads.js';
+import { triggerHaptic } from '../../lib/feedback.js';
+import '../../styles/plans.css';
 
-const EXAMPLE = `Push
-Bench 4x5-8, rest 3 min
-Lateral raises 3x12 + Pushdowns 3x12
+const TITLES = { home: 'Plans', new: 'New plan', goals: 'Your goals', setup: 'A few quick ones', look: 'Your new plan', offer: 'Goals saved', ready: 'Ready-made', own: 'Build your own' };
+const nearDays = (n) => PLAN_DAYS.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
 
-Pull
-Pull-ups 3x8
-Cable row 3x10-12`;
-
-// ---------------------------------------------------------------- what a plan is: your days, going round
-const SAMPLE_DAYS = [
-  { id: 'a', name: 'Push', emoji: '💥', color: '#EC4899' },
-  { id: 'b', name: 'Pull', emoji: '🧲', color: '#3B82F6' },
-  { id: 'c', name: 'Legs', emoji: '🦵', color: '#F97316' },
-];
-export function PlanLoop({ days = SAMPLE_DAYS, on = true }) {
-  const list = days.length >= 2 ? days.slice(0, 5) : SAMPLE_DAYS;
-  const [at, setAt] = useState(0);
-  useEffect(() => {
-    if (!on) return undefined;
-    const iv = setInterval(() => setAt((x) => (x + 1) % (list.length + 1)), 1500);
-    return () => clearInterval(iv);
-  }, [on, list.length]);
-  // the extra beat: every day ticked, then it all starts over
-  const now = at === list.length ? -1 : at;
-  return (
-    <div className="loop" style={{ '--n': list.length }} aria-hidden="true">
-      <svg className="loop-back" viewBox="0 0 100 20" preserveAspectRatio="none">
-        <path d="M99.5 1 V8 Q99.5 17 96 17 H4 Q0.5 17 0.5 8 V1" vectorEffect="non-scaling-stroke" />
-      </svg>
-      {list.map((d, i) => (
-        <span key={d.id} className={`loop-day ${i === now ? 'now' : ''} ${now === -1 || i < now ? 'done' : ''}`} style={{ '--day': d.color }}>
-          <span className="loop-tile">
-            <DayIcon emoji={d.emoji} size={32} />
-            <i>
-              <Check strokeWidth={4} />
-            </i>
-          </span>
-          <b>{d.name}</b>
-        </span>
-      ))}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- a line from your notes, and what it turns into
-const READS = [
-  { note: 'Bench 4x5-8, rest 3 min', rows: [['1', 'Barbell Bench Press', '4 × 5–8', '3:00']] },
-  { note: 'Lat raises 3x12 + Pushdowns 3x12', rows: [['A1', 'Dumbbell Lateral Raises', '3 × 12'], ['A2', 'Cable Tricep Pushdown', '3 × 12']] },
-  { note: 'Pull ups 3xAMRAP', rows: [['1', 'Pull-Ups', '3 × max']] },
-];
-export function NoteToLift({ on = true }) {
-  const [k, setK] = useState(0);
-  useEffect(() => {
-    if (!on) return undefined;
-    const iv = setInterval(() => setK((x) => (x + 1) % READS.length), 3200);
-    return () => clearInterval(iv);
-  }, [on]);
-  const r = READS[k];
-  return (
-    <div className="reads" aria-hidden="true">
-      <p key={`n${k}`} className="reads-note">
-        {r.note}
-      </p>
-      <ArrowDown className="reads-arrow" strokeWidth={2.6} />
-      <div className="reads-out">
-        {r.rows.map(([n, name, sets, rest], i) => (
-          <span key={`${k}-${n}`} className={`reads-row ${n.length > 1 ? 'pair' : ''}`} style={{ animationDelay: `${340 + i * 110}ms` }}>
-            <i>{n}</i>
-            <b>{name}</b>
-            <em>
-              {sets}
-              {rest && <small>{rest}</small>}
-            </em>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// What we understood, day by day, before anything is saved
-function Reading({ found, nameOf, isNew }) {
-  return (
-    <div className="space-y-2">
-      {found.routines.map((r) => (
-        <div key={r.id} className="rounded-2xl bg-[#1C1C21] px-4 py-3">
-          <p className="text-[15.5px] font-extrabold">{r.name}</p>
-          <ul className="day-list mt-0.5">
-            {r.exercises.map((e, i) => (
-              <li key={`${e.id}-${i}`}>
-                <span className="day-lift">
-                  {nameOf(e.id)}
-                  {isNew(e.id) && <span className="plan-new">New lift</span>}
-                </span>
-                <span className="day-target plain">
-                  {e.targetSets} × {String(e.targetReps).replace('-', '–')}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-const WAYS = {
-  ready: { title: 'Ready-made', line: 'A full week, ready to go', Icon: CalendarDays },
-  type: { title: 'Bring your own', line: 'Type or paste it like a note', Icon: NotebookPen },
-  send: { title: 'Send yours', line: 'Give a friend your week', Icon: Send },
-};
-
-export function PlanSheet({ routines, allExercises, goal, onImport, onClose, showToast, startOn = null }) {
-  const has = routines.length > 0;
-  const [page, setPage] = useState(startOn || 'home');
+export function PlanSheet({ profile, metaOf, plans, shares, goal, weighNow = null, onGoals, onNewDay, onClose, startOn = null, sendTo = null }) {
+  const mine = useMemo(() => plansOf(profile), [profile.plans, profile.planId, profile.routines]); // eslint-disable-line react-hooks/exhaustive-deps
+  const asking = startOn === 'ask'; // (somebody who's had Vexel since before there were goals: asked once)
+  const [stack, setStack] = useState(() => asking ? ['goals'] : (startOn && startOn !== 'home' ? (startOn === 'new' && !mine.length ? ['new'] : startOn === 'shared' ? ['home'] : startOn === 'pick' ? ['pick'] : ['home', startOn]) : ['home']));
+  const { look } = shares;
+  useEffect(() => look(), [look]);
+  // a lift only the sender has is known by what they called it
+  const theirs = (g) => (x) => g.customs.find((e) => e.id === x) || metaOf(x);
+  const write = (what) => {
+    setLetter(what);
+    setTo(sendTo && shares.people.some((p) => p.uid === sendTo) ? [sendTo] : shares.people.length === 1 ? [shares.people[0].uid] : []);
+    go('send');
+  };
   const [dir, setDir] = useState(1);
-  const [text, setText] = useSticky('plan-text', '', { ttl: 12 * HOUR });
-  const [mode, setMode] = useState('add');
-  const [swap, setSwap] = useState(null); // a ready-made plan waiting for "replace or add?"
-  const file = useRef(null);
-  const slow = useDeferredValue(text);
-  const found = useMemo(() => {
-    if (!slow.trim()) return null;
-    try {
-      return { ok: true, ...readPlan(slow, allExercises) };
-    } catch (err) {
-      return { ok: false, error: err?.message || 'I couldn’t read that one' };
-    }
-  }, [slow, allExercises]);
-  const byId = useMemo(() => Object.fromEntries(allExercises.map((e) => [e.id, e])), [allExercises]);
-  const nameOf = (id) => (found?.newCustomExercises || []).find((e) => e.id === id)?.name || byId[id]?.name || id;
-  const isNew = (id) => (found?.newCustomExercises || []).some((e) => e.id === id);
-  const shareText = useMemo(() => planToText(routines, (id) => byId[id]?.name || id), [routines, byId]);
-  const myDays = useMemo(() => {
-    const colors = splitColors(routines);
-    return routines.map((r) => ({ id: r.id, name: r.name.split(/\s[—–-]\s/)[0], color: colors[r.id], emoji: dayIdentity(r, (id) => byId[id] || {}, colors[r.id]).emoji }));
-  }, [routines, byId]);
+  const page = stack[stack.length - 1];
+  const [id, setId] = useState(null); // the plan that's open
+  const [draft, setDraft] = useState(() => profile.goals || { list: [], gear: ['gym'], level: 1 });
+  const [days, setDays] = useState(() => nearDays(goal));
+  const [target, setTarget] = useState(() => Number(profile.goalWeight) || 0);
+  const [turn, setTurn] = useState(0);
+  const [name, setName] = useState('');
+  const [naming, setNaming] = useState(false);
+  const [sure, setSure] = useState(false);
+  const [letter, setLetter] = useState(null); // what's being sent: { kind, name, days, made }
+  const [to, setTo] = useState([]); // ...and who to
+  const [gift, setGift] = useState(null); // one that was sent to you, open
+  const [into, setInto] = useState(null); // the plan a day somebody sent is going in
+  const making = useRef(false); // the goals page is on the way to a plan (or just changing your goals)
+
+  const open = mine.find((p) => p.id === id);
+  const full = mine.length >= MAX_PLANS;
+  const made = useMemo(() => (page === 'look' ? plantDays(makePlan({ goals: draft, days, turn }), 1) : null), [page, draft, days, turn]);
 
   const go = (to) => {
     triggerHaptic(6);
-    setDir(to === 'home' ? -1 : 1);
-    setSwap(null);
-    setPage(to);
+    setDir(1);
+    setSure(false);
+    setNaming(false);
+    setStack((s) => [...s, to]);
   };
   const back = () => {
-    if (!swap) return go('home');
     triggerHaptic(6);
     setDir(-1);
-    return setSwap(null);
+    setSure(false);
+    setNaming(false);
+    setStack((s) => s.slice(0, -1));
   };
-  const where = swap ? 'swap' : page;
+  const saveGoals = () => onGoals(tidyGoals(draft), weightGoalOf(draft) && target ? target : null);
 
   return (
-    <Sheet onClose={onClose} label="Plans" className="flex flex-col pt-6 overflow-hidden">
+    <Sheet onClose={onClose} label="Plans" z={sendTo ? 58 : 50} className="flex flex-col pt-6 overflow-hidden">
       {(close) => {
-        const take = (days, custom, how) => {
-          onImport({ routines: days, newCustomExercises: custom, mode: how });
-          setText('');
-          close();
+        const use = (plan) => {
+          if (plans.add(plan)) close();
         };
         return (
           <>
             <div className="px-5 flex items-center gap-1">
-              {where !== 'home' && (
-                <button onClick={back} className="min-w-[44px] min-h-[44px] -ml-3 flex items-center justify-center text-zinc-300 forge-tap forge-pop-in" aria-label="Back">
+              {stack.length > 1 && (
+                <button onClick={back} className="min-w-[44px] min-h-[44px] -ml-3 flex items-center justify-center text-zinc-300 vexel-tap vexel-pop-in" aria-label="Back">
                   <ChevronLeft className="w-6 h-6" strokeWidth={2.4} />
                 </button>
               )}
-              <h3 key={where} className="flex-1 font-extrabold text-[21px] tracking-tight forge-fade">
-                {swap ? swap.name : page === 'home' ? 'Plans' : WAYS[page].title}
+              <h3 key={page} className="flex-1 min-w-0 truncate font-extrabold text-[21px] tracking-tight vexel-fade">
+                {page === 'one' ? open?.title : page === 'send' ? `Send ${letter?.name}` : page === 'gift' ? gift?.name : page === 'pick' ? `Send ${String(shares.people.find((p) => p.uid === sendTo)?.name || 'them').split(' ')[0]} a plan` : asking && page === 'goals' ? 'What are you going for?' : TITLES[page]}
               </h3>
               <button onClick={close} className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center text-zinc-400" aria-label="Close">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <AutoHeight on={where} max="calc(92dvh - 170px)">
-              <div key={where} className={`px-5 pt-1.5 pb-1 ${dir > 0 ? 'step-in-r' : 'step-in-l'}`}>
-                {where === 'home' && (
-                  <div className="space-y-4">
-                    <div>
-                      <PlanLoop days={has ? myDays : undefined} />
-                      <p className="text-[15px] leading-snug text-zinc-400 text-center text-balance mt-3">
-                        Your days, in order. Finish one and the next is up. Skip a day and it waits for you.
-                      </p>
-                    </div>
-                    <div className="space-y-2">
-                      {Object.entries(WAYS)
-                        .filter(([k]) => k !== 'send' || has)
-                        .map(([k, { title, line, Icon }], i) => (
-                          <button key={k} onClick={() => go(k)} className="way forge-tap forge-list-in" style={{ animationDelay: `${80 + i * 60}ms` }}>
-                            <span className="way-ic">
-                              <Icon strokeWidth={2.2} />
-                            </span>
-                            <span className="flex-1 min-w-0">
-                              <b>{title}</b>
-                              <span>{line}</span>
-                            </span>
-                            <ChevronRight className="w-5 h-5 text-zinc-500 flex-shrink-0" />
-                          </button>
-                        ))}
-                    </div>
+            <AutoHeight on={page} max="calc(92dvh - 170px)">
+              <div key={page} className={`px-5 pt-1.5 pb-1 ${dir > 0 ? 'step-in-r' : 'step-in-l'}`}>
+                {page === 'home' && (
+                  <div className="space-y-5">
+                    <section>
+                      <p className="gp-ask">Your goals</p>
+                      <button
+                        className="way vexel-tap"
+                        onClick={() => {
+                          making.current = false;
+                          go('goals');
+                        }}
+                      >
+                        {profile.goals ? <GoalLine list={profile.goals.list} className="flex-1" /> : <b className="flex-1 pl-1.5">Pick your goals</b>}
+                        <ChevronRight className="w-5 h-5 text-zinc-500 flex-shrink-0" />
+                      </button>
+                    </section>
+                    {shares.inbox.length > 0 && (
+                      <section>
+                        <p className="gp-ask">Shared to you</p>
+                        <div className="space-y-2">
+                          {shares.inbox.map((s) => (
+                            <button
+                              key={s.id}
+                              className="way vexel-tap"
+                              onClick={() => {
+                                setGift(s);
+                                setInto(profile.planId || null);
+                                go('gift');
+                              }}
+                            >
+                              <FaceIcon uid={s.fromUid} name={s.from} color={s.avatarColor || 'bg-blue-500 text-white'} className="w-11 h-11 text-[14px] flex-shrink-0" />
+                              <span className="flex-1 min-w-0">
+                                <b className="truncate">{s.name}</b>
+                                <span>{s.kind === 'plan' ? `A plan from ${s.from}${/-day split$/.test(s.name) ? '' : `, ${s.days.length} day${s.days.length === 1 ? '' : 's'}`}` : `A day from ${s.from}`}</span>
+                              </span>
+                              <ChevronRight className="w-5 h-5 text-zinc-500 flex-shrink-0" />
+                            </button>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+                    {mine.length > 0 && (
+                      <section>
+                        <p className="gp-ask">
+                          Your plans <i>{mine.length} of {MAX_PLANS}</i>
+                        </p>
+                        <div className="space-y-2">
+                          {mine.map((p) => (
+                            <button
+                              key={p.id}
+                              className={`way vexel-tap ${p.on ? 'on' : ''}`}
+                              onClick={() => {
+                                setId(p.id);
+                                go('one');
+                              }}
+                            >
+                              <span className="flex-1 min-w-0 pl-1.5">
+                                <b className="truncate">{p.title}</b>
+                                {p.days.length ? <PlanPics days={p.days} metaOf={metaOf} /> : <span>No days yet</span>}
+                              </span>
+                              <ChevronRight className="w-5 h-5 text-zinc-500 flex-shrink-0" />
+                            </button>
+                          ))}
+                        </div>
+                      </section>
+                    )}
                   </div>
                 )}
 
-                {where === 'swap' && (
+                {/* (from somebody's page: which one do they get?) */}
+                {page === 'pick' && (
+                  <div className="space-y-2">
+                    {mine.filter((p) => p.days.length).map((p) => (
+                      <button key={p.id} className="way vexel-tap" onClick={() => write({ kind: 'plan', name: p.title, days: p.days, made: p.made || null })}>
+                        <span className="flex-1 min-w-0 pl-1.5">
+                          <b className="truncate">{p.title}</b>
+                          <PlanPics days={p.days} metaOf={metaOf} />
+                        </span>
+                        <ChevronRight className="w-5 h-5 text-zinc-500 flex-shrink-0" />
+                      </button>
+                    ))}
+                    {!mine.some((p) => p.days.length) && (
+                      <button className="way vexel-tap" onClick={() => go('new')}>
+                        <b className="flex-1 pl-1.5">Make a plan first</b>
+                        <ChevronRight className="w-5 h-5 text-zinc-500 flex-shrink-0" />
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {page === 'new' && (
                   <div className="space-y-2.5">
-                    <p className="text-[15px] text-zinc-400 leading-relaxed pb-1">
-                      You already have {routines.length} day{routines.length === 1 ? '' : 's'}. Your history and records stay either way.
-                    </p>
-                    <button onClick={() => take(plantPlan(swap), [], 'replace')} className="relative w-full min-h-[54px] rounded-[18px] accent-bg font-extrabold text-[16.5px] forge-tap">
-                      Replace my days
-                      <Haptic />
+                    <button
+                      className="pl-main vexel-tap"
+                      onClick={() => {
+                        making.current = true;
+                        go(profile.goals ? 'setup' : 'goals');
+                      }}
+                    >
+                      <span className="pl-pics" aria-hidden="true">
+                        {(profile.goals?.list.map((g) => g.id) || ['muscle', 'fast', 'calis']).map((g) => (
+                          <DayIcon key={g} emoji={GOAL_BY_ID[g].emoji} size={36} />
+                        ))}
+                      </span>
+                      <b>Made for your goals</b>
+                      <span>{profile.goals ? goalsText(profile.goals) : 'Say what you’re after and get a week built for it.'}</span>
+                      <em>Recommended</em>
                     </button>
-                    <button onClick={() => take(plantPlan(swap), [], 'append')} className="w-full min-h-[52px] rounded-[18px] bg-[#1C1C21] font-bold text-[16px] forge-tap">
-                      Add them after mine
-                    </button>
+                    {[
+                      ['ready', '🗓️', 'Ready-made', 'Three to choose from'],
+                      ['own', '✏️', 'Build your own', 'Day by day, your way'],
+                    ].map(([to, pic, title, line]) => (
+                      <button key={to} onClick={() => go(to)} className="way vexel-tap">
+                        <span className="way-ic">
+                          <DayIcon emoji={pic} size={30} />
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <b>{title}</b>
+                          <span>{line}</span>
+                        </span>
+                        <ChevronRight className="w-5 h-5 text-zinc-500 flex-shrink-0" />
+                      </button>
+                    ))}
                   </div>
                 )}
 
-                {where === 'ready' && (
-                  <StarterPlans
-                    goal={goal}
-                    onPick={(p) => {
-                      if (!has) return take(plantPlan(p), [], 'replace');
-                      setDir(1);
-                      return setSwap(p);
-                    }}
-                  />
+                {page === 'goals' && <GoalPicker list={draft.list} onChange={(list) => setDraft((d) => ({ ...d, list }))} />}
+
+                {page === 'setup' && (
+                  <>
+                    {making.current && profile.goals && (
+                      <button className="way vexel-tap mb-5" onClick={() => go('goals')}>
+                        <GoalLine list={draft.list} className="flex-1" />
+                        <span className="gp-change">Change</span>
+                      </button>
+                    )}
+                    <PlanSetup
+                      goals={draft}
+                      onChange={setDraft}
+                      days={days}
+                      onDays={making.current ? setDays : null}
+                      weight={{ value: target, now: weighNow, unit: profile.unit, onChange: setTarget }}
+                    />
+                  </>
                 )}
 
-                {where === 'type' && (
-                  <div className="space-y-3">
-                    {!text && <NoteToLift />}
-                    <textarea
-                      value={text}
-                      onChange={(e) => setText(e.target.value)}
-                      placeholder={EXAMPLE}
-                      rows={text ? Math.min(12, Math.max(6, text.split('\n').length + 1)) : 8}
-                      aria-label="Your plan"
-                      spellCheck={false}
-                      className="block w-full bg-[#1C1C21] rounded-[18px] p-4 text-base leading-relaxed outline-none accent-focus resize-none"
-                    />
-                    {!text && (
-                      <div className="grid grid-cols-2 gap-2">
+                {page === 'offer' && (
+                  <div className="space-y-4">
+                    <GoalLine list={draft.list} />
+                    <p className="text-[15.5px] leading-snug text-zinc-400">Want a week built for them? Your days stay right where they are, as a plan of their own.</p>
+                  </div>
+                )}
+
+                {page === 'look' && made && <PlanDays days={made} metaOf={metaOf} turn={turn} />}
+
+                {page === 'ready' && <StarterPlans goal={goal} onPick={(p) => use({ name: p.name, kind: 'ready', days: plantPlan(p) })} />}
+
+                {page === 'own' && (
+                  <div>
+                    <p className="gp-ask">What’s it called?</p>
+                    <input value={name} onChange={(e) => setName(e.target.value.slice(0, 28))} placeholder="Summer plan" aria-label="Name of the plan" enterKeyHint="done" className="w-full field px-4 py-3.5 text-lg font-semibold outline-none accent-focus" />
+                  </div>
+                )}
+
+                {page === 'send' && letter && (
+                  <div className="space-y-2">
+                    {shares.people.map((p) => {
+                      const on = to.includes(p.uid);
+                      return (
                         <button
-                          onClick={async () => {
-                            triggerHaptic(8);
-                            try {
-                              const t = await navigator.clipboard.readText();
-                              if (t.trim()) setText(t);
-                              else showToast('Nothing copied yet');
-                            } catch {
-                              showToast('Hold your finger in the box to paste');
-                            }
+                          key={p.uid}
+                          aria-pressed={on}
+                          className={`way pl-who vexel-tap ${on ? 'on' : ''}`}
+                          onClick={() => {
+                            triggerHaptic(6);
+                            setTo(on ? to.filter((x) => x !== p.uid) : [...to, p.uid]);
                           }}
-                          className="min-h-[50px] rounded-2xl bg-[#1C1C21] font-bold text-[15px] flex items-center justify-center gap-2 forge-tap"
                         >
-                          <ClipboardPaste className="w-[18px] h-[18px] accent-text" /> Paste
+                          <FaceIcon uid={p.uid} name={p.name} color={p.avatarColor || 'bg-blue-500 text-white'} className="w-10 h-10 text-[13px] flex-shrink-0" />
+                          <span className="flex-1 min-w-0">
+                            <b className="truncate">{p.name}</b>
+                            {profile.squads.length > 1 && <span>{squadTitle(profile.squads.find((s) => s.code === p.squad))}</span>}
+                          </span>
+                          <i className={`goal-check ${on ? 'on' : ''}`} aria-hidden="true">{on && <Check className="w-4 h-4" strokeWidth={3} />}</i>
                         </button>
-                        <button onClick={() => file.current?.click()} className="min-h-[50px] rounded-2xl bg-[#1C1C21] font-bold text-[15px] flex items-center justify-center gap-2 forge-tap">
-                          <FileUp className="w-[18px] h-[18px] accent-text" /> From a file
-                        </button>
-                        <input
-                          ref={file}
-                          type="file"
-                          accept=".txt,.md,.json,text/plain,application/json"
-                          className="hidden"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            e.target.value = '';
-                            if (!f) return;
-                            try {
-                              setText(await readFileAsText(f));
-                            } catch {
-                              showToast('Could not read that file');
-                            }
-                          }}
-                        />
+                      );
+                    })}
+                  </div>
+                )}
+
+                {page === 'gift' && gift && (
+                  <div className="space-y-4">
+                    <p className="pl-about">From {gift.from}</p>
+                    <PlanDays days={gift.days} metaOf={theirs(gift)} />
+                    {gift.kind === 'day' && mine.length > 0 && (
+                      <div>
+                        <p className="gp-ask">Which plan does it go in?</p>
+                        <div className="gp-chips">
+                          {mine.map((p) => (
+                            <button key={p.id} aria-pressed={into === p.id} onClick={() => { triggerHaptic(6); setInto(p.id); }} className={`gp-chip ${into === p.id ? 'on' : ''}`}>
+                              {p.title}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     )}
-                    {found && !found.ok && <p className="text-[15px] font-semibold text-zinc-400 px-1">{found.error}</p>}
-                    {found?.ok && (
-                      <>
-                        <Reading found={found} nameOf={nameOf} isNew={isNew} />
-                        {has && <Segmented size="sm" value={mode} onChange={setMode} options={[{ value: 'add', label: 'Add to mine' }, { value: 'replace', label: 'Replace mine' }]} />}
-                      </>
-                    )}
+                    {gift.kind === 'plan' && full && <p className="gp-note !mt-0">You have five plans, and that’s the most. Delete one to make room.</p>}
                   </div>
                 )}
 
-                {where === 'send' && <pre className="plan-share">{shareText}</pre>}
+                {page === 'one' && open && (
+                  <div className="space-y-4">
+                    {naming && (
+                      <input
+                        autoFocus
+                        value={name}
+                        onChange={(e) => setName(e.target.value.slice(0, 28))}
+                        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                        onBlur={() => {
+                          plans.rename(open.id, name);
+                          setNaming(false);
+                        }}
+                        placeholder={open.title}
+                        aria-label="Name of the plan"
+                        enterKeyHint="done"
+                        className="w-full field px-4 py-3 text-lg font-semibold outline-none accent-focus"
+                      />
+                    )}
+                    {(open.made || open.from) && !naming && (
+                      <p className="pl-about">{open.from ? `From ${open.from}` : <GoalLine list={open.made.goals} size={20} />}</p>
+                    )}
+                    {open.made && profile.goals && !sameGoals({ list: open.made.goals }, profile.goals) && (
+                      <button
+                        className="way vexel-tap"
+                        onClick={() => {
+                          plans.remake(open.id, profile.goals);
+                          back();
+                        }}
+                      >
+                        <span className="way-ic">
+                          <RefreshCw strokeWidth={2.2} />
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <b>Make it over</b>
+                          <span>Your goals changed since this was made</span>
+                        </span>
+                      </button>
+                    )}
+                    {open.days.length ? (
+                      <PlanDays
+                        days={open.days}
+                        metaOf={metaOf}
+                        side={
+                          shares.people.length
+                            ? (d) => (
+                                <button className="pl-send" onClick={() => write({ kind: 'day', name: d.name, days: [d] })} aria-label={`Send ${d.name} to somebody`}>
+                                  <Send />
+                                </button>
+                              )
+                            : null
+                        }
+                      />
+                    ) : <p className="gp-note !mt-0">Nothing in it yet. Put it on the wheel and add a day.</p>}
+                    <div className="pl-tools">
+                      {shares.people.length > 0 && open.days.length > 0 && (
+                        <button onClick={() => write({ kind: 'plan', name: open.title, days: open.days, made: open.made || null })}>
+                          <Send /> Send
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          triggerHaptic(6);
+                          setName(open.name);
+                          setNaming(true);
+                        }}
+                      >
+                        <Pencil /> Rename
+                      </button>
+                      <button
+                        className={sure ? 'bad' : ''}
+                        onClick={() => {
+                          triggerHaptic(10);
+                          if (!sure) {
+                            setSure(true);
+                            return;
+                          }
+                          plans.remove(open.id);
+                          back();
+                        }}
+                      >
+                        <Trash2 /> {sure ? 'Sure?' : 'Delete'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </AutoHeight>
 
-            {where === 'type' && found?.ok && (
-              <div className="px-5 pt-3 forge-fade">
+            <div key={`f-${page}`} className="px-5 pt-3 vexel-fade">
+              {page === 'home' && (
+                <button onClick={() => go('new')} disabled={full} className="press w-full min-h-[54px] font-extrabold text-[16.5px] flex items-center justify-center gap-2">
+                  <Plus className="w-5 h-5" strokeWidth={2.8} /> {full ? 'Five is the most. Delete one first' : 'New plan'}
+                </button>
+              )}
+              {page === 'goals' && (
+                <button
+                  disabled={!draft.list.length}
+                  onClick={() => {
+                    if (stack[stack.length - 2] === 'setup') return back();
+                    return go('setup');
+                  }}
+                  className="press w-full min-h-[54px] font-extrabold text-[16.5px]"
+                >
+                  Next
+                </button>
+              )}
+              {page === 'setup' && (
                 <button
                   onClick={() => {
-                    triggerHaptic([10, 30, 16]);
-                    take(found.routines, found.newCustomExercises, has && mode === 'add' ? 'append' : 'replace');
+                    saveGoals();
+                    if (making.current) {
+                      setTurn(0);
+                      go('look');
+                    } else if (asking && !full) go('offer');
+                    else {
+                      triggerHaptic([10, 30, 10]);
+                      setDir(-1);
+                      // (the plan on the wheel was made for other ones: that's the first thing you'd want to know)
+                      const stale = mine.find((p) => p.on && p.made && !sameGoals({ list: p.made.goals }, draft));
+                      if (stale) setId(stale.id);
+                      setStack(stale ? ['home', 'one'] : ['home']);
+                    }
                   }}
-                  className="relative w-full min-h-[54px] rounded-[18px] accent-bg font-extrabold text-[16.5px] flex items-center justify-center gap-2 forge-tap"
+                  className="press relative w-full min-h-[54px] font-extrabold text-[16.5px]"
                 >
-                  <Check className="w-5 h-5" strokeWidth={2.8} /> {has && mode === 'add' ? 'Add' : 'Use'} {found.routines.length === 1 ? 'this day' : `these ${found.routines.length} days`}
+                  {making.current ? 'Make my plan' : 'Save goals'}
                   <Haptic />
                 </button>
-              </div>
-            )}
-            {where === 'send' && (
-              <div className="px-5 pt-3 space-y-3 forge-fade">
-                <p className="text-[14.5px] text-zinc-400 text-center">They paste it under “Bring your own”.</p>
-                <div className="grid grid-cols-2 gap-2">
+              )}
+              {page === 'offer' && (
+                <div className="flex gap-2.5">
+                  <button onClick={close} className="press steel flex-1 min-h-[54px] font-bold text-[15.5px]">
+                    Keep mine
+                  </button>
                   <button
                     onClick={() => {
-                      navigator.clipboard?.writeText(shareText);
-                      showToast('Plan copied');
+                      making.current = true;
+                      setTurn(0);
+                      go('look');
                     }}
-                    className="min-h-[52px] rounded-[18px] bg-[#1C1C21] font-bold text-[16px] flex items-center justify-center gap-2 forge-tap"
+                    className="press relative flex-[1.25] min-h-[54px] font-extrabold text-[16.5px]"
                   >
-                    <Copy className="w-[18px] h-[18px] accent-text" /> Copy
-                  </button>
-                  <button
-                    onClick={async () => {
-                      try {
-                        await navigator.share({ title: 'My plan', text: shareText });
-                      } catch (err) {
-                        if (err?.name === 'AbortError') return;
-                        navigator.clipboard?.writeText(shareText);
-                        showToast('Plan copied');
-                      }
-                    }}
-                    className="min-h-[52px] rounded-[18px] accent-bg font-extrabold text-[16px] flex items-center justify-center gap-2 forge-tap"
-                  >
-                    <Share className="w-[18px] h-[18px]" /> Send it
+                    Show me
+                    <Haptic />
                   </button>
                 </div>
-              </div>
-            )}
+              )}
+              {page === 'look' && (
+                <div className="flex gap-2.5">
+                  <button
+                    onClick={() => {
+                      triggerHaptic([8, 30, 8]);
+                      setTurn((t) => t + 1);
+                    }}
+                    className="press steel flex-1 min-h-[54px] font-bold text-[15.5px] flex items-center justify-center gap-2"
+                  >
+                    <Dices className="w-5 h-5" /> Other lifts
+                  </button>
+                  <button
+                    onClick={() =>
+                      use({
+                        name: planTitle(draft),
+                        kind: 'goals',
+                        made: { goals: draft.list, gear: draft.gear, level: draft.level, days, turn },
+                        days: plantDays(makePlan({ goals: draft, days, turn })),
+                      })
+                    }
+                    className="press relative flex-[1.25] min-h-[54px] font-extrabold text-[16.5px] flex items-center justify-center gap-2"
+                  >
+                    <Check className="w-5 h-5" strokeWidth={2.8} /> Use this plan
+                    <Haptic />
+                  </button>
+                </div>
+              )}
+              {page === 'own' && (
+                <button
+                  onClick={() => {
+                    if (!plans.add({ name, kind: 'own', days: [] }, { say: false })) return;
+                    close();
+                    setTimeout(onNewDay, 240);
+                  }}
+                  className="press relative w-full min-h-[54px] font-extrabold text-[16.5px]"
+                >
+                  Add the first day
+                  <Haptic />
+                </button>
+              )}
+              {page === 'send' && (
+                <button
+                  disabled={!to.length}
+                  onClick={() => {
+                    shares.send(letter, shares.people.filter((p) => to.includes(p.uid)));
+                    back();
+                  }}
+                  className="press relative w-full min-h-[54px] font-extrabold text-[16.5px] flex items-center justify-center gap-2"
+                >
+                  <Send className="w-5 h-5" /> {to.length > 1 ? `Send to ${to.length} people` : 'Send'}
+                  <Haptic />
+                </button>
+              )}
+              {page === 'gift' && gift && (
+                <div className="flex gap-2.5">
+                  <button
+                    onClick={() => {
+                      shares.drop(gift.id);
+                      back();
+                    }}
+                    className="press steel flex-1 min-h-[54px] font-bold text-[15.5px]"
+                  >
+                    No thanks
+                  </button>
+                  <button
+                    disabled={gift.kind === 'plan' ? full : !into}
+                    onClick={() => shares.take(gift, into) && back()}
+                    className="press relative flex-[1.25] min-h-[54px] font-extrabold text-[16.5px]"
+                  >
+                    {gift.kind === 'plan' ? 'Add to my plans' : 'Add it'}
+                    <Haptic />
+                  </button>
+                </div>
+              )}
+              {page === 'one' && open && !open.on && (
+                <button
+                  onClick={() => {
+                    plans.pick(open.id);
+                    close();
+                  }}
+                  className="press relative w-full min-h-[54px] font-extrabold text-[16.5px]"
+                >
+                  Put it on the wheel
+                  <Haptic />
+                </button>
+              )}
+            </div>
           </>
         );
       }}

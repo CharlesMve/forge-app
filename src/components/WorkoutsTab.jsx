@@ -1,8 +1,8 @@
 // ============================================================================
-// WORKOUTS: spin the wheel (or tap a slice) and that day opens underneath it.
-// Then a quick session for days that don't go to plan.
+// WORKOUTS: your plan on the pull-down, its days on the wheel. Spin it (or tap a
+// slice) and that day opens underneath. Then a quick session for days that don't go to plan.
 // ============================================================================
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Plus, ArrowUpDown, X, Dumbbell, Sparkles } from 'lucide-react';
 import { Bend } from '../lib/glass/bend.jsx';
 import { TabHeader } from './TabHeader.jsx';
@@ -10,11 +10,12 @@ import { triggerHaptic } from '../lib/feedback.js';
 import { splitColors, dayIdentity, timesDone } from '../lib/dayIdentity.js';
 import { dayHasWork } from '../lib/routines.js';
 import { usePane } from '../app/pane.jsx';
-import { OnWall } from '../app/Wall.jsx';
 import { DayIcon } from './DayIcon.jsx';
 import { SplitWheel } from './workouts/SplitWheel.jsx';
 import { DayPeek } from './workouts/DayPeek.jsx';
+import { PlanRoll } from './workouts/PlanRoll.jsx';
 import { DayEditor } from './workouts/DayEditor.jsx';
+import { RunPlate } from './run/RunPlate.jsx';
 import { QuickBuilder } from './workouts/QuickBuilder.jsx';
 import { ReorderList, moved } from './workout/ReorderList.jsx';
 import { Haptic } from './Haptic.jsx';
@@ -53,7 +54,7 @@ function OrderSheet({ routines, identities, onReorder, onClose }) {
             }))}
             onMove={(from, to) => onReorder(moved(routines, from, to))}
           />
-          <button onClick={close} className="w-full min-h-[52px] rounded-2xl accent-bg font-bold text-[16px] forge-tap">
+          <button onClick={close} className="w-full min-h-[52px] rounded-2xl accent-bg font-bold text-[16px] vexel-tap">
             Done
           </button>
         </>
@@ -62,42 +63,10 @@ function OrderSheet({ routines, identities, onReorder, onClose }) {
   );
 }
 
-// Everything to do with whole plans lives behind this: a few day cards taped to the wall
-function PlansCard({ routines, colors, identities, onOpen }) {
-  const deck = routines.slice(0, 3);
-  return (
-    <button
-      onClick={() => {
-        triggerHaptic(8);
-        onOpen();
-      }}
-      className="plans-card forge-tap"
-      data-still
-    >
-      <span className="plans-deck" aria-hidden="true">
-        {deck.map((r, i) => (
-          <i key={r.id} style={{ '--day': colors[r.id], '--i': i - (deck.length - 1) / 2 }}>
-            <DayIcon emoji={identities[r.id].emoji} size={27} />
-          </i>
-        ))}
-      </span>
-      <OnWall className="flex-1 min-w-0 block">
-        <b className="block w-head">Plans</b>
-        <span className="block w-note">Get a new week, bring your own, or send yours</span>
-      </OnWall>
-      <OnWall className="flex-shrink-0">
-        <svg viewBox="0 0 40 26" className="w-arrow" aria-hidden="true">
-          <path d="M3 15 C10 9 20 9 35 12 M26 4 L36 12.4 L25 21" />
-        </svg>
-      </OnWall>
-    </button>
-  );
-}
-
 export function WorkoutsTab({
-  profile, routines, stats, workouts, allExercises, getExerciseMeta, targetsFor, editing, setEditing, editor, leave,
+  profile, routines, plans, waiting = 0, stats, workouts, allExercises, getExerciseMeta, targetsFor, editing, setEditing, editor, leave,
   onStart, onCreate, onSaveDay, onDuplicate, onDelete, onReorder, onSaveAsDay, onAddCustomExercise,
-  onPlan, onHelp, onSettings, showToast,
+  onPlan, onPickPlan, onHelp, onSettings, showToast, run,
 }) {
   const pane = usePane();
   const [ordering, setOrdering] = useState(false);
@@ -107,6 +76,14 @@ export function WorkoutsTab({
   const identities = useMemo(() => Object.fromEntries(routines.map((r) => [r.id, dayIdentity(r, getExerciseMeta, colors[r.id])])), [routines, getExerciseMeta, colors]);
   const sessions = useMemo(() => timesDone(workouts), [workouts]);
   const day = routines.find((r) => r.id === picked) || stats.nextRoutine || routines[0];
+  // while the wheel's being repainted for another plan, the plate under it is still the old one
+  const kept = useRef(null);
+  const [upNow, setUpNow] = useState(profile.planId);
+  const face = day && { day, identity: identities[day.id], isNext: day.id === nextId, lastDate: stats.lastByRoutine[day.id], sessions: sessions[day.id] || 0 };
+  if (day && upNow === profile.planId) kept.current = face;
+  useEffect(() => {
+    if (!routines.length) setUpNow(profile.planId); // (nothing to repaint)
+  }, [routines.length, profile.planId]);
   const targets = useMemo(() => (day ? targetsFor(day) : []), [day, targetsFor]);
   const recentIds = useMemo(() => Object.entries(stats.lastExerciseMap || {}).sort((a, b) => new Date(b[1].date) - new Date(a[1].date)).map(([id]) => id), [stats.lastExerciseMap]);
   // a day that's still being made isn't one of your days yet: it only lives in the editor
@@ -126,6 +103,8 @@ export function WorkoutsTab({
     } else if (!editDay && wasEditing.current) el.scrollTop = place.current;
     wasEditing.current = Boolean(editDay);
   }, [editDay, pane]);
+
+  const shown = upNow !== profile.planId && kept.current ? kept.current : face;
 
   if (editDay) {
     return (
@@ -195,17 +174,29 @@ export function WorkoutsTab({
       />
 
       <div className="px-4 pt-2 space-y-5">
+        {plans.length > 0 && (
+          <PlanRoll
+            plans={plans}
+            metaOf={getExerciseMeta}
+            waiting={waiting}
+            onPick={onPickPlan}
+            onNew={() => onPlan('new')}
+            onAll={() => onPlan('home')}
+            onShared={() => onPlan('shared')}
+          />
+        )}
         {routines.length === 0 ? (
           <div>
             <section className="niche p-5 space-y-3">
-              <h2 className="text-[23px] font-extrabold tracking-tight">Set up your week</h2>
-              <p className="text-[15px] text-zinc-400 leading-relaxed pb-1">Take a ready-made plan, paste the one from your notes, or build it day by day.</p>
-              <button onClick={onPlan} className="press w-full min-h-[54px] font-extrabold text-[17px] flex items-center justify-center gap-2">
-                <Sparkles className="w-5 h-5" /> Get a plan
-                <Haptic />
-              </button>
-              <button onClick={onCreate} className="press steel w-full min-h-[50px] font-bold text-[16px] flex items-center justify-center gap-2">
-                <Plus className="w-5 h-5" /> Build a day myself
+              <h2 className="text-[23px] font-extrabold tracking-tight">{plans.length ? 'Nothing in this one yet' : 'Set up your week'}</h2>
+              {!plans.length && (
+                <button onClick={() => onPlan('new')} className="press w-full min-h-[54px] font-extrabold text-[17px] flex items-center justify-center gap-2">
+                  <Sparkles className="w-5 h-5" /> Get a plan
+                  <Haptic />
+                </button>
+              )}
+              <button onClick={onCreate} className={`press ${plans.length ? '' : 'steel'} w-full min-h-[52px] font-bold text-[16px] flex items-center justify-center gap-2`}>
+                <Plus className="w-5 h-5" /> {plans.length ? 'Add the first day' : 'Build a day myself'}
               </button>
             </section>
           </div>
@@ -215,9 +206,11 @@ export function WorkoutsTab({
               routines={routines}
               colors={colors}
               identities={identities}
+              planId={profile.planId}
               nextId={nextId}
               picked={day?.id}
               onPick={setPicked}
+              onTurn={(on) => !on && setUpNow(profile.planId)}
               soundEnabled={profile.soundEnabled}
               corner={
                 routines.length > 1 && (
@@ -226,7 +219,7 @@ export function WorkoutsTab({
                       triggerHaptic(8);
                       setOrdering(true);
                     }}
-                    className="wheel-corner glass cap left forge-tap"
+                    className="wheel-corner glass cap left vexel-tap"
                     aria-label="Change the order of your days"
                   >
                     <Bend />
@@ -238,12 +231,12 @@ export function WorkoutsTab({
               }
             />
             <DayPeek
-              key={day.id}
-              r={day}
-              identity={identities[day.id]}
-              isNext={day.id === nextId}
-              lastDate={stats.lastByRoutine[day.id]}
-              sessions={sessions[day.id] || 0}
+              key={shown.day.id}
+              r={shown.day}
+              identity={shown.identity}
+              isNext={shown.isNext}
+              lastDate={shown.lastDate}
+              sessions={shown.sessions}
               targets={targets}
               getExerciseMeta={getExerciseMeta}
               onEdit={setEditing}
@@ -251,6 +244,8 @@ export function WorkoutsTab({
             />
           </>
         )}
+
+        <RunPlate {...run} workouts={workouts} profile={profile} onStart={onStart} />
 
         <QuickBuilder
           workouts={workouts}
@@ -263,7 +258,6 @@ export function WorkoutsTab({
           onSaveAsDay={onSaveAsDay}
         />
 
-        {routines.length > 0 && <PlansCard routines={routines} colors={colors} identities={identities} onOpen={onPlan} />}
       </div>
       {ordering && <OrderSheet routines={routines} identities={identities} onReorder={onReorder} onClose={() => setOrdering(false)} />}
     </div>

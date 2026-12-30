@@ -15,7 +15,7 @@
 // He only plans. Once you start, what you lift is up to you.
 // Plain functions, no wording (Marcus's lines are in coachLines.js).
 // ============================================================================
-import { measureOf, isTimed } from './exerciseData.js';
+import { measureOf, isPower, isTimed } from './exerciseData.js';
 import { secsOf } from './records.js';
 
 export const EFFORTS = [
@@ -138,7 +138,8 @@ export function targetFor({ ex, plan, history = [], unit = 'lbs', now = new Date
   const mk = (weight, v) => ({ weight: weight === '' || weight === null ? '' : weight, [key]: v });
 
   // a stretch, a drill, a run: the plan is the plan. He's got nothing to say about it
-  if (ex?.prepOnly) return { kind: 'plain', sets: fill(planned, () => mk('', lo)), last: null, why: { lo, hi, timed, measure } };
+  // (nor about jumps and sprints: how good each one is matters, not one more)
+  if (ex?.prepOnly || (isPower(ex) && !history.some((h) => (h.sets || []).some((s) => Number(s.weight) > 0)))) return { kind: 'plain', sets: fill(planned, () => mk('', lo)), last: null, why: { lo, hi, timed, measure } };
 
   const solid = history.filter((h) => !h.light);
   const base = solid[0] || history[0];

@@ -28,6 +28,14 @@ const words = (list, ids) => ids.map((id) => list.find((x) => x.id === id)?.name
 // how it's done, for the ones without a video
 export function PrepHow({ meta }) {
   const p = meta.prep;
+  // a lift that's told in words: just the words, and where you'll feel it
+  if (!p || (meta.how && !meta.prepOnly))
+    return (
+      <div className="prep-how">
+        <MiniBody muscles={creditsOf(meta)} className="prep-how-body" />
+        <p className="prep-how-text">{meta.how}</p>
+      </div>
+    );
   const dose = doseText({ sets: p.sets, ...(p.secs ? { secs: p.secs } : { reps: p.reps }), sides: p.sides });
   return (
     <div className="prep-how">

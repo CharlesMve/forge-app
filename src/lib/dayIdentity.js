@@ -120,11 +120,11 @@ export const masteryOf = (count) => {
 
 // ---------- lift collection ----------
 export const TIERS = [
-  { min: 1, name: 'Bronze', medal: '🥉', cls: 'forge-tier-bronze' },
-  { min: 5, name: 'Silver', medal: '🥈', cls: 'forge-tier-silver' },
-  { min: 10, name: 'Gold', medal: '🥇', cls: 'forge-tier-gold' },
-  { min: 20, name: 'Platinum', medal: '💠', cls: 'forge-tier-plat' },
-  { min: 35, name: 'Diamond', medal: '💎', cls: 'forge-tier-diamond' },
+  { min: 1, name: 'Bronze', medal: '🥉', cls: 'vexel-tier-bronze' },
+  { min: 5, name: 'Silver', medal: '🥈', cls: 'vexel-tier-silver' },
+  { min: 10, name: 'Gold', medal: '🥇', cls: 'vexel-tier-gold' },
+  { min: 20, name: 'Platinum', medal: '💠', cls: 'vexel-tier-plat' },
+  { min: 35, name: 'Diamond', medal: '💎', cls: 'vexel-tier-diamond' },
 ];
 export const tierOf = (sessions) => {
   let idx = -1;
@@ -143,7 +143,8 @@ export const tierOf = (sessions) => {
 };
 
 // Everything about each lift you've done: { [id]: { sessions, history, best, volume, last, prs, recent } }
-//   history: one point per session (best estimated max; reps or seconds for bodyweight lifts and holds)
+//   history: one point per session (best estimated max; reps or seconds for bodyweight lifts and holds), and `did`: the
+//            heaviest set of it
 export const liftStats = (workouts, metaOf) => {
   const out = {};
   [...workouts]
@@ -158,11 +159,14 @@ export const liftStats = (workouts, metaOf) => {
         // what the chart follows
         const value = (st) => (measure === 'reps' ? est1RM(st.weight, st.reps) : measure === 'time' || measure === 'carry' ? secsOf(st) : Number(st.reps) || 0);
         let top = null;
+        let did = null; // the heaviest one, however many reps
         sets.forEach((st) => {
           s.volume += setVolume(meta, st, w.bw);
           const v = value(st);
           const wt = Number(st.weight) || 0;
           if (!top || (measure === 'body' && wt !== top.weight ? wt > top.weight : v > top.v)) top = { v, weight: wt, reps: Number(st.reps) || 0, secs: secsOf(st) };
+          const n = measure === 'carry' ? secsOf(st) : Number(st.reps) || 0;
+          if (n > 0 && (!did || wt > did.weight || (wt === did.weight && n > did.n))) did = { weight: wt, reps: Number(st.reps) || 0, secs: secsOf(st), n };
         });
         s.sessions += 1;
         s.last = w.date;
@@ -171,7 +175,7 @@ export const liftStats = (workouts, metaOf) => {
         const pr = prOfLift(meta, ex.sets, s.rec);
         if (top && top.v > 0) {
           const pt = { date: w.date, e1rm: Math.round(top.v), weight: top.weight, reps: top.reps, secs: top.secs };
-          s.history.push(pt);
+          s.history.push({ ...pt, did: did || pt });
           if (!s.best) s.prs.push({ ...pt, first: true });
           else if (pr && pr.scored) s.prs.push({ ...pt, ...pr, secs: pr.secs, best1RM: pt.e1rm }); // (secs: only when it was timed)
           if (!s.best || top.v > s.best.e1rm) s.best = { ...pt };

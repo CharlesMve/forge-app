@@ -22,7 +22,7 @@ function HeaderAction({ action, small, hidden = false, bare = false, tool = fals
       }}
       aria-label={action.label}
       tabIndex={hidden ? -1 : 0}
-      className={bare ? `g-item ${tool ? 'forge-head-gear' : ''}` : `forge-head-btn glass cap ${action.primary ? 'primary tint' : ''} ${small ? 'small' : ''} ${action.text && !small ? 'with-text' : ''} forge-tap`}
+      className={bare ? `g-item ${tool ? 'vexel-head-gear' : ''}` : `vexel-head-btn glass cap ${action.primary ? 'primary tint' : ''} ${small ? 'small' : ''} ${action.text && !small ? 'with-text' : ''} vexel-tap`}
     >
       {!bare && !action.primary && <Bend />}
       {Icon && (
@@ -32,7 +32,7 @@ function HeaderAction({ action, small, hidden = false, bare = false, tool = fals
       )}
       {action.text && !small && !bare && <span>{action.text}</span>}
       {action.fresh && <i className="head-dot" aria-label="Something new" />}
-      {action.badge ? <span className="forge-head-badge">{action.badge}</span> : null}
+      {action.badge ? <span className="vexel-head-badge">{action.badge}</span> : null}
     </button>
   );
 }
@@ -73,7 +73,7 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
   const glyph = (painted) => {
     const pic = Icon ? <Icon className="w-full h-full" strokeWidth={2.3} /> : null;
     return (
-      <span className={`forge-head-glyph-icon forge-glyph-${fx}`} aria-hidden="true">
+      <span className={`vexel-head-glyph-icon vexel-glyph-${fx}`} aria-hidden="true">
         {painted ? <OnWall className="block w-full h-full">{pic}</OnWall> : pic}
       </span>
     );
@@ -82,11 +82,11 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
   return (
     <>
       {/* Collapsed state: floating pill + fading blur, only once you've scrolled */}
-      <div className={`forge-topbar ${compact ? 'on' : ''}`} aria-hidden={!compact}>
-        <div className="forge-topbar-fade" style={{ height: 'calc(env(safe-area-inset-top, 0px) * 1.3)' }} />
-        <div className="forge-topbar-row" style={{ top: 'max(calc(env(safe-area-inset-top, 0px) + 6px), 10px)' }}>
+      <div className={`vexel-topbar ${compact ? 'on' : ''}`} aria-hidden={!compact}>
+        <div className="vexel-topbar-fade" style={{ height: 'calc(env(safe-area-inset-top, 0px) * 1.3)' }} />
+        <div className="vexel-topbar-row" style={{ top: 'max(calc(env(safe-area-inset-top, 0px) + 6px), 10px)' }}>
           <button
-            className="forge-topbar-pill glass cap forge-tap"
+            className="vexel-topbar-pill glass cap vexel-tap"
             tabIndex={compact ? 0 : -1}
             onClick={() => {
               triggerHaptic(6);
@@ -96,13 +96,13 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
           >
             <Bend />
             <span className="g-words" data-ink="">
-              <span className="forge-topbar-glyph">{glyph(false)}</span>
+              <span className="vexel-topbar-glyph">{glyph(false)}</span>
               <span className="text-[16px] font-extrabold tracking-tight">{title}</span>
-              {compactExtra && <span className="forge-topbar-extra"><Pics>{compactExtra}</Pics></span>}
+              {compactExtra && <span className="vexel-topbar-extra"><Pics>{compactExtra}</Pics></span>}
             </span>
           </button>
           {main.length + rest.length > 0 && (
-            <div className="forge-topbar-actions">
+            <div className="vexel-topbar-actions">
               {main.map((a) => (
                 <HeaderAction key={a.label} action={a} small hidden={!compact} />
               ))}
@@ -113,12 +113,12 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
       </div>
 
       {/* Big title */}
-      <header className="forge-head px-4" style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 14px), 20px)' }}>
+      <header className="vexel-head px-4" style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 14px), 20px)' }}>
         {(eyebrow || gear || help) && (
-          <div className="forge-head-top">
-            <OnWall as="p" className="forge-head-eyebrow">{eyebrow}</OnWall>
+          <div className="vexel-head-top">
+            <OnWall as="p" className="vexel-head-eyebrow">{eyebrow}</OnWall>
             {tools.length > 0 && (
-              <div className="forge-head-tools">
+              <div className="vexel-head-tools">
                 <Group items={tools} tool />
               </div>
             )}
@@ -126,11 +126,11 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
         )}
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="forge-head-title">
-              <span className="forge-head-glyph">
+            <h1 className="vexel-head-title">
+              <span className="vexel-head-glyph">
                 {glyph(true)}
               </span>
-              <OnWall className="forge-head-word" aria-label={title}>
+              <OnWall className="vexel-head-word" aria-label={title}>
                 {title.split('').map((ch, i) => (
                   <span key={i} aria-hidden="true" style={{ animationDelay: `${60 + i * 34}ms` }}>
                     {ch === ' ' ? ' ' : ch}
@@ -139,7 +139,7 @@ export function TabHeader({ title, icon: Icon, fx = 'none', eyebrow, actions = [
               </OnWall>
             {synced !== null && (
               <span
-                className={`forge-head-sync ${synced ? 'on' : ''}`}
+                className={`vexel-head-sync ${synced ? 'on' : ''}`}
                 title={synced ? 'Up to date' : 'Saved on this phone'}
                 aria-label={synced ? 'Up to date' : 'Saved on this phone'}
               />

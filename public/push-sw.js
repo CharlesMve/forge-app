@@ -1,4 +1,4 @@
-/* FORGE push notifications: loaded into the app's service worker.
+/* Vexel push notifications: loaded into the app's service worker.
    Shows each push (iPhone requires every push to show something), keeps the
    app icon badge in sync, and opens the right screen when tapped. */
 /* eslint-disable no-restricted-globals */
@@ -7,9 +7,9 @@ self.addEventListener('push', (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch (e) {
-    data = { title: 'FORGE', body: event.data ? event.data.text() : '' };
+    data = { title: 'Vexel', body: event.data ? event.data.text() : '' };
   }
-  const title = data.title || 'FORGE';
+  const title = data.title || 'Vexel';
   const options = {
     body: data.body || '',
     tag: data.tag || undefined,
@@ -51,7 +51,7 @@ self.addEventListener('notificationclick', (event) => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of windows) {
         if ('focus' in client) {
-          client.postMessage({ type: 'forge-open', url: target });
+          client.postMessage({ type: 'vexel-open', url: target });
           return client.focus();
         }
       }

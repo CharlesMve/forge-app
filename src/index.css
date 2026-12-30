@@ -8,52 +8,52 @@ html, body {
   -webkit-tap-highlight-color: transparent;
   transition: background-color 260ms ease;
 }
-@keyframes forgeFadeUp {
+@keyframes vexelFadeUp {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
-@keyframes forgeSlideUp {
+@keyframes vexelSlideUp {
   from { opacity: 0; transform: translateY(28px) scale(0.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
-@keyframes forgePop {
+@keyframes vexelPop {
   0% { transform: scale(0.82); }
   55% { transform: scale(1.14); }
   100% { transform: scale(1); }
 }
-@keyframes forgeToastIn {
+@keyframes vexelToastIn {
   from { opacity: 0; transform: translate(-50%, 16px) scale(0.94); }
   to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
-@keyframes forgeToastOut {
+@keyframes vexelToastOut {
   from { opacity: 1; transform: translate(-50%, 0) scale(1); }
   to { opacity: 0; transform: translate(-50%, 12px) scale(0.94); }
 }
-@keyframes forgeConfettiFly {
+@keyframes vexelConfettiFly {
   0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
   80% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(0.5); }
 }
-@keyframes forgePulseGlow {
+@keyframes vexelPulseGlow {
   0%, 100% { box-shadow: 0 0 0 0 var(--accent-muted); }
   50% { box-shadow: 0 0 0 10px transparent; }
 }
-.forge-fade { animation: forgeFadeUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.forge-sheet { animation: forgeSlideUp 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.forge-pop { animation: forgePop 260ms cubic-bezier(0.34, 1.56, 0.64, 1); }
-.forge-toast-in { animation: forgeToastIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.forge-toast-out { animation: forgeToastOut 230ms cubic-bezier(0.4, 0, 1, 1) forwards; }
-.forge-tap { transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 220ms ease, border-color 220ms ease, color 220ms ease, opacity 180ms ease; }
-.forge-tap:active { transform: scale(0.96); }
-.forge-stagger > * { animation: forgeFadeUp 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.forge-stagger > *:nth-child(1) { animation-delay: 20ms; }
-.forge-stagger > *:nth-child(2) { animation-delay: 55ms; }
-.forge-stagger > *:nth-child(3) { animation-delay: 90ms; }
-.forge-stagger > *:nth-child(4) { animation-delay: 125ms; }
-.forge-stagger > *:nth-child(5) { animation-delay: 160ms; }
-.forge-stagger > *:nth-child(6) { animation-delay: 195ms; }
-.forge-pulse-cta { animation: forgePulseGlow 2.6s ease-in-out infinite; }
-.forge-confetti-piece { animation: forgeConfettiFly 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.vexel-fade { animation: vexelFadeUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.vexel-sheet { animation: vexelSlideUp 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.vexel-pop { animation: vexelPop 260ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.vexel-toast-in { animation: vexelToastIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.vexel-toast-out { animation: vexelToastOut 230ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+.vexel-tap { transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 220ms ease, border-color 220ms ease, color 220ms ease, opacity 180ms ease; }
+.vexel-tap:active { transform: scale(0.96); }
+.vexel-stagger > * { animation: vexelFadeUp 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.vexel-stagger > *:nth-child(1) { animation-delay: 20ms; }
+.vexel-stagger > *:nth-child(2) { animation-delay: 55ms; }
+.vexel-stagger > *:nth-child(3) { animation-delay: 90ms; }
+.vexel-stagger > *:nth-child(4) { animation-delay: 125ms; }
+.vexel-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.vexel-stagger > *:nth-child(6) { animation-delay: 195ms; }
+.vexel-pulse-cta { animation: vexelPulseGlow 2.6s ease-in-out infinite; }
+.vexel-confetti-piece { animation: vexelConfettiFly 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 .accent-bg { background-color: var(--accent); color: var(--accent-fg); transition: background-color 250ms ease, color 250ms ease, transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1); }
@@ -67,69 +67,69 @@ html, body {
 /* ============================================================== */
 /* CRISP iOS LIGHT MODE OVERRIDES                                 */
 /* ============================================================== */
-.forge-light {
+.vexel-light {
   background-color: #E9DFCB !important;
   color: #111115 !important;
 }
-.forge-light .bg-\[\#09090B\] { background-color: #E9DFCB !important; }
-.forge-light .bg-\[\#09090B\]\/85,
-.forge-light .bg-\[\#09090B\]\/90,
-.forge-light .bg-\[\#09090B\]\/95 {
+.vexel-light .bg-\[\#09090B\] { background-color: #E9DFCB !important; }
+.vexel-light .bg-\[\#09090B\]\/85,
+.vexel-light .bg-\[\#09090B\]\/90,
+.vexel-light .bg-\[\#09090B\]\/95 {
   background-color: rgba(233,223,203, 0.88) !important;
 }
-.forge-light .bg-\[\#131316\] {
+.vexel-light .bg-\[\#131316\] {
   background-color: #FBF6EA !important;
   box-shadow: 0 2px 12px rgba(84,62,32,0.058);
 }
-.forge-light .bg-\[\#1C1C21\] { background-color: #EADFC9 !important; }
-.forge-light .hover\:bg-\[\#232329\]:hover { background-color: #DFD2B8 !important; }
-.forge-light .bg-black\/35 { background-color: rgba(255, 255, 255, 0.78) !important; }
-.forge-light .bg-black\/80 { background-color: rgba(84,62,32,0.546) !important; }
-.forge-light .bg-black\/75 { background-color: rgba(84,62,32,0.494) !important; }
-.forge-light .text-zinc-50,
-.forge-light .text-zinc-100 { color: #251F18 !important; }
-.forge-light .text-zinc-200 { color: #3B3226 !important; }
-.forge-light .text-zinc-300 { color: #4B4134 !important; }
-.forge-light .text-zinc-400 { color: #5E5344 !important; }
-.forge-light .text-zinc-500 { color: #766A58 !important; }
-.forge-light .border-white\/\[0\.05\],
-.forge-light .border-white\/\[0\.06\],
-.forge-light .border-white\/\[0\.07\],
-.forge-light .border-white\/\[0\.08\] { border-color: rgba(84,62,32,0.104) !important; }
-.forge-light .border-white\/10,
-.forge-light .border-white\/15 { border-color: rgba(84,62,32,0.182) !important; }
-.forge-light .stroke-zinc-800 { stroke: #DCCFB6 !important; }
-.forge-light .ring-offset-\[\#09090B\] { --tw-ring-offset-color: #E9DFCB !important; }
-.forge-light .ring-white { --tw-ring-color: #2A231B !important; }
+.vexel-light .bg-\[\#1C1C21\] { background-color: #EADFC9 !important; }
+.vexel-light .hover\:bg-\[\#232329\]:hover { background-color: #DFD2B8 !important; }
+.vexel-light .bg-black\/35 { background-color: rgba(255, 255, 255, 0.78) !important; }
+.vexel-light .bg-black\/80 { background-color: rgba(84,62,32,0.546) !important; }
+.vexel-light .bg-black\/75 { background-color: rgba(84,62,32,0.494) !important; }
+.vexel-light .text-zinc-50,
+.vexel-light .text-zinc-100 { color: #251F18 !important; }
+.vexel-light .text-zinc-200 { color: #3B3226 !important; }
+.vexel-light .text-zinc-300 { color: #4B4134 !important; }
+.vexel-light .text-zinc-400 { color: #5E5344 !important; }
+.vexel-light .text-zinc-500 { color: #766A58 !important; }
+.vexel-light .border-white\/\[0\.05\],
+.vexel-light .border-white\/\[0\.06\],
+.vexel-light .border-white\/\[0\.07\],
+.vexel-light .border-white\/\[0\.08\] { border-color: rgba(84,62,32,0.104) !important; }
+.vexel-light .border-white\/10,
+.vexel-light .border-white\/15 { border-color: rgba(84,62,32,0.182) !important; }
+.vexel-light .stroke-zinc-800 { stroke: #DCCFB6 !important; }
+.vexel-light .ring-offset-\[\#09090B\] { --tw-ring-offset-color: #E9DFCB !important; }
+.vexel-light .ring-white { --tw-ring-color: #2A231B !important; }
 /* Status colours re-tuned for a light background (the dark-mode shades wash out on white) */
-.forge-light .text-amber-400 { color: #B45309 !important; }
-.forge-light .text-emerald-400,
-.forge-light .text-emerald-500 { color: #047857 !important; }
-.forge-light .text-rose-400,
-.forge-light .hover\:text-rose-400:hover { color: #E11D48 !important; }
-.forge-light .text-sky-400 { color: #0369A1 !important; }
-.forge-light .bg-amber-400\/10,
-.forge-light .bg-amber-400\/15 { background-color: rgba(245, 158, 11, 0.14) !important; }
-.forge-light .bg-sky-400\/15 { background-color: rgba(14, 165, 233, 0.13) !important; }
-.forge-light .bg-rose-500\/10 { background-color: rgba(244, 63, 94, 0.08) !important; }
-.forge-light .bg-rose-500\/15 { background-color: rgba(244, 63, 94, 0.12) !important; }
-.forge-light .border-rose-500\/20 { border-color: rgba(225, 29, 72, 0.22) !important; }
-.forge-light .bg-emerald-500\/10,
-.forge-light .bg-emerald-500\/12 { background-color: rgba(16, 185, 129, 0.13) !important; }
-.forge-light .border-emerald-500\/40 { border-color: rgba(5, 150, 105, 0.45) !important; }
+.vexel-light .text-amber-400 { color: #B45309 !important; }
+.vexel-light .text-emerald-400,
+.vexel-light .text-emerald-500 { color: #047857 !important; }
+.vexel-light .text-rose-400,
+.vexel-light .hover\:text-rose-400:hover { color: #E11D48 !important; }
+.vexel-light .text-sky-400 { color: #0369A1 !important; }
+.vexel-light .bg-amber-400\/10,
+.vexel-light .bg-amber-400\/15 { background-color: rgba(245, 158, 11, 0.14) !important; }
+.vexel-light .bg-sky-400\/15 { background-color: rgba(14, 165, 233, 0.13) !important; }
+.vexel-light .bg-rose-500\/10 { background-color: rgba(244, 63, 94, 0.08) !important; }
+.vexel-light .bg-rose-500\/15 { background-color: rgba(244, 63, 94, 0.12) !important; }
+.vexel-light .border-rose-500\/20 { border-color: rgba(225, 29, 72, 0.22) !important; }
+.vexel-light .bg-emerald-500\/10,
+.vexel-light .bg-emerald-500\/12 { background-color: rgba(16, 185, 129, 0.13) !important; }
+.vexel-light .border-emerald-500\/40 { border-color: rgba(5, 150, 105, 0.45) !important; }
 
 /* Hover states (desktop) that were tuned for dark backgrounds */
-.forge-light .hover\:text-white:hover,
-.forge-light .hover\:text-zinc-200:hover,
-.forge-light .hover\:text-zinc-300:hover { color: #251F18 !important; }
-.forge-light .hover\:bg-\[\#1C1C21\]:hover { background-color: #DFD2B8 !important; }
+.vexel-light .hover\:text-white:hover,
+.vexel-light .hover\:text-zinc-200:hover,
+.vexel-light .hover\:text-zinc-300:hover { color: #251F18 !important; }
+.vexel-light .hover\:bg-\[\#1C1C21\]:hover { background-color: #DFD2B8 !important; }
 
 /* Plate calculator: the light-grey plate needs to stand out from a light tray */
-.forge-light .bg-zinc-200 { background-color: #CFC2A8 !important; }
+.vexel-light .bg-zinc-200 { background-color: #CFC2A8 !important; }
 
 /* Softer, more natural shadows on light surfaces */
-.forge-light .shadow-2xl { box-shadow: 0 14px 36px -10px rgba(84,62,32,0.286) !important; }
-.forge-light .shadow-lg { box-shadow: 0 8px 20px -8px rgba(84,62,32,0.325) !important; }
+.vexel-light .shadow-2xl { box-shadow: 0 14px 36px -10px rgba(84,62,32,0.286) !important; }
+.vexel-light .shadow-lg { box-shadow: 0 8px 20px -8px rgba(84,62,32,0.325) !important; }
 
 
 
@@ -145,29 +145,29 @@ html, body {
 }
 
 /* ---------- Ambient aurora (behind everything) ---------- */
-.forge-aurora { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.forge-aurora-blob {
+.vexel-aurora { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.vexel-aurora-blob {
   position: absolute; width: 85vmax; height: 85vmax; border-radius: 50%;
   background: radial-gradient(closest-side, var(--accent), transparent 72%);
   opacity: 0.22; will-change: transform; transition: background 600ms ease;
 }
-.forge-aurora-a { top: -45vmax; left: -30vmax; animation: forgeDriftA 26s ease-in-out infinite alternate; }
-.forge-aurora-b { top: 10vmax; right: -50vmax; filter: hue-rotate(55deg); opacity: 0.16; animation: forgeDriftB 32s ease-in-out infinite alternate; }
-.forge-aurora-c { bottom: -55vmax; left: -15vmax; filter: hue-rotate(-70deg); opacity: 0.14; animation: forgeDriftC 38s ease-in-out infinite alternate; }
-.forge-aurora-grain {
+.vexel-aurora-a { top: -45vmax; left: -30vmax; animation: vexelDriftA 26s ease-in-out infinite alternate; }
+.vexel-aurora-b { top: 10vmax; right: -50vmax; filter: hue-rotate(55deg); opacity: 0.16; animation: vexelDriftB 32s ease-in-out infinite alternate; }
+.vexel-aurora-c { bottom: -55vmax; left: -15vmax; filter: hue-rotate(-70deg); opacity: 0.14; animation: vexelDriftC 38s ease-in-out infinite alternate; }
+.vexel-aurora-grain {
   position: absolute; inset: 0; opacity: 0.035; mix-blend-mode: overlay;
   background-image: radial-gradient(rgba(255,255,255,0.9) 0.6px, transparent 0.8px); background-size: 3px 3px;
 }
-.forge-light .forge-aurora-blob { opacity: 0.20; }
-.forge-light .forge-aurora-b { opacity: 0.15; }
-.forge-light .forge-aurora-c { opacity: 0.13; }
-.forge-light .forge-aurora-grain { opacity: 0.05; mix-blend-mode: multiply; background-image: radial-gradient(rgba(84,62,32,0.65) 0.6px, transparent 0.8px); }
-@keyframes forgeDriftA { from { transform: translate(0, 0) scale(1); } to { transform: translate(18vmax, 12vmax) scale(1.12); } }
-@keyframes forgeDriftB { from { transform: translate(0, 0) scale(1.05); } to { transform: translate(-16vmax, 18vmax) scale(0.92); } }
-@keyframes forgeDriftC { from { transform: translate(0, 0) scale(0.95); } to { transform: translate(14vmax, -14vmax) scale(1.1); } }
-html.club-tab-on .forge-aurora-blob { animation-play-state: paused; }
+.vexel-light .vexel-aurora-blob { opacity: 0.20; }
+.vexel-light .vexel-aurora-b { opacity: 0.15; }
+.vexel-light .vexel-aurora-c { opacity: 0.13; }
+.vexel-light .vexel-aurora-grain { opacity: 0.05; mix-blend-mode: multiply; background-image: radial-gradient(rgba(84,62,32,0.65) 0.6px, transparent 0.8px); }
+@keyframes vexelDriftA { from { transform: translate(0, 0) scale(1); } to { transform: translate(18vmax, 12vmax) scale(1.12); } }
+@keyframes vexelDriftB { from { transform: translate(0, 0) scale(1.05); } to { transform: translate(-16vmax, 18vmax) scale(0.92); } }
+@keyframes vexelDriftC { from { transform: translate(0, 0) scale(0.95); } to { transform: translate(14vmax, -14vmax) scale(1.1); } }
+html.club-tab-on .vexel-aurora-blob { animation-play-state: paused; }
 /* Page background shows the aurora; cards stay solid */
-.forge-max-root { background-color: #09090B; }
+.vexel-max-root { background-color: #09090B; }
 
 /* ---------- Glass: the bar and the bubbles are in styles/glass.css ---------- */
 .glass-sheet, .glass-bar { isolation: isolate; }
@@ -177,7 +177,7 @@ html.club-tab-on .forge-aurora-blob { animation-play-state: paused; }
     radial-gradient(120% 70% at 18% -10%, rgba(255, 255, 255, 0.16), transparent 55%),
     radial-gradient(90% 60% at 100% 120%, var(--accent-muted), transparent 60%);
 }
-.forge-light .glass-sheet::before {
+.vexel-light .glass-sheet::before {
   background:
     radial-gradient(120% 70% at 18% -10%, rgba(255, 255, 255, 0.9), transparent 55%),
     radial-gradient(90% 60% at 100% 120%, var(--accent-muted), transparent 60%);
@@ -192,7 +192,7 @@ html.club-tab-on .forge-aurora-blob { animation-play-state: paused; }
   border: 1px solid rgba(255, 255, 255, 0.10);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 30px 60px -20px rgba(0, 0, 0, 0.7);
 }
-.forge-light .glass-sheet {
+.vexel-light .glass-sheet {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(247,240,226, 0.94));
   border-color: rgba(255, 255, 255, 0.9);
   box-shadow: inset 0 1px 0 #FBF6EA, 0 0 0 0.5px rgba(84,62,32,0.078), 0 30px 60px -24px rgba(84,62,32,0.455);
@@ -203,79 +203,79 @@ html.club-tab-on .forge-aurora-blob { animation-play-state: paused; }
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   backdrop-filter: blur(20px) saturate(180%);
 }
-.forge-light .glass-bar { background: linear-gradient(180deg, rgba(233,223,203, 0.82), rgba(233,223,203, 0.62)); }
+.vexel-light .glass-bar { background: linear-gradient(180deg, rgba(233,223,203, 0.82), rgba(233,223,203, 0.62)); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass-bar { background: rgba(9, 9, 11, 0.96); }
 }
 
 /* ---------- Floating tab bar + sliding lens ---------- */
-.forge-tabbar { box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 18px 40px -12px rgba(0,0,0,0.65); }
-.forge-lens {
+.vexel-tabbar { box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 18px 40px -12px rgba(0,0,0,0.65); }
+.vexel-lens {
   position: absolute; top: 0; bottom: 0; left: 0; width: 20%; z-index: 0;
   transition: transform 520ms var(--spring-soft);
 }
-.forge-lens-inner {
+.vexel-lens-inner {
   position: absolute; inset: 0 3px; border-radius: 24px; display: block;
   background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05)), var(--accent-muted);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), inset 0 0 0 1px rgba(255,255,255,0.06), 0 6px 16px -6px var(--accent);
-  animation: forgeLensMorph 520ms var(--ease-out);
+  animation: vexelLensMorph 520ms var(--ease-out);
 }
-.forge-light .forge-lens-inner {
+.vexel-light .vexel-lens-inner {
   background: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(255,255,255,0.6)), var(--accent-muted);
   box-shadow: inset 0 1px 0 #FBF6EA, 0 0 0 0.5px rgba(84,62,32,0.104), 0 6px 16px -8px var(--accent);
 }
-@keyframes forgeLensMorph {
+@keyframes vexelLensMorph {
   0% { transform: scale(0.9, 0.96); }
   35% { transform: scale(1.22, 0.88); }
   70% { transform: scale(0.96, 1.04); }
   100% { transform: scale(1, 1); }
 }
-.forge-tab-btn { transition: color 220ms ease, transform 180ms var(--spring); }
-.forge-tab-btn:active { transform: scale(0.9); }
-.forge-icon-bounce { display: inline-flex; animation: forgeIconBounce 520ms var(--spring); }
-@keyframes forgeIconBounce { 0% { transform: translateY(0) scale(1); } 30% { transform: translateY(-5px) scale(1.18); } 60% { transform: translateY(1px) scale(0.96); } 100% { transform: translateY(0) scale(1); } }
+.vexel-tab-btn { transition: color 220ms ease, transform 180ms var(--spring); }
+.vexel-tab-btn:active { transform: scale(0.9); }
+.vexel-icon-bounce { display: inline-flex; animation: vexelIconBounce 520ms var(--spring); }
+@keyframes vexelIconBounce { 0% { transform: translateY(0) scale(1); } 30% { transform: translateY(-5px) scale(1.18); } 60% { transform: translateY(1px) scale(0.96); } 100% { transform: translateY(0) scale(1); } }
 
 /* ---------- Tab content transitions ---------- */
-.forge-tab-in-right { animation: forgeTabInRight 380ms var(--ease-out) backwards; }
-.forge-tab-in-left { animation: forgeTabInLeft 380ms var(--ease-out) backwards; }
-@keyframes forgeTabInRight { from { opacity: 0; transform: translateX(28px) scale(0.99); } to { opacity: 1; transform: none; } }
-@keyframes forgeTabInLeft { from { opacity: 0; transform: translateX(-28px) scale(0.99); } to { opacity: 1; transform: none; } }
+.vexel-tab-in-right { animation: vexelTabInRight 380ms var(--ease-out) backwards; }
+.vexel-tab-in-left { animation: vexelTabInLeft 380ms var(--ease-out) backwards; }
+@keyframes vexelTabInRight { from { opacity: 0; transform: translateX(28px) scale(0.99); } to { opacity: 1; transform: none; } }
+@keyframes vexelTabInLeft { from { opacity: 0; transform: translateX(-28px) scale(0.99); } to { opacity: 1; transform: none; } }
 
 /* ---------- Springier press feel everywhere ---------- */
-.forge-tap { transition: transform 260ms var(--spring), background-color 220ms ease, border-color 220ms ease, color 220ms ease, opacity 180ms ease, box-shadow 220ms ease; }
-.forge-tap:active { transform: scale(0.94); transition-duration: 90ms; }
+.vexel-tap { transition: transform 260ms var(--spring), background-color 220ms ease, border-color 220ms ease, color 220ms ease, opacity 180ms ease, box-shadow 220ms ease; }
+.vexel-tap:active { transform: scale(0.94); transition-duration: 90ms; }
 
 /* Sheets & modals: springy rise + backdrop fade */
-@keyframes forgeSlideUp { 0% { opacity: 0; transform: translateY(46px) scale(0.96); } 60% { opacity: 1; transform: translateY(-5px) scale(1.005); } 100% { opacity: 1; transform: none; } }
-.forge-sheet { animation: forgeSlideUp 460ms var(--ease-out) backwards; }
-.fixed.inset-0.bg-black\/80, .fixed.inset-0.bg-black\/75, .forge-backdrop-in { animation: forgeFadeIn 240ms ease backwards; }
-@keyframes forgeFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vexelSlideUp { 0% { opacity: 0; transform: translateY(46px) scale(0.96); } 60% { opacity: 1; transform: translateY(-5px) scale(1.005); } 100% { opacity: 1; transform: none; } }
+.vexel-sheet { animation: vexelSlideUp 460ms var(--ease-out) backwards; }
+.fixed.inset-0.bg-black\/80, .fixed.inset-0.bg-black\/75, .vexel-backdrop-in { animation: vexelFadeIn 240ms ease backwards; }
+@keyframes vexelFadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 /* Toast: glass pill with a bouncy entrance */
-@keyframes forgePillIn { 0% { opacity: 0; transform: translateY(22px) scale(0.7); } 60% { opacity: 1; transform: translateY(-4px) scale(1.04); } 100% { opacity: 1; transform: none; } }
-@keyframes forgePillOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(12px) scale(0.9); } }
-.forge-pill-in { animation: forgePillIn 460ms var(--ease-out) backwards; }
-.forge-pill-out { animation: forgePillOut 230ms cubic-bezier(0.4, 0, 1, 1) forwards; }
-.forge-rise { animation: forgeSlideUp 460ms var(--ease-out) backwards; }
-.forge-toast-dot { width: 10px; height: 10px; border-radius: 9999px; box-shadow: 0 0 0 4px var(--accent-muted); animation: forgeDotPulse 1.6s ease-in-out infinite; }
-@keyframes forgeDotPulse { 50% { box-shadow: 0 0 0 7px transparent; } }
+@keyframes vexelPillIn { 0% { opacity: 0; transform: translateY(22px) scale(0.7); } 60% { opacity: 1; transform: translateY(-4px) scale(1.04); } 100% { opacity: 1; transform: none; } }
+@keyframes vexelPillOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(12px) scale(0.9); } }
+.vexel-pill-in { animation: vexelPillIn 460ms var(--ease-out) backwards; }
+.vexel-pill-out { animation: vexelPillOut 230ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+.vexel-rise { animation: vexelSlideUp 460ms var(--ease-out) backwards; }
+.vexel-toast-dot { width: 10px; height: 10px; border-radius: 9999px; box-shadow: 0 0 0 4px var(--accent-muted); animation: vexelDotPulse 1.6s ease-in-out infinite; }
+@keyframes vexelDotPulse { 50% { box-shadow: 0 0 0 7px transparent; } }
 
 /* Live dot (minimized workout) */
-.forge-live-dot { width: 10px; height: 10px; border-radius: 9999px; position: relative; }
-.forge-live-dot::after { content: ''; position: absolute; inset: -6px; border-radius: inherit; border: 2px solid var(--accent); animation: forgeRing 1.6s ease-out infinite; }
-@keyframes forgeRing { from { transform: scale(0.4); opacity: 0.9; } to { transform: scale(1.4); opacity: 0; } }
+.vexel-live-dot { width: 10px; height: 10px; border-radius: 9999px; position: relative; }
+.vexel-live-dot::after { content: ''; position: absolute; inset: -6px; border-radius: inherit; border: 2px solid var(--accent); animation: vexelRing 1.6s ease-out infinite; }
+@keyframes vexelRing { from { transform: scale(0.4); opacity: 0.9; } to { transform: scale(1.4); opacity: 0; } }
 
 /* ---------- Pop / slide-in helpers ---------- */
-.forge-pop-in { animation: forgePopIn 520ms var(--spring) backwards; }
-@keyframes forgePopIn { from { opacity: 0; transform: translateY(10px) scale(0.86); } to { opacity: 1; transform: none; } }
-.forge-slide-in-left { animation: forgeSlideInLeft 480ms var(--ease-out) backwards; }
-@keyframes forgeSlideInLeft { from { opacity: 0; transform: translateX(-22px); } to { opacity: 1; transform: none; } }
-.forge-cascade { animation: forgeCascade 420ms var(--spring) backwards; }
-@keyframes forgeCascade { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+.vexel-pop-in { animation: vexelPopIn 520ms var(--spring) backwards; }
+@keyframes vexelPopIn { from { opacity: 0; transform: translateY(10px) scale(0.86); } to { opacity: 1; transform: none; } }
+.vexel-slide-in-left { animation: vexelSlideInLeft 480ms var(--ease-out) backwards; }
+@keyframes vexelSlideInLeft { from { opacity: 0; transform: translateX(-22px); } to { opacity: 1; transform: none; } }
+.vexel-cascade { animation: vexelCascade 420ms var(--spring) backwards; }
+@keyframes vexelCascade { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
 
 /* ---------- Flame flicker (streaks) ---------- */
-.forge-flame { animation: forgeFlame 1.9s ease-in-out infinite; transform-origin: 50% 90%; }
-@keyframes forgeFlame {
+.vexel-flame { animation: vexelFlame 1.9s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes vexelFlame {
   0%, 100% { transform: rotate(-3deg) scale(1); }
   25% { transform: rotate(3deg) scale(1.06, 1.1); }
   50% { transform: rotate(-2deg) scale(0.97, 1.03); }
@@ -283,54 +283,54 @@ html.club-tab-on .forge-aurora-blob { animation-play-state: paused; }
 }
 
 /* ---------- Set completion ---------- */
-.forge-set-sweep { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 2; }
-.forge-set-sweep::after {
+.vexel-set-sweep { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 2; }
+.vexel-set-sweep::after {
   content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
   background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.42), transparent);
-  transform: translateX(-100%); animation: forgeSweep 700ms var(--ease-out) forwards;
+  transform: translateX(-100%); animation: vexelSweep 700ms var(--ease-out) forwards;
 }
-@keyframes forgeSweep { to { transform: translateX(100%); } }
-.forge-check-pop { animation: forgeCheckPop 520ms var(--spring); }
-@keyframes forgeCheckPop { 0% { transform: scale(0.6) rotate(-12deg); } 55% { transform: scale(1.22) rotate(4deg); } 100% { transform: none; } }
-.forge-spark-wrap { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
-.forge-spark { position: absolute; left: 0; top: 0; border-radius: 9999px; transform: translate(-50%, -50%); animation: forgeSpark 620ms var(--ease-out) forwards; }
-@keyframes forgeSpark {
+@keyframes vexelSweep { to { transform: translateX(100%); } }
+.vexel-check-pop { animation: vexelCheckPop 520ms var(--spring); }
+@keyframes vexelCheckPop { 0% { transform: scale(0.6) rotate(-12deg); } 55% { transform: scale(1.22) rotate(4deg); } 100% { transform: none; } }
+.vexel-spark-wrap { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.vexel-spark { position: absolute; left: 0; top: 0; border-radius: 9999px; transform: translate(-50%, -50%); animation: vexelSpark 620ms var(--ease-out) forwards; }
+@keyframes vexelSpark {
   0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   100% { opacity: 0; transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(0.3); }
 }
-.forge-float-up {
+.vexel-float-up {
   position: absolute; right: 6px; top: -4px; pointer-events: none; white-space: nowrap;
   font-family: var(--brush); font-size: 21px; font-weight: 400; color: #57C79A;
-  animation: forgeFloatUp 1100ms var(--ease-out) forwards;
+  animation: vexelFloatUp 1100ms var(--ease-out) forwards;
 }
-.forge-light .forge-float-up { color: #047857; text-shadow: none; }
-@keyframes forgeFloatUp { 0% { opacity: 0; transform: translateY(8px) scale(0.8); } 20% { opacity: 1; transform: translateY(-6px) scale(1.08); } 100% { opacity: 0; transform: translateY(-34px) scale(1); } }
+.vexel-light .vexel-float-up { color: #047857; text-shadow: none; }
+@keyframes vexelFloatUp { 0% { opacity: 0; transform: translateY(8px) scale(0.8); } 20% { opacity: 1; transform: translateY(-6px) scale(1.08); } 100% { opacity: 0; transform: translateY(-34px) scale(1); } }
 
 /* A lift finished: it lands */
-.forge-ex-complete { animation: forgeExThunk 420ms var(--spring); }
-@keyframes forgeExThunk { 0% { transform: scale(1); } 30% { transform: scale(0.978); } 100% { transform: scale(1); } }
+.vexel-ex-complete { animation: vexelExThunk 420ms var(--spring); }
+@keyframes vexelExThunk { 0% { transform: scale(1); } 30% { transform: scale(0.978); } 100% { transform: scale(1); } }
 
 /* Workout progress bar (active workout header) */
-.forge-progress-track { height: 5px; border-radius: 9999px; background: rgba(255,255,255,0.08); overflow: hidden; }
-.forge-light .forge-progress-track { background: rgba(84,62,32,0.104); }
-.forge-progress-fill {
+.vexel-progress-track { height: 5px; border-radius: 9999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.vexel-light .vexel-progress-track { background: rgba(84,62,32,0.104); }
+.vexel-progress-fill {
   height: 100%; border-radius: inherit; transition: width 700ms var(--spring-soft);
   background: linear-gradient(90deg, var(--accent), var(--accent-soft), var(--accent));
-  background-size: 200% 100%; animation: forgeBarFlow 2.4s linear infinite;
+  background-size: 200% 100%; animation: vexelBarFlow 2.4s linear infinite;
   box-shadow: 0 0 12px var(--accent);
 }
-@keyframes forgeBarFlow { to { background-position: -200% 0; } }
+@keyframes vexelBarFlow { to { background-position: -200% 0; } }
 
 /* Rest timer ring + final-seconds pulse */
-.forge-rest-ring circle { transition: stroke-dashoffset 500ms linear; }
-.forge-rest-urgent { animation: forgeUrgent 1s ease-in-out infinite; }
-@keyframes forgeUrgent { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
-.forge-digit-tick { display: inline-block; animation: forgeDigit 360ms var(--spring); }
-@keyframes forgeDigit { from { transform: translateY(-40%) scale(1.2); opacity: 0.4; } to { transform: none; opacity: 1; } }
+.vexel-rest-ring circle { transition: stroke-dashoffset 500ms linear; }
+.vexel-rest-urgent { animation: vexelUrgent 1s ease-in-out infinite; }
+@keyframes vexelUrgent { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+.vexel-digit-tick { display: inline-block; animation: vexelDigit 360ms var(--spring); }
+@keyframes vexelDigit { from { transform: translateY(-40%) scale(1.2); opacity: 0.4; } to { transform: none; opacity: 1; } }
 
 /* "GO!" flash when rest ends */
-.forge-go-flash { animation: forgeGo 1500ms var(--ease-out) forwards; }
-@keyframes forgeGo {
+.vexel-go-flash { animation: vexelGo 1500ms var(--ease-out) forwards; }
+@keyframes vexelGo {
   0% { opacity: 0; transform: scale(0.5); }
   18% { opacity: 1; transform: scale(1.12); }
   30% { transform: scale(0.97); }
@@ -339,95 +339,95 @@ html.club-tab-on .forge-aurora-blob { animation-play-state: paused; }
 }
 
 /* ---------- Workout complete screen ---------- */
-.forge-complete-backdrop {
+.vexel-complete-backdrop {
   background:
     radial-gradient(60% 45% at 50% 38%, var(--accent-muted), transparent 70%),
     rgba(5, 5, 8, 0.72);
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
-.forge-light .forge-complete-backdrop { background: radial-gradient(60% 45% at 50% 38%, var(--accent-muted), transparent 70%), rgba(84,62,32,0.494); }
-.forge-complete-card { animation: forgeSlideUp 560ms var(--ease-out) backwards; }
-.forge-badge-in { animation: forgeBadge 900ms var(--spring) 120ms both; }
-@keyframes forgeBadge { 0% { transform: scale(0) rotate(-30deg); } 60% { transform: scale(1.15) rotate(6deg); } 100% { transform: none; } }
-.forge-rays {
+.vexel-light .vexel-complete-backdrop { background: radial-gradient(60% 45% at 50% 38%, var(--accent-muted), transparent 70%), rgba(84,62,32,0.494); }
+.vexel-complete-card { animation: vexelSlideUp 560ms var(--ease-out) backwards; }
+.vexel-badge-in { animation: vexelBadge 900ms var(--spring) 120ms both; }
+@keyframes vexelBadge { 0% { transform: scale(0) rotate(-30deg); } 60% { transform: scale(1.15) rotate(6deg); } 100% { transform: none; } }
+.vexel-rays {
   position: absolute; inset: -42px; border-radius: 9999px; pointer-events: none;
   background: repeating-conic-gradient(from 0deg, var(--accent-muted) 0deg 10deg, transparent 10deg 24deg);
   -webkit-mask: radial-gradient(closest-side, #000 30%, transparent 100%); mask: radial-gradient(closest-side, #000 30%, transparent 100%);
-  animation: forgeSpin 14s linear infinite, forgeFadeIn 800ms ease both;
+  animation: vexelSpin 14s linear infinite, vexelFadeIn 800ms ease both;
 }
-@keyframes forgeSpin { to { transform: rotate(360deg); } }
-.forge-stat-tile { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.07); }
-.forge-light .forge-stat-tile { background: rgba(84,62,32,0.046); border-color: rgba(84,62,32,0.091); }
-.forge-pr-row { background: linear-gradient(90deg, rgba(245,158,11,0.16), rgba(245,158,11,0.04)); border: 1px solid rgba(245,158,11,0.25); }
+@keyframes vexelSpin { to { transform: rotate(360deg); } }
+.vexel-stat-tile { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.07); }
+.vexel-light .vexel-stat-tile { background: rgba(84,62,32,0.046); border-color: rgba(84,62,32,0.091); }
+.vexel-pr-row { background: linear-gradient(90deg, rgba(245,158,11,0.16), rgba(245,158,11,0.04)); border: 1px solid rgba(245,158,11,0.25); }
 
 /* ---------- Confetti with gravity ---------- */
-@keyframes forgeConfettiFly {
+@keyframes vexelConfettiFly {
   0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
   32% { opacity: 1; transform: translate(var(--tx), var(--ty)) rotate(calc(var(--rot) * 0.4)) scale(1); }
   100% { opacity: 0; transform: translate(calc(var(--tx) * 1.25), calc(var(--ty) + var(--fall, 260px))) rotate(var(--rot)) scale(0.7); }
 }
-.forge-confetti-piece { animation: forgeConfettiFly 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
+.vexel-confetti-piece { animation: vexelConfettiFly 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
 
 /* ---------- Today / Progress / Squad flourishes ---------- */
-.forge-ring-glow { filter: drop-shadow(0 0 8px var(--accent)); }
-.forge-day-done { animation: forgeCascade 480ms var(--spring) backwards; box-shadow: 0 4px 14px -4px rgba(16,185,129,0.7); }
-.forge-today-ring { animation: forgeTodayPulse 2.2s ease-in-out infinite; }
-@keyframes forgeTodayPulse { 0%, 100% { box-shadow: 0 0 0 0 var(--accent-muted); } 50% { box-shadow: 0 0 0 6px transparent; } }
-.forge-bar-grow { transition: width 900ms var(--spring-soft); }
-.forge-crown { animation: forgeCrown 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
-@keyframes forgeCrown { 0%, 100% { transform: translate(-50%, 0) rotate(-8deg); } 50% { transform: translate(-50%, -3px) rotate(8deg); } }
-.forge-wiggle:active { animation: forgeWiggle 420ms ease; }
-@keyframes forgeWiggle { 20% { transform: rotate(-4deg) scale(0.96); } 45% { transform: rotate(4deg); } 70% { transform: rotate(-2deg); } }
-.forge-plate-in { animation: forgePlateIn 420ms var(--spring) both; }
-@keyframes forgePlateIn { from { opacity: 0; transform: translateX(46px) scaleY(0.7); } to { opacity: 1; transform: none; } }
-.forge-float { animation: forgeFloat 4.5s ease-in-out infinite; }
-@keyframes forgeFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-.forge-glow-ring { position: absolute; inset: -14px; border-radius: 34px; background: var(--accent); opacity: 0.35; filter: blur(22px); animation: forgeBreathe 3.2s ease-in-out infinite; }
-@keyframes forgeBreathe { 0%, 100% { opacity: 0.25; transform: scale(0.92); } 50% { opacity: 0.5; transform: scale(1.05); } }
-.forge-step-in-right { animation: forgeTabInRight 420ms var(--ease-out) backwards; }
-.forge-step-in-left { animation: forgeTabInLeft 420ms var(--ease-out) backwards; }
+.vexel-ring-glow { filter: drop-shadow(0 0 8px var(--accent)); }
+.vexel-day-done { animation: vexelCascade 480ms var(--spring) backwards; box-shadow: 0 4px 14px -4px rgba(16,185,129,0.7); }
+.vexel-today-ring { animation: vexelTodayPulse 2.2s ease-in-out infinite; }
+@keyframes vexelTodayPulse { 0%, 100% { box-shadow: 0 0 0 0 var(--accent-muted); } 50% { box-shadow: 0 0 0 6px transparent; } }
+.vexel-bar-grow { transition: width 900ms var(--spring-soft); }
+.vexel-crown { animation: vexelCrown 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes vexelCrown { 0%, 100% { transform: translate(-50%, 0) rotate(-8deg); } 50% { transform: translate(-50%, -3px) rotate(8deg); } }
+.vexel-wiggle:active { animation: vexelWiggle 420ms ease; }
+@keyframes vexelWiggle { 20% { transform: rotate(-4deg) scale(0.96); } 45% { transform: rotate(4deg); } 70% { transform: rotate(-2deg); } }
+.vexel-plate-in { animation: vexelPlateIn 420ms var(--spring) both; }
+@keyframes vexelPlateIn { from { opacity: 0; transform: translateX(46px) scaleY(0.7); } to { opacity: 1; transform: none; } }
+.vexel-float { animation: vexelFloat 4.5s ease-in-out infinite; }
+@keyframes vexelFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.vexel-glow-ring { position: absolute; inset: -14px; border-radius: 34px; background: var(--accent); opacity: 0.35; filter: blur(22px); animation: vexelBreathe 3.2s ease-in-out infinite; }
+@keyframes vexelBreathe { 0%, 100% { opacity: 0.25; transform: scale(0.92); } 50% { opacity: 0.5; transform: scale(1.05); } }
+.vexel-step-in-right { animation: vexelTabInRight 420ms var(--ease-out) backwards; }
+.vexel-step-in-left { animation: vexelTabInLeft 420ms var(--ease-out) backwards; }
 
 /* ---------- Weekly duel ---------- */
-.forge-vs {
+.vexel-vs {
   width: 46px; height: 46px; border-radius: 9999px; display: flex; align-items: center; justify-content: center;
   font-weight: 900; font-size: 15px; letter-spacing: 0.04em; color: var(--accent-fg);
   background: linear-gradient(145deg, var(--accent-soft), var(--accent));
   box-shadow: 0 0 0 5px var(--accent-muted), 0 10px 24px -8px var(--accent);
-  animation: forgeVsPulse 2.4s ease-in-out infinite;
+  animation: vexelVsPulse 2.4s ease-in-out infinite;
 }
-@keyframes forgeVsPulse { 0%, 100% { transform: scale(1) rotate(-4deg); } 50% { transform: scale(1.08) rotate(4deg); } }
-.forge-tug { position: relative; height: 12px; border-radius: 9999px; background: rgba(161, 161, 170, 0.35); overflow: hidden; }
-.forge-light .forge-tug { background: rgba(113, 113, 122, 0.28); }
-.forge-tug-me {
+@keyframes vexelVsPulse { 0%, 100% { transform: scale(1) rotate(-4deg); } 50% { transform: scale(1.08) rotate(4deg); } }
+.vexel-tug { position: relative; height: 12px; border-radius: 9999px; background: rgba(161, 161, 170, 0.35); overflow: hidden; }
+.vexel-light .vexel-tug { background: rgba(113, 113, 122, 0.28); }
+.vexel-tug-me {
   height: 100%; border-radius: 9999px; transition: width 1100ms var(--spring-soft);
   background: linear-gradient(90deg, var(--accent), var(--accent-soft)); box-shadow: 0 0 14px var(--accent);
 }
-.forge-tug-spark { position: absolute; top: 0; bottom: 0; width: 30%; left: -30%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent); animation: forgeTugSpark 2.8s ease-in-out 1.4s infinite; }
-@keyframes forgeTugSpark { 0%, 60% { left: -30%; } 100% { left: 110%; } }
+.vexel-tug-spark { position: absolute; top: 0; bottom: 0; width: 30%; left: -30%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent); animation: vexelTugSpark 2.8s ease-in-out 1.4s infinite; }
+@keyframes vexelTugSpark { 0%, 60% { left: -30%; } 100% { left: 110%; } }
 
 /* ---------- Live training ---------- */
-.forge-live-card {
+.vexel-live-card {
   position: relative; background: linear-gradient(135deg, rgba(244, 63, 94, 0.14), rgba(19, 19, 22, 0.9) 55%);
   border: 1px solid rgba(244, 63, 94, 0.32); box-shadow: 0 10px 30px -14px rgba(244, 63, 94, 0.55);
 }
-.forge-light .forge-live-card { background: linear-gradient(135deg, rgba(244, 63, 94, 0.10), #FBF6EA 55%); border-color: rgba(225, 29, 72, 0.28); }
-.forge-live-badge {
+.vexel-light .vexel-live-card { background: linear-gradient(135deg, rgba(244, 63, 94, 0.10), #FBF6EA 55%); border-color: rgba(225, 29, 72, 0.28); }
+.vexel-live-badge {
   position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); padding: 1px 5px; border-radius: 6px;
   font-size: 9px; font-weight: 900; letter-spacing: 0.06em; color: #fff; background: #F43F5E; box-shadow: 0 0 0 2px #131316;
-  animation: forgeLivePulse 1.4s ease-in-out infinite;
+  animation: vexelLivePulse 1.4s ease-in-out infinite;
 }
-.forge-light .forge-live-badge { box-shadow: 0 0 0 2px #FBF6EA; }
-@keyframes forgeLivePulse { 50% { box-shadow: 0 0 0 2px #131316, 0 0 12px 2px rgba(244, 63, 94, 0.8); } }
-.forge-emoji-fly { position: absolute; left: 50%; top: 50%; pointer-events: none; font-size: 24px; animation: forgeEmojiFly 1100ms var(--ease-out) forwards; }
-@keyframes forgeEmojiFly { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -150px) scale(1.9) rotate(16deg); } }
-.forge-emoji-rain { position: absolute; top: -60px; line-height: 1; animation: forgeEmojiRain 2s cubic-bezier(0.3, 0.6, 0.5, 1) both; }
-@keyframes forgeEmojiRain {
+.vexel-light .vexel-live-badge { box-shadow: 0 0 0 2px #FBF6EA; }
+@keyframes vexelLivePulse { 50% { box-shadow: 0 0 0 2px #131316, 0 0 12px 2px rgba(244, 63, 94, 0.8); } }
+.vexel-emoji-fly { position: absolute; left: 50%; top: 50%; pointer-events: none; font-size: 24px; animation: vexelEmojiFly 1100ms var(--ease-out) forwards; }
+@keyframes vexelEmojiFly { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -150px) scale(1.9) rotate(16deg); } }
+.vexel-emoji-rain { position: absolute; top: -60px; line-height: 1; animation: vexelEmojiRain 2s cubic-bezier(0.3, 0.6, 0.5, 1) both; }
+@keyframes vexelEmojiRain {
   0% { opacity: 0; transform: translate(0, 0) rotate(-20deg) scale(0.6); }
   15% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--drift), 70vh) rotate(25deg) scale(1.1); }
 }
-.forge-cheer-banner { animation: forgeCheerBanner 2800ms var(--ease-out) forwards; }
-@keyframes forgeCheerBanner {
+.vexel-cheer-banner { animation: vexelCheerBanner 2800ms var(--ease-out) forwards; }
+@keyframes vexelCheerBanner {
   0% { opacity: 0; transform: translateY(-30px) scale(0.7); }
   12% { opacity: 1; transform: translateY(4px) scale(1.06); }
   20%, 82% { opacity: 1; transform: none; }
@@ -437,7 +437,7 @@ html.club-tab-on .forge-aurora-blob { animation-play-state: paused; }
 /* Everything above respects Reduce Motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
-  .forge-aurora-blob { animation: none !important; }
+  .vexel-aurora-blob { animation: none !important; }
 }
 
 /* ==========================================================================
@@ -448,15 +448,15 @@ html.club-tab-on .forge-aurora-blob { animation-play-state: paused; }
    ========================================================================== */
 @supports (corner-shape: squircle) {
   [class*="rounded-"]:not(.rounded-full),
-  .forge-lens-inner,
-  .forge-glow-ring {
+  .vexel-lens-inner,
+  .vexel-glow-ring {
     corner-shape: squircle;
   }
   [class*="rounded-"]:not(.rounded-full)::before,
   [class*="rounded-"]:not(.rounded-full)::after,
-  .forge-set-sweep,
-  .forge-set-sweep::after,
-  .forge-routine-glow, .forge-nfx {
+  .vexel-set-sweep,
+  .vexel-set-sweep::after,
+  .vexel-routine-glow, .vexel-nfx {
     corner-shape: inherit;
   }
   .rounded-lg { border-radius: 11px; }
@@ -472,7 +472,7 @@ html.club-tab-on .forge-aurora-blob { animation-play-state: paused; }
   .rounded-\[7px\] { border-radius: 10px; }
   .rounded-l { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }
   .rounded-r { border-top-right-radius: 6px; border-bottom-right-radius: 6px; }
-  .forge-lens-inner { border-radius: 34px; }
+  .vexel-lens-inner { border-radius: 34px; }
 
   /* Capsules stay capsules: glass has round ends */
   .glass.cap, .glass.cap::before, .glass.cap::after, .g-bend, .tb-plate, .tb-see { corner-shape: round; }
@@ -483,675 +483,675 @@ html.club-tab-on .forge-aurora-blob { animation-play-state: paused; }
    ========================================================================== */
 /* the body: its skin, and the muscles that aren't lit */
 /* (--mm-low: still building. Its own blue, whatever your accent is: a green accent would look just like "on target") */
-:root { --mm-low: #3B82F6; } .forge-light { --mm-low: #2563EB; }
-.body-fig, .forge-mm { --mm-base: #3C3C46; --mm-empty: #585865; }
-.forge-light .body-fig, .forge-light .forge-mm { --mm-base: #E6D7B9; --mm-empty: #CDB990; }
-.forge-mm .body-fig { --mm-base: inherit; --mm-empty: inherit; }
+:root { --mm-low: #3B82F6; } .vexel-light { --mm-low: #2563EB; }
+.body-fig, .vexel-mm { --mm-base: #3C3C46; --mm-empty: #585865; }
+.vexel-light .body-fig, .vexel-light .vexel-mm { --mm-base: #E6D7B9; --mm-empty: #CDB990; }
+.vexel-mm .body-fig { --mm-base: inherit; --mm-empty: inherit; }
 .body-fig { display: block; }
 .body-skin { fill: var(--mm-base); }
 .body-muscle { fill: var(--mm-empty); transition: fill 200ms ease; }
 .body-lit { transition: fill 520ms ease, fill-opacity 520ms ease; pointer-events: none; }
 .body-shade { pointer-events: none; }
 .body-hi { stop-color: #fff; stop-opacity: 0.13; } .body-lo { stop-color: #000; stop-opacity: 0.13; }
-.forge-light .body-hi { stop-opacity: 0.22; } .forge-light .body-lo { stop-opacity: 0.05; }
+.vexel-light .body-hi { stop-opacity: 0.22; } .vexel-light .body-lo { stop-opacity: 0.05; }
 .body-group { transition: opacity 260ms ease; transform-box: fill-box; transform-origin: center; cursor: pointer; }
 .body-group.off { opacity: 0.36; }
-.body-group.on { animation: forgeMmSel 520ms var(--spring); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ink, #fff) 55%, transparent)); }
+.body-group.on { animation: vexelMmSel 520ms var(--spring); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ink, #fff) 55%, transparent)); }
 .body-group.on .body-muscle { fill: color-mix(in srgb, var(--mm-empty) 55%, var(--ink, #fff)); }
-@keyframes forgeMmSel { 0% { transform: scale(1); } 40% { transform: scale(1.035); } 100% { transform: scale(1); } }
+@keyframes vexelMmSel { 0% { transform: scale(1); } 40% { transform: scale(1.035); } 100% { transform: scale(1); } }
 .body-sweep { opacity: 0; animation: bodySweep 1150ms cubic-bezier(0.45, 0.05, 0.35, 1) both; }
 @keyframes bodySweep { 0% { transform: translateY(0); opacity: 1; } 88% { opacity: 1; } 100% { transform: translateY(500px); opacity: 0; } }
-.mm-low { background: var(--mm-low); } .mm-low-text { color: #60A5FA; } .forge-light .mm-low-text { color: #1D4ED8; }
+.mm-low { background: var(--mm-low); } .mm-low-text { color: #60A5FA; } .vexel-light .mm-low-text { color: #1D4ED8; }
 
 /* ==========================================================================
    TRAINING CALENDAR
    ========================================================================== */
-.forge-heat-1 { background: color-mix(in srgb, var(--accent) 30%, transparent); color: #FFFFFF; }
-.forge-heat-2 { background: color-mix(in srgb, var(--accent) 60%, transparent); color: #FFFFFF; }
-.forge-heat-3 { background: var(--accent); color: var(--accent-fg); box-shadow: 0 5px 14px -6px var(--accent); }
-.forge-light .forge-heat-1, .forge-light .forge-heat-2 { color: #251F18; }
-.forge-cal-rest { background: rgba(255, 255, 255, 0.035); color: #71717A; }
-.forge-light .forge-cal-rest { background: rgba(84,62,32,0.052); color: #766A58; }
-.forge-cal-future { border: 1.5px dashed rgba(255, 255, 255, 0.09); color: #52525B; }
-.forge-light .forge-cal-future { border-color: rgba(84,62,32,0.156); color: #A3967F; }
-.forge-cal-today { box-shadow: 0 0 0 2px var(--accent-soft); }
-.forge-cal-today.forge-cascade {
-  animation: forgeCascade 420ms var(--spring) backwards, forgeTodayPulse 2.2s ease-in-out 700ms infinite;
+.vexel-heat-1 { background: color-mix(in srgb, var(--accent) 30%, transparent); color: #FFFFFF; }
+.vexel-heat-2 { background: color-mix(in srgb, var(--accent) 60%, transparent); color: #FFFFFF; }
+.vexel-heat-3 { background: var(--accent); color: var(--accent-fg); box-shadow: 0 5px 14px -6px var(--accent); }
+.vexel-light .vexel-heat-1, .vexel-light .vexel-heat-2 { color: #251F18; }
+.vexel-cal-rest { background: rgba(255, 255, 255, 0.035); color: #71717A; }
+.vexel-light .vexel-cal-rest { background: rgba(84,62,32,0.052); color: #766A58; }
+.vexel-cal-future { border: 1.5px dashed rgba(255, 255, 255, 0.09); color: #52525B; }
+.vexel-light .vexel-cal-future { border-color: rgba(84,62,32,0.156); color: #A3967F; }
+.vexel-cal-today { box-shadow: 0 0 0 2px var(--accent-soft); }
+.vexel-cal-today.vexel-cascade {
+  animation: vexelCascade 420ms var(--spring) backwards, vexelTodayPulse 2.2s ease-in-out 700ms infinite;
 }
-@keyframes forgeTodayPulse {
+@keyframes vexelTodayPulse {
   0%, 100% { box-shadow: 0 0 0 2px var(--accent-soft), 0 0 0 2px transparent; }
   50% { box-shadow: 0 0 0 2px var(--accent-soft), 0 0 0 6px var(--accent-muted); }
 }
-.forge-cal-sel { transform: scale(1.1); z-index: 2; box-shadow: 0 0 0 2px #FFFFFF, 0 10px 22px -10px rgba(0, 0, 0, 0.7) !important; }
-.forge-light .forge-cal-sel { box-shadow: 0 0 0 2px #2A231B, 0 10px 22px -10px rgba(84,62,32,0.455) !important; }
-.forge-cal-chain {
+.vexel-cal-sel { transform: scale(1.1); z-index: 2; box-shadow: 0 0 0 2px #FFFFFF, 0 10px 22px -10px rgba(0, 0, 0, 0.7) !important; }
+.vexel-light .vexel-cal-sel { box-shadow: 0 0 0 2px #2A231B, 0 10px 22px -10px rgba(84,62,32,0.455) !important; }
+.vexel-cal-chain {
   position: absolute; top: 50%; left: -9px; width: 16px; height: 7px; transform: translateY(-50%);
   background: var(--accent); border-radius: 4px; pointer-events: none;
 }
-.forge-pr-star {
+.vexel-pr-star {
   position: absolute; top: -5px; right: -4px; font-size: 12px; line-height: 1; color: #FBBF24;
   text-shadow: 0 0 6px rgba(251, 191, 36, 0.9), 0 1px 2px rgba(0, 0, 0, 0.5);
-  animation: forgeTwinkle 2.4s ease-in-out infinite;
+  animation: vexelTwinkle 2.4s ease-in-out infinite;
 }
-@keyframes forgeTwinkle {
+@keyframes vexelTwinkle {
   0%, 100% { transform: scale(1) rotate(0deg); }
   50% { transform: scale(1.28) rotate(18deg); }
 }
-.forge-week-flame { display: inline-block; animation: forgeFlamePop 620ms var(--spring) backwards, forgeFlick 1.9s ease-in-out 900ms infinite; }
-@keyframes forgeFlamePop { from { transform: scale(0) rotate(-30deg); opacity: 0; } }
-@keyframes forgeFlick { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.12) rotate(3deg); } }
-.forge-ring-draw { animation: forgeRingPulse 2s ease-in-out infinite; }
-@keyframes forgeRingPulse { 50% { opacity: 0.55; } }
-.forge-mini-empty { background: rgba(255, 255, 255, 0.06); }
-.forge-mini-future { background: rgba(255, 255, 255, 0.022); }
-.forge-light .forge-mini-empty { background: rgba(84,62,32,0.091); }
-.forge-light .forge-mini-future { background: rgba(84,62,32,0.039); }
-.forge-mini-today { outline: 1.5px solid var(--accent-soft); outline-offset: 0.5px; }
-.forge-zoom-in { animation: forgeZoomIn 560ms var(--spring) backwards; }
-@keyframes forgeZoomIn { from { opacity: 0; transform: scale(0.3); } }
-.forge-zoom-out-in { animation: forgeZoomOutIn 480ms var(--ease-out) backwards; }
-@keyframes forgeZoomOutIn { from { opacity: 0; transform: scale(1.6); } }
-.forge-bump { animation: forgeBump 380ms ease; }
-@keyframes forgeBump { 20% { transform: translateX(-8px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
+.vexel-week-flame { display: inline-block; animation: vexelFlamePop 620ms var(--spring) backwards, vexelFlick 1.9s ease-in-out 900ms infinite; }
+@keyframes vexelFlamePop { from { transform: scale(0) rotate(-30deg); opacity: 0; } }
+@keyframes vexelFlick { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.12) rotate(3deg); } }
+.vexel-ring-draw { animation: vexelRingPulse 2s ease-in-out infinite; }
+@keyframes vexelRingPulse { 50% { opacity: 0.55; } }
+.vexel-mini-empty { background: rgba(255, 255, 255, 0.06); }
+.vexel-mini-future { background: rgba(255, 255, 255, 0.022); }
+.vexel-light .vexel-mini-empty { background: rgba(84,62,32,0.091); }
+.vexel-light .vexel-mini-future { background: rgba(84,62,32,0.039); }
+.vexel-mini-today { outline: 1.5px solid var(--accent-soft); outline-offset: 0.5px; }
+.vexel-zoom-in { animation: vexelZoomIn 560ms var(--spring) backwards; }
+@keyframes vexelZoomIn { from { opacity: 0; transform: scale(0.3); } }
+.vexel-zoom-out-in { animation: vexelZoomOutIn 480ms var(--ease-out) backwards; }
+@keyframes vexelZoomOutIn { from { opacity: 0; transform: scale(1.6); } }
+.vexel-bump { animation: vexelBump 380ms ease; }
+@keyframes vexelBump { 20% { transform: translateX(-8px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
 @media (prefers-reduced-motion: reduce) {
-  .body-sweep, .forge-pr-star, .forge-week-flame, .forge-cal-today.forge-cascade, .forge-ring-draw { animation: none !important; }
+  .body-sweep, .vexel-pr-star, .vexel-week-flame, .vexel-cal-today.vexel-cascade, .vexel-ring-draw { animation: none !important; }
 }
-.forge-sheet-footer { background: linear-gradient(to bottom, transparent, rgba(19, 19, 22, 0.92) 30%); }
-.forge-light .forge-sheet-footer { background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.92) 30%); }
+.vexel-sheet-footer { background: linear-gradient(to bottom, transparent, rgba(19, 19, 22, 0.92) 30%); }
+.vexel-light .vexel-sheet-footer { background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.92) 30%); }
 
 /* ==========================================================================
    WORKOUTS TAB: wheel, day cards, roulette, lift collection
    ========================================================================== */
-.forge-wheel-pointer { animation: forgePointer 700ms var(--spring); filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45)); }
-@keyframes forgePointer { 0% { transform: rotate(0); } 25% { transform: rotate(-16deg); } 55% { transform: rotate(9deg); } 80% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
-.forge-next-badge { box-shadow: 0 0 0 0 var(--accent); animation: forgeNextBadge 2s ease-in-out infinite; }
-@keyframes forgeNextBadge { 50% { box-shadow: 0 0 14px 1px var(--accent); } }
+.vexel-wheel-pointer { animation: vexelPointer 700ms var(--spring); filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45)); }
+@keyframes vexelPointer { 0% { transform: rotate(0); } 25% { transform: rotate(-16deg); } 55% { transform: rotate(9deg); } 80% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
+.vexel-next-badge { box-shadow: 0 0 0 0 var(--accent); animation: vexelNextBadge 2s ease-in-out infinite; }
+@keyframes vexelNextBadge { 50% { box-shadow: 0 0 14px 1px var(--accent); } }
 
-.forge-routine-card { position: relative; isolation: isolate; }
-.forge-routine-glow {
+.vexel-routine-card { position: relative; isolation: isolate; }
+.vexel-routine-glow {
   position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
   background: radial-gradient(120% 85% at 0% 0%, color-mix(in srgb, var(--day) 30%, transparent), transparent 62%);
 }
-.forge-light .forge-routine-glow { background: radial-gradient(120% 85% at 0% 0%, color-mix(in srgb, var(--day) 16%, transparent), transparent 62%); }
-.forge-routine-next { border-color: color-mix(in srgb, var(--day) 55%, transparent) !important; animation: forgeNextCard 2.8s ease-in-out infinite; }
-@keyframes forgeNextCard { 50% { box-shadow: 0 0 26px -6px var(--day); } }
-.forge-day-badge {
+.vexel-light .vexel-routine-glow { background: radial-gradient(120% 85% at 0% 0%, color-mix(in srgb, var(--day) 16%, transparent), transparent 62%); }
+.vexel-routine-next { border-color: color-mix(in srgb, var(--day) 55%, transparent) !important; animation: vexelNextCard 2.8s ease-in-out infinite; }
+@keyframes vexelNextCard { 50% { box-shadow: 0 0 26px -6px var(--day); } }
+.vexel-day-badge {
   background: linear-gradient(145deg, var(--day), color-mix(in srgb, var(--day) 55%, #000));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 18px -8px var(--day);
-  animation: forgeBadgeFloat 3.4s ease-in-out infinite;
+  animation: vexelBadgeFloat 3.4s ease-in-out infinite;
 }
-@keyframes forgeBadgeFloat { 50% { transform: translateY(-2px) rotate(-3deg); } }
-.forge-day-start { background: var(--day); color: #FFFFFF; box-shadow: 0 8px 20px -10px var(--day); }
-.forge-flip { display: block; perspective: 1100px; }
-.forge-flip-inner { position: relative; transform-style: preserve-3d; transition: transform 680ms var(--spring); }
-.forge-flip-inner.is-flipped { transform: rotateY(180deg); }
-.forge-flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.forge-flip-back { position: absolute; inset: 0; transform: rotateY(180deg); padding: 2px 0 14px; }
-.forge-xp-fill { animation: forgeXp 1100ms var(--ease-out) backwards; }
-@keyframes forgeXp { from { width: 0; } }
-.forge-reorder-row { box-shadow: inset 4px 0 0 var(--day); }
-.forge-seg-pill { transition: transform 420ms var(--spring); }
-.forge-editor-hero { border-radius: 14px; background: linear-gradient(color-mix(in srgb, var(--day) 76%, #6B5E52) 0 11px, transparent 11px), var(--t-wear) 0 0 / 360px, #1E1C20; box-shadow: inset 0 0 0 1px #0D0C0E, 0 12px 16px -8px rgba(0,0,0,0.6); padding-top: 26px !important; }
-.forge-light .forge-editor-hero { background: linear-gradient(color-mix(in srgb, var(--day) 80%, #7A6A5C) 0 11px, transparent 11px), #FBFAF7; box-shadow: inset 0 0 0 1px rgba(74,60,44,0.16), 0 12px 16px -10px rgba(60,48,34,0.4); }
-.forge-float { display: inline-block; animation: forgeBadgeFloat 3s ease-in-out infinite; }
+@keyframes vexelBadgeFloat { 50% { transform: translateY(-2px) rotate(-3deg); } }
+.vexel-day-start { background: var(--day); color: #FFFFFF; box-shadow: 0 8px 20px -10px var(--day); }
+.vexel-flip { display: block; perspective: 1100px; }
+.vexel-flip-inner { position: relative; transform-style: preserve-3d; transition: transform 680ms var(--spring); }
+.vexel-flip-inner.is-flipped { transform: rotateY(180deg); }
+.vexel-flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.vexel-flip-back { position: absolute; inset: 0; transform: rotateY(180deg); padding: 2px 0 14px; }
+.vexel-xp-fill { animation: vexelXp 1100ms var(--ease-out) backwards; }
+@keyframes vexelXp { from { width: 0; } }
+.vexel-reorder-row { box-shadow: inset 4px 0 0 var(--day); }
+.vexel-seg-pill { transition: transform 420ms var(--spring); }
+.vexel-editor-hero { border-radius: 14px; background: linear-gradient(color-mix(in srgb, var(--day) 76%, #6B5E52) 0 11px, transparent 11px), var(--t-wear) 0 0 / 360px, #1E1C20; box-shadow: inset 0 0 0 1px #0D0C0E, 0 12px 16px -8px rgba(0,0,0,0.6); padding-top: 26px !important; }
+.vexel-light .vexel-editor-hero { background: linear-gradient(color-mix(in srgb, var(--day) 80%, #7A6A5C) 0 11px, transparent 11px), #FBFAF7; box-shadow: inset 0 0 0 1px rgba(74,60,44,0.16), 0 12px 16px -10px rgba(60,48,34,0.4); }
+.vexel-float { display: inline-block; animation: vexelBadgeFloat 3s ease-in-out infinite; }
 
 /* roulette */
-.forge-slot-machine {
+.vexel-slot-machine {
   background: linear-gradient(155deg, #6D28D9 0%, #DB2777 55%, #F59E0B 110%);
   box-shadow: 0 18px 40px -20px rgba(219, 39, 119, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   position: relative;
 }
-.forge-slot-machine::before {
+.vexel-slot-machine::before {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background: radial-gradient(60% 40% at 85% 0%, rgba(255, 255, 255, 0.28), transparent 70%);
 }
-.forge-slot-window { background: rgba(0, 0, 0, 0.32); box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.45); }
-.forge-slot-reel { background: rgba(255, 255, 255, 0.07); transition: box-shadow 300ms ease; }
-.forge-reel-strip { animation-name: forgeReel; animation-timing-function: cubic-bezier(0.12, 0.8, 0.22, 1.05); animation-fill-mode: both; }
-@keyframes forgeReel {
+.vexel-slot-window { background: rgba(0, 0, 0, 0.32); box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.45); }
+.vexel-slot-reel { background: rgba(255, 255, 255, 0.07); transition: box-shadow 300ms ease; }
+.vexel-reel-strip { animation-name: vexelReel; animation-timing-function: cubic-bezier(0.12, 0.8, 0.22, 1.05); animation-fill-mode: both; }
+@keyframes vexelReel {
   0% { transform: translateY(0); filter: blur(0); }
   12% { filter: blur(1.6px); }
   75% { filter: blur(0.8px); }
   100% { transform: translateY(var(--reel-end)); filter: blur(0); }
 }
-.forge-reel-landed { animation: forgeReelLand 650ms var(--spring); }
-@keyframes forgeReelLand { 0% { box-shadow: 0 0 0 2px #FDE047, 0 0 18px #FDE047; transform: scale(1.03); } 100% { box-shadow: 0 0 0 0 transparent; transform: none; } }
-.forge-reel-locked { box-shadow: inset 0 0 0 2px #FBBF24 !important; }
-.forge-lever-knob { background: radial-gradient(circle at 35% 30%, #FECACA, #EF4444 45%, #991B1B); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45); }
-.forge-lever-pull { animation: forgeLever 760ms var(--spring); }
-@keyframes forgeLever { 0% { transform: translate(-50%, 0); } 35% { transform: translate(-50%, 70px); } 100% { transform: translate(-50%, 0); } }
+.vexel-reel-landed { animation: vexelReelLand 650ms var(--spring); }
+@keyframes vexelReelLand { 0% { box-shadow: 0 0 0 2px #FDE047, 0 0 18px #FDE047; transform: scale(1.03); } 100% { box-shadow: 0 0 0 0 transparent; transform: none; } }
+.vexel-reel-locked { box-shadow: inset 0 0 0 2px #FBBF24 !important; }
+.vexel-lever-knob { background: radial-gradient(circle at 35% 30%, #FECACA, #EF4444 45%, #991B1B); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45); }
+.vexel-lever-pull { animation: vexelLever 760ms var(--spring); }
+@keyframes vexelLever { 0% { transform: translate(-50%, 0); } 35% { transform: translate(-50%, 70px); } 100% { transform: translate(-50%, 0); } }
 
 /* lift collection */
-.forge-tier-bronze-bar { background: linear-gradient(90deg, #92400E, #D97706); }
-.forge-tier-silver-bar { background: linear-gradient(90deg, #71717A, #E4E4E7); }
-.forge-tier-gold-bar { background: linear-gradient(90deg, #CA8A04, #FDE047); }
-.forge-tier-plat-bar { background: linear-gradient(90deg, #0891B2, #A5F3FC); }
-.forge-tier-diamond-bar { background: linear-gradient(90deg, #7C3AED, #F0ABFC, #67E8F9); }
-@keyframes forgeHolo { 0% { transform: translateX(-60%); } 60%, 100% { transform: translateX(60%); } }
-.forge-spark-line { stroke-dasharray: 400; stroke-dashoffset: 400; animation: forgeDrawLine 1.2s var(--ease-out) 200ms forwards; }
-@keyframes forgeDrawLine { to { stroke-dashoffset: 0; } }
-.forge-collect-fill {
+.vexel-tier-bronze-bar { background: linear-gradient(90deg, #92400E, #D97706); }
+.vexel-tier-silver-bar { background: linear-gradient(90deg, #71717A, #E4E4E7); }
+.vexel-tier-gold-bar { background: linear-gradient(90deg, #CA8A04, #FDE047); }
+.vexel-tier-plat-bar { background: linear-gradient(90deg, #0891B2, #A5F3FC); }
+.vexel-tier-diamond-bar { background: linear-gradient(90deg, #7C3AED, #F0ABFC, #67E8F9); }
+@keyframes vexelHolo { 0% { transform: translateX(-60%); } 60%, 100% { transform: translateX(60%); } }
+.vexel-spark-line { stroke-dasharray: 400; stroke-dashoffset: 400; animation: vexelDrawLine 1.2s var(--ease-out) 200ms forwards; }
+@keyframes vexelDrawLine { to { stroke-dashoffset: 0; } }
+.vexel-collect-fill {
   background: linear-gradient(90deg, var(--accent), #F59E0B, #EC4899, var(--accent));
   background-size: 300% 100%;
-  animation: forgeXp 1200ms var(--ease-out) backwards, forgeCollectShift 5s linear infinite;
+  animation: vexelXp 1200ms var(--ease-out) backwards, vexelCollectShift 5s linear infinite;
 }
-@keyframes forgeCollectShift { to { background-position: 300% 0; } }
-.forge-pr-dot { animation: forgeNextBadgeAmber 1.8s ease-in-out infinite; }
-@keyframes forgeNextBadgeAmber { 50% { box-shadow: 0 0 10px 2px rgba(251, 191, 36, 0.8); } }
-.forge-tool:active .forge-tool-icon { animation: forgeBump 380ms ease; }
-.forge-light .forge-slot-window { background: rgba(0, 0, 0, 0.22); }
+@keyframes vexelCollectShift { to { background-position: 300% 0; } }
+.vexel-pr-dot { animation: vexelNextBadgeAmber 1.8s ease-in-out infinite; }
+@keyframes vexelNextBadgeAmber { 50% { box-shadow: 0 0 10px 2px rgba(251, 191, 36, 0.8); } }
+.vexel-tool:active .vexel-tool-icon { animation: vexelBump 380ms ease; }
+.vexel-light .vexel-slot-window { background: rgba(0, 0, 0, 0.22); }
 
 @media (prefers-reduced-motion: reduce) {
-  .forge-day-badge, .forge-routine-next, .forge-next-badge, .forge-collect-fill,
-  .forge-tier-gold, .forge-tier-plat, .forge-tier-diamond, .forge-float { animation: none !important; }
+  .vexel-day-badge, .vexel-routine-next, .vexel-next-badge, .vexel-collect-fill,
+  .vexel-tier-gold, .vexel-tier-plat, .vexel-tier-diamond, .vexel-float { animation: none !important; }
 }
 
 /* ==========================================================================
    SHEETS, PICKER & SWAP
    ========================================================================== */
-.forge-sheet-out { animation: forgeSheetOut 230ms cubic-bezier(0.4, 0, 1, 1) forwards; }
-@keyframes forgeSheetOut { to { transform: translateY(105%); } }
-.forge-backdrop-out { animation: forgeFadeOut 230ms ease forwards; }
-@keyframes forgeFadeOut { to { opacity: 0; } }
-.forge-grabber { transition: background-color 200ms ease, width 200ms var(--spring); }
-[data-sheet-grabber]:active .forge-grabber { width: 52px; background: rgba(255, 255, 255, 0.45); }
-.forge-light .forge-grabber { background: rgba(84,62,32,0.234); }
-.forge-list-in { animation: forgeListIn 380ms var(--spring) backwards; }
-@keyframes forgeListIn { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
-.forge-mark { background: transparent; color: var(--accent-soft); font-weight: 800; }
-.forge-light .forge-mark { color: var(--accent); }
-.forge-muscle-chip { background: color-mix(in srgb, var(--mc, var(--accent)) 22%, transparent); color: var(--mc, var(--accent)); }
-.forge-muscle-chip[data-muscle='Chest'] { --mc: #F472B6; }
-.forge-muscle-chip[data-muscle='Back'] { --mc: #60A5FA; }
-.forge-muscle-chip[data-muscle='Shoulders'] { --mc: #A78BFA; }
-.forge-muscle-chip[data-muscle='Biceps'] { --mc: #34D399; }
-.forge-muscle-chip[data-muscle='Triceps'] { --mc: #2DD4BF; }
-.forge-muscle-chip[data-muscle='Forearms'] { --mc: #A3E635; }
-.forge-muscle-chip[data-muscle='Core'] { --mc: #FACC15; }
-.forge-muscle-chip[data-muscle='Quads'] { --mc: #FB923C; }
-.forge-muscle-chip[data-muscle='Hamstrings/Glutes'] { --mc: #F87171; }
-.forge-muscle-chip[data-muscle='Calves'] { --mc: #38BDF8; }
-.forge-light .forge-muscle-chip { filter: saturate(1.2) brightness(0.85); }
-.forge-swap-in { animation: forgeSwapIn 760ms var(--spring); }
-@keyframes forgeSwapIn {
+.vexel-sheet-out { animation: vexelSheetOut 230ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+@keyframes vexelSheetOut { to { transform: translateY(105%); } }
+.vexel-backdrop-out { animation: vexelFadeOut 230ms ease forwards; }
+@keyframes vexelFadeOut { to { opacity: 0; } }
+.vexel-grabber { transition: background-color 200ms ease, width 200ms var(--spring); }
+[data-sheet-grabber]:active .vexel-grabber { width: 52px; background: rgba(255, 255, 255, 0.45); }
+.vexel-light .vexel-grabber { background: rgba(84,62,32,0.234); }
+.vexel-list-in { animation: vexelListIn 380ms var(--spring) backwards; }
+@keyframes vexelListIn { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+.vexel-mark { background: transparent; color: var(--accent-soft); font-weight: 800; }
+.vexel-light .vexel-mark { color: var(--accent); }
+.vexel-muscle-chip { background: color-mix(in srgb, var(--mc, var(--accent)) 22%, transparent); color: var(--mc, var(--accent)); }
+.vexel-muscle-chip[data-muscle='Chest'] { --mc: #F472B6; }
+.vexel-muscle-chip[data-muscle='Back'] { --mc: #60A5FA; }
+.vexel-muscle-chip[data-muscle='Shoulders'] { --mc: #A78BFA; }
+.vexel-muscle-chip[data-muscle='Biceps'] { --mc: #34D399; }
+.vexel-muscle-chip[data-muscle='Triceps'] { --mc: #2DD4BF; }
+.vexel-muscle-chip[data-muscle='Forearms'] { --mc: #A3E635; }
+.vexel-muscle-chip[data-muscle='Core'] { --mc: #FACC15; }
+.vexel-muscle-chip[data-muscle='Quads'] { --mc: #FB923C; }
+.vexel-muscle-chip[data-muscle='Hamstrings/Glutes'] { --mc: #F87171; }
+.vexel-muscle-chip[data-muscle='Calves'] { --mc: #38BDF8; }
+.vexel-light .vexel-muscle-chip { filter: saturate(1.2) brightness(0.85); }
+.vexel-swap-in { animation: vexelSwapIn 760ms var(--spring); }
+@keyframes vexelSwapIn {
   0% { transform: perspective(900px) rotateX(-75deg) scale(0.96); opacity: 0.2; box-shadow: 0 0 0 2px var(--accent); }
   60% { box-shadow: 0 0 0 2px var(--accent), 0 0 26px -4px var(--accent); }
   100% { transform: none; opacity: 1; box-shadow: none; }
 }
-.forge-swap-icon { animation: forgeSwapIcon 2.4s ease-in-out infinite; }
-@keyframes forgeSwapIcon { 0%, 70%, 100% { transform: none; } 80% { transform: translateX(3px); } 90% { transform: translateX(-3px); } }
+.vexel-swap-icon { animation: vexelSwapIcon 2.4s ease-in-out infinite; }
+@keyframes vexelSwapIcon { 0%, 70%, 100% { transform: none; } 80% { transform: translateX(3px); } 90% { transform: translateX(-3px); } }
 
 /* ==========================================================================
    CONTROLS: segmented, toggle, stepper bump, swatches
    ========================================================================== */
-.forge-seg-on { color: var(--accent-fg); }
-.forge-seg-icon { animation: forgeSegIcon 520ms var(--spring); }
-@keyframes forgeSegIcon { 0% { transform: rotate(-60deg) scale(0.5); } 100% { transform: none; } }
-.forge-light button[role='switch'].bg-zinc-700 { background-color: #CFC2A8; }
-.forge-num-bump { display: inline-block; animation: forgeNumBump 360ms var(--spring); }
-@keyframes forgeNumBump { 0% { transform: translateY(-6px) scale(1.18); opacity: 0.4; } 100% { transform: none; opacity: 1; } }
-.forge-light .forge-swatch-on { box-shadow: 0 0 0 3px #2A231B, 0 6px 18px -6px var(--accent); }
-.forge-avatar-pop { animation: forgeAvatarPop 560ms var(--spring); box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.7); }
-@keyframes forgeAvatarPop { 0% { transform: scale(0.6) rotate(-12deg); } 100% { transform: none; } }
-.forge-finish-flag { display: inline-block; animation: forgeFlag 1.6s ease-in-out infinite; transform-origin: 20% 90%; }
-@keyframes forgeFlag { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg) translateY(-2px); } }
-.forge-feel-on { display: inline-block; animation: forgeFeel 640ms var(--spring); }
-@keyframes forgeFeel { 0% { transform: scale(0.6) rotate(-20deg); } 55% { transform: scale(1.35) rotate(10deg); } 100% { transform: scale(1.12); } }
-.forge-plate-stage { background-image: radial-gradient(60% 80% at 50% 120%, var(--accent-muted), transparent 70%); }
+.vexel-seg-on { color: var(--accent-fg); }
+.vexel-seg-icon { animation: vexelSegIcon 520ms var(--spring); }
+@keyframes vexelSegIcon { 0% { transform: rotate(-60deg) scale(0.5); } 100% { transform: none; } }
+.vexel-light button[role='switch'].bg-zinc-700 { background-color: #CFC2A8; }
+.vexel-num-bump { display: inline-block; animation: vexelNumBump 360ms var(--spring); }
+@keyframes vexelNumBump { 0% { transform: translateY(-6px) scale(1.18); opacity: 0.4; } 100% { transform: none; opacity: 1; } }
+.vexel-light .vexel-swatch-on { box-shadow: 0 0 0 3px #2A231B, 0 6px 18px -6px var(--accent); }
+.vexel-avatar-pop { animation: vexelAvatarPop 560ms var(--spring); box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.7); }
+@keyframes vexelAvatarPop { 0% { transform: scale(0.6) rotate(-12deg); } 100% { transform: none; } }
+.vexel-finish-flag { display: inline-block; animation: vexelFlag 1.6s ease-in-out infinite; transform-origin: 20% 90%; }
+@keyframes vexelFlag { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg) translateY(-2px); } }
+.vexel-feel-on { display: inline-block; animation: vexelFeel 640ms var(--spring); }
+@keyframes vexelFeel { 0% { transform: scale(0.6) rotate(-20deg); } 55% { transform: scale(1.35) rotate(10deg); } 100% { transform: scale(1.12); } }
+.vexel-plate-stage { background-image: radial-gradient(60% 80% at 50% 120%, var(--accent-muted), transparent 70%); }
 
 /* range slider */
-.forge-range { -webkit-appearance: none; appearance: none; height: 34px; background: transparent; touch-action: pan-y; }
-.forge-range:focus { outline: none; }
-.forge-range::-webkit-slider-runnable-track {
+.vexel-range { -webkit-appearance: none; appearance: none; height: 34px; background: transparent; touch-action: pan-y; }
+.vexel-range:focus { outline: none; }
+.vexel-range::-webkit-slider-runnable-track {
   height: 10px; border-radius: 999px;
   background: linear-gradient(90deg, var(--accent) var(--fill), rgba(255, 255, 255, 0.08) var(--fill));
 }
-.forge-range::-moz-range-track { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); }
-.forge-range::-moz-range-progress { height: 10px; border-radius: 999px; background: var(--accent); }
-.forge-range::-webkit-slider-thumb {
+.vexel-range::-moz-range-track { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); }
+.vexel-range::-moz-range-progress { height: 10px; border-radius: 999px; background: var(--accent); }
+.vexel-range::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none; width: 30px; height: 30px; margin-top: -10px; border-radius: 50%;
   background: #fff; box-shadow: 0 0 0 4px var(--accent-muted), 0 6px 14px -4px rgba(0, 0, 0, 0.6);
   transition: transform 200ms var(--spring);
 }
-.forge-range:active::-webkit-slider-thumb { transform: scale(1.18); }
-.forge-range::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px var(--accent-muted); }
-.forge-light .forge-range::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--accent) var(--fill), rgba(84,62,32,0.13) var(--fill)); }
+.vexel-range:active::-webkit-slider-thumb { transform: scale(1.18); }
+.vexel-range::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px var(--accent-muted); }
+.vexel-light .vexel-range::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--accent) var(--fill), rgba(84,62,32,0.13) var(--fill)); }
 
 /* ==========================================================================
    QUICK BUILDER
    ========================================================================== */
-.forge-qb-placeholder { animation: forgeQbWait 1.6s ease-in-out infinite; }
-@keyframes forgeQbWait { 50% { opacity: 0.35; } }
-.forge-qb-cta { animation: forgeQbWait 2.2s ease-in-out infinite; }
-.forge-qb-tone-gap { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent-soft); }
-.forge-light .forge-qb-tone-gap { color: var(--accent); }
-.forge-qb-tone-fresh { background: rgba(16, 185, 129, 0.16); color: #34D399; }
-.forge-qb-tone-recover { background: rgba(245, 158, 11, 0.16); color: #FBBF24; }
-.forge-qb-tone-trim { background: rgba(244, 114, 182, 0.16); color: #F9A8D4; }
-.forge-light .forge-qb-tone-fresh { color: #059669; }
-.forge-light .forge-qb-tone-recover { color: #B45309; }
-.forge-light .forge-qb-tone-trim { color: #BE185D; }
-.forge-reel-locked { box-shadow: inset 0 0 0 2px var(--accent) !important; }
-.forge-reel-landed { animation: forgeReelLand2 650ms var(--spring); }
-@keyframes forgeReelLand2 { 0% { box-shadow: 0 0 0 2px var(--accent-soft), 0 0 22px var(--accent); transform: scale(1.03); } 100% { box-shadow: 0 0 0 0 transparent; transform: none; } }
+.vexel-qb-placeholder { animation: vexelQbWait 1.6s ease-in-out infinite; }
+@keyframes vexelQbWait { 50% { opacity: 0.35; } }
+.vexel-qb-cta { animation: vexelQbWait 2.2s ease-in-out infinite; }
+.vexel-qb-tone-gap { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent-soft); }
+.vexel-light .vexel-qb-tone-gap { color: var(--accent); }
+.vexel-qb-tone-fresh { background: rgba(16, 185, 129, 0.16); color: #34D399; }
+.vexel-qb-tone-recover { background: rgba(245, 158, 11, 0.16); color: #FBBF24; }
+.vexel-qb-tone-trim { background: rgba(244, 114, 182, 0.16); color: #F9A8D4; }
+.vexel-light .vexel-qb-tone-fresh { color: #059669; }
+.vexel-light .vexel-qb-tone-recover { color: #B45309; }
+.vexel-light .vexel-qb-tone-trim { color: #BE185D; }
+.vexel-reel-locked { box-shadow: inset 0 0 0 2px var(--accent) !important; }
+.vexel-reel-landed { animation: vexelReelLand2 650ms var(--spring); }
+@keyframes vexelReelLand2 { 0% { box-shadow: 0 0 0 2px var(--accent-soft), 0 0 22px var(--accent); transform: scale(1.03); } 100% { box-shadow: 0 0 0 0 transparent; transform: none; } }
 
 /* the lever */
-.forge-lever-hint { animation: forgeLeverHint 900ms var(--spring); }
-@keyframes forgeLeverHint { 0%, 100% { translate: 0 0; } 30% { translate: 0 26px; } 55% { translate: 0 -4px; } 75% { translate: 0 10px; } }
+.vexel-lever-hint { animation: vexelLeverHint 900ms var(--spring); }
+@keyframes vexelLeverHint { 0%, 100% { translate: 0 0; } 30% { translate: 0 26px; } 55% { translate: 0 -4px; } 75% { translate: 0 10px; } }
 
 /* wheel */
-.forge-wheel-wrap { touch-action: pan-y; -webkit-user-select: none; cursor: grab; }
-.forge-wheel-wrap:active { cursor: grabbing; }
+.vexel-wheel-wrap { touch-action: pan-y; -webkit-user-select: none; cursor: grab; }
+.vexel-wheel-wrap:active { cursor: grabbing; }
 
 @media (prefers-reduced-motion: reduce) {
-  .forge-qb-placeholder, .forge-qb-cta, .forge-finish-flag, .forge-swap-icon { animation: none !important; }
+  .vexel-qb-placeholder, .vexel-qb-cta, .vexel-finish-flag, .vexel-swap-icon { animation: none !important; }
 }
 
 /* ==========================================================================
    DAY EDITOR
    ========================================================================== */
-.forge-collapse-out { animation: forgeCollapse 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards; overflow: hidden; pointer-events: none; }
-@keyframes forgeCollapse {
+.vexel-collapse-out { animation: vexelCollapse 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards; overflow: hidden; pointer-events: none; }
+@keyframes vexelCollapse {
   0% { max-height: 640px; opacity: 1; transform: none; }
   45% { opacity: 0; transform: translateX(40px) scale(0.94); }
   100% { max-height: 0; opacity: 0; transform: translateX(40px) scale(0.94); margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
 }
-.forge-type-icon { animation: forgeTypeIcon 480ms var(--spring); }
-@keyframes forgeTypeIcon { 0% { transform: scale(0.4) rotate(-30deg); } 100% { transform: none; } }
-.forge-add-btn { transition: border-color 200ms ease, background-color 200ms ease, transform 260ms var(--spring); }
-.forge-add-btn:active { border-color: var(--accent); background: var(--accent-muted); }
-.forge-add-plus { transition: transform 400ms var(--spring); }
-.forge-add-btn:active .forge-add-plus { transform: rotate(90deg) scale(1.3); }
-.forge-ss-card { overflow: hidden; } .forge-ss-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; pointer-events: none; background: var(--ss, var(--accent)); }
-.forge-ss-add { border: 1px dashed rgba(255, 255, 255, 0.12); }
-.forge-light .forge-ss-add { border-color: rgba(84,62,32,0.195); }
-.forge-ss-add:active { border-color: var(--accent); color: var(--accent); }
-.forge-ss-next { animation: forgeSsNext 1.3s ease-in-out 2; }
-@keyframes forgeSsNext { 50% { box-shadow: inset 4px 0 0 var(--ss), 0 0 0 3px var(--ss), 0 0 30px -4px var(--ss); transform: scale(1.012); } }
-.forge-ss-link { animation: forgePopIn 460ms var(--spring) backwards; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.6); }
-.forge-just-added { animation: forgeJustAdded 1100ms var(--spring); }
-@keyframes forgeJustAdded {
+.vexel-type-icon { animation: vexelTypeIcon 480ms var(--spring); }
+@keyframes vexelTypeIcon { 0% { transform: scale(0.4) rotate(-30deg); } 100% { transform: none; } }
+.vexel-add-btn { transition: border-color 200ms ease, background-color 200ms ease, transform 260ms var(--spring); }
+.vexel-add-btn:active { border-color: var(--accent); background: var(--accent-muted); }
+.vexel-add-plus { transition: transform 400ms var(--spring); }
+.vexel-add-btn:active .vexel-add-plus { transform: rotate(90deg) scale(1.3); }
+.vexel-ss-card { overflow: hidden; } .vexel-ss-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; pointer-events: none; background: var(--ss, var(--accent)); }
+.vexel-ss-add { border: 1px dashed rgba(255, 255, 255, 0.12); }
+.vexel-light .vexel-ss-add { border-color: rgba(84,62,32,0.195); }
+.vexel-ss-add:active { border-color: var(--accent); color: var(--accent); }
+.vexel-ss-next { animation: vexelSsNext 1.3s ease-in-out 2; }
+@keyframes vexelSsNext { 50% { box-shadow: inset 4px 0 0 var(--ss), 0 0 0 3px var(--ss), 0 0 30px -4px var(--ss); transform: scale(1.012); } }
+.vexel-ss-link { animation: vexelPopIn 460ms var(--spring) backwards; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.6); }
+.vexel-just-added { animation: vexelJustAdded 1100ms var(--spring); }
+@keyframes vexelJustAdded {
   0% { transform: scale(0.85) translateY(16px); opacity: 0; box-shadow: 0 0 0 2px var(--day); }
   40% { transform: scale(1.02); opacity: 1; box-shadow: 0 0 0 2px var(--day), 0 0 28px -4px var(--day); }
   100% { transform: none; box-shadow: 0 0 0 0 transparent; }
 }
-.forge-num-badge { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 14px -8px var(--day); }
-.forge-shake-in { animation: forgeShakeIn 520ms ease; }
-@keyframes forgeShakeIn { 0% { transform: scale(0.9); opacity: 0; } 30% { transform: translateX(-8px); opacity: 1; } 50% { transform: translateX(7px); } 70% { transform: translateX(-4px); } 100% { transform: none; } }
-.forge-pr-medal { background: rgba(242,181,46,0.18); }
-.forge-pr-row::after {
+.vexel-num-badge { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 14px -8px var(--day); }
+.vexel-shake-in { animation: vexelShakeIn 520ms ease; }
+@keyframes vexelShakeIn { 0% { transform: scale(0.9); opacity: 0; } 30% { transform: translateX(-8px); opacity: 1; } 50% { transform: translateX(7px); } 70% { transform: translateX(-4px); } 100% { transform: none; } }
+.vexel-pr-medal { background: rgba(242,181,46,0.18); }
+.vexel-pr-row::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(110deg, transparent 35%, rgba(251, 191, 36, 0.13) 50%, transparent 65%);
-  transform: translateX(-100%); animation: forgePrSweep 5s ease-in-out infinite;
+  transform: translateX(-100%); animation: vexelPrSweep 5s ease-in-out infinite;
 }
-.forge-pr-row:nth-child(2)::after { animation-delay: 0.6s; }
-.forge-pr-row:nth-child(3)::after { animation-delay: 1.2s; }
-.forge-pr-row:nth-child(4)::after { animation-delay: 1.8s; }
-@keyframes forgePrSweep { 0%, 55% { transform: translateX(-100%); } 85%, 100% { transform: translateX(100%); } }
-@media (prefers-reduced-motion: reduce) { .forge-pr-row::after, .forge-pr-medal { animation: none !important; } }
+.vexel-pr-row:nth-child(2)::after { animation-delay: 0.6s; }
+.vexel-pr-row:nth-child(3)::after { animation-delay: 1.2s; }
+.vexel-pr-row:nth-child(4)::after { animation-delay: 1.8s; }
+@keyframes vexelPrSweep { 0%, 55% { transform: translateX(-100%); } 85%, 100% { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .vexel-pr-row::after, .vexel-pr-medal { animation: none !important; } }
 /* light-mode versions of the translucent panels used by the newer screens */
-.forge-light .bg-\[\#1C1C21\]\/70 { background-color: #F0E7D5; }
-.forge-light .bg-black\/20 { background-color: rgba(84,62,32,0.091); }
-.forge-light .forge-pr-medal { background: linear-gradient(145deg, rgba(245, 158, 11, 0.25), rgba(245, 158, 11, 0.08)); }
+.vexel-light .bg-\[\#1C1C21\]\/70 { background-color: #F0E7D5; }
+.vexel-light .bg-black\/20 { background-color: rgba(84,62,32,0.091); }
+.vexel-light .vexel-pr-medal { background: linear-gradient(145deg, rgba(245, 158, 11, 0.25), rgba(245, 158, 11, 0.08)); }
 
 /* ==========================================================================
    LIGHT MODE, DONE PROPERLY
    Everything that was designed on black gets its own daylight version.
    ========================================================================== */
-.forge-light { --wheel-dim: 0.8; }
+.vexel-light { --wheel-dim: 0.8; }
 
 /* PR rows: soft gold instead of muddy beige */
-.forge-light .forge-pr-row { background: linear-gradient(90deg, #FFF7E0, #FFFBF0) !important; box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.22); }
-.forge-light .forge-pr-row::after { background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.8) 50%, transparent 65%); }
+.vexel-light .vexel-pr-row { background: linear-gradient(90deg, #FFF7E0, #FFFBF0) !important; box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.22); }
+.vexel-light .vexel-pr-row::after { background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.8) 50%, transparent 65%); }
 
 /* Muscle map: crisper body, softer glow on white */
 
 /* Superset colours read a little deeper on white */
-.forge-light .forge-ss-text { filter: brightness(0.78) saturate(1.25); }
+.vexel-light .vexel-ss-text { filter: brightness(0.78) saturate(1.25); }
 
 /* Medals & tiers keep their shine without the dark-mode drop shadow */
-.forge-light 
+.vexel-light 
 /* Rotation wheel: crisp labels on brighter slices */
 
 /* Day cards & editor */
-.forge-light .forge-day-start { box-shadow: 0 10px 22px -12px var(--day); }
-.forge-light .forge-reorder-row { background: #FBF6EA; }
+.vexel-light .vexel-day-start { box-shadow: 0 10px 22px -12px var(--day); }
+.vexel-light .vexel-reorder-row { background: #FBF6EA; }
 
 /* Heat cells: same scale, tuned for white */
-.forge-light .forge-heat-1 { background: color-mix(in srgb, var(--accent) 18%, #FBF6EA); color: #3B3226; }
-.forge-light .forge-heat-2 { background: color-mix(in srgb, var(--accent) 45%, #FBF6EA); color: #251F18; }
-.forge-light .forge-heat-3 { box-shadow: 0 6px 14px -8px var(--accent); }
-.forge-light .forge-cal-chain { opacity: 0.55 !important; }
+.vexel-light .vexel-heat-1 { background: color-mix(in srgb, var(--accent) 18%, #FBF6EA); color: #3B3226; }
+.vexel-light .vexel-heat-2 { background: color-mix(in srgb, var(--accent) 45%, #FBF6EA); color: #251F18; }
+.vexel-light .vexel-heat-3 { box-shadow: 0 6px 14px -8px var(--accent); }
+.vexel-light .vexel-cal-chain { opacity: 0.55 !important; }
 
 /* ===== Today strip: past days with no workout use a rest day ===== */
-.forge-rest-day { background: rgba(129, 140, 248, 0.12); box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.22); }
-.forge-light .forge-rest-day { background: rgba(99, 102, 241, 0.1); box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.2); }
+.vexel-rest-day { background: rgba(129, 140, 248, 0.12); box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.22); }
+.vexel-light .vexel-rest-day { background: rgba(99, 102, 241, 0.1); box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.2); }
 
 /* ==========================================================================
    TAB HEADER: big bouncy title at rest, floating glass pill once scrolled
    ========================================================================== */
-.forge-head { position: relative; z-index: 1; padding-bottom: 8px; }
-.forge-head-eyebrow {
+.vexel-head { position: relative; z-index: 1; padding-bottom: 8px; }
+.vexel-head-eyebrow {
   font-size: 13px; font-weight: 650; color: #A1A1AA; letter-spacing: 0.01em; margin-bottom: 8px;
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
 }
-.forge-head-eyebrow b { color: #E4E4E7; font-weight: 750; }
-.forge-head-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; min-height: 40px; }
-.forge-head-top .forge-head-eyebrow { margin-bottom: 0; min-width: 0; }
-.forge-head-tools { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.forge-head-title { display: flex; align-items: center; gap: 12px; font-size: clamp(28px, 8.4vw, 36px); line-height: 1.02; font-weight: 900; letter-spacing: -0.035em; }
-.forge-head-glyph {
+.vexel-head-eyebrow b { color: #E4E4E7; font-weight: 750; }
+.vexel-head-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; min-height: 40px; }
+.vexel-head-top .vexel-head-eyebrow { margin-bottom: 0; min-width: 0; }
+.vexel-head-tools { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.vexel-head-title { display: flex; align-items: center; gap: 12px; font-size: clamp(28px, 8.4vw, 36px); line-height: 1.02; font-weight: 900; letter-spacing: -0.035em; }
+.vexel-head-glyph {
   width: 48px; height: 48px; border-radius: 16px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
-  animation: forgeGlyphIn 760ms var(--spring) both;
+  animation: vexelGlyphIn 760ms var(--spring) both;
 }
-.forge-head-glyph-icon { display: block; width: 26px; height: 26px; color: var(--accent-soft); filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--accent) 55%, transparent)); }
-.forge-head-word { display: inline-flex; min-width: 0; }
-.forge-head-word span {
+.vexel-head-glyph-icon { display: block; width: 26px; height: 26px; color: var(--accent-soft); filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--accent) 55%, transparent)); }
+.vexel-head-word { display: inline-flex; min-width: 0; }
+.vexel-head-word span {
   display: inline-block;
   /* the fill only reaches as far as the box: give it room for the tail of a y or a g */
   padding: 0 0.045em 0.2em 0; margin: 0 -0.045em -0.2em 0;
   background: linear-gradient(180deg, #FFFFFF 35%, #BDBDC6);
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: forgeLetterUp 640ms var(--spring) both;
+  animation: vexelLetterUp 640ms var(--spring) both;
 }
-@keyframes forgeGlyphIn {
+@keyframes vexelGlyphIn {
   0% { transform: scale(0.4) rotate(-25deg); }
   60% { transform: scale(1.12) rotate(6deg); }
   100% { transform: scale(1) rotate(0); }
 }
-@keyframes forgeLetterUp {
+@keyframes vexelLetterUp {
   0% { transform: translateY(70%) scale(0.85); opacity: 0; }
   60% { transform: translateY(-8%) scale(1.04); opacity: 1; }
   100% { transform: none; opacity: 1; }
 }
 /* Each tab's glyph has its own idle move */
-.forge-glyph-flame { animation: forgeGlyphFlame 2.6s ease-in-out infinite; transform-origin: 50% 85%; }
-.forge-glyph-lift { animation: forgeGlyphLift 3.2s ease-in-out infinite; }
-.forge-glyph-chart { animation: forgeGlyphChart 2.8s var(--spring) infinite; }
-.forge-glyph-squad { animation: forgeGlyphSquad 3.4s ease-in-out infinite; }
-.forge-glyph-club { animation: forgeGlyphClub 3s ease-in-out infinite; transform-origin: 50% 90%; }
-@keyframes forgeGlyphFlame { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.08, 0.94) rotate(-4deg); } 60% { transform: scale(0.96, 1.07) rotate(3deg); } }
-@keyframes forgeGlyphLift { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg) translateY(-2px); } }
-@keyframes forgeGlyphChart { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(-4px); } 90% { transform: translateY(1px); } }
-@keyframes forgeGlyphClub { 0%, 72%, 100% { transform: none; } 78% { transform: translateY(-3px) scale(1.04, 0.97); } 84% { transform: translateY(0) scale(0.97, 1.04); } 90% { transform: translateY(-1px); } }
-@keyframes forgeGlyphSquad { 0%, 80%, 100% { transform: rotate(0); } 84% { transform: rotate(-10deg); } 88% { transform: rotate(9deg); } 92% { transform: rotate(-5deg); } }
-.forge-head-sync {
+.vexel-glyph-flame { animation: vexelGlyphFlame 2.6s ease-in-out infinite; transform-origin: 50% 85%; }
+.vexel-glyph-lift { animation: vexelGlyphLift 3.2s ease-in-out infinite; }
+.vexel-glyph-chart { animation: vexelGlyphChart 2.8s var(--spring) infinite; }
+.vexel-glyph-squad { animation: vexelGlyphSquad 3.4s ease-in-out infinite; }
+.vexel-glyph-club { animation: vexelGlyphClub 3s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes vexelGlyphFlame { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.08, 0.94) rotate(-4deg); } 60% { transform: scale(0.96, 1.07) rotate(3deg); } }
+@keyframes vexelGlyphLift { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg) translateY(-2px); } }
+@keyframes vexelGlyphChart { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(-4px); } 90% { transform: translateY(1px); } }
+@keyframes vexelGlyphClub { 0%, 72%, 100% { transform: none; } 78% { transform: translateY(-3px) scale(1.04, 0.97); } 84% { transform: translateY(0) scale(0.97, 1.04); } 90% { transform: translateY(-1px); } }
+@keyframes vexelGlyphSquad { 0%, 80%, 100% { transform: rotate(0); } 84% { transform: rotate(-10deg); } 88% { transform: rotate(9deg); } 92% { transform: rotate(-5deg); } }
+.vexel-head-sync {
   position: absolute; right: -3px; bottom: -3px; width: 13px; height: 13px; border-radius: 50%;
   background: #71717A; border: 2.5px solid #0E0E12;
 }
-.forge-head-sync.on { background: #10B981; }
-.forge-head-sync.on::after {
+.vexel-head-sync.on { background: #10B981; }
+.vexel-head-sync.on::after {
   content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid #10B981;
-  animation: forgeSyncPing 2.4s ease-out infinite;
+  animation: vexelSyncPing 2.4s ease-out infinite;
 }
-@keyframes forgeSyncPing { 0% { transform: scale(0.7); opacity: 0.9; } 100% { transform: scale(2.1); opacity: 0; } }
+@keyframes vexelSyncPing { 0% { transform: scale(0.7); opacity: 0.9; } 100% { transform: scale(2.1); opacity: 0; } }
 
-.forge-head-badge {
+.vexel-head-badge {
   position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
   background: #F43F5E; color: #fff; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center;
   box-shadow: 0 0 0 2px #09090B;
 }
 
-.forge-topbar { position: sticky; top: 0; height: 0; z-index: 30; }
-.forge-topbar-fade { position: absolute; left: 0; right: 0; top: 0; pointer-events: none; }
-.forge-topbar-row { position: absolute; left: 14px; right: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
-.forge-topbar.on .forge-topbar-row > * { pointer-events: auto; }
-.forge-topbar-glyph { width: 31px; height: 31px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--accent-muted); flex-shrink: 0; }
-.forge-topbar-glyph .forge-head-glyph-icon { width: 17px; height: 17px; }
-.forge-topbar-extra { font-size: 12.5px; font-weight: 700; color: #A1A1AA; padding-left: 8px; border-left: 1px solid rgba(255,255,255,0.12); white-space: nowrap; }
-.forge-topbar-actions { display: flex; gap: 8px; }
+.vexel-topbar { position: sticky; top: 0; height: 0; z-index: 30; }
+.vexel-topbar-fade { position: absolute; left: 0; right: 0; top: 0; pointer-events: none; }
+.vexel-topbar-row { position: absolute; left: 14px; right: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+.vexel-topbar.on .vexel-topbar-row > * { pointer-events: auto; }
+.vexel-topbar-glyph { width: 31px; height: 31px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--accent-muted); flex-shrink: 0; }
+.vexel-topbar-glyph .vexel-head-glyph-icon { width: 17px; height: 17px; }
+.vexel-topbar-extra { font-size: 12.5px; font-weight: 700; color: #A1A1AA; padding-left: 8px; border-left: 1px solid rgba(255,255,255,0.12); white-space: nowrap; }
+.vexel-topbar-actions { display: flex; gap: 8px; }
 
-.forge-light .forge-head-eyebrow { color: #6F6352; }
-.forge-light .forge-head-eyebrow b { color: #2A231B; }
-.forge-light .forge-head-word span { background: linear-gradient(180deg, #251F18 40%, #4B4134); -webkit-background-clip: text; background-clip: text; }
-.forge-light .forge-head-sync { border-color: #E9DFCB; }
-.forge-light .forge-head-badge { box-shadow: 0 0 0 2px #E9DFCB; }
-.forge-light .forge-topbar-extra { color: #5E5344; border-left-color: rgba(84,62,32,0.156); }
+.vexel-light .vexel-head-eyebrow { color: #6F6352; }
+.vexel-light .vexel-head-eyebrow b { color: #2A231B; }
+.vexel-light .vexel-head-word span { background: linear-gradient(180deg, #251F18 40%, #4B4134); -webkit-background-clip: text; background-clip: text; }
+.vexel-light .vexel-head-sync { border-color: #E9DFCB; }
+.vexel-light .vexel-head-badge { box-shadow: 0 0 0 2px #E9DFCB; }
+.vexel-light .vexel-topbar-extra { color: #5E5344; border-left-color: rgba(84,62,32,0.156); }
 
 /* ==========================================================================
    SQUAD TONES: one colour pair per kind of message
    ========================================================================== */
-.forge-tone-nudge { --ta: #06B6D4; --tb: #2563EB; }
-.forge-tone-flex { --ta: #F59E0B; --tb: #EA580C; }
-.forge-tone-taunt { --ta: #A855F7; --tb: #E11D48; }
-.forge-tone-mock { --ta: #65A30D; --tb: #059669; }
-.forge-tone-glaze { --ta: #F472B6; --tb: #A855F7; }
-.forge-tone-workout { --ta: var(--accent); --tb: var(--accent); }
+.vexel-tone-nudge { --ta: #06B6D4; --tb: #2563EB; }
+.vexel-tone-flex { --ta: #F59E0B; --tb: #EA580C; }
+.vexel-tone-taunt { --ta: #A855F7; --tb: #E11D48; }
+.vexel-tone-mock { --ta: #65A30D; --tb: #059669; }
+.vexel-tone-glaze { --ta: #F472B6; --tb: #A855F7; }
+.vexel-tone-workout { --ta: var(--accent); --tb: var(--accent); }
 
 /* ==========================================================================
    IN-APP NOTIFICATIONS: each kind has its own sticker, colours and effect
    ========================================================================== */
-.forge-notice-wrap { position: fixed; left: 0; right: 0; top: 0; z-index: 95; display: flex; justify-content: center; padding-left: 10px; padding-right: 10px; pointer-events: none; }
-.forge-notice {
+.vexel-notice-wrap { position: fixed; left: 0; right: 0; top: 0; z-index: 95; display: flex; justify-content: center; padding-left: 10px; padding-right: 10px; pointer-events: none; }
+.vexel-notice {
   pointer-events: auto; position: relative; width: 100%; max-width: 420px; touch-action: none; user-select: none;
   display: flex; align-items: center; gap: 12px; padding: 12px 14px 15px 12px; border-radius: 26px; overflow: hidden; isolation: isolate;
   background: linear-gradient(135deg, color-mix(in srgb, var(--na) 30%, rgba(24, 24, 30, 0.86)), color-mix(in srgb, var(--nb) 26%, rgba(16, 16, 20, 0.9)));
   -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
   border: 1px solid color-mix(in srgb, var(--na) 42%, rgba(255,255,255,0.12));
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.24), 0 22px 46px -16px color-mix(in srgb, var(--nb) 65%, #000);
-  animation: forgeNoticeIn 640ms var(--spring) backwards;
+  animation: vexelNoticeIn 640ms var(--spring) backwards;
   transition: transform 260ms var(--ease-out);
 }
-.forge-notice.out { animation: forgeNoticeOut 300ms var(--ease-out) forwards; }
-@keyframes forgeNoticeIn { 0% { transform: translateY(-135%) scale(0.9); } 60% { transform: translateY(7%) scale(1.02); } 100% { transform: none; } }
-@keyframes forgeNoticeOut { to { transform: translateY(-150%) scale(0.94); } }
-.forge-notice-sticker {
+.vexel-notice.out { animation: vexelNoticeOut 300ms var(--ease-out) forwards; }
+@keyframes vexelNoticeIn { 0% { transform: translateY(-135%) scale(0.9); } 60% { transform: translateY(7%) scale(1.02); } 100% { transform: none; } }
+@keyframes vexelNoticeOut { to { transform: translateY(-150%) scale(0.94); } }
+.vexel-notice-sticker {
   width: 52px; height: 52px; border-radius: 17px; flex-shrink: 0; position: relative;
   display: flex; align-items: center; justify-content: center;
   background: linear-gradient(150deg, var(--na), var(--nb));
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), inset 0 -2px 0 rgba(0,0,0,0.12), 0 8px 18px -8px var(--nb);
 }
-.forge-notice-emoji { font-size: 29px; line-height: 1; display: block; animation: forgeStickerPop 720ms var(--spring) 120ms both; }
-@keyframes forgeStickerPop { 0% { transform: scale(0) rotate(-30deg); } 60% { transform: scale(1.35) rotate(10deg); } 100% { transform: scale(1) rotate(0); } }
-.forge-notice-title { display: block; font-size: 15px; font-weight: 850; color: #FFFFFF; line-height: 1.25; letter-spacing: -0.01em; }
-.forge-notice-body {
+.vexel-notice-emoji { font-size: 29px; line-height: 1; display: block; animation: vexelStickerPop 720ms var(--spring) 120ms both; }
+@keyframes vexelStickerPop { 0% { transform: scale(0) rotate(-30deg); } 60% { transform: scale(1.35) rotate(10deg); } 100% { transform: scale(1) rotate(0); } }
+.vexel-notice-title { display: block; font-size: 15px; font-weight: 850; color: #FFFFFF; line-height: 1.25; letter-spacing: -0.01em; }
+.vexel-notice-body {
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line;
   font-size: 14px; color: rgba(255,255,255,0.84); line-height: 1.34; margin-top: 2px;
 }
-.forge-notice-avatar { position: relative; overflow: hidden; width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; font-size: 12px; font-weight: 850; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px rgba(255,255,255,0.25); }
-.forge-notice-timer { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; transform-origin: left; background: linear-gradient(90deg, var(--na), var(--nb)); animation: forgeNoticeTimer linear forwards; }
-@keyframes forgeNoticeTimer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.vexel-notice-avatar { position: relative; overflow: hidden; width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; font-size: 12px; font-weight: 850; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px rgba(255,255,255,0.25); }
+.vexel-notice-timer { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; transform-origin: left; background: linear-gradient(90deg, var(--na), var(--nb)); animation: vexelNoticeTimer linear forwards; }
+@keyframes vexelNoticeTimer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
 /* poke (nudge): the finger jabs and the card jolts */
-.forge-fx-poke .forge-notice-emoji { animation: forgeStickerPop 620ms var(--spring) both, forgePoke 420ms ease-in-out 620ms 3; }
-.forge-fx-poke { animation: forgeNoticeIn 640ms var(--spring) backwards, forgeJolt 380ms ease 700ms; }
-@keyframes forgePoke { 0%, 100% { transform: translateX(0); } 45% { transform: translateX(7px) scale(1.12); } }
-@keyframes forgeJolt { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-7px) rotate(-0.6deg); } 60% { transform: translateX(4px); } }
+.vexel-fx-poke .vexel-notice-emoji { animation: vexelStickerPop 620ms var(--spring) both, vexelPoke 420ms ease-in-out 620ms 3; }
+.vexel-fx-poke { animation: vexelNoticeIn 640ms var(--spring) backwards, vexelJolt 380ms ease 700ms; }
+@keyframes vexelPoke { 0%, 100% { transform: translateX(0); } 45% { transform: translateX(7px) scale(1.12); } }
+@keyframes vexelJolt { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-7px) rotate(-0.6deg); } 60% { transform: translateX(4px); } }
 /* shake (skull): the whole thing rattles, colours drain */
-.forge-fx-shake { animation: forgeNoticeIn 640ms var(--spring) backwards, forgeRattle 520ms ease 650ms; }
-.forge-fx-shake .forge-notice-emoji { animation: forgeStickerPop 720ms var(--spring) 120ms both, forgeSkullChomp 360ms ease-in-out 800ms 3; }
-@keyframes forgeRattle { 0%, 100% { transform: none; } 15% { transform: translate(-5px, 2px) rotate(-1deg); } 30% { transform: translate(5px, -2px) rotate(1deg); } 45% { transform: translate(-4px, 1px); } 60% { transform: translate(3px, -1px); } 80% { transform: translate(-1px, 0); } }
-@keyframes forgeSkullChomp { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18, 0.88); } }
+.vexel-fx-shake { animation: vexelNoticeIn 640ms var(--spring) backwards, vexelRattle 520ms ease 650ms; }
+.vexel-fx-shake .vexel-notice-emoji { animation: vexelStickerPop 720ms var(--spring) 120ms both, vexelSkullChomp 360ms ease-in-out 800ms 3; }
+@keyframes vexelRattle { 0%, 100% { transform: none; } 15% { transform: translate(-5px, 2px) rotate(-1deg); } 30% { transform: translate(5px, -2px) rotate(1deg); } 45% { transform: translate(-4px, 1px); } 60% { transform: translate(3px, -1px); } 80% { transform: translate(-1px, 0); } }
+@keyframes vexelSkullChomp { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18, 0.88); } }
 /* stamp (roast): ROASTED slams onto the card */
-.forge-notice-stamp {
+.vexel-notice-stamp {
   flex-shrink: 0; align-self: flex-start; margin-top: 2px; transform: rotate(-12deg);
   font-size: 11px; font-weight: 950; letter-spacing: 0.14em; color: #D9F99D; padding: 3px 7px; border-radius: 7px;
   border: 2.5px solid #A3E635; text-shadow: 0 0 10px rgba(163, 230, 53, 0.6);
-  animation: forgeStampSlam 560ms cubic-bezier(0.2, 1.7, 0.4, 1) 420ms both;
+  animation: vexelStampSlam 560ms cubic-bezier(0.2, 1.7, 0.4, 1) 420ms both;
 }
-@keyframes forgeStampSlam { 0% { transform: rotate(-12deg) scale(3); opacity: 0; } 100% { transform: rotate(-12deg) scale(1); opacity: 1; } }
+@keyframes vexelStampSlam { 0% { transform: rotate(-12deg) scale(3); opacity: 0; } 100% { transform: rotate(-12deg) scale(1); opacity: 1; } }
 /* ring (rest timer) */
-.forge-fx-ring .forge-notice-emoji { animation: forgeStickerPop 720ms var(--spring) 120ms both, forgeRing 120ms linear 800ms 6; }
-@keyframes forgeRing { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } }
+.vexel-fx-ring .vexel-notice-emoji { animation: vexelStickerPop 720ms var(--spring) 120ms both, vexelRing 120ms linear 800ms 6; }
+@keyframes vexelRing { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } }
 
-.forge-nfx { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; border-radius: inherit; }
-.forge-nfx-spark { position: absolute; bottom: -6px; width: 5px; height: 5px; border-radius: 50%; box-shadow: 0 0 8px currentColor; animation: forgeNfxRise 1.6s ease-out infinite; }
-@keyframes forgeNfxRise { 0% { transform: translateY(0) scale(0.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-90px) scale(1.1); opacity: 0; } }
-.forge-nfx-sprinkle { position: absolute; top: -12px; width: 3.5px; height: 10px; border-radius: 3px; opacity: 0.75; transform: rotate(var(--r)); animation: forgeNfxFall 1.8s ease-in infinite; }
-@keyframes forgeNfxFall { 0% { transform: translateY(0) rotate(var(--r)); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(110px) rotate(calc(var(--r) + 220deg)); opacity: 0; } }
-.forge-nfx-rain { position: absolute; top: -22px; font-size: 12px; opacity: 0.3; animation: forgeNfxFall 1.9s ease-in infinite; --r: 0deg; }
-.forge-nfx-flames {
+.vexel-nfx { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.vexel-nfx-spark { position: absolute; bottom: -6px; width: 5px; height: 5px; border-radius: 50%; box-shadow: 0 0 8px currentColor; animation: vexelNfxRise 1.6s ease-out infinite; }
+@keyframes vexelNfxRise { 0% { transform: translateY(0) scale(0.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-90px) scale(1.1); opacity: 0; } }
+.vexel-nfx-sprinkle { position: absolute; top: -12px; width: 3.5px; height: 10px; border-radius: 3px; opacity: 0.75; transform: rotate(var(--r)); animation: vexelNfxFall 1.8s ease-in infinite; }
+@keyframes vexelNfxFall { 0% { transform: translateY(0) rotate(var(--r)); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(110px) rotate(calc(var(--r) + 220deg)); opacity: 0; } }
+.vexel-nfx-rain { position: absolute; top: -22px; font-size: 12px; opacity: 0.3; animation: vexelNfxFall 1.9s ease-in infinite; --r: 0deg; }
+.vexel-nfx-flames {
   background:
     radial-gradient(40% 60% at 15% 120%, rgba(251, 146, 60, 0.55), transparent 70%),
     radial-gradient(35% 55% at 45% 125%, rgba(239, 68, 68, 0.5), transparent 70%),
     radial-gradient(40% 60% at 80% 120%, rgba(234, 88, 12, 0.5), transparent 70%);
-  animation: forgeFlicker 900ms ease-in-out infinite alternate;
+  animation: vexelFlicker 900ms ease-in-out infinite alternate;
 }
-@keyframes forgeFlicker { 0% { transform: translateY(6px) scaleY(0.9); } 100% { transform: translateY(0) scaleY(1.08); } }
-.forge-nfx-checker {
+@keyframes vexelFlicker { 0% { transform: translateY(6px) scaleY(0.9); } 100% { transform: translateY(0) scaleY(1.08); } }
+.vexel-nfx-checker {
   inset: 0 auto 0 0; width: 9px; opacity: 0.55;
   background-image: conic-gradient(#fff 25%, #000 0 50%, #fff 0 75%, #000 0); background-size: 9px 9px;
 }
-.forge-nfx-radar { position: absolute; left: 12px; top: 50%; width: 52px; height: 52px; margin-top: -26px; border-radius: 17px; border: 2px solid var(--na); animation: forgeRadar 1.6s ease-out infinite; pointer-events: none; }
-@keyframes forgeRadar { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(1.7); opacity: 0; } }
+.vexel-nfx-radar { position: absolute; left: 12px; top: 50%; width: 52px; height: 52px; margin-top: -26px; border-radius: 17px; border: 2px solid var(--na); animation: vexelRadar 1.6s ease-out infinite; pointer-events: none; }
+@keyframes vexelRadar { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(1.7); opacity: 0; } }
 
-.forge-light .forge-notice {
+.vexel-light .vexel-notice {
   background: linear-gradient(135deg, color-mix(in srgb, var(--na) 24%, rgba(255, 255, 255, 0.9)), color-mix(in srgb, var(--nb) 16%, rgba(255, 255, 255, 0.92)));
   border-color: color-mix(in srgb, var(--na) 45%, rgba(255,255,255,0.9));
   box-shadow: inset 0 1px 0 #FBF6EA, 0 20px 40px -18px color-mix(in srgb, var(--nb) 55%, rgba(84,62,32,0.65));
 }
-.forge-light .forge-notice-title { color: #251F18; }
-.forge-light .forge-notice-body { color: rgba(37,31,24, 0.74); }
-.forge-light .forge-notice-stamp { color: #3F6212; border-color: #65A30D; text-shadow: none; }
+.vexel-light .vexel-notice-title { color: #251F18; }
+.vexel-light .vexel-notice-body { color: rgba(37,31,24, 0.74); }
+.vexel-light .vexel-notice-stamp { color: #3F6212; border-color: #65A30D; text-shadow: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .forge-head-word span, .forge-head-glyph, .forge-glyph-flame, .forge-glyph-lift, .forge-glyph-chart, .forge-glyph-squad, .forge-glyph-club,
-  .forge-notice, .forge-notice-emoji, .forge-nfx, .forge-talk-kind-emoji { animation: none !important; }
-  .forge-talk { transition: none; }
+  .vexel-head-word span, .vexel-head-glyph, .vexel-glyph-flame, .vexel-glyph-lift, .vexel-glyph-chart, .vexel-glyph-squad, .vexel-glyph-club,
+  .vexel-notice, .vexel-notice-emoji, .vexel-nfx, .vexel-talk-kind-emoji { animation: none !important; }
+  .vexel-talk { transition: none; }
 }
-.forge-editor-bar .forge-head-btn { height: 44px; }
-.forge-head-btn.small-text { font-size: 14px; }
+.vexel-editor-bar .vexel-head-btn { height: 44px; }
+.vexel-head-btn.small-text { font-size: 14px; }
 
 /* ==========================================================================
    BACKUP & RESTORE
    ========================================================================== */
-.forge-shield {
+.vexel-shield {
   display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 9px; color: #fff; position: relative; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.4), inset 0 1.5px 0 rgba(255,255,255,0.3), var(--contact);
 }
-.forge-shield.safe { background: var(--t-wear) 0 0 / 360px, linear-gradient(176deg, #35916A, #22704E); }
-.forge-shield.warn { background: var(--t-wear) 0 0 / 360px, linear-gradient(176deg, #C8741F, #9C5010); }
-.forge-shield.pop { animation: forgeTicketStamp 620ms var(--spring); }
-.forge-shield-icon { width: 54px; height: 54px; border-radius: 9px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.18); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35); }
-.forge-backup-card { border-radius: 11px; padding: 16px; background: #131316; border: 1px solid rgba(255,255,255,0.07); }
-.forge-code-row { display: flex; align-items: center; gap: 10px; }
-.forge-code {
+.vexel-shield.safe { background: var(--t-wear) 0 0 / 360px, linear-gradient(176deg, #35916A, #22704E); }
+.vexel-shield.warn { background: var(--t-wear) 0 0 / 360px, linear-gradient(176deg, #C8741F, #9C5010); }
+.vexel-shield.pop { animation: vexelTicketStamp 620ms var(--spring); }
+.vexel-shield-icon { width: 54px; height: 54px; border-radius: 9px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.18); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35); }
+.vexel-backup-card { border-radius: 11px; padding: 16px; background: #131316; border: 1px solid rgba(255,255,255,0.07); }
+.vexel-code-row { display: flex; align-items: center; gap: 10px; }
+.vexel-code {
   flex: 1; min-width: 0; text-align: left; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; font-size: clamp(12px, 3.5vw, 15px); letter-spacing: 0;
   padding: 12px 10px; border-radius: 14px; background: #1C1C21; color: #F4F4F5; user-select: all; -webkit-user-select: all; transition: filter 300ms ease;
   /* the whole code, always: on a very narrow phone it wraps instead of getting cut */
   overflow-wrap: anywhere;
 }
-.forge-code.hidden-code { filter: blur(7px); user-select: none; -webkit-user-select: none; }
-.forge-code-btn { width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: #1C1C21; color: #D4D4D8; }
-.forge-backup-found { border-radius: 11px; padding: 16px; background: linear-gradient(150deg, rgba(16,185,129,0.18), rgba(19,19,22,0.9) 60%); border: 1px solid rgba(16,185,129,0.35); animation: forgeBubbleIn 520ms var(--spring) both; }
-.forge-restore-mode { text-align: left; padding: 12px; border-radius: 18px; background: #1C1C21; border: 1.5px solid transparent; color: #D4D4D8; transition: all 220ms ease; }
-.forge-restore-mode.on { border-color: var(--accent); background: var(--accent-muted); color: #fff; }
-.forge-restore-mode.danger.on { border-color: #F43F5E; background: rgba(244,63,94,0.14); }
-.forge-spin-slow { animation: forgeSpin 1.2s linear infinite; }
-@keyframes forgeSpin { to { transform: rotate(360deg); } }
-.forge-light .forge-backup-card { background: #FBF6EA; border-color: rgba(84,62,32,0.091); box-shadow: 0 2px 12px rgba(84,62,32,0.058); }
-.forge-light .forge-code { background: #EADFC9; color: #251F18; }
-.forge-light .forge-code-btn { background: #EADFC9; color: #3B3226; }
-.forge-light .forge-backup-found { background: linear-gradient(150deg, rgba(16,185,129,0.16), #FBF6EA 60%); border-color: rgba(5,150,105,0.35); }
-.forge-light .forge-backup-found .bg-black\/20 { background: rgba(84,62,32,0.065); }
-.forge-light .forge-restore-mode { background: #EADFC9; color: #4B4134; }
-.forge-light .forge-restore-mode.on { color: #251F18; }
-.forge-notify-status { border-radius: 18px; padding: 12px 14px; }
-.forge-notify-status.info { background: rgba(99,102,241,0.14); color: #C7D2FE; border: 1px solid rgba(129,140,248,0.25); }
-.forge-notify-status.warn { background: rgba(245,158,11,0.12); color: #FCD34D; border: 1px solid rgba(245,158,11,0.25); }
-.forge-light .forge-notify-status.info { background: rgba(99,102,241,0.1); color: #3730A3; }
-.forge-light .forge-notify-status.warn { background: rgba(245,158,11,0.12); color: #92400E; }
-.forge-notify-preview { color: #fff; background: linear-gradient(120deg, #A855F7, #EC4899 50%, #F97316); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 12px 24px -14px #EC4899; }
-.forge-bell { animation: forgeBell 2.8s ease-in-out infinite; transform-origin: 50% 0; }
-@keyframes forgeBell { 0%, 70%, 100% { transform: rotate(0); } 74% { transform: rotate(16deg); } 80% { transform: rotate(-14deg); } 86% { transform: rotate(8deg); } 92% { transform: rotate(-4deg); } }
-.forge-light .divide-white\/\[0\.05\] > * + * { border-color: rgba(84,62,32,0.078) !important; }
-.forge-restore-entry { display: flex; align-items: center; gap: 12px; margin: 4px auto 0; padding: 12px 16px; border-radius: 20px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); max-width: 340px; width: 100%; }
-.forge-light .forge-restore-entry { background: #FBF6EA; border-color: rgba(84,62,32,0.104); box-shadow: 0 2px 12px rgba(84,62,32,0.065); }
-.forge-notice-inline { display: flex; justify-content: center; }
-.forge-notice-inline .forge-notice { max-width: 100%; }
-.forge-backup-prompt {
+.vexel-code.hidden-code { filter: blur(7px); user-select: none; -webkit-user-select: none; }
+.vexel-code-btn { width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: #1C1C21; color: #D4D4D8; }
+.vexel-backup-found { border-radius: 11px; padding: 16px; background: linear-gradient(150deg, rgba(16,185,129,0.18), rgba(19,19,22,0.9) 60%); border: 1px solid rgba(16,185,129,0.35); animation: vexelBubbleIn 520ms var(--spring) both; }
+.vexel-restore-mode { text-align: left; padding: 12px; border-radius: 18px; background: #1C1C21; border: 1.5px solid transparent; color: #D4D4D8; transition: all 220ms ease; }
+.vexel-restore-mode.on { border-color: var(--accent); background: var(--accent-muted); color: #fff; }
+.vexel-restore-mode.danger.on { border-color: #F43F5E; background: rgba(244,63,94,0.14); }
+.vexel-spin-slow { animation: vexelSpin 1.2s linear infinite; }
+@keyframes vexelSpin { to { transform: rotate(360deg); } }
+.vexel-light .vexel-backup-card { background: #FBF6EA; border-color: rgba(84,62,32,0.091); box-shadow: 0 2px 12px rgba(84,62,32,0.058); }
+.vexel-light .vexel-code { background: #EADFC9; color: #251F18; }
+.vexel-light .vexel-code-btn { background: #EADFC9; color: #3B3226; }
+.vexel-light .vexel-backup-found { background: linear-gradient(150deg, rgba(16,185,129,0.16), #FBF6EA 60%); border-color: rgba(5,150,105,0.35); }
+.vexel-light .vexel-backup-found .bg-black\/20 { background: rgba(84,62,32,0.065); }
+.vexel-light .vexel-restore-mode { background: #EADFC9; color: #4B4134; }
+.vexel-light .vexel-restore-mode.on { color: #251F18; }
+.vexel-notify-status { border-radius: 18px; padding: 12px 14px; }
+.vexel-notify-status.info { background: rgba(99,102,241,0.14); color: #C7D2FE; border: 1px solid rgba(129,140,248,0.25); }
+.vexel-notify-status.warn { background: rgba(245,158,11,0.12); color: #FCD34D; border: 1px solid rgba(245,158,11,0.25); }
+.vexel-light .vexel-notify-status.info { background: rgba(99,102,241,0.1); color: #3730A3; }
+.vexel-light .vexel-notify-status.warn { background: rgba(245,158,11,0.12); color: #92400E; }
+.vexel-notify-preview { color: #fff; background: linear-gradient(120deg, #A855F7, #EC4899 50%, #F97316); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 12px 24px -14px #EC4899; }
+.vexel-bell { animation: vexelBell 2.8s ease-in-out infinite; transform-origin: 50% 0; }
+@keyframes vexelBell { 0%, 70%, 100% { transform: rotate(0); } 74% { transform: rotate(16deg); } 80% { transform: rotate(-14deg); } 86% { transform: rotate(8deg); } 92% { transform: rotate(-4deg); } }
+.vexel-light .divide-white\/\[0\.05\] > * + * { border-color: rgba(84,62,32,0.078) !important; }
+.vexel-restore-entry { display: flex; align-items: center; gap: 12px; margin: 4px auto 0; padding: 12px 16px; border-radius: 20px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); max-width: 340px; width: 100%; }
+.vexel-light .vexel-restore-entry { background: #FBF6EA; border-color: rgba(84,62,32,0.104); box-shadow: 0 2px 12px rgba(84,62,32,0.065); }
+.vexel-notice-inline { display: flex; justify-content: center; }
+.vexel-notice-inline .vexel-notice { max-width: 100%; }
+.vexel-backup-prompt {
   display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 14px; border-radius: 22px;
   background: linear-gradient(135deg, rgba(16,185,129,0.16), rgba(14,116,144,0.1) 60%, #131316);
   border: 1px solid rgba(16,185,129,0.28);
 }
-.forge-backup-prompt-icon { width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; background: rgba(16,185,129,0.2); animation: forgeGlyphFlame 3s ease-in-out infinite; }
-.forge-light .forge-backup-prompt { background: linear-gradient(135deg, rgba(16,185,129,0.14), #FBF6EA 70%); border-color: rgba(5,150,105,0.28); }
-.forge-fx-sprinkles .forge-nfx { opacity: 0.7; }
-.forge-fx-rain .forge-nfx { opacity: 0.4; }
+.vexel-backup-prompt-icon { width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; background: rgba(16,185,129,0.2); animation: vexelGlyphFlame 3s ease-in-out infinite; }
+.vexel-light .vexel-backup-prompt { background: linear-gradient(135deg, rgba(16,185,129,0.14), #FBF6EA 70%); border-color: rgba(5,150,105,0.28); }
+.vexel-fx-sprinkles .vexel-nfx { opacity: 0.7; }
+.vexel-fx-rain .vexel-nfx { opacity: 0.4; }
 
 /* ---------- Auto-completed workout: resume it from the calendar ---------- */
-.forge-resume-banner {
+.vexel-resume-banner {
   background: linear-gradient(135deg, rgba(251, 191, 36, 0.12), rgba(249, 115, 22, 0.08));
   border: 1px solid rgba(251, 191, 36, 0.28);
 }
-.forge-light .forge-resume-banner {
+.vexel-light .vexel-resume-banner {
   background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(249, 115, 22, 0.07));
   border-color: rgba(217, 119, 6, 0.28);
 }
 
 /* ---------- Club avatar faces as squad icons ---------- */
-.forge-face { position: absolute; inset: 0; overflow: hidden; display: block; pointer-events: none; }
-.forge-face img { position: absolute; left: 50%; top: 52%; width: 118%; height: 118%; transform: translate(-50%, -50%); image-rendering: pixelated; image-rendering: crisp-edges; max-width: none; }
+.vexel-face { position: absolute; inset: 0; overflow: hidden; display: block; pointer-events: none; }
+.vexel-face img { position: absolute; left: 50%; top: 52%; width: 118%; height: 118%; transform: translate(-50%, -50%); image-rendering: pixelated; image-rendering: crisp-edges; max-width: none; }
 
 /* ---------- Plates flying to your balance ---------- */
-.forge-coin-layer { position: fixed; inset: 0; pointer-events: none; z-index: 96; }
-.forge-coin { position: fixed; left: 0; top: 0; width: 20px; height: 20px; margin: -10px 0 0 -10px; display: block; line-height: 0; filter: drop-shadow(0 3px 6px rgba(180, 83, 9, 0.5)); will-change: transform, opacity; }
-.forge-coin svg { width: 100%; height: 100%; }
-.forge-bump { animation: forgeBump .5s cubic-bezier(.2, 1.4, .3, 1); }
-@keyframes forgeBump { 0% { transform: scale(1); } 35% { transform: scale(1.22); } 100% { transform: scale(1); } }
+.vexel-coin-layer { position: fixed; inset: 0; pointer-events: none; z-index: 96; }
+.vexel-coin { position: fixed; left: 0; top: 0; width: 20px; height: 20px; margin: -10px 0 0 -10px; display: block; line-height: 0; filter: drop-shadow(0 3px 6px rgba(180, 83, 9, 0.5)); will-change: transform, opacity; }
+.vexel-coin svg { width: 100%; height: 100%; }
+.vexel-bump { animation: vexelBump .5s cubic-bezier(.2, 1.4, .3, 1); }
+@keyframes vexelBump { 0% { transform: scale(1); } 35% { transform: scale(1.22); } 100% { transform: scale(1); } }
 
 /* ---------- Plates on the workout-complete screen ---------- */
-.forge-plates-earned {
+.vexel-plates-earned {
   display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px 0 10px; border-radius: 999px;
   font-size: 15px; font-weight: 900; color: #3A2404; font-variant-numeric: tabular-nums;
   background: #F2B52E; box-shadow: 0 3px 0 #A3700F;
   position: relative;
 }
-.forge-plates-earned .ic { width: 22px; height: 22px; display: inline-block; line-height: 0; animation: forgePlateSpin 1s cubic-bezier(.2, 1.2, .3, 1) both 1.05s; }
-.forge-plates-earned .ic svg { width: 100%; height: 100%; }
-.forge-plates-earned.zero { background: rgba(255,255,255,0.07); color: #A1A1AA; box-shadow: none; font-weight: 750; font-size: 13.5px; }
-.forge-plates-earned.zero .ic { animation: none; opacity: .6; filter: grayscale(.6); }
-.forge-light .forge-plates-earned.zero { background: #EADFC9; color: #5E5344; }
-@keyframes forgePlateSpin { from { transform: rotateY(540deg) scale(.4); } to { transform: none; } }
+.vexel-plates-earned .ic { width: 22px; height: 22px; display: inline-block; line-height: 0; animation: vexelPlateSpin 1s cubic-bezier(.2, 1.2, .3, 1) both 1.05s; }
+.vexel-plates-earned .ic svg { width: 100%; height: 100%; }
+.vexel-plates-earned.zero { background: rgba(255,255,255,0.07); color: #A1A1AA; box-shadow: none; font-weight: 750; font-size: 13.5px; }
+.vexel-plates-earned.zero .ic { animation: none; opacity: .6; filter: grayscale(.6); }
+.vexel-light .vexel-plates-earned.zero { background: #EADFC9; color: #5E5344; }
+@keyframes vexelPlateSpin { from { transform: rotateY(540deg) scale(.4); } to { transform: none; } }
 
-@keyframes forgeWnPop { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: none; } }
+@keyframes vexelWnPop { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: none; } }
 
 /* ---------- Onboarding: your Club avatar ---------- */
-.forge-onb-stage { position: relative; height: 270px; border-radius: 28px; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; background: radial-gradient(140px 90px at 50% 84%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 72%), linear-gradient(180deg, #17171C, #0D0D10); border: 1px solid rgba(255,255,255,0.07); }
-.forge-light .forge-onb-stage { background: radial-gradient(140px 90px at 50% 84%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 72%), linear-gradient(180deg, #23232A, #111114); }
-.forge-onb-stage canvas { image-rendering: pixelated; image-rendering: crisp-edges; width: 150px; height: 225px; margin-bottom: 14px; transition: opacity .3s; }
-.forge-onb-stage canvas.ghost { opacity: .35; filter: brightness(0) invert(1); }
-.forge-onb-stage canvas.pop { animation: forgeWnPop .6s cubic-bezier(.2, 1.4, .3, 1) both; }
-.forge-onb-badge { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 99px; font-size: 12px; font-weight: 800; color: #E4E4E7; background: rgba(255,255,255,0.08); }
-.forge-onb-badge svg { width: 14px; height: 14px; }
+.vexel-onb-stage { position: relative; height: 270px; border-radius: 28px; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; background: radial-gradient(140px 90px at 50% 84%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 72%), linear-gradient(180deg, #17171C, #0D0D10); border: 1px solid rgba(255,255,255,0.07); }
+.vexel-light .vexel-onb-stage { background: radial-gradient(140px 90px at 50% 84%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 72%), linear-gradient(180deg, #23232A, #111114); }
+.vexel-onb-stage canvas { image-rendering: pixelated; image-rendering: crisp-edges; width: 150px; height: 225px; margin-bottom: 14px; transition: opacity .3s; }
+.vexel-onb-stage canvas.ghost { opacity: .35; filter: brightness(0) invert(1); }
+.vexel-onb-stage canvas.pop { animation: vexelWnPop .6s cubic-bezier(.2, 1.4, .3, 1) both; }
+.vexel-onb-badge { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 99px; font-size: 12px; font-weight: 800; color: #E4E4E7; background: rgba(255,255,255,0.08); }
+.vexel-onb-badge svg { width: 14px; height: 14px; }
 
 /* ---------- something to collect in the Club ---------- */
-.forge-tab-badge {
+.vexel-tab-badge {
   position: absolute; top: -5px; right: -9px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px;
   display: grid; place-items: center; font-size: 10.5px; font-weight: 900; line-height: 1; color: #3A2404; font-variant-numeric: tabular-nums;
   background: linear-gradient(160deg, #FDE68A, #F59E0B); box-shadow: 0 0 0 2px #09090B, 0 4px 10px -2px rgba(245, 158, 11, 0.6);
-  animation: forgeTabBadge .55s cubic-bezier(.2, 1.5, .3, 1) both;
+  animation: vexelTabBadge .55s cubic-bezier(.2, 1.5, .3, 1) both;
 }
-.forge-light .forge-tab-badge { box-shadow: 0 0 0 2px #FBF6EA, 0 4px 10px -2px rgba(245, 158, 11, 0.5); }
-@keyframes forgeTabBadge { from { transform: scale(0); } to { transform: scale(1); } }
+.vexel-light .vexel-tab-badge { box-shadow: 0 0 0 2px #FBF6EA, 0 4px 10px -2px rgba(245, 158, 11, 0.5); }
+@keyframes vexelTabBadge { from { transform: scale(0); } to { transform: scale(1); } }
 
 /* ---------- quests finished by this workout (workout-complete screen) ---------- */
-.forge-quest-done { display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 10px; border-radius: 16px; background: linear-gradient(90deg, rgba(245, 158, 11, 0.14), rgba(245, 158, 11, 0.04)); border: 1px solid rgba(245, 158, 11, 0.25); }
-.forge-quest-done-ic { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; color: #3A2404; background: linear-gradient(160deg, #FDE68A, #F59E0B); }
-.forge-quest-done-r { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 900; color: #FDE68A; font-variant-numeric: tabular-nums; flex-shrink: 0; }
-.forge-quest-done-r .ic { width: 17px; height: 17px; display: inline-block; line-height: 0; }
-.forge-quest-done-r .ic svg { width: 100%; height: 100%; }
-.forge-light .forge-quest-done { background: linear-gradient(90deg, rgba(245, 158, 11, 0.14), rgba(255, 255, 255, 0.6)); border-color: rgba(217, 119, 6, 0.28); }
-.forge-light .forge-quest-done .text-zinc-100 { color: #2A231B; }
-.forge-light .forge-quest-done-r { color: #B45309; }
+.vexel-quest-done { display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 10px; border-radius: 16px; background: linear-gradient(90deg, rgba(245, 158, 11, 0.14), rgba(245, 158, 11, 0.04)); border: 1px solid rgba(245, 158, 11, 0.25); }
+.vexel-quest-done-ic { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; color: #3A2404; background: linear-gradient(160deg, #FDE68A, #F59E0B); }
+.vexel-quest-done-r { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 900; color: #FDE68A; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.vexel-quest-done-r .ic { width: 17px; height: 17px; display: inline-block; line-height: 0; }
+.vexel-quest-done-r .ic svg { width: 100%; height: 100%; }
+.vexel-light .vexel-quest-done { background: linear-gradient(90deg, rgba(245, 158, 11, 0.14), rgba(255, 255, 255, 0.6)); border-color: rgba(217, 119, 6, 0.28); }
+.vexel-light .vexel-quest-done .text-zinc-100 { color: #2A231B; }
+.vexel-light .vexel-quest-done-r { color: #B45309; }
 
 /* ---------- the streak paid extra (workout-complete screen) ---------- */
-.forge-plates-fire { position: relative; display: inline-flex; }
-.forge-plates-earned.fire { background: #F2932E; animation: forgePlatesHeat .7s ease both 1.95s; }
-@keyframes forgePlatesHeat {
+.vexel-plates-fire { position: relative; display: inline-flex; }
+.vexel-plates-earned.fire { background: #F2932E; animation: vexelPlatesHeat .7s ease both 1.95s; }
+@keyframes vexelPlatesHeat {
   0% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 10px 24px -10px #F59E0B; transform: scale(1); }
   35% { transform: scale(1.12); box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 0 0 6px rgba(249, 115, 22, 0.25), 0 14px 34px -6px #F97316; }
   100% { transform: scale(1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 0 0 3px rgba(249, 115, 22, 0.18), 0 12px 30px -8px #EA580C; }
 }
-.forge-plates-flames { position: absolute; left: 0; right: 0; top: -2px; height: 0; pointer-events: none; }
-.forge-plates-flames i { position: absolute; bottom: 0; width: 9px; height: 15px; margin-left: -4px; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
+.vexel-plates-flames { position: absolute; left: 0; right: 0; top: -2px; height: 0; pointer-events: none; }
+.vexel-plates-flames i { position: absolute; bottom: 0; width: 9px; height: 15px; margin-left: -4px; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
   background: radial-gradient(ellipse at 50% 75%, #FEF3C7 0 18%, #FBBF24 35%, #F97316 62%, rgba(234, 88, 12, 0) 72%);
-  opacity: 0; transform-origin: 50% 100%; animation: forgeFlameIn .4s ease-out both, forgeFlicker .9s ease-in-out infinite; }
-@keyframes forgeFlameIn { from { opacity: 0; transform: translateY(8px) scale(.3); } to { opacity: 1; transform: none; } }
-@keyframes forgeFlicker { 0%, 100% { opacity: 1; transform: scaleY(1) scaleX(1) translateY(0); } 33% { transform: scaleY(1.35) scaleX(.85) translateY(-2px); opacity: .9; } 66% { transform: scaleY(.85) scaleX(1.1) translateY(1px); } }
-.forge-streak-bonus { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 900; letter-spacing: -0.01em; color: #FFEDD5;
+  opacity: 0; transform-origin: 50% 100%; animation: vexelFlameIn .4s ease-out both, vexelFlicker .9s ease-in-out infinite; }
+@keyframes vexelFlameIn { from { opacity: 0; transform: translateY(8px) scale(.3); } to { opacity: 1; transform: none; } }
+@keyframes vexelFlicker { 0%, 100% { opacity: 1; transform: scaleY(1) scaleX(1) translateY(0); } 33% { transform: scaleY(1.35) scaleX(.85) translateY(-2px); opacity: .9; } 66% { transform: scaleY(.85) scaleX(1.1) translateY(1px); } }
+.vexel-streak-bonus { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 900; letter-spacing: -0.01em; color: #FFEDD5;
   background: linear-gradient(90deg, #B91C1C, #EA580C, #F59E0B, #EA580C, #B91C1C); background-size: 200% 100%;
-  box-shadow: 0 8px 20px -8px #EA580C; animation: forgeWnPop .55s cubic-bezier(.2, 1.5, .3, 1) both, forgeStreakSlide 2.4s linear infinite; }
-.forge-streak-bonus svg { color: #FDE68A; animation: forgeFlicker .8s ease-in-out infinite; }
-@keyframes forgeStreakSlide { to { background-position: -200% 0; } }
-.forge-confetto { position: fixed; left: 0; top: 0; width: 7px; height: 11px; margin: -5px 0 0 -3px; border-radius: 2px; will-change: transform, opacity; }
+  box-shadow: 0 8px 20px -8px #EA580C; animation: vexelWnPop .55s cubic-bezier(.2, 1.5, .3, 1) both, vexelStreakSlide 2.4s linear infinite; }
+.vexel-streak-bonus svg { color: #FDE68A; animation: vexelFlicker .8s ease-in-out infinite; }
+@keyframes vexelStreakSlide { to { background-position: -200% 0; } }
+.vexel-confetto { position: fixed; left: 0; top: 0; width: 7px; height: 11px; margin: -5px 0 0 -3px; border-radius: 2px; will-change: transform, opacity; }

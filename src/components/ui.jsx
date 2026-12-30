@@ -10,7 +10,7 @@ export function Segmented({ options, value, onChange, className = '', size = 'md
   return (
     <div className={`seg ${className}`} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
       <span
-        className="absolute top-1 bottom-1 left-1 accent-bg forge-seg-pill"
+        className="absolute top-1 bottom-1 left-1 accent-bg vexel-seg-pill"
         style={{ width: `calc((100% - 8px) / ${options.length})`, transform: `translateX(${idx * 100}%)` }}
         aria-hidden="true"
       />
@@ -26,10 +26,10 @@ export function Segmented({ options, value, onChange, className = '', size = 'md
               triggerHaptic(6);
               onChange(o.value);
             }}
-            className={`relative z-[1] ${h} font-bold flex items-center justify-center gap-1.5 transition-colors duration-200 ${on ? 'forge-seg-on' : 'text-zinc-400'}`}
+            className={`relative z-[1] ${h} font-bold flex items-center justify-center gap-1.5 transition-colors duration-200 ${on ? 'vexel-seg-on' : 'text-zinc-400'}`}
             aria-pressed={on}
           >
-            {Icon && <Icon className={`w-4 h-4 ${on ? 'forge-seg-icon' : ''}`} />}
+            {Icon && <Icon className={`w-4 h-4 ${on ? 'vexel-seg-icon' : ''}`} />}
             {o.label}
           </button>
         );
@@ -69,13 +69,13 @@ export function Stepper({ value, onChange, min = 1, max = 99, step = 1, format =
   };
   return (
     <div className="flex items-center rounded-xl bg-[#1C1C21] h-[46px]" aria-label={label}>
-      <button type="button" onClick={() => set(value - step)} className="w-10 h-full flex items-center justify-center text-zinc-400 forge-tap" aria-label={`Lower ${label || ''}`}>
+      <button type="button" onClick={() => set(value - step)} className="w-10 h-full flex items-center justify-center text-zinc-400 vexel-tap" aria-label={`Lower ${label || ''}`}>
         <Minus className="w-4 h-4" />
       </button>
-      <span key={value} className="flex-1 text-center text-base font-bold tabular-nums forge-num-bump">
+      <span key={value} className="flex-1 text-center text-base font-bold tabular-nums vexel-num-bump">
         {format(value)}
       </span>
-      <button type="button" onClick={() => set(value + step)} className="w-10 h-full flex items-center justify-center text-zinc-400 forge-tap" aria-label={`Raise ${label || ''}`}>
+      <button type="button" onClick={() => set(value + step)} className="w-10 h-full flex items-center justify-center text-zinc-400 vexel-tap" aria-label={`Raise ${label || ''}`}>
         <Plus className="w-4 h-4" />
       </button>
     </div>

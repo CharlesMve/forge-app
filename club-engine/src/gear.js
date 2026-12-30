@@ -1,4 +1,4 @@
-/* FORGE accessories: headwear, eyewear, jewellery and gear, built from the same 3D primitives as the body and
+/* Vexel accessories: headwear, eyewear, jewellery and gear, built from the same 3D primitives as the body and
    clothes (eyewear and the nose stud are drawn onto the face like the eyes). Everything sits on the outermost
    layer, so a chain lies over a hoodie and headphones rest on a jacket collar. */
 const GEAR = (() => {

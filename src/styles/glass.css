@@ -9,7 +9,7 @@
      ::after   the light: a bright edge top left and bottom right, a soft glow
                inside the rim, and the glow under your finger (gel.js)
    ========================================================================== */
-.forge-shell, .club, .club-sheet {
+.vexel-shell, .club, .club-sheet {
   --g-frost: blur(4px) saturate(1.3);
   --g-light:
     inset 0 0 0 0.5px rgba(255,255,255,0.20),
@@ -23,7 +23,7 @@
   --g-accent: color-mix(in srgb, var(--accent) 74%, #fff);
   --g-plate: rgba(255,255,255,0.085);
 }
-.forge-shell.forge-light, .club-sheet.light {
+.vexel-shell.vexel-light, .club-sheet.light {
   --g-light:
     inset 0 0 0 0.5px rgba(255,255,255,0.60),
     inset 1.1px 1.5px 1px -0.7px #fff,
@@ -42,36 +42,36 @@
 .glass [data-ink] { color: var(--g-ink); text-shadow: 0 0 2px var(--g-halo), 0 0 5px var(--g-halo); }
 .glass [data-ink][data-soft] { transition: color 220ms ease; }
 .glass [data-ink] svg { filter: drop-shadow(0 0 1.5px var(--g-halo)); }
-.glass .g-accent, .forge-shell .glass .forge-topbar-glyph .forge-head-glyph-icon { color: var(--g-accent); }
-.glass [data-ground="bright"] .forge-plates-pill { color: #7A3A06; }
-.glass [data-ground="dark"] .forge-plates-pill, .glass [data-ground="vivid"] .forge-plates-pill { color: #FDE68A; }
+.glass .g-accent, .vexel-shell .glass .vexel-topbar-glyph .vexel-head-glyph-icon { color: var(--g-accent); }
+.glass [data-ground="bright"] .vexel-plates-pill { color: #7A3A06; }
+.glass [data-ground="dark"] .vexel-plates-pill, .glass [data-ground="vivid"] .vexel-plates-pill { color: #FDE68A; }
 .g-words { display: inline-flex; align-items: center; gap: inherit; min-width: 0; }
 .g-mark { display: inline-flex; }
 
 .glass { position: relative; isolation: isolate; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--g-drop); --gl: 0; }
-.glass.forge-tap { transition: background-color 220ms ease, color 220ms ease, opacity 180ms ease; }
-.glass.forge-tap:active { transform: none; }
+.glass.vexel-tap { transition: background-color 220ms ease, color 220ms ease, opacity 180ms ease; }
+.glass.vexel-tap:active { transform: none; }
 .glass.gel { will-change: transform; }
 .glass::before, .glass::after, .g-bend { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
 .g-bend { z-index: -3; }
 .glass::before { z-index: -2; -webkit-backdrop-filter: var(--g-frost); backdrop-filter: var(--g-frost); }
 .glass::after { z-index: -1; box-shadow: var(--g-light);
   background: radial-gradient(circle 74px at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,calc(var(--gl) * 0.26)), rgba(255,255,255,calc(var(--gl) * 0.07)) 55%, transparent); }
-.forge-light .glass::after { background: radial-gradient(circle 74px at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,calc(var(--gl) * 0.9)), rgba(255,255,255,calc(var(--gl) * 0.3)) 55%, transparent); }
+.vexel-light .glass::after { background: radial-gradient(circle 74px at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,calc(var(--gl) * 0.9)), rgba(255,255,255,calc(var(--gl) * 0.3)) 55%, transparent); }
 
 /* ---------- frosted: the same glass, sanded (Settings, Look). It has a body of its own, so what's
    written on it doesn't depend on the page behind it: light on dark glass by night, dark on milky glass by day.
    On <html> it goes for the whole app; a piece can also say so itself (the samples in Settings do) */
-:root[data-glass="frosted"] .forge-shell, .forge-shell .glass[data-glass="frosted"] {
+:root[data-glass="frosted"] .vexel-shell, .vexel-shell .glass[data-glass="frosted"] {
   --g-sand: linear-gradient(180deg, rgba(60,57,66,0.66), rgba(33,31,37,0.72));
   --g-frost: blur(20px) saturate(1.7) brightness(0.86);
 }
-:root[data-glass="frosted"] .forge-shell.forge-light, .forge-shell.forge-light .glass[data-glass="frosted"] {
+:root[data-glass="frosted"] .vexel-shell.vexel-light, .vexel-shell.vexel-light .glass[data-glass="frosted"] {
   --g-sand: linear-gradient(180deg, rgba(255,252,245,0.80), rgba(247,238,221,0.72));
   --g-frost: blur(20px) saturate(1.7) brightness(1.06);
 }
 /* (a clear sample inside a frosted app) */
-.forge-shell .glass[data-glass="clear"] { --g-frost: blur(4px) saturate(1.3); }
+.vexel-shell .glass[data-glass="clear"] { --g-frost: blur(4px) saturate(1.3); }
 :root[data-glass="frosted"] .glass:not([data-glass]) .g-bend, .glass[data-glass="frosted"] .g-bend { display: none; }
 
 /* A capsule: the frost fades out toward the rim, all the way round. (--gh is how tall it is) */
@@ -97,44 +97,44 @@
 .glass.tint:disabled::before { opacity: 0.6; }
 
 /* ---------- the bubbles ---------- */
-.forge-head-btn { position: relative; min-width: 44px; height: 44px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; font-weight: 700; color: var(--g-ink); }
-.forge-head-btn.with-text { padding: 0 17px 0 13px; }
-.forge-head-btn.small.with-text { padding: 0; }
-.forge-shell .forge-head-btn, .forge-shell .forge-topbar-pill, .forge-shell .g-group { color: var(--g-ink); }
-.forge-shell .forge-head-btn.primary { color: var(--accent-fg); }
-.forge-topbar-pill { height: 44px; padding: 0 17px 0 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.vexel-head-btn { position: relative; min-width: 44px; height: 44px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; font-weight: 700; color: var(--g-ink); }
+.vexel-head-btn.with-text { padding: 0 17px 0 13px; }
+.vexel-head-btn.small.with-text { padding: 0; }
+.vexel-shell .vexel-head-btn, .vexel-shell .vexel-topbar-pill, .vexel-shell .g-group { color: var(--g-ink); }
+.vexel-shell .vexel-head-btn.primary { color: var(--accent-fg); }
+.vexel-topbar-pill { height: 44px; padding: 0 17px 0 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .g-group { height: 44px; display: inline-flex; align-items: stretch; border-radius: 999px; flex-shrink: 0; -webkit-user-select: none; user-select: none; }
 .g-item { position: relative; width: 44px; display: inline-flex; align-items: center; justify-content: center; color: inherit; border-radius: 999px; -webkit-tap-highlight-color: transparent; }
 .g-item:first-of-type:not(:last-of-type) { width: 46px; padding-left: 3px; }
 .g-item:last-of-type:not(:first-of-type) { width: 46px; padding-right: 3px; }
-.forge-head-tools .g-group { --gh: 40px; height: 40px; margin-right: -2px; }
-.forge-head-tools .g-item { width: 40px; }
-.forge-head-tools .g-item:not(:only-of-type) { width: 43px; }
-.forge-plates-pill.glass { --gh: 44px; height: 44px; }
-.forge-shell .g-words > * { flex-shrink: 0; }
-.forge-shell .g-words > .forge-topbar-extra { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 22px; position: relative; top: 1px; color: color-mix(in srgb, var(--g-ink) 72%, transparent); }
+.vexel-head-tools .g-group { --gh: 40px; height: 40px; margin-right: -2px; }
+.vexel-head-tools .g-item { width: 40px; }
+.vexel-head-tools .g-item:not(:only-of-type) { width: 43px; }
+.vexel-plates-pill.glass { --gh: 44px; height: 44px; }
+.vexel-shell .g-words > * { flex-shrink: 0; }
+.vexel-shell .g-words > .vexel-topbar-extra { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 22px; position: relative; top: 1px; color: color-mix(in srgb, var(--g-ink) 72%, transparent); }
 /* narrower phones: everything sits a little closer, so the pill keeps all its words */
 @media (max-width: 400px) {
-  .forge-topbar-row .g-item, .forge-topbar-row .g-item:first-of-type:not(:last-of-type), .forge-topbar-row .g-item:last-of-type:not(:first-of-type) { width: 41px; }
-  .forge-topbar-pill { padding: 0 14px 0 6px; gap: 6px; }
+  .vexel-topbar-row .g-item, .vexel-topbar-row .g-item:first-of-type:not(:last-of-type), .vexel-topbar-row .g-item:last-of-type:not(:first-of-type) { width: 41px; }
+  .vexel-topbar-pill { padding: 0 14px 0 6px; gap: 6px; }
 }
 
 /* Behind the phone's own clock and battery the page fades a little, so they stay readable. Nowhere else: the glass is clear */
-.forge-topbar { opacity: 1; visibility: hidden; transition: visibility 0s 260ms; }
-.forge-topbar.on { opacity: 1; visibility: visible; transition: none; }
-.forge-shell .forge-topbar-fade { transform: none; opacity: 0; transition: opacity 240ms ease; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+.vexel-topbar { opacity: 1; visibility: hidden; transition: visibility 0s 260ms; }
+.vexel-topbar.on { opacity: 1; visibility: visible; transition: none; }
+.vexel-shell .vexel-topbar-fade { transform: none; opacity: 0; transition: opacity 240ms ease; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
   background: linear-gradient(180deg, color-mix(in srgb, var(--wall-c) 78%, transparent), color-mix(in srgb, var(--wall-c) 50%, transparent) 60%, transparent);
   -webkit-mask-image: linear-gradient(180deg, #000 60%, transparent); mask-image: linear-gradient(180deg, #000 60%, transparent); }
-.forge-shell .forge-topbar.on .forge-topbar-fade { opacity: 1; }
+.vexel-shell .vexel-topbar.on .vexel-topbar-fade { opacity: 1; }
 /* They don't slide in: they form in place, from a small blob of glass to a full one */
-.forge-topbar-row, .forge-topbar.on .forge-topbar-row { transform: none; transition: none; }
-.forge-topbar-row .glass { transition: opacity 150ms ease, scale 200ms ease-in; opacity: 0; scale: 0.72; }
-.forge-topbar.on .forge-topbar-row .glass { opacity: 1; scale: 1; transition: opacity 170ms ease, scale 520ms cubic-bezier(0.3, 1.5, 0.45, 1); }
-.forge-topbar.on .forge-topbar-actions .glass { transition-delay: 35ms; }
-.forge-topbar-row .forge-topbar-pill { transform-origin: 22% 50%; }
-.forge-topbar-actions .glass { transform-origin: 78% 50%; }
-.forge-topbar-row .glass > :not(.g-bend) { filter: blur(5px); transition: filter 180ms ease; }
-.forge-topbar.on .forge-topbar-row .glass > :not(.g-bend) { filter: none; transition: filter 320ms ease 40ms; }
+.vexel-topbar-row, .vexel-topbar.on .vexel-topbar-row { transform: none; transition: none; }
+.vexel-topbar-row .glass { transition: opacity 150ms ease, scale 200ms ease-in; opacity: 0; scale: 0.72; }
+.vexel-topbar.on .vexel-topbar-row .glass { opacity: 1; scale: 1; transition: opacity 170ms ease, scale 520ms cubic-bezier(0.3, 1.5, 0.45, 1); }
+.vexel-topbar.on .vexel-topbar-actions .glass { transition-delay: 35ms; }
+.vexel-topbar-row .vexel-topbar-pill { transform-origin: 22% 50%; }
+.vexel-topbar-actions .glass { transform-origin: 78% 50%; }
+.vexel-topbar-row .glass > :not(.g-bend) { filter: blur(5px); transition: filter 180ms ease; }
+.vexel-topbar.on .vexel-topbar-row .glass > :not(.g-bend) { filter: none; transition: filter 320ms ease 40ms; }
 
 /* ---------- the tab bar ---------- */
 :root { --tb-bottom: max(calc(env(safe-area-inset-bottom, 0px) - 13px), 14px); }
@@ -152,7 +152,7 @@
 .tb-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-top: 1px; }
 .tb-icon { position: relative; display: inline-flex; }
 .tb-icon svg { width: 25px; height: 25px; stroke-width: 2; }
-.tb .forge-tab-badge { text-shadow: none; }
+.tb .vexel-tab-badge { text-shadow: none; }
 .tb-label { font-size: 10.5px; line-height: 13px; font-weight: 650; letter-spacing: 0.005em; }
 
 .tb-hot :is(.tb-icon, .tb-label) { color: var(--g-accent); text-shadow: 0 0 2px var(--g-halo), 0 0 5px var(--g-halo); }
@@ -177,7 +177,7 @@
 .tb-light { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 420ms ease; }
 .tb.lit .tb-light { opacity: 1; transition-duration: 120ms; }
 .tb-light i { position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,0.09), rgba(255,255,255,0.03) 45%, transparent 70%); }
-.forge-light .tb-light i { background: radial-gradient(circle, rgba(255,255,255,0.95), rgba(255,255,255,0.35) 45%, transparent 70%); }
+.vexel-light .tb-light i { background: radial-gradient(circle, rgba(255,255,255,0.95), rgba(255,255,255,0.35) 45%, transparent 70%); }
 @media (max-width: 360px) { .tb-nav { width: calc(100% - 24px); } .tb-label { font-size: 10px; letter-spacing: -0.02em; } }
 
 /* ---------- the workout you put away: it sits on the bar like the player does in Music ---------- */
@@ -189,19 +189,19 @@
 /* less of it for anyone who's asked for less */
 @media (prefers-reduced-transparency: reduce) {
   .glass::before { -webkit-mask: none !important; mask: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; background: #26242A; }
-  .forge-light .glass::before { background: #FBF6EA; }
+  .vexel-light .glass::before { background: #FBF6EA; }
   .g-bend { display: none; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass::before { background: rgba(38,36,42,0.96); }
-  .forge-light .glass::before { background: rgba(251,246,234,0.97); }
+  .vexel-light .glass::before { background: rgba(251,246,234,0.97); }
 }
-@media (prefers-reduced-motion: reduce) { .forge-topbar-row .glass, .forge-topbar.on .forge-topbar-row .glass { scale: 1; transition: opacity 150ms ease; } }
+@media (prefers-reduced-motion: reduce) { .vexel-topbar-row .glass, .vexel-topbar.on .vexel-topbar-row .glass { scale: 1; transition: opacity 150ms ease; } }
 
 /* ---------- the two samples in Settings ---------- */
 .gpick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .gpick-one { position: relative; display: block; text-align: left; border-radius: 12px; overflow: hidden; background: #121114; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); }
-.forge-light .gpick-one { background: #FFFDF6; box-shadow: inset 0 0 0 1px rgba(var(--sh),0.13); }
+.vexel-light .gpick-one { background: #FFFDF6; box-shadow: inset 0 0 0 1px rgba(var(--sh),0.13); }
 .gpick-one::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 2px var(--accent); opacity: 0; transition: opacity 180ms ease; }
 .gpick-one.on::after { opacity: 1; }
 .gpick-view { position: relative; display: block; height: 92px; overflow: hidden; background: var(--wall-c) var(--t-wall) 30% 20% / 300px; }
@@ -209,7 +209,7 @@
 .gpick-note b { font-weight: 400; color: #A33A26; }
 .gpick-bar.glass { position: absolute; left: 9px; right: 9px; bottom: 11px; --gh: 38px; height: 38px; display: flex; align-items: center; justify-content: space-around; padding: 0 8px; }
 .gpick-bar svg { color: #1F1810; filter: drop-shadow(0 0 1.5px rgba(255,253,246,0.75)); }
-.forge-shell:not(.forge-light) .gpick-bar[data-glass="frosted"] svg { color: #F7F4EC; filter: none; }
+.vexel-shell:not(.vexel-light) .gpick-bar[data-glass="frosted"] svg { color: #F7F4EC; filter: none; }
 .gpick-words { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 9px 11px 11px; }
 .gpick-words b { display: block; font-size: 15px; line-height: 19px; font-weight: 700; }
 .gpick-words small { display: block; font-size: 12.5px; line-height: 16px; font-weight: 550; color: var(--ink-2); }

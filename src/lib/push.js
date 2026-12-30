@@ -20,7 +20,7 @@ export const isStandalone = () =>
 
 export const pushSupport = () => {
   if (typeof window === 'undefined') return { ok: false, reason: 'server' };
-  if (import.meta.env.VITE_FORGE_PREVIEW) return { ok: false, reason: 'preview' };
+  if (import.meta.env.VITE_VEXEL_PREVIEW) return { ok: false, reason: 'preview' };
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
     return { ok: false, reason: ios && !isStandalone() ? 'not-installed' : 'unsupported' };
@@ -108,7 +108,7 @@ export function heartbeat(user) {
 }
 
 async function post(user, path, body) {
-  if (!user || !db || import.meta.env.VITE_FORGE_PREVIEW) return null;
+  if (!user || !db || import.meta.env.VITE_VEXEL_PREVIEW) return null;
   try {
     const token = await user.getIdToken();
     const res = await fetch(path, {

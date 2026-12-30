@@ -174,28 +174,28 @@ export function DayEditor({
   const mains = new Set(draft.exercises.map((e) => musclesOf(getExerciseMeta(e.id))[0]?.m));
 
   return (
-    <div className="flex flex-col forge-fade">
+    <div className="flex flex-col vexel-fade">
       {/* Floating glass controls over a soft fade, no flat bar */}
-      <div className="forge-topbar on forge-editor-bar">
-        <div className="forge-topbar-fade" style={{ height: 'calc(env(safe-area-inset-top, 0px) * 1.3)' }} />
-        <div className="forge-topbar-row" style={{ top: 'max(calc(env(safe-area-inset-top, 0px) + 6px), 10px)' }}>
-          <button onClick={onBack} className="forge-topbar-pill glass cap forge-tap pl-2.5 pr-4" aria-label="Back to Workouts">
+      <div className="vexel-topbar on vexel-editor-bar">
+        <div className="vexel-topbar-fade" style={{ height: 'calc(env(safe-area-inset-top, 0px) * 1.3)' }} />
+        <div className="vexel-topbar-row" style={{ top: 'max(calc(env(safe-area-inset-top, 0px) + 6px), 10px)' }}>
+          <button onClick={onBack} className="vexel-topbar-pill glass cap vexel-tap pl-2.5 pr-4" aria-label="Back to Workouts">
             <Bend />
             <span className="g-words" data-ink="">
               <ChevronLeft className="w-5 h-5" strokeWidth={2.6} />
               <span className="text-[15px] font-bold">Workouts</span>
             </span>
           </button>
-          <div className="forge-topbar-actions">
+          <div className="vexel-topbar-actions">
             {!isNew && (
-              <button onClick={onStart} className="forge-head-btn glass cap with-text forge-tap" aria-label="Start this day">
+              <button onClick={onStart} className="vexel-head-btn glass cap with-text vexel-tap" aria-label="Start this day">
                 <Bend />
                 <span className="g-words" data-ink="">
                   <Play className="w-4 h-4 fill-current" /> <span>Start</span>
                 </span>
               </button>
             )}
-            <button onClick={saveNow} disabled={!dirty} className={`forge-head-btn glass cap tint primary with-text save forge-tap ${dirty ? 'due' : ''}`} aria-label="Save this day">
+            <button onClick={saveNow} disabled={!dirty} className={`vexel-head-btn glass cap tint primary with-text save vexel-tap ${dirty ? 'due' : ''}`} aria-label="Save this day">
               <Check className="w-[18px] h-[18px]" strokeWidth={3} /> <span>Save</span>
             </button>
           </div>
@@ -203,14 +203,14 @@ export function DayEditor({
       </div>
 
       <div className="px-4 space-y-5" style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 66px), 70px)' }}>
-        <div className="relative p-4 space-y-3 forge-editor-hero" style={{ '--day': draft.color || dayColor }}>
+        <div className="relative p-4 space-y-3 vexel-editor-hero" style={{ '--day': draft.color || dayColor }}>
           <div className="flex items-center gap-3">
             <button
               onClick={() => {
                 triggerHaptic(8);
                 setShowLook(!showLook);
               }}
-              className="day-badge big forge-tap"
+              className="day-badge big vexel-tap"
               aria-label="Change this day's icon and color"
             >
               <DayIcon emoji={draft.emoji || autoEmoji} size={38} />
@@ -235,16 +235,16 @@ export function DayEditor({
             <span className="qb-tag">
               <Dumbbell /> {draft.exercises.reduce((a, e) => a + (Number(e.targetSets) || 0), 0)} sets
             </span>
-            <button onClick={() => setShowLook(!showLook)} className="qb-tag forge-tap">
+            <button onClick={() => setShowLook(!showLook)} className="qb-tag vexel-tap">
               <Palette /> {showLook ? 'Close' : 'Look'}
             </button>
           </div>
           {muscleList.length > 0 && !showLook && (
-            <div className="flex items-center gap-3 pt-1 forge-fade">
+            <div className="flex items-center gap-3 pt-1 vexel-fade">
               <MiniBody muscles={dayMusclesNow} color={draft.color || dayColor} className="w-[104px] flex-shrink-0" />
               <div className="mus-row min-w-0">
                 {muscleList.map(([m, n]) => (
-                  <MuscleTag key={m} m={m} main={mains.has(m)} className="forge-pop-in">
+                  <MuscleTag key={m} m={m} main={mains.has(m)} className="vexel-pop-in">
                     <b>{Number.isInteger(n) ? n : n.toFixed(1)}</b>
                   </MuscleTag>
                 ))}
@@ -252,7 +252,7 @@ export function DayEditor({
             </div>
           )}
           {showLook && (
-            <div className="space-y-2.5 pt-1 forge-fade">
+            <div className="space-y-2.5 pt-1 vexel-fade">
               <div className="flex gap-2 flex-wrap">
                 {DAY_COLORS.map((c) => (
                   <button
@@ -261,7 +261,7 @@ export function DayEditor({
                       triggerHaptic(6);
                       commit({ ...draft, color: c });
                     }}
-                    className={`w-8 h-8 rounded-[9px] forge-tap ${(draft.color || dayColor) === c ? 'ring-2 ring-white ring-offset-2 ring-offset-[#09090B] scale-110' : ''}`}
+                    className={`w-8 h-8 rounded-[9px] vexel-tap ${(draft.color || dayColor) === c ? 'ring-2 ring-white ring-offset-2 ring-offset-[#09090B] scale-110' : ''}`}
                     style={{ background: `color-mix(in srgb, ${c} 74%, #6B5E52)` }}
                     aria-label={`Color ${c}`}
                   />
@@ -275,7 +275,7 @@ export function DayEditor({
                       triggerHaptic(6);
                       commit({ ...draft, emoji: em });
                     }}
-                    className={`aspect-square rounded-xl text-[20px] flex items-center justify-center forge-tap ${
+                    className={`aspect-square rounded-xl text-[20px] flex items-center justify-center vexel-tap ${
                       (draft.emoji || autoEmoji) === em ? 'bg-white/25 scale-110' : 'bg-black/20'
                     }`}
                   >
@@ -289,7 +289,7 @@ export function DayEditor({
 
         <div className="relative grid grid-cols-3 p-1.5 rounded-2xl bg-[#131316] border border-white/[0.07]">
           <span
-            className="absolute top-1.5 bottom-1.5 left-1.5 rounded-xl bg-[#1C1C21] forge-seg-pill"
+            className="absolute top-1.5 bottom-1.5 left-1.5 rounded-xl bg-[#1C1C21] vexel-seg-pill"
             style={{
               width: 'calc((100% - 12px) / 3)',
               transform: `translateX(${['warmup', 'workout', 'cooldown'].indexOf(segment) * 100}%)`,
@@ -336,7 +336,7 @@ export function DayEditor({
         )}
 
         {segment === 'workout' && (
-          <div className="forge-fade">
+          <div className="vexel-fade">
             {draft.exercises.length === 0 && (
               <p className="text-center text-[14px] text-zinc-500 py-3">No lifts yet.</p>
             )}
@@ -347,11 +347,11 @@ export function DayEditor({
               const linkedNext = isLinked(draft.exercises, idx);
               const nextSS = ssLayout[idx + 1];
               return (
-                <div key={key} ref={(el) => (rowRefs.current[key] = el)} className={leaving === `exercises:${key}` ? 'forge-collapse-out' : ''}>
+                <div key={key} ref={(el) => (rowRefs.current[key] = el)} className={leaving === `exercises:${key}` ? 'vexel-collapse-out' : ''}>
                   <div
-                    className={`relative rounded-[24px] bg-[#131316] border p-4 space-y-3 ${ss ? 'forge-ss-card' : 'border-white/[0.07]'} ${
-                      ss?.first ? 'forge-ss-first' : ''
-                    } ${ss?.last ? 'forge-ss-last' : ''} ${ss && !ss.first && !ss.last ? 'forge-ss-mid' : ''} ${justAdded === key ? 'forge-just-added' : ''}`}
+                    className={`relative rounded-[24px] bg-[#131316] border p-4 space-y-3 ${ss ? 'vexel-ss-card' : 'border-white/[0.07]'} ${
+                      ss?.first ? 'vexel-ss-first' : ''
+                    } ${ss?.last ? 'vexel-ss-last' : ''} ${ss && !ss.first && !ss.last ? 'vexel-ss-mid' : ''} ${justAdded === key ? 'vexel-just-added' : ''}`}
                     style={{ '--day': draft.color || dayColor, '--ss': ss?.color }}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -360,12 +360,12 @@ export function DayEditor({
                           triggerHaptic(6);
                           setPickerOpen(idx);
                         }}
-                        className="flex items-center gap-2.5 min-w-0 text-left forge-tap"
+                        className="flex items-center gap-2.5 min-w-0 text-left vexel-tap"
                         aria-label={`Change ${meta.name}`}
                       >
                         <span
                           key={ss?.label || idx}
-                          className={`w-8 h-8 rounded-xl font-black flex items-center justify-center flex-shrink-0 text-white forge-num-badge ${ss ? 'text-[12.5px] forge-pop-in' : 'text-[14px]'}`}
+                          className={`w-8 h-8 rounded-xl font-black flex items-center justify-center flex-shrink-0 text-white vexel-num-badge ${ss ? 'text-[12.5px] vexel-pop-in' : 'text-[14px]'}`}
                           style={{ background: ss ? ss.color : draft.color || dayColor }}
                         >
                           {ss ? ss.label : idx + 1}
@@ -378,7 +378,7 @@ export function DayEditor({
                         <button
                           onClick={() => moveExercise(idx, -1)}
                           disabled={idx === 0}
-                          className="w-9 min-h-[44px] flex items-center justify-center text-zinc-400 disabled:opacity-20 forge-tap"
+                          className="w-9 min-h-[44px] flex items-center justify-center text-zinc-400 disabled:opacity-20 vexel-tap"
                           aria-label={`Move ${meta.name} up`}
                         >
                           <ChevronUp className="w-5 h-5" />
@@ -386,14 +386,14 @@ export function DayEditor({
                         <button
                           onClick={() => moveExercise(idx, 1)}
                           disabled={idx === draft.exercises.length - 1}
-                          className="w-9 min-h-[44px] flex items-center justify-center text-zinc-400 disabled:opacity-20 forge-tap"
+                          className="w-9 min-h-[44px] flex items-center justify-center text-zinc-400 disabled:opacity-20 vexel-tap"
                           aria-label={`Move ${meta.name} down`}
                         >
                           <ChevronDown className="w-5 h-5" />
                         </button>
                         <button
                           onClick={() => removeItem('exercises', idx, key, meta.name)}
-                          className="w-10 min-h-[44px] flex items-center justify-center text-zinc-500 hover:text-rose-400 forge-tap"
+                          className="w-10 min-h-[44px] flex items-center justify-center text-zinc-500 hover:text-rose-400 vexel-tap"
                           aria-label={`Remove ${meta.name}`}
                         >
                           <Trash2 className="w-5 h-5" />
@@ -429,7 +429,7 @@ export function DayEditor({
                     </div>
                     <div className="flex items-center justify-between min-h-[20px]">
                       {ss ? (
-                        <span className="text-[12px] font-bold flex items-center gap-1.5 forge-ss-text" style={{ color: ss.color }}>
+                        <span className="text-[12px] font-bold flex items-center gap-1.5 vexel-ss-text" style={{ color: ss.color }}>
                           <Link2 className="w-3.5 h-3.5" /> Superset {ss.letter} · {ss.pos} of {ss.size}
                         </span>
                       ) : (
@@ -445,10 +445,10 @@ export function DayEditor({
                     <div className={`relative flex items-center justify-center ${linkedNext ? 'h-11' : 'h-10'}`}>
                       {linkedNext ? (
                         <>
-                          <span className="absolute left-[30px] top-0 bottom-0 w-[3px] rounded-full forge-ss-rail" style={{ background: ss?.color }} aria-hidden="true" />
+                          <span className="absolute left-[30px] top-0 bottom-0 w-[3px] rounded-full vexel-ss-rail" style={{ background: ss?.color }} aria-hidden="true" />
                           <button
                             onClick={() => toggleLink(idx)}
-                            className="relative z-[2] pl-2.5 pr-2 py-1 rounded-full text-[12px] font-bold text-white flex items-center gap-1.5 forge-ss-link forge-tap"
+                            className="relative z-[2] pl-2.5 pr-2 py-1 rounded-full text-[12px] font-bold text-white flex items-center gap-1.5 vexel-ss-link vexel-tap"
                             style={{ background: ss?.color }}
                             aria-label={`Unlink ${ss?.label} and ${nextSS?.label}`}
                           >
@@ -459,7 +459,7 @@ export function DayEditor({
                       ) : (
                         <button
                           onClick={() => toggleLink(idx)}
-                          className="px-2.5 py-1 rounded-full text-[11.5px] font-semibold text-zinc-500 flex items-center gap-1.5 forge-tap forge-ss-add"
+                          className="px-2.5 py-1 rounded-full text-[11.5px] font-semibold text-zinc-500 flex items-center gap-1.5 vexel-tap vexel-ss-add"
                           aria-label={`Superset ${meta.name} with the next exercise`}
                         >
                           <Link2 className="w-3.5 h-3.5" /> Superset with next
@@ -475,9 +475,9 @@ export function DayEditor({
                 triggerHaptic(8);
                 setPickerOpen(true);
               }}
-              className="mt-3 w-full min-h-[56px] rounded-2xl border border-dashed border-white/15 text-sm font-semibold text-zinc-300 flex items-center justify-center gap-2 forge-tap forge-add-btn"
+              className="mt-3 w-full min-h-[56px] rounded-2xl border border-dashed border-white/15 text-sm font-semibold text-zinc-300 flex items-center justify-center gap-2 vexel-tap vexel-add-btn"
             >
-              <Plus className="w-5 h-5 accent-text forge-add-plus" /> Add a lift
+              <Plus className="w-5 h-5 accent-text vexel-add-plus" /> Add a lift
             </button>
           </div>
         )}
@@ -485,15 +485,15 @@ export function DayEditor({
         <div className={`pt-4 pb-6 text-center ${isNew ? 'hidden' : ''}`}>
           {!confirmDelete ? (
             <div className="flex items-center justify-center gap-2">
-              <button onClick={onDuplicate} className="min-h-[44px] px-4 text-sm font-semibold text-zinc-400 flex items-center gap-1.5 forge-tap">
+              <button onClick={onDuplicate} className="min-h-[44px] px-4 text-sm font-semibold text-zinc-400 flex items-center gap-1.5 vexel-tap">
                 <Copy className="w-4 h-4" /> Duplicate
               </button>
-              <button onClick={() => setConfirmDelete(true)} className="min-h-[44px] px-4 text-sm font-semibold text-zinc-500 hover:text-rose-400 flex items-center gap-1.5 forge-tap">
+              <button onClick={() => setConfirmDelete(true)} className="min-h-[44px] px-4 text-sm font-semibold text-zinc-500 hover:text-rose-400 flex items-center gap-1.5 vexel-tap">
                 <Trash2 className="w-4 h-4" /> Delete this day
               </button>
             </div>
           ) : (
-            <div className="inline-flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/20 px-4 py-2.5 rounded-2xl forge-shake-in">
+            <div className="inline-flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/20 px-4 py-2.5 rounded-2xl vexel-shake-in">
               <span className="text-sm text-rose-400 font-semibold">Delete {draft.name}?</span>
               <button onClick={() => onDelete(draft.id)} className="min-h-[38px] px-3.5 rounded-xl bg-rose-500 text-white text-sm font-bold">
                 Delete

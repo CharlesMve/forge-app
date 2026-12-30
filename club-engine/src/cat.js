@@ -1,4 +1,4 @@
-/* FORGE Kitkat: the clubhouse cat. A small rig built from the same primitives as the people (av3), so he gets the
+/* Vexel Kitkat: the clubhouse cat. A small rig built from the same primitives as the people (av3), so he gets the
    same shading, outline and room light. The spine is a chain that can bend all the way round, which is what lets
    him really curl up; every pose is a set of numbers, so getting from one to the next is just blending them.
    Seen from a little above (PITCH), like the furniture, so his back, his curl and his tail read at this size.

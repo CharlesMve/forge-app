@@ -145,18 +145,18 @@ export function Sheet({
       aria-label={label}
     >
       <div
-        className={`absolute inset-0 bg-black/70 backdrop-blur-[6px] ${closing ? 'forge-backdrop-out' : 'forge-backdrop-in'}`}
+        className={`absolute inset-0 bg-black/70 backdrop-blur-[6px] ${closing ? 'vexel-backdrop-out' : 'vexel-backdrop-in'}`}
         onClick={dismissible ? close : undefined}
         aria-hidden="true"
       />
       <div
         ref={panelRef}
         style={wall ? style : { maxWidth, paddingBottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 14px), 20px)' }}
-        className={`relative w-full ${wall ? 'wall-sheet h-full' : 'rounded-[28px] glass-sheet border border-white/10'} ${closing ? 'forge-sheet-out' : 'forge-sheet'} ${className}`}
+        className={`relative w-full ${wall ? 'wall-sheet h-full' : 'rounded-[28px] glass-sheet border border-white/10'} ${closing ? 'vexel-sheet-out' : 'vexel-sheet'} ${className}`}
       >
         {dismissible && !wall && (
           <div data-sheet-grabber className="absolute top-0 inset-x-0 h-6 flex justify-center pt-2 cursor-grab z-[2]" aria-hidden="true">
-            <span className="w-10 h-[5px] rounded-full bg-white/25 forge-grabber" />
+            <span className="w-10 h-[5px] rounded-full bg-white/25 vexel-grabber" />
           </div>
         )}
         {typeof children === 'function' ? children(close) : children}

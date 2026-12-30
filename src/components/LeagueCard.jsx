@@ -14,6 +14,9 @@ import { useCountUp } from '../hooks/useCountUp.js';
 import { useSticky, FOREVER } from '../hooks/useSticky.js';
 import { FaceIcon } from './FaceIcon.jsx';
 import { Segmented } from './ui.jsx';
+import { usePicsHere } from './GymPics.jsx';
+import { alivePics } from '../lib/pics.js';
+import { BoardPages, PER_BOARD_PAGE } from './BoardPages.jsx';
 import { useCutOuts } from './PasteUp.jsx';
 import { OnWall } from '../app/Wall.jsx';
 import { Pics } from './DayIcon.jsx';
@@ -29,7 +32,7 @@ const Face = ({ p, className }) => <FaceIcon uid={p.uid} name={p.name} color={p.
 // ---------------------------------------------------------------- the podium
 // Three plyo boxes on a shelf. `bodies` (uid → { look, build }) puts people's avatars on them; without one it's their face.
 const SCALE = 2;
-export function Podium({ rows, value, sub, bodies = {} }) {
+export function Podium({ rows, value, sub, bodies = {}, onPerson = null }) {
   const top = rows.filter((r) => !r.out).slice(0, 3);
   // second on the left, first in the middle, third on the right
   const order = top.length >= 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[0], top[1]] : top;
@@ -37,12 +40,12 @@ export function Podium({ rows, value, sub, bodies = {} }) {
   const art = useCutOuts(order.map((r) => ({ ...(bodies[r.uid] || { look: null }), ...(!quiet && r.place === 1 ? { pose: 'flex', frame: 2 } : {}) })));
   return (
     <div>
-      <div className={`podium n${order.length} ${quiet ? 'quiet' : ''}`}>
+      <div className={`podium n${order.length} ${quiet ? 'quiet' : ''}`} data-one="">
         {order.map((r, i) => {
           const place = quiet ? 4 : r.place;
           const body = art[i];
           return (
-            <div key={r.uid} className={`podium-spot p${Math.min(place, 4)}`}>
+            <div key={r.uid} className={`podium-spot p${Math.min(place, 4)}`} onClick={onPerson ? () => onPerson(r.uid) : undefined}>
               <div className="podium-who">
                 {place === 1 && (
                   <svg className="podium-crown" viewBox="0 0 17 12" aria-hidden="true">
@@ -76,17 +79,42 @@ export function Podium({ rows, value, sub, bodies = {} }) {
   );
 }
 
-// The week, struck through as it goes
-function Days({ p, weekKey }) {
+// The week, struck through as it goes. A day with a gym picture is struck in gold, with a little camera on it: tap it
+const CAM = 'M4 1h5l1 2h2.2v7H.8V3H3z';
+export function Days({ p, weekKey }) {
+  const here = usePicsHere();
   const days = new Set(p.current?.days || []);
   const today = getDateKey(new Date());
   // an older app version only sends how many
   const count = p.current?.days ? null : p.current?.workouts || 0;
+  const shots = Object.fromEntries(alivePics(p.pics).map((x) => [x.d, x]));
   return (
     <span className="lg-days" aria-label={`${p.current?.workouts || 0} days trained this week`}>
       {'MTWTFSS'.split('').map((l, i) => {
         const k = shiftKey(weekKey, i);
         const on = count === null ? days.has(k) : i < count;
+        const shot = on && count === null && shots[k];
+        if (shot && here)
+          return (
+            <button
+              key={i}
+              type="button"
+              className={`shot ${k === today ? 'today' : ''}`}
+              aria-label={`${nameOf(p)}, ${dateText(dayFromKey(k), 'en-US', { weekday: 'long' })}: see the gym picture`}
+              onClick={(e) => {
+                e.stopPropagation();
+                triggerHaptic(8);
+                here.open({ uid: p.uid, name: nameOf(p), what: shot.n, k: shot.k, at: shot.at });
+              }}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              {l}
+              <svg viewBox="0 0 13 11" aria-hidden="true">
+                <path d={CAM} fill="currentColor" stroke="var(--bd)" strokeWidth="1.6" paintOrder="stroke" />
+                <circle cx="6.5" cy="6.3" r="1.9" fill="var(--bd)" />
+              </svg>
+            </button>
+          );
         return (
           <i key={i} className={`${on ? 'on' : ''} ${k === today ? 'today' : ''} ${k > today ? 'later' : ''}`}>
             {l}
@@ -106,7 +134,18 @@ export function useStandings(people, weekKey) {
   }, [people, weekKey]);
 }
 
-export function LeagueCard({ people, weekKey, bodies = {} }) {
+// (a row is somebody: tap it for their page)
+const tap = (uid, onPerson) => ({
+  role: 'button',
+  tabIndex: 0,
+  onClick: () => {
+    triggerHaptic(8);
+    onPerson(uid);
+  },
+  onKeyDown: (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPerson(uid)),
+});
+
+export function LeagueCard({ people, weekKey, bodies = {}, onPerson }) {
   const [view, setView] = useSticky('league-view', 'week', { ttl: FOREVER });
   const { week, season, me } = useStandings(people, weekKey);
   const inIt = week.filter((r) => !r.out);
@@ -144,11 +183,12 @@ export function LeagueCard({ people, weekKey, bodies = {} }) {
 
       {view === 'week' ? (
         <div key="w">
-          <Podium rows={week} value={(r) => r.score} sub={(r) => `+${r.pts}`} bodies={bodies} />
+          <Podium rows={week} value={(r) => r.score} sub={(r) => `+${r.pts}`} bodies={bodies} onPerson={onPerson} />
           <div className="board">
             <p className="board-line">{line}</p>
+            <BoardPages mine={week.findIndex((r) => r.isMe)}>
             {week.map((r, i) => (
-              <div key={r.uid} className={`lg-row ${r.isMe ? 'me' : ''}`} style={{ animationDelay: `${120 + i * 70}ms` }}>
+              <div key={r.uid} {...tap(r.uid, onPerson)} aria-label={`${nameOf(r)}. Open their page`} className={`lg-row vexel-tap ${r.isMe ? 'me' : ''}`} style={{ animationDelay: `${120 + (i % PER_BOARD_PAGE) * 70}ms` }}>
                 <span className="lg-place">{r.out ? <Snowflake className="w-4 h-4" /> : quiet ? '' : r.place}</span>
                 <Face p={r} className="w-10 h-10 text-[13px]" />
                 <span className="flex-1 min-w-0">
@@ -165,21 +205,23 @@ export function LeagueCard({ people, weekKey, bodies = {} }) {
                 </span>
                 {!r.out && (
                   <span className="lg-score">
-                    <Count value={r.score} delay={200 + i * 60} />
+                    <Count value={r.score} delay={200 + (i % PER_BOARD_PAGE) * 60} />
                   </span>
                 )}
               </div>
             ))}
+            </BoardPages>
             <p className="board-foot">First on Sunday night gets a medal and 40 Plates.</p>
             <i className="board-tray" aria-hidden="true" />
           </div>
         </div>
       ) : (
         <div key="s">
-          <Podium rows={season.rows} value={sum} sub={(r) => (r.wins ? `${r.wins} week${r.wins === 1 ? '' : 's'} won` : 'points')} bodies={bodies} />
+          <Podium rows={season.rows} value={sum} sub={(r) => (r.wins ? `${r.wins} week${r.wins === 1 ? '' : 's'} won` : 'points')} bodies={bodies} onPerson={onPerson} />
           <div className="board">
+            <BoardPages mine={season.rows.findIndex((r) => r.isMe)}>
             {season.rows.map((r, i) => (
-              <div key={r.uid} className={`lg-row ${r.isMe ? 'me' : ''}`} style={{ animationDelay: `${100 + i * 70}ms` }}>
+              <div key={r.uid} {...tap(r.uid, onPerson)} aria-label={`${nameOf(r)}. Open their page`} className={`lg-row vexel-tap ${r.isMe ? 'me' : ''}`} style={{ animationDelay: `${100 + (i % PER_BOARD_PAGE) * 70}ms` }}>
                 <span className="lg-place">{sum(r) ? r.place : ''}</span>
                 <Face p={r} className="w-10 h-10 text-[13px]" />
                 <span className="flex-1 min-w-0">
@@ -198,6 +240,7 @@ export function LeagueCard({ people, weekKey, bodies = {} }) {
                 </span>
               </div>
             ))}
+            </BoardPages>
             <p className="board-foot">{ends ? 'It ends tonight.' : `It ends ${lastDay}.`} First gets the trophy and 250 Plates.</p>
             <i className="board-tray" aria-hidden="true" />
           </div>
@@ -223,7 +266,7 @@ export function LeagueMini({ people, weekKey, onOpen }) {
         triggerHaptic(8);
         onOpen();
       }}
-      className="screen m-[5px] px-3 pt-3 pb-2.5 text-left forge-tap flex flex-col gap-2"
+      className="screen m-[5px] px-3 pt-3 pb-2.5 text-left vexel-tap flex flex-col gap-2"
       aria-label={`League this week. ${said}. Open Squad`}
     >
       <span className="screen-t">THIS WEEK</span>

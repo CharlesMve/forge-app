@@ -1,4 +1,4 @@
-/* FORGE shoes. On people's feet every shoe is pixel art, drawn by hand for the side, the front and the heel, and put
+/* Vexel shoes. On people's feet every shoe is pixel art, drawn by hand for the side, the front and the heel, and put
    together from those for every angle in between, so it reads as a shoe at this size and never breaks up. It's set into
    the figure with its own depth, so trouser hems fall over it and the other leg passes in front of it. The bigger
    pictures in Customize are in kickshots.js; both take their colours from the same colourways. */
@@ -193,6 +193,7 @@ const KICKS = (() => {
     const laces = w.l || (light ? '#fbfbfc' : WH);
     pal[KR.K1] = ramp(w.m); pal[KR.K2] = ramp(w.a || w.m); pal[KR.K3] = ramp(w.x || w.a || w.m); pal[KR.KL] = ramp(laces);
     pal[KR.KS] = ramp(w.s || WH); pal[KR.KS2] = ramp(w.o || F.shade(w.s || WH, -0.1)); pal[KR.KI] = ramp(w.i || (light ? F.shade(w.m, -0.05) : F.shade(w.m, 0.04))); pal[KR.K4] = ramp(w.k || w.a || w.m);
+    if (cfg.bare) for (const r of [KR.K1, KR.K2, KR.K3, KR.K4, KR.KL, KR.KS, KR.KS2, KR.KI, R.SHOE, R.SOLE, R.LACE, R.SOCK, R.STRIPE]) pal[r] = pal[R.SKIN]; // (barefoot, for the water)
   }
   const material = () => [KR.K1, 0];
 

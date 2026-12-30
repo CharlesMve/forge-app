@@ -11,7 +11,7 @@ const setupVapid = () => {
   const pub = process.env.VAPID_PUBLIC_KEY || process.env.VITE_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
   if (!pub || !priv) throw Object.assign(new Error('VAPID keys are not set'), { status: 503 });
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:forge-app@example.com', pub, priv);
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:vexel-app@example.com', pub, priv);
   vapidSet = true;
 };
 

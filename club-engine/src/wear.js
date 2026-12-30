@@ -1,4 +1,4 @@
-/* FORGE wardrobe. Every garment is a real 3D shell round the avatar body, built from the same primitives as
+/* Vexel wardrobe. Every garment is a real 3D shell round the avatar body, built from the same primitives as
    the body and drawn by the same renderer, so clothes turn with the figure, bend with every pose, take the
    room's light and stay consistent from every angle.
 
@@ -77,7 +77,7 @@ const WEAR = (() => {
   const BASIC = [['White', '#e9eaee'], ['Black', '#222428'], ['Heather', '#a3a7ae'], ['Navy', '#28344f'], ['Forest', '#2b5a3d'], ['Brick', '#a3482f'], ['Sky', '#93b8db'], ['Cream', '#ebe1cb'], ['Blue', '#3b82f6'], ['Red', '#ef4444'], ['Green', '#16a34a'], ['Purple', '#8b5cf6'], ['Orange', '#f97316'], ['Pink', '#ec4899']].map(([n, m]) => ({ n, m }));
   const WINDWAYS = [{ n: 'Grey', m: '#7d827e', l: '#f1f1ee' }, { n: 'Black', m: '#1f2023', l: '#f0f0f0' }, { n: 'Navy', m: '#27304b', l: '#ece3cf' }, { n: 'Olive', m: '#5d6447', l: '#ece3cf' }, { n: 'Retro', m: '#1f2023', a: '#2aa6a6', a2: '#7650c4', l: '#f0f0f0' }, { n: 'Red block', m: '#27304b', a: '#c3333c', l: '#f0f0f0' }];
   const TOPS = {
-    tee: { n: 'Tee', y0: -33.5, dip: 1.1, collarH: 0.75, hem: -18.4, ease: 0.38, drape: 0.93, bulk: 0.2, logo: 'F', sleeve: { type: 'short', T: 0.56, ease: 0.48, flare: 0.25, cap: 0.1, hemLine: true }, ways: BASIC },
+    tee: { n: 'Tee', y0: -33.5, dip: 1.1, collarH: 0.75, hem: -18.4, ease: 0.38, drape: 0.93, bulk: 0.2, logo: 'V', sleeve: { type: 'short', T: 0.56, ease: 0.48, flare: 0.25, cap: 0.1, hemLine: true }, ways: BASIC },
     graphic: { n: 'Graphic tee', y0: -33.6, dip: 1.0, collarH: 0.85, hem: -18.0, ease: 0.62, drape: 1.0, box: 0.45, n2: 2.4, bulk: 0.5, print: true, sleeve: { type: 'short', T: 0.7, ease: 0.78, flare: 0.5, cap: 0.5, hemLine: true }, ways: [{ n: 'Vintage black', m: '#2b2b30' }, { n: 'White', m: '#ecebe7' }, { n: 'Washed grey', m: '#7e8188' }, { n: 'Cream', m: '#e7dcc4' }, { n: 'Brick', m: '#9d4636' }, { n: 'Washed navy', m: '#33405d' }, { n: 'Sage', m: '#8e9b80' }] },
     boxy: { n: 'Boxy tee', y0: -33.6, dip: 0.9, collarH: 1.05, hem: -21.2, ease: 0.78, drape: 1.06, box: 1, n2: 2.8, bulk: 1.0, straight: true, sleeve: { type: 'short', T: 0.95, ease: 1.0, flare: 0.85, cap: 0.9 }, ways: [{ n: 'Clay', m: '#b8775e' }, { n: 'Bone', m: '#e5dccb' }, { n: 'Black', m: '#222327' }, { n: 'Ash', m: '#a6a9ad' }, { n: 'Sage', m: '#899a7c' }, { n: 'Chocolate', m: '#5b4032' }, { n: 'Navy', m: '#29334c' }, { n: 'Butter', m: '#eedc9c' }] },
     babytee: { n: 'Baby tee', y0: -33.4, dip: 1.4, collarH: 0.7, hem: -24.6, ease: 0.26, drape: 0.82, bulk: 0, ringer: true, sleeve: { type: 'short', T: 0.42, ease: 0.3, flare: 0, cap: 0, band: 0.7 }, ways: [{ n: 'White / black', m: '#f0f0f2', t: '#1f2024' }, { n: 'Baby pink', m: '#f6bccb', t: '#fbe7ec' }, { n: 'Baby blue', m: '#bcd6f2', t: '#2c3e66' }, { n: 'Cream / brown', m: '#ece2cc', t: '#6b4a35' }, { n: 'Black / white', m: '#202125', t: '#eeeeef' }, { n: 'Cherry', m: '#b8303b', t: '#f3e9e1' }, { n: 'Lilac', m: '#cdb9e6', t: '#6b4f99' }] },
@@ -156,7 +156,7 @@ const WEAR = (() => {
       const pr = PRINTS[PRINT_IDS[(cfg.print | 0) % PRINT_IDS.length]], light = lum(tw.m) > 0.55;
       const pc = (c) => (c === 'ink' ? (light ? '#1f2024' : '#ecebe6') : c === 'pop' ? (cfg.accent || '#3b82f6') : c);
       const keys = Object.keys(pr.col); keys.forEach((k, i) => { pal[RG.PR1 + i] = ramp(pc(pr.col[k])); });
-      if (TOPS[cfg.top].logo === 'F') pal[RG.PR4] = ramp(cfg.accent || '#3b82f6');
+      if (TOPS[cfg.top].logo === 'V') pal[RG.PR4] = ramp(cfg.accent || '#3b82f6');
       if (TOPS[cfg.top].logo === 'dot') pal[RG.PR4] = ramp(light ? '#2d4a36' : '#d9d3c4');
       if (TOPS[cfg.top].under) pal[RG.PR3] = ramp(tw.a);
       if (TOPS[cfg.top].motif) { const c = tw.a || '#efefef'; pal[RG.PR1] = ramp(c); }

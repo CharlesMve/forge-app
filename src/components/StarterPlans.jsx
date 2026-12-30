@@ -22,7 +22,7 @@ export function StarterPlans({ goal, onPick, cta = 'Use this plan' }) {
         return (
           <section key={p.id} className={`plan-card ${on ? 'on' : ''}`}>
             <button
-              className="plan-head forge-tap"
+              className="plan-head vexel-tap"
               aria-expanded={on}
               onClick={() => {
                 triggerHaptic(8);
@@ -59,7 +59,7 @@ export function StarterPlans({ goal, onPick, cta = 'Use this plan' }) {
                       triggerHaptic([10, 30, 16]);
                       onPick(p);
                     }}
-                    className="relative w-full min-h-[52px] rounded-[18px] accent-bg font-extrabold text-[16px] forge-tap"
+                    className="relative w-full min-h-[52px] rounded-[18px] accent-bg font-extrabold text-[16px] vexel-tap"
                   >
                     {cta}
                     <Haptic />

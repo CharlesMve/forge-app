@@ -13,7 +13,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return sendJson(res, 405, { error: 'POST only' });
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
-    const internal = process.env.CRON_SECRET && req.headers['x-forge-internal'] === process.env.CRON_SECRET;
+    const internal = process.env.CRON_SECRET && req.headers['x-vexel-internal'] === process.env.CRON_SECRET;
     const uid = internal ? String(body.uid || '') : await callerUid(req);
     if (!uid) return sendJson(res, 400, { error: 'no user' });
     const id = String(body.id || '');
@@ -41,7 +41,7 @@ export default async function handler(req, res) {
       if (process.env.CRON_SECRET && host) {
         await fetch(`https://${host}/api/rest-alarm`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-forge-internal': process.env.CRON_SECRET },
+          headers: { 'Content-Type': 'application/json', 'x-vexel-internal': process.env.CRON_SECRET },
           body: JSON.stringify({ ...body, uid }),
         }).catch(() => {});
       }

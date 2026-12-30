@@ -1,8 +1,9 @@
 // ============================================================================
-// YOUR DAYS: making, editing, copying, reordering, and bringing in a plan
+// YOUR DAYS: making, editing, copying and reordering the ones in the plan that's on the wheel
 // ============================================================================
 import { useCallback, useRef, useState } from 'react';
 import { sanitizeRoutine, dayHasWork } from '../lib/routines.js';
+import { MAX_DAYS, putDays } from '../lib/plans.js';
 import { triggerHaptic } from '../lib/feedback.js';
 import { clearSticky, readSticky, writeSticky, HOUR } from '../hooks/useSticky.js';
 
@@ -64,13 +65,26 @@ export function useDays({ profile, updateProfile, showToast, celebrate, setEditi
   // the list as of this instant: two changes in a row build on each other
   const now = useRef(profile.routines);
   now.current = profile.routines;
+  const whole = useRef(profile);
+  whole.current = profile;
+  // `plan`: which one these days are in. An Undo still on screen after you've put another plan up goes back into its own
   const write = useCallback(
-    (routines, more) => {
-      now.current = routines;
-      updateProfile({ routines, ...more });
+    (routines, plan = whole.current.planId) => {
+      const patch = putDays(whole.current, plan, routines);
+      if (patch.routines) now.current = patch.routines;
+      updateProfile(patch);
     },
     [updateProfile]
   );
+  const undo = (before) => {
+    const plan = whole.current.planId;
+    return () => write(before, plan);
+  };
+  const full = useCallback(() => {
+    if (now.current.length < MAX_DAYS) return false;
+    showToast(`${MAX_DAYS} days is the most a plan can have`);
+    return true;
+  }, [showToast]);
   // a new day isn't in the wheel until it's saved, and saving one with nothing in it takes it out
   const save = useCallback(
     (day) => {
@@ -79,7 +93,7 @@ export function useDays({ profile, updateProfile, showToast, celebrate, setEditi
       if (!dayHasWork(day)) {
         if (!was) return;
         write(before.filter((r) => r.id !== day.id));
-        showToast('Nothing left in it, so the day is gone', () => write(before));
+        showToast('Nothing left in it, so the day is gone', undo(before));
         return;
       }
       const clean = sanitizeRoutine(day);
@@ -89,17 +103,19 @@ export function useDays({ profile, updateProfile, showToast, celebrate, setEditi
     [write, showToast]
   );
   const create = useCallback(() => {
+    if (full()) return;
     setEditing({ day: { id: `day-${Date.now()}`, name: `Day ${now.current.length + 1}`, subtitle: '', category: 'Custom', warmup: [], exercises: [], cooldown: [] } });
     goTab('workouts');
-  }, [setEditing, goTab]);
+  }, [setEditing, goTab, full]);
   const duplicate = useCallback(
     (r) => {
+      if (full()) return;
       const copy = { ...sanitizeRoutine(r), id: `day-${Date.now()}`, name: `${r.name} copy`.slice(0, 40) };
       write([...now.current, copy]);
       setEditing(copy.id);
       showToast('Copied. This is the new one');
     },
-    [write, setEditing, showToast]
+    [write, setEditing, showToast, full]
   );
   const remove = useCallback(
     (id) => {
@@ -107,32 +123,19 @@ export function useDays({ profile, updateProfile, showToast, celebrate, setEditi
       dropDraft();
       write(before.filter((r) => r.id !== id));
       setEditing(null);
-      showToast('Day deleted', () => write(before));
+      showToast('Day deleted', undo(before));
     },
     [write, setEditing, showToast]
   );
   const keep = useCallback(
     (r) => {
+      if (full()) return;
       const day = sanitizeRoutine({ ...r, id: `day-${Date.now()}` });
       write([...now.current, day]);
       celebrate(false);
       showToast(`Saved “${day.name}” to your days`);
     },
-    [write, celebrate, showToast]
-  );
-  const bring = useCallback(
-    ({ routines: all, newCustomExercises = [], mode }) => {
-      const routines = now.current;
-      const incoming = all.filter(dayHasWork);
-      const customs = [...customExercises, ...newCustomExercises.filter((ex) => !customExercises.some((c) => c.id === ex.id))];
-      const used = new Set(routines.map((r) => r.id));
-      const next = mode === 'append' ? [...routines, ...incoming.map((r, i) => (used.has(r.id) ? { ...r, id: `day-${Date.now()}-${i}` } : r))] : incoming;
-      write(next.map(sanitizeRoutine), { customExercises: customs });
-      triggerHaptic(14);
-      const n = `${incoming.length} day${incoming.length === 1 ? '' : 's'}`;
-      showToast(mode === 'append' ? `Added ${n}` : `Your plan: ${n}`, routines.length ? () => write(routines, { customExercises }) : null);
-    },
-    [customExercises, write, showToast]
+    [write, celebrate, showToast, full]
   );
   const addCustom = useCallback(
     (ex) => {
@@ -146,9 +149,9 @@ export function useDays({ profile, updateProfile, showToast, celebrate, setEditi
     ({ exerciseId, routine, sets, reps }) => {
       const before = now.current;
       write(before.map((r) => (r.id === routine.id ? { ...r, exercises: [...r.exercises, { id: exerciseId, targetSets: sets, targetReps: reps, restSec: 75, supersetGroup: null, note: '' }] } : r)));
-      showToast(`Added to ${routine.name}`, () => write(before));
+      showToast(`Added to ${routine.name}`, undo(before));
     },
     [write, showToast]
   );
-  return { save, create, duplicate, remove, keep, bring, addCustom, addLift, reorder: write };
+  return { save, create, duplicate, remove, keep, addCustom, addLift, reorder: (routines) => write(routines) };
 }

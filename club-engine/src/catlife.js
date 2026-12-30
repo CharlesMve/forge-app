@@ -17,7 +17,7 @@ const CATLIFE = (() => {
     const { S, agents, claims, SPOTS, LY, LANE, FLOOR_MAX, WORLD } = env;
     const cat = {
       id: 'kitkat', name: 'Kitkat', cfg: CFG, color: '#f0994a', isCat: true,
-      x: 232, y: 182, z: 0,              // where he is on the floor plan, and how far above it he's drawn
+      x: 140, y: 188, z: 0,              // where he is on the floor plan, and how far above it he's drawn
       surf: 'floor', yaw: 40, yawT: 40, turn: 420,
       anim: 'idle', fps: 7, rev: false, t: 0, face: 'normal', faceT: null,
       pos: 'stand', gait: null, dist: 0, lock: false, air: false, soon: null, holder: null, scene: null,
@@ -30,21 +30,21 @@ const CATLIFE = (() => {
       bed0: { ...top(LY.bedfoot[0], LY.beds[0].sortY + 0.3), light: 'bedfoot0', from: [LY.bedfoot[0][0] - 3, LANE + 4], name: 'the bed' },
       bed1: { ...top(LY.bedfoot[1], LY.beds[1].sortY + 0.3), light: 'bedfoot1', from: [LY.bedfoot[1][0] - 1, LANE + 4], name: 'the bed' },
       table: { ...top(LY.table.top[0], LY.table.sortY + 0.3), light: LY.table.probe, from: [LY.table.x0 - 7, 141], name: 'the coffee table' },
-      box: { x: LY.box.x + 1, dy: LY.box.topY + 1, sortY: LY.box.sortY + 0.2, light: LY.box.probe, from: [LY.box.x - 5, LANE + 6], name: 'the jump box', side: 'box' },
-      tread: { x: SPOTS.tread.x, dy: SPOTS.tread.y, sortY: SPOTS.tread.y, light: null, from: [SPOTS.tread.x - 5, 134], name: 'the treadmill', side: 'tread' },
+      box: { x: LY.box.x + 1, dy: LY.box.topY + 1, sortY: LY.box.sortY + 0.2, light: LY.box.probe, from: [LY.box.x0 - 13, LY.box.y1 - 1], name: 'the jump box', side: 'box' },
+      tread: { x: SPOTS.tread.x, dy: SPOTS.tread.y, sortY: SPOTS.tread.y, light: null, from: [SPOTS.tread.x - 4, 152], name: 'the treadmill', side: 'tread' },
       lap0: { x: SPOTS.couch[0].x, dy: SPOTS.couch[0].y - 11, sortY: SPOTS.couch[0].y + 0.3, light: 'couch0', from: [464, 127], name: 'a lap' },
       lap1: { x: SPOTS.couch[1].x, dy: SPOTS.couch[1].y - 11, sortY: SPOTS.couch[1].y + 0.3, light: 'couch1', from: [464, 127], name: 'a lap' },
       couch0: { ...top(LY.couchtop[0], SPOTS.couch[0].y), light: 'couch0', from: [LY.couchtop[0][0] - 9, 127], name: 'the couch', side: 'couch0' },
       // a beanbag is a cat bed with extra steps; and the middle sleeping bag in the tent
-      bean: { x: -31, dy: 126, sortY: LY.bean.y + 0.4, light: 'bean', from: [-31, 156], name: 'the beanbag', side: 'bean' },
+      bean: { x: -211, dy: 133, sortY: LY.bean.y + 0.4, light: 'bean', from: [-211, 156], name: 'the beanbag', side: 'bean' },
       tent: { x: 842, dy: 133, sortY: LY.beds[7].sortY + 0.3, light: 'tent1', from: [844, 160], name: 'the tent' },
       couch1: { ...top(LY.couchtop[1], SPOTS.couch[1].y), light: 'couch1', from: [LY.couchtop[0][0] - 9, 127], name: 'the couch', side: 'couch1' },
     };
     const night = () => S.night > 0.5;
     // someone's futon is out on the bedroom rug: he hops down (and up) beside it, not onto their face
-    const bagOut = () => env.blocked(98, 140);
-    const seatFrom = () => (bagOut() ? [122, 134] : SURF.seat.from);
-    const lie = (a, b) => { const x = R(a, b); return env.blocked(x, LANE + 8) ? 133 : x; };
+    const bagOut = () => env.blocked(-82, 140);
+    const seatFrom = () => (bagOut() ? [-58, 134] : SURF.seat.from);
+    const lie = (a, b) => { const x = R(a, b); return env.blocked(x, LANE + 8) ? -47 : x; };
     const here = (a) => a && agents.includes(a);
     const mood = (type, dur = 1.6) => { cat.emote = { type, until: S.t + dur, born: S.t }; };
     const set = (anim, o = {}) => { cat.anim = anim; cat.fps = o.fps || 7; cat.rev = false; cat.t = 0; cat.gait = null; cat.face = o.face || 'normal'; };
@@ -234,7 +234,7 @@ const CATLIFE = (() => {
       yield* hold('sit', R(1, 3), { fps: 5 });
     }
     function* sunbathe() {
-      cat.status = 'Lying in the sun'; yield* walkTo(lie(84, 112), R(LANE + 6, LANE + 18)); yield* face2(rnd([-60, 55])); yield* loaf(); yield* hold('loaf', R(8, 16), { fps: 5, face: 'half' });
+      cat.status = 'Lying in the sun'; yield* walkTo(lie(-96, -68), R(LANE + 6, LANE + 18)); yield* face2(rnd([-60, 55])); yield* loaf(); yield* hold('loaf', R(8, 16), { fps: 5, face: 'half' });
       cat.face = 'happy'; yield secs(R(3, 7));
     }
     function* stretchy() { cat.status = 'Stretching'; yield* stand(); yield* face2(rnd([70, -70, 55, -55])); yield* shot('stretch', 8, 'happy'); }
@@ -301,12 +301,12 @@ const CATLIFE = (() => {
     }
     // up in the night: a drink, or over to the foot of someone's bed
     function* nightWalk() {
-      cat.status = 'Up for a wander'; yield* wakeUp(); yield* walkTo(lie(86, 104), LANE + 6);
+      cat.status = 'Up for a wander'; yield* wakeUp(); yield* walkTo(lie(-94, -76), LANE + 6);
       const beds = [0, 1].filter((i) => env.BEDS[i].who);
       if (beds.length && Math.random() < 0.75) {
         const i = rnd(beds), a = agents.find((o) => o.id === env.BEDS[i].who); cat.soon = { pose: settleKind(false), surf: 'bed' + i }; yield* jumpUp('bed' + i); yield* curlUp();
         cat.status = cat.bedStatus = `Asleep on ${a && a.id === 'you' ? 'your' : a ? `${a.name}’s` : 'the'} feet`; yield* sleepFor(R(50, 110));
-      } else { yield* walkTo(R(200, 330), R(LANE + 8, FLOOR_MAX - 4)); yield* sit(); yield* hold('look', 3, { fps: 2.6 }); if (Math.random() < 0.5) yield* snack(); }
+      } else { yield* walkTo(R(20, 330), R(LANE + 8, FLOOR_MAX - 4)); yield* sit(); yield* hold('look', 3, { fps: 2.6 }); if (Math.random() < 0.5) yield* snack(); }
       yield* nap(R(50, 110));
     }
     function* scare(x) {
@@ -337,7 +337,7 @@ const CATLIFE = (() => {
         const y = R(LANE + 5, FLOOR_MAX - 4), [lo, hi] = WORLD.floorX(y, 22), x = Math.random() < far ? R(lo, hi) : clamp(cat.x + R(-r, r), lo, hi);
         if (agents.every((a) => Math.hypot(a.x - x, a.y - y) > gap) && !env.blocked(x, y)) return [x, y];
       }
-      return [270, LANE + 12];
+      return [40, LANE + 26];
     }
 
     // ---------------------------------------------------------------- him and the people
@@ -494,7 +494,7 @@ const CATLIFE = (() => {
     function* cardio() {
       if (claims.tread) return; claims.tread = cat.id;
       try {
-        cat.status = 'Checking out the treadmill'; yield* jumpUp('tread'); yield* face2(75); cat.status = 'Doing cardio'; S.catTread = true; set('walk', {}); cat.gait = { v: 0, anim: 'walk' };
+        cat.status = 'Checking out the treadmill'; yield* jumpUp('tread'); yield* face2(165); cat.status = 'Doing cardio'; S.catTread = true; set('walk', {}); cat.gait = { v: 0, anim: 'walk' };
         const end = S.t + R(9, 15); let told = false; yield (dt) => { cat.dist += 16 * dt; if (!told && S.t > end - 7) { told = true; env.crowd('cardio', 130); } return S.t >= end; };
         S.catTread = false; set('idle', { fps: 6 }); yield secs(0.4); yield* down(); yield* sit(); yield* hold('groom', 3, { fps: 9, face: 'lick' });
       } finally { S.catTread = false; if (claims.tread === cat.id) delete claims.tread; }
@@ -557,7 +557,7 @@ const CATLIFE = (() => {
     function settle(isNight) {
       cat.next = null; cat.lock = false; cat.air = false; cat.emote = null; cat.bubble = null; cat.holder = null; cat.soon = null; if (cat.script && cat.script.return) { const g = cat.script; cat.script = null; g.return(); } cat.scene = null; for (const k of ['couch0', 'couch1']) if (claims[k] === cat.id) delete claims[k];
       if (isNight) { const s = SURF.seat; Object.assign(cat, { x: s.x, y: s.sortY, z: s.sortY - s.dy, surf: 'seat', yaw: CURL_YAW, yawT: CURL_YAW, pos: 'curl', status: 'Asleep on the window seat', bedStatus: 'Asleep on the window seat' }); set('sleep', { fps: 3.2, face: 'sleep' }); start(nap(R(30, 80))); }
-      else { Object.assign(cat, { x: R(236, 300), y: R(LANE + 8, FLOOR_MAX - 8), z: 0, surf: 'floor', pos: 'stand', yaw: 30, yawT: 30, status: 'Exploring' }); set('idle', { fps: 6 }); start(rnd([wash, wander, stretchy])()); }
+      else { Object.assign(cat, { x: R(110, 200), y: R(LANE + 28, FLOOR_MAX - 4), z: 0, surf: 'floor', pos: 'stand', yaw: 30, yawT: 30, status: 'Exploring' }); set('idle', { fps: 6 }); start(rnd([wash, wander, stretchy])()); }
     }
     settle(night());
 

@@ -14,16 +14,16 @@ const STATUS_COPY = {
   },
   'not-installed': {
     tone: 'warn',
-    title: 'Add FORGE to your Home Screen first',
+    title: 'Add Vexel to your Home Screen first',
     body: 'iPhone only allows notifications for apps opened from the Home Screen. In Safari: Share → Add to Home Screen, then open it from there.',
   },
-  unsupported: { tone: 'warn', title: "This browser can't do notifications", body: 'On iPhone, use the FORGE icon on your Home Screen (iOS 16.4 or newer).' },
+  unsupported: { tone: 'warn', title: "This browser can't do notifications", body: 'On iPhone, use the Vexel icon on your Home Screen (iOS 16.4 or newer).' },
   'not-configured': {
     tone: 'warn',
     title: "Notifications aren't available yet",
-    body: 'You’ll still see alerts while FORGE is open.',
+    body: 'You’ll still see alerts while Vexel is open.',
   },
-  denied: { tone: 'warn', title: 'Notifications are blocked', body: 'Turn them on in iPhone Settings → Notifications → FORGE, then come back here.' },
+  denied: { tone: 'warn', title: 'Notifications are blocked', body: 'Turn them on in iPhone Settings → Notifications → Vexel, then come back here.' },
 };
 
 // ============================================================================
@@ -83,7 +83,7 @@ export function NotificationSettings({ user, profile, updateProfile, showToast, 
   return (
     <div className="space-y-3.5">
       {status && (
-        <div className={`forge-notify-status ${status.tone}`}>
+        <div className={`vexel-notify-status ${status.tone}`}>
           <p className="text-[14px] font-bold">{status.title}</p>
           <p className="text-[12.5px] opacity-80 mt-0.5 leading-snug">{status.body}</p>
         </div>
@@ -100,7 +100,7 @@ export function NotificationSettings({ user, profile, updateProfile, showToast, 
             disabled={busy || statusKey === 'denied'}
             className="press flex-1 min-h-[50px] font-extrabold text-[15px] flex items-center justify-center gap-2 disabled:opacity-40"
           >
-            <BellRing className="w-5 h-5 forge-bell" /> {busy ? 'Asking…' : 'Turn on notifications'}
+            <BellRing className="w-5 h-5 vexel-bell" /> {busy ? 'Asking…' : 'Turn on notifications'}
           </button>
         )}
         {on && support.ok && (
@@ -117,7 +117,7 @@ export function NotificationSettings({ user, profile, updateProfile, showToast, 
         )}
       </div>
       {onPreviewDesigns && (
-        <button onClick={onPreviewDesigns} className="w-full min-h-[46px] rounded-2xl forge-notify-preview font-bold text-[14.5px] flex items-center justify-center gap-2 forge-tap">
+        <button onClick={onPreviewDesigns} className="w-full min-h-[46px] rounded-2xl vexel-notify-preview font-bold text-[14.5px] flex items-center justify-center gap-2 vexel-tap">
           <Sparkles className="w-4 h-4" /> See every notification design
         </button>
       )}

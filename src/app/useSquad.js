@@ -2,19 +2,19 @@
 // YOUR SQUAD: who's in it, who runs it, the league, and what you publish to it
 // ============================================================================
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { doc, setDoc, addDoc, deleteDoc, onSnapshot, collection, query, where } from 'firebase/firestore';
+import { doc, setDoc, addDoc, deleteDoc, getDocs, onSnapshot, collection, query, where } from 'firebase/firestore';
 import { db, appId } from '../lib/firebase.js';
 import { readLocalJSON, writeLocalJSON } from '../lib/storage.js';
 import { AVATAR_COLORS } from '../constants.js';
-import { isActiveMember, isRemoved, removeMembership, handOnHouse, squadCheck, joinTrouble, squadOwnerOf, kickMember, readmitMember, claimOwner, transferOwner, dropOwnerClaim } from '../lib/squad.js';
+import { isActiveMember, isRemoved, removeMembership, handOnHouse, squadCheck, joinTrouble, squadOwnerOf, kickMember, readmitMember, claimOwner, takeOwner, setCoOwner, endSquad, dropOwnerClaim, setSquadName } from '../lib/squad.js';
+import { MAX_SQUADS, enterSquad, everyPlacing, exitSquad, nameSquad, openSquad, placingsAll, roomForSquad, squadCodes, squadNameIn, squadTitle, tidySquadName, workoutsSince } from '../lib/squads.js';
 import { generateSquadCode, streakNow } from '../lib/utils.js';
-import { buildLeague, leaguePerson, weeksToSave, keepWeeks, seasonOf, prevSeason, seasonName, seasonTable, placeWeek } from '../lib/league.js';
+import { buildLeague, leaguePerson, weekKeyOf, weeksToSave, keepWeeks, seasonOf, prevSeason, seasonName, seasonTable, placeWeek } from '../lib/league.js';
 import { PAYS_FROM, PRESEASON, championsOf, medalsOf, payOf, placingsOut, placingsToSave, seasonPlaces, trophiesOf } from '../lib/hardware.js';
 import { activePause } from '../lib/trainPlan.js';
 import { monthKeyOf } from '../lib/recap.js';
 import { isLive } from '../components/LiveTraining.jsx';
 import { avatarOf, faceOfDoc, toLbs, AVATAR_V } from '../club/clubData.js';
-import { myHouse } from '../club/house.js';
 import { docsFrom, perItem, sameList, useSame } from '../lib/same.js';
 
 const CHEERS_SEEN_KEY = 'forge_cheers_seen';
@@ -24,8 +24,22 @@ const first = (m) => String(m?.name || 'They').split(' ')[0];
 // (a name as the little letters in the Club can write it)
 const clubName = (n) => String(n || '').split(' ')[0].normalize('NFD').replace(/[^A-Za-z0-9.-]/g, '').toUpperCase().slice(0, 8);
 
-export function useSquad({ user, profile, updateProfile, showToast, settled, counted, plan, todayKey }) {
+const said = (code, name) => (name ? name : `Squad ${code}`);
+
+export function useSquad({ user, profile, updateProfile, showToast, settled, counted, plan, todayKey, pics }) {
   const myUid = user?.uid || 'me';
+  const whole = useRef(profile);
+  whole.current = profile;
+  const put = useCallback(
+    (patch) => {
+      if (!patch) return false;
+      whole.current = { ...whole.current, ...patch };
+      updateProfile(patch, { whole: true });
+      return true;
+    },
+    [updateProfile]
+  );
+  const weekNow = () => weekKeyOf(new Date());
   const code = profile.squadCode;
   const [membersRaw, setMembers] = useState([]);
   // everyone's docs as they are (removed and stale people too): for the owner and removals
@@ -37,7 +51,6 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
   const [retry, setRetry] = useState({ n: 0, wait: 2000 });
   const onFeedRef = useRef(() => {});
   const onCheersRef = useRef(() => {});
-  const onAloneRef = useRef(() => {}); // (you left a squad with nobody else in it)
 
   // ---- live members and feed
   useEffect(() => {
@@ -55,6 +68,7 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
       clearTimeout(timer);
       timer = setTimeout(() => setRetry((q) => ({ n: q.n + 1, wait: Math.min(60000, q.wait * 2) })), retry.wait);
     };
+    if (docsRef.current.code !== code) setMembers([]); // (nobody from the last squad hangs around in this one)
     let was = []; // everybody as of the last time, and the feed
     let fed = [];
     const offMembers = onSnapshot(
@@ -81,18 +95,6 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
         fed = docsFrom(snap, fed, read);
         const all = fed.filter((f) => !removedRef.current.has(f.uid));
         onFeedRef.current(all);
-        // cheers for me: a pop-up, never a feed item, and gone once delivered
-        const seen = new Set(readLocalJSON(CHEERS_SEEN_KEY, []) || []);
-        const mine = all.filter((f) => f.type === 'cheer' && f.toUid === user.uid);
-        const age = (f) => Date.now() - new Date(f.createdAt || 0).getTime();
-        const fresh = mine.filter((f) => !seen.has(f.id) && age(f) < 2 * 3600 * 1000).sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
-        if (fresh.length) {
-          writeLocalJSON(CHEERS_SEEN_KEY, [...seen, ...fresh.map((f) => f.id)].slice(-80));
-          onCheersRef.current(fresh.map((f) => ({ id: f.id, emoji: f.emoji || '🔥', fromName: f.userName || 'Your squad', text: f.text || 'is cheering you on' })));
-        }
-        mine
-          .filter((f) => seen.has(f.id) || fresh.includes(f) || age(f) > 6 * 3600 * 1000)
-          .forEach((f) => deleteDoc(doc(squadCol('squad_feed'), f.id)).catch(() => {}));
       },
       (err) => {
         console.error('Squad feed error:', err);
@@ -107,6 +109,48 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
     };
   }, [user, code, retry.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---- what's been sent to you, from anybody in any of your squads: cheers (a pop-up, never a feed item, and gone once
+  // delivered), and plans and days (they wait in Plans until you say)
+  const [sent, setSent] = useState([]);
+  const onNudgeRef = useRef(() => {}); // (trash talk from a squad that isn't open)
+  useEffect(() => {
+    if (!user || !db || !code) {
+      if (db) setSent([]);
+      return undefined;
+    }
+    let was = [];
+    let timer = 0;
+    const off = onSnapshot(
+      query(squadCol('squad_feed'), where('toUid', '==', user.uid)),
+      (snap) => {
+        const all = docsFrom(snap, was, read);
+        was = all;
+        const seen = new Set(readLocalJSON(CHEERS_SEEN_KEY, []) || []);
+        const mine = all.filter((f) => f.type === 'cheer');
+        const age = (f) => Date.now() - new Date(f.createdAt || 0).getTime();
+        const fresh = mine.filter((f) => !seen.has(f.id) && age(f) < 2 * 3600 * 1000).sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+        if (fresh.length) {
+          writeLocalJSON(CHEERS_SEEN_KEY, [...seen, ...fresh.map((f) => f.id)].slice(-80));
+          onCheersRef.current(fresh.map((f) => ({ id: f.id, emoji: f.emoji || '🔥', fromName: f.userName || 'Your squad', text: f.text || 'is cheering you on' })));
+        }
+        mine
+          .filter((f) => seen.has(f.id) || fresh.includes(f) || age(f) > 6 * 3600 * 1000)
+          .forEach((f) => deleteDoc(doc(squadCol('squad_feed'), f.id)).catch(() => {}));
+        onNudgeRef.current(all.filter((f) => (f.type === 'talk' || f.type === 'nudge') && f.squadCode !== whole.current.squadCode));
+        const shares = all.filter((f) => f.type === 'share').sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+        setSent((q) => (sameList(q, shares) ? q : shares));
+      },
+      (err) => {
+        console.error('Sent to you error:', err);
+        timer = setTimeout(() => setRetry((q) => ({ ...q, n: q.n + 1 })), 20000);
+      }
+    );
+    return () => {
+      clearTimeout(timer);
+      off();
+    };
+  }, [user, Boolean(code), retry.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---- a squad that only lives on this phone (no cloud: the preview)
   const setLocalSquad = useCallback((c, list) => {
     removedRef.current = new Set(list.filter(isRemoved).map((m) => m.uid));
@@ -117,43 +161,81 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
     if (!db && docs.local) setMembers(docs.list.filter((m) => !isRemoved(m)));
   }, [docs]);
 
-  // ---- joining, starting, leaving
+  // ---- joining, starting, leaving, and going from one to another
   const join = useCallback(
     async (c) => {
-      const chk = await squadCheck(c, user?.uid, myHouse(profile.plates, { uid: user?.uid }));
+      if (squadCodes(whole.current).includes(c)) {
+        showToast('You’re already in that one');
+        put(openSquad(whole.current, c, weekNow()));
+        return true;
+      }
+      if (!roomForSquad(whole.current)) {
+        showToast(`${MAX_SQUADS} squads is the most. Leave one first`);
+        return false;
+      }
+      const chk = await squadCheck(c, user?.uid);
       if (!chk.ok) {
         showToast(joinTrouble(chk, c));
         return false;
       }
-      updateProfile({ squadCode: c });
-      if (chk.empty && user) claimOwner(c, user.uid).catch(() => {}); // nobody in it yet: you started it
-      showToast(chk.empty ? `Started Squad ${c}` : `Joined Squad ${c}`);
+      if (!put(enterSquad(whole.current, { code: c, name: chk.name || '' }, weekNow()))) return false;
+      showToast(`Joined ${said(c, chk.name)}`);
       return true;
     },
-    [user, updateProfile, showToast, profile.plates]
+    [user, put, showToast]
   );
-  const create = useCallback(() => {
-    const c = generateSquadCode();
-    if (!db) setLocalSquad(c, [{ uid: myUid, squadCode: c, name: profile.displayName || 'You', avatarColor: profile.avatarColor, ownerSince: Date.now() }]);
-    updateProfile({ squadCode: c });
-    if (user) claimOwner(c, user.uid).catch(() => {});
-    showToast(`Squad ${c} is yours. Send your friends the code`);
-  }, [user, myUid, updateProfile, showToast, profile.displayName, profile.avatarColor, setLocalSquad]);
+  const create = useCallback(
+    (name = '') => {
+      if (!roomForSquad(whole.current)) {
+        showToast(`${MAX_SQUADS} squads is the most. Leave one first`);
+        return false;
+      }
+      const c = generateSquadCode();
+      const title = tidySquadName(name);
+      if (!db) setLocalSquad(c, [{ uid: myUid, squadCode: c, name: profile.displayName || 'You', avatarColor: profile.avatarColor, ownerSince: Date.now(), ...(title ? { squadName: title, squadNameAt: Date.now() } : {}) }]);
+      put(enterSquad(whole.current, { code: c, name: title }, weekNow()));
+      if (user) claimOwner(c, user.uid, title).catch(() => {});
+      showToast(`${said(c, title)} is yours. Send your friends the code`);
+      return true;
+    },
+    [user, myUid, put, showToast, profile.displayName, profile.avatarColor, setLocalSquad]
+  );
+  const open = useCallback((c) => put(openSquad(whole.current, c, weekNow())), [put]);
   const leave = useCallback(() => {
-    if (docsRef.current.code === code) {
-      handOnHouse(code, user?.uid, docsRef.current.list);
-      if (!docsRef.current.list.some((m) => m.uid !== myUid && !isRemoved(m))) onAloneRef.current(code);
+    const title = squadTitle((whole.current.squads || []).find((q) => q.code === code));
+    const known = docsRef.current.code === code;
+    if (known) handOnHouse(code, user?.uid, docsRef.current.list);
+    const last = !known || !docsRef.current.list.some((m) => m.uid !== myUid && !isRemoved(m));
+    removeMembership(code, user?.uid).then(() => last && endSquad(code));
+    put(exitSquad(whole.current, code, weekNow()));
+    showToast(`Left ${title === code ? 'the squad' : title}`);
+  }, [code, user, myUid, put, showToast]);
+  // your other squads, for the list you switch from: what they're called now, and how many of you there are
+  const [away, setAway] = useState({}); // { code: { n, at } }
+  const lookIn = useCallback(() => {
+    if (!db || !user) return;
+    for (const q of whole.current.squads || []) {
+      if (q.code === whole.current.squadCode || Date.now() - (away[q.code]?.at || 0) < 120000) continue;
+      getDocs(query(squadCol('squad_members'), where('squadCode', '==', q.code)))
+        .then((snap) => {
+          const all = snap.docs.map((d) => d.data());
+          const name = squadNameIn(all)?.name;
+          const in_ = all.filter((x) => !isRemoved(x) && isActiveMember(x, user.uid));
+          setAway((m) => ({ ...m, [q.code]: { n: in_.length, at: Date.now(), people: in_.filter((x) => x.uid !== user.uid).map((x) => ({ uid: x.uid, name: x.name || 'Athlete', avatarColor: x.avatarColor || AVATAR_COLORS[0] })) } }));
+          if (name && name !== q.name) put(nameSquad(whole.current, q.code, name));
+        })
+        .catch(() => {});
     }
-    removeMembership(code, user?.uid);
-    updateProfile({ squadCode: '' });
-    showToast('Left the squad');
-  }, [code, user, myUid, updateProfile, showToast]);
+  }, [user, put, away]);
 
-  // ---- the owner
+  // ---- the owner, and whoever they've picked to help
   const here = docs.code === code;
   const ownerUid = useMemo(() => (here ? squadOwnerOf(docs.list.filter((m) => isActiveMember(m, myUid))) : null), [docs, here, myUid]);
   const removed = useMemo(() => (here ? docs.list.filter(isRemoved) : []), [docs, here]);
   const iOwn = ownerUid === myUid;
+  const coOwners = useMemo(() => new Set(here ? docs.list.filter((m) => m.coOwner && !isRemoved(m) && m.uid !== ownerUid).map((m) => m.uid) : []), [docs, here, ownerUid]);
+  const iRun = iOwn || coOwners.has(myUid);
+  const unowned = Boolean(code) && here && docs.fromServer && docs.list.length > 0 && !ownerUid; // (whoever claims it first)
   const act = useCallback(
     (cloud, local, done, failed) => {
       if (!db) {
@@ -167,40 +249,67 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
     },
     [localEdit, showToast]
   );
+  // what it's called. (Up to who runs it; everybody keeps a copy for when they're offline or in another one)
+  const kept = (profile.squads || []).find((q) => q.code === code)?.name || '';
+  const named = useMemo(() => (here ? squadNameIn(docs.list) : null), [docs, here]);
+  const name = named ? named.name : kept;
+  useEffect(() => {
+    if (code && here && docs.fromServer && named && named.name !== kept) put(nameSquad(whole.current, code, named.name));
+  }, [code, here, docs.fromServer, named, kept, put]);
+  const rename = useCallback(
+    (v) => {
+      const title = tidySquadName(v);
+      if (!iRun || !code || title === name) return;
+      const at = Date.now();
+      put(nameSquad(whole.current, code, title));
+      act(
+        () => setSquadName(code, myUid, title),
+        (list) => (list.some((x) => x.uid === myUid) ? list : [...list, { uid: myUid, squadCode: code, name: profile.displayName }]).map((x) => (x.uid === myUid ? { ...x, squadName: title, squadNameAt: at } : x)),
+        title ? `It’s ${title} now` : 'Back to the code',
+        'Could not rename it.'
+      );
+    },
+    [iRun, code, name, myUid, put, act, profile.displayName]
+  );
   const remove = useCallback(
     (m) => {
-      if (!iOwn || !m?.uid || m.uid === myUid) return;
+      // (a co-owner can't take out the owner, or another co-owner)
+      if (!iRun || !m?.uid || m.uid === myUid || (!iOwn && (m.uid === ownerUid || coOwners.has(m.uid)))) return;
       act(
         () => kickMember(code, m.uid, myUid),
-        (list) => list.map((x) => (x.uid === m.uid ? { ...x, removed: true, removedAt: Date.now(), removedBy: myUid, ownerSince: undefined } : x)),
+        (list) => list.map((x) => (x.uid === m.uid ? { ...x, removed: true, removedAt: Date.now(), removedBy: myUid, ownerSince: undefined, coOwner: undefined } : x)),
         `Removed ${first(m)} from the squad`,
         'Could not remove them.'
       );
     },
-    [iOwn, myUid, code, act]
+    [iRun, iOwn, ownerUid, coOwners, myUid, code, act]
   );
   const readmit = useCallback(
-    (m) => iOwn && m?.uid && act(() => readmitMember(code, m.uid), (list) => list.filter((x) => x.uid !== m.uid), `${first(m)} can rejoin with the code`, 'Could not do that.'),
-    [iOwn, code, act]
+    (m) => iRun && m?.uid && act(() => readmitMember(code, m.uid), (list) => list.filter((x) => x.uid !== m.uid), `${first(m)} can rejoin with the code`, 'Could not do that.'),
+    [iRun, code, act]
   );
   const claim = useCallback(() => {
     if (!code || ownerUid) return;
-    act(
-      () => claimOwner(code, myUid),
-      (list) => (list.some((x) => x.uid === myUid) ? list : [...list, { uid: myUid, squadCode: code, name: profile.displayName }]).map((x) => (x.uid === myUid ? { ...x, ownerSince: Date.now() } : x)),
-      `Squad ${code} is yours to run`,
-      'Could not claim it.'
-    );
-  }, [myUid, code, ownerUid, profile.displayName, act]);
-  const handOver = useCallback(
-    (m) =>
+    const yours = `${said(code, name)} is yours now`;
+    if (!db) {
+      localEdit((list) => (list.some((x) => x.uid === myUid) ? list : [...list, { uid: myUid, squadCode: code, name: profile.displayName }]).map((x) => (x.uid === myUid ? { ...x, ownerSince: Date.now(), coOwner: undefined } : x)));
+      showToast(yours);
+      return;
+    }
+    takeOwner(code, myUid)
+      .then((r) => showToast(r.ok ? yours : `${first(r.by)} claimed it first`))
+      .catch(() => showToast('Could not claim it. Check your connection'));
+  }, [myUid, code, name, ownerUid, profile.displayName, localEdit, showToast]);
+  const makeCoOwner = useCallback(
+    (m, on) =>
       iOwn &&
       m?.uid &&
+      m.uid !== myUid &&
       act(
-        () => transferOwner(code, myUid, m.uid),
-        (list) => list.map((x) => (x.uid === m.uid ? { ...x, ownerSince: Date.now() } : x.uid === myUid ? { ...x, ownerSince: undefined } : x)),
-        `${first(m)} runs the squad now`,
-        'Could not hand it over.'
+        () => setCoOwner(code, m.uid, on),
+        (list) => list.map((x) => (x.uid === m.uid ? { ...x, coOwner: on || undefined } : x)),
+        on ? `${first(m)} is a co-owner now` : `${first(m)} is a member again`,
+        'Could not do that.'
       ),
     [iOwn, myUid, code, act]
   );
@@ -208,8 +317,10 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
   useEffect(() => {
     if (!user || !docs.fromServer || !here || !ownerUid || ownerUid === user.uid) return;
     const mine = docs.list.find((m) => m.uid === user.uid);
-    if (mine && Number(mine.ownerSince) > 0) dropOwnerClaim(code, user.uid);
-  }, [docs, ownerUid, user, code, here]);
+    if (!mine || !(Number(mine.ownerSince) > 0)) return;
+    dropOwnerClaim(code, user.uid);
+    if (Date.now() - Number(mine.ownerSince) < 60000) showToast(`${first(docs.list.find((m) => m.uid === ownerUid))} claimed it first`); // (at the very same moment)
+  }, [docs, ownerUid, user, code, here, showToast]);
 
   // ---- people
   // everyone's streak as of today (theirs only syncs when they open the app)
@@ -230,15 +341,16 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
   }, [settled, league, profile.leagueWeeks, updateProfile]);
   const weekKey = league.current.weekKey;
   const pausedNow = activePause(profile.pauses);
-  const placings = profile.placings || null;
+  // (with no squad at all, everything you've ever won in one)
+  const placings = useMemo(() => (code ? profile.placings || null : everyPlacing(profile).length ? { ...(profile.placings || {}), ...placingsAll(profile) } : null), [code, profile.placings, profile.placingsBy]); // eslint-disable-line react-hooks/exhaustive-deps
   const won = useMemo(() => trophiesOf(placings).map((t) => t.key), [placings]);
   const meInIt = useMemo(
     () => ({
       uid: myUid, name: profile.displayName || 'You', avatarColor: profile.avatarColor, isMe: true,
       placings, trophies: won, pausedUntil: pausedNow?.to || null,
-      history: league.history, satOut: league.satOut, current: league.current,
+      history: league.history, satOut: league.satOut, current: league.current, pics,
     }),
-    [myUid, profile.displayName, profile.avatarColor, placings, won, pausedNow?.to, league]
+    [myUid, profile.displayName, profile.avatarColor, placings, won, pausedNow?.to, league, pics]
   );
   const people = useMemo(() => [meInIt, ...others.map((m) => inLeague(m, weekKey, todayKey))], [meInIt, others, inLeague, weekKey, todayKey]);
   // where everyone finished is written down once it's over (hardware.js), as soon as the whole squad's in
@@ -261,7 +373,9 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
   const clearResult = useCallback(() => setResults((q) => q.slice(1)), []);
   const lastWeek = league.prevWeekKey;
   const lastSeason = prevSeason(seasonOf(weekKey));
-  const saw = profile.resultsSeen || {};
+  // (each squad has its own; the first one's are where they've always been)
+  const oldest = !(profile.squads || []).find((q) => q.code === code)?.at;
+  const saw = (oldest ? profile.resultsSeen : profile.resultsSeen?.by?.[code]) || {};
   const weekDue = lastWeek >= PAYS_FROM && saw.w !== lastWeek && Boolean(placings?.w?.[lastWeek]);
   const seasonDue = lastSeason >= PRESEASON && saw.s !== lastSeason && Boolean(placings?.s?.[lastSeason]);
   useEffect(() => {
@@ -275,37 +389,37 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
         const first = placings.s[lastSeason][0] === 1;
         if (rows.length) list.push({ kind: 'season', key: lastSeason, name: seasonName(lastSeason), rows, mine: placings.s[lastSeason], pay: first ? payOf(lastSeason) : 0, medals: lastSeason === PRESEASON ? medalsOf(placings).length : 0, also: weekDue && placings.w[lastWeek][0] === 1 ? lastWeek : null }); // (also: a medal that came with it)
       }
-      updateProfile({ resultsSeen: { ...saw, ...(weekDue ? { w: lastWeek } : {}), ...(seasonDue ? { s: lastSeason } : {}) } });
+      const now = { ...(weekDue ? { w: lastWeek } : {}), ...(seasonDue ? { s: lastSeason } : {}) };
+      const all = profile.resultsSeen || {};
+      updateProfile({ resultsSeen: oldest ? { ...all, ...now } : { ...all, by: { ...(all.by || {}), [code]: { ...saw, ...now } } } });
       setResults(list);
     }, 1600);
     return () => clearTimeout(t);
   }, [allIn, code, people, weekDue, seasonDue, lastWeek, lastSeason]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
-    code, myUid, members, others, livePeople, docs, feedDown, onFeedRef, onCheersRef, onAloneRef,
-    ownerUid, removed, iOwn, people, league, weekKey, prevWeekKey: league.prevWeekKey, results, clearResult, placings, champ,
-    join, create, leave, remove, readmit, claim, handOver, setLocalSquad, localEdit,
+    code, name, squads: profile.squads || [], away, lookIn, open, rename, sent, setSent, onNudgeRef, myUid, members, others, livePeople, docs, feedDown, onFeedRef, onCheersRef,
+    ownerUid, coOwners, unowned, removed, iOwn, iRun, people, league, weekKey, prevWeekKey: league.prevWeekKey, results, clearResult, placings, champ,
+    join, create, leave, remove, readmit, claim, makeCoOwner, setLocalSquad, localEdit,
   };
 }
 
 // ============================================================================
 // WHAT THE SQUAD SEES OF YOU: your numbers, your look, and when you're training
 // ============================================================================
-export function usePublishMe({ user, profile, stats, workouts, counted, league, clubGains, bestLift, activeWorkout, liveSets }) {
-  const code = profile.squadCode;
+export function usePublishMe({ user, profile, story, pics, stats, workouts, counted, league, clubGains, bestLift, activeWorkout, liveSets }) {
+  const codes = squadCodes(profile);
+  const code = codes.join('|'); // (which squads: the same words, the same list)
   const last = counted[0] || null;
   useEffect(() => {
     if (!user || !db || !code) return;
     const pr = stats.recentPRs[0];
     const me = {
-      squadCode: code,
       uid: user.uid,
       name: profile.displayName || 'Athlete',
       avatarColor: profile.avatarColor || AVATAR_COLORS[0],
       weeklyTarget: stats.goal,
       pauses: (profile.pauses || []).slice(-4),
-      trophies: trophiesOf(profile.placings).map((t) => t.key),
-      ...(profile.placings ? { placings: placingsOut(profile.placings) } : {}),
       workoutsCountWeek: league.current.workouts,
       workoutsCountMonth: stats.uniqueMonthDays,
       monthKey: monthKeyOf(new Date()),
@@ -329,27 +443,34 @@ export function usePublishMe({ user, profile, stats, workouts, counted, league, 
         unit: profile.unit,
         best: bestLift ? { v: Math.round(toLbs(bestLift.v, profile.unit)), lift: bestLift.lift } : null,
       },
+      pics, // which days you took a gym picture (lib/pics.js), never the picture
+      story, // your last workouts and your heaviest lifts (lib/person.js)
       lastActive: new Date().toISOString(),
       seenAt: Date.now(),
       here: document.visibilityState === 'visible',
     };
     // Each field is replaced as a whole: a removed hat, an old week's score or idea doesn't linger
-    setDoc(doc(squadCol('squad_members'), `${code}_${user.uid}`), me, { mergeFields: Object.keys(me) }).catch(() => {});
+    // (every squad you're in: the same you, with what you've won there and what you've done since you joined)
+    for (const q of profile.squads || []) {
+      const at = q.code === profile.squadCode ? profile.placings : profile.placingsBy?.[q.code];
+      const mine = { ...me, squadCode: q.code, did: workoutsSince(counted, q.at), trophies: trophiesOf(at).map((t) => t.key), ...(at ? { placings: placingsOut(at) } : {}) };
+      setDoc(doc(squadCol('squad_members'), `${q.code}_${user.uid}`), mine, { mergeFields: Object.keys(mine) }).catch(() => {});
+    }
   }, [
-    user, code, profile.avatar, profile.avatarV, profile.face, profile.unit, profile.displayName, profile.avatarColor, profile.pauses, profile.placings,
-    clubGains.snap.g, clubGains.snap.day, clubGains.snap.trained, clubGains.snap.used, bestLift?.v, bestLift?.lift, league, stats, workouts, last,
+    user, code, profile.avatar, profile.avatarV, profile.face, profile.unit, profile.displayName, profile.avatarColor, profile.pauses, profile.placings, profile.placingsBy, profile.squads,
+    clubGains.snap.g, clubGains.snap.day, clubGains.snap.trained, clubGains.snap.used, bestLift?.v, bestLift?.lift, league, stats, workouts, last, story, pics,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // when you were last in the app (your squad sees it when they tap you in the clubhouse): on opening it, coming back to
   // it, every five minutes while it's open, and on the way out. (`lastActive` isn't that: the server touches it too.)
   useEffect(() => {
     if (!user || !db || !code) return undefined;
-    const ref = doc(squadCol('squad_members'), `${code}_${user.uid}`);
+    const refs = code.split('|').map((c) => doc(squadCol('squad_members'), `${c}_${user.uid}`));
     let last = { at: Date.now(), here: true }; // (opening it is in the write above)
     const say = (here) => {
       if (here === last.here && Date.now() - last.at < 60 * 1000) return;
       last = { at: Date.now(), here };
-      setDoc(ref, { seenAt: Date.now(), here }, { merge: true }).catch(() => {});
+      refs.forEach((ref) => setDoc(ref, { seenAt: Date.now(), here }, { merge: true }).catch(() => {}));
     };
     const onVis = () => say(document.visibilityState === 'visible');
     const iv = setInterval(() => document.visibilityState === 'visible' && say(true), 5 * 60 * 1000);
@@ -366,16 +487,16 @@ export function usePublishMe({ user, profile, stats, workouts, counted, league, 
   const name = activeWorkout?.name || '';
   useEffect(() => {
     if (!user || !db || !code) return undefined;
-    const ref = doc(squadCol('squad_members'), `${code}_${user.uid}`);
+    const refs = code.split('|').map((c) => doc(squadCol('squad_members'), `${c}_${user.uid}`));
     if (!at) {
       if (!sent.current) return undefined;
       sent.current = false;
-      setDoc(ref, { live: { active: false, updatedAt: Date.now() } }, { merge: true }).catch(() => {});
+      refs.forEach((ref) => setDoc(ref, { live: { active: false, updatedAt: Date.now() } }, { merge: true }).catch(() => {}));
       return undefined;
     }
     const t = setTimeout(() => {
       sent.current = true;
-      setDoc(ref, { live: { active: true, name, setsDone: liveSets.done, setsTotal: liveSets.total, startedAt: at, updatedAt: Date.now() } }, { merge: true }).catch(() => {});
+      refs.forEach((ref) => setDoc(ref, { live: { active: true, name, setsDone: liveSets.done, setsTotal: liveSets.total, startedAt: at, updatedAt: Date.now() } }, { merge: true }).catch(() => {}));
     }, 3000);
     return () => clearTimeout(t);
   }, [user, code, at, name, liveSets.done, liveSets.total]);

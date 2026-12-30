@@ -3,7 +3,8 @@
 //
 //  · A workout counts (streak, league, Plates, quests, gains) with at least
 //    9 working sets AND 30 minutes. Anything less is only history.
-//  · A workout with no sets counts for nothing, ever.
+//  · A run counts at 20 minutes or 2 miles, whichever comes first (runs.js).
+//  · Any other workout with no sets counts for nothing, ever.
 //  · You can edit a workout for 7 days. Then it's locked for good.
 //  · Forgot to log one? You can add it until 48 hours after that day ended.
 //    It counts for history, charts and your streak, never for Plates, the
@@ -14,6 +15,11 @@
 export const RULES_V = 2;
 export const MIN_SETS = 9;
 export const MIN_MINUTES = 30;
+export const RUN_SECS = 20 * 60;
+export const RUN_MILES = 2;
+export const RUN_MAX_SEC = 12 * 3600;
+export const RUN_MAX_MI = 100;
+const FASTEST = 220; // seconds a mile. Nobody's quicker than that: a typo, so the distance doesn't count
 export const EDIT_DAYS = 7;
 export const ADD_HOURS = 48;
 const DAY = 86400000;
@@ -28,11 +34,27 @@ export const setsOf = (w) => {
   return Number(w.completedSets) || 0;
 };
 
+export const isRun = (w) => w?.kind === 'run' && Boolean(w.run);
+export const plausible = (run) => (Number(run?.secs) || 0) >= (Number(run?.mi) || 0) * FASTEST;
+export const runMeets = (run) => {
+  const secs = Number(run?.secs) || 0;
+  const mi = Number(run?.mi) || 0; // (a hair under: 3.2 km is two miles to anybody)
+  return secs >= RUN_SECS || (mi >= RUN_MILES - 0.015 && plausible(run));
+};
+// How much work it was, in sets: a run that only just counts is worth as much as a workout that only just does
+export const workOf = (w) => {
+  if (!isRun(w)) return setsOf(w);
+  if (!runMeets(w.run)) return 0;
+  const mi = plausible(w.run) ? Number(w.run.mi) || 0 : 0;
+  return Math.min(24, Math.round(MIN_SETS * Math.max(1, w.run.secs / RUN_SECS, mi / RUN_MILES)));
+};
+
 // Enough for a workout to count? (while it's going, or as it's saved)
 export const meetsRules = (sets, seconds) => sets >= MIN_SETS && seconds >= MIN_MINUTES * 60;
 
 // Plates, league, quests, gains
 export function countsFull(w) {
+  if (isRun(w)) return !w.late && w.counts !== false && runMeets(w.run);
   const n = setsOf(w);
   if (n <= 0) return false;
   if ((Number(w.rv) || 0) < RULES_V) return true;
@@ -40,7 +62,7 @@ export function countsFull(w) {
 }
 // The streak (a forgotten workout you added in time counts here too)
 export function countsStreak(w) {
-  if (w?.late) return setsOf(w) >= MIN_SETS;
+  if (w?.late) return isRun(w) ? runMeets(w.run) : setsOf(w) >= MIN_SETS;
   return countsFull(w);
 }
 

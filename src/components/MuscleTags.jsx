@@ -5,7 +5,7 @@ import { muscleLabel } from '../lib/muscleNames.js';
 
 export function MuscleTag({ m, main = true, children = null, className = '' }) {
   return (
-    <span className={`mus forge-muscle-chip ${main ? '' : 'half'} ${className}`} data-muscle={m}>
+    <span className={`mus vexel-muscle-chip ${main ? '' : 'half'} ${className}`} data-muscle={m}>
       <i aria-hidden="true" />
       {muscleLabel(m)}
       {children}

@@ -1,14 +1,11 @@
 // ============================================================================
-// THE YARD AND THE THINGS THE SQUAD CAN GET FOR THE CLUB, on screen: the lock on
-// the greyed-out yard, the page every one of them has (what it is, how far along
-// it is, who's in, and how much you're putting in), the Club tab in Customize,
+// WHAT OPENS UP IN THE CLUB, on screen: the lock on the greyed-out yard, the page
+// it has (how close you all are, and who's done what), the Club tab in Customize,
 // and the little staged scenes in both (your own avatar using the thing, drawn
 // by the same engine as the house). ClubView owns one of these.
 // ============================================================================
-import { CHIP_MIN, HOUSE, HOUSE_BY, aThing, chipAmounts, chipLeft, chipTotal, chippers, houseBlock, housePrice, houseSet, hasHouse, theThing, SQUAD_ROOM } from './house.js';
-import { PLATE_SVG } from './plateIcon.js';
-import { flyCoins, bump } from './coinFx.js';
-import { triggerHaptic, playCoin, playTone } from '../lib/feedback.js';
+import { HOUSE, HOUSE_BY, opensAt, houseSet, hasHouse, nextUp, theThing } from './house.js';
+import { triggerHaptic, playTone } from '../lib/feedback.js';
 
 const svg = (inner, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24">${inner}</svg>`;
 const LOCK = '<rect width="16" height="11" x="4" y="11" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>';
@@ -19,17 +16,15 @@ const GIVES = {
   flag: '<path d="M5 21V4"/><path d="M5 4.5c4-2 7 2 13.5 0v9c-6.5 2-9.5-2-13.5 0"/>',
   tent: '<path d="M12 4 2.5 20h19z"/><path d="M12 11.5 7.5 20"/><path d="M12 11.5 16.5 20"/>',
 };
-const MINUS = '<path d="M5 12h14"/>';
-const PLUS = '<path d="M5 12h14"/><path d="M12 5v14"/>';
+// (a workout)
+const BAR = '<path d="M6.5 7v10"/><path d="M17.5 7v10"/><path d="M3 9.5v5"/><path d="M21 9.5v5"/><path d="M6.5 12h11"/>';
 const fmtN = (n) => Math.round(n).toLocaleString('en-US');
 const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // what this phone has already watched arrive, for each squad
 const SEEN_KEY = 'forge_house_seen_v1';
-// ...and how much everybody had put in, the last time you looked
-const CHIPS_KEY = 'forge_chips_seen_v1';
-const readSeen = (key = SEEN_KEY) => {
+const readSeen = () => {
   try {
-    return JSON.parse(localStorage.getItem(key)) || {};
+    return JSON.parse(localStorage.getItem(SEEN_KEY)) || {};
   } catch {
     return {};
   }
@@ -40,15 +35,13 @@ export class HouseUI {
   constructor(view) {
     this.v = view;
     this.have = {};
-    this.chips = {}; // what everybody's put in: { id: { who: { n, at, name, u } } }
+    this.total = 0; // how many workouts you've all done
+    this.did = []; // ...and who did how many: [{ uid, name, n }], most first
     this.people = {}; // whose face goes with it: { account: { name, face, hex } }
-    this.amt = 0; // how much you're about to put in
-    this.hold = false; // (the tour's on: nothing new turns up until it's over)
     this.scope = null; // whose house this is (a squad's code, or 'me')
     this.pick = null;
-    this.waiting = []; // bought while Customize was open: they come down once it's closed
+    this.waiting = []; // opened while you were looking at something else: they come down once you're back
     this.st = null;
-    this.perWorkout = 60;
   }
 
   // ---------------------------------------------------------------- the pieces on the page
@@ -57,7 +50,7 @@ export class HouseUI {
     const b = document.createElement('button');
     b.className = 'ylock';
     b.hidden = true;
-    b.innerHTML = `<span class="yl-disc"><i></i>${svg(LOCK)}</span><span class="yl-price">${PLATE_SVG}<b></b></span>`;
+    b.innerHTML = `<span class="yl-disc"><i></i>${svg(LOCK)}</span><span class="yl-price">${svg(BAR)}<b></b></span>`;
     v.fullBtn.before(b);
     b.addEventListener('click', () => this.openPop('yard'));
     this.lockEl = b;
@@ -87,17 +80,10 @@ export class HouseUI {
           <div class="yp-who"></div>
         </div>
         <ul></ul>
-        <p class="yp-more"></p>
+        <h3 class="yp-then">Then</h3>
+        <div class="yp-more"></div>
       </div>
-      <div class="yp-foot">
-        <div class="yp-amts" role="group" aria-label="How much"></div>
-        <div class="yp-row">
-          <button class="yp-st" data-d="-1" aria-label="Less">${svg(MINUS)}</button>
-          <button class="yp-go"><span class="yp-l"></span><span class="bb-p">${PLATE_SVG}<b></b></span></button>
-          <button class="yp-st" data-d="1" aria-label="More">${svg(PLUS)}</button>
-        </div>
-        <p class="yp-bal"></p>
-      </div>`;
+      <div class="yp-foot"><button class="yp-go">Got it</button></div>`;
     const veil = document.createElement('div');
     veil.className = 'yveil';
     v.sheetRoot.append(veil, p);
@@ -106,27 +92,7 @@ export class HouseUI {
     this.popId = 'yard';
     veil.addEventListener('click', () => this.closePop());
     p.querySelector('.yp-x').addEventListener('click', () => this.closePop());
-    p.querySelector('.yp-go').addEventListener('click', () => this.putIn());
-    p.querySelector('.yp-amts').addEventListener('click', (e) => {
-      const q = e.target.closest('button');
-      if (q) this.setAmt(Number(q.dataset.n), true);
-    });
-    // less and more: a tap is one step, holding it keeps going
-    for (const st of p.querySelectorAll('.yp-st')) {
-      let t = 0;
-      const stop = () => clearTimeout(t);
-      const step = (wait) => {
-        this.nudge(Number(st.dataset.d));
-        t = setTimeout(() => step(70), wait);
-      };
-      st.addEventListener('pointerdown', (e) => {
-        if (e.button) return;
-        stop();
-        step(420);
-      });
-      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) st.addEventListener(ev, stop);
-      st.addEventListener('click', (e) => e.detail === 0 && this.nudge(Number(st.dataset.d))); // (a keyboard)
-    }
+    p.querySelector('.yp-go').addEventListener('click', () => this.closePop());
     p.addEventListener('keydown', (e) => e.key === 'Escape' && this.closePop());
   }
 
@@ -150,23 +116,19 @@ export class HouseUI {
   }
 
   // ---------------------------------------------------------------- what the squad has
-  // have: { id: { by, name, at } }. perWorkout: what a workout pays you these days (for "about 4 more workouts")
-  // me: which of the squad this phone belongs to; who: the name your Plates go under (see chipperId). chips, people: see above
-  setHouse(have, { perWorkout, me, who, chips = {}, people = {}, scope = 'me' } = {}) {
+  // have: { id: { at } }. total: how many workouts you've all done. did, people: who, and their faces
+  // me: which of the squad this phone belongs to
+  setHouse(have, { me, total = 0, did = [], people = {}, scope = 'me' } = {}) {
     const { club } = this.v;
     const was = houseSet(this.have);
     const now = houseSet(have || {});
     this.have = have || {};
-    if (perWorkout) this.perWorkout = perWorkout;
     if (me) this.me = me;
-    if (who) this.who = who;
     this.people = people;
-    const news = JSON.stringify(chips) !== JSON.stringify(this.chips) || scope !== this.scope;
-    this.chips = chips;
-    if (news) {
-      this.fillLock();
-      this.tellChips(scope);
-    }
+    const news = total !== this.total || JSON.stringify(did) !== JSON.stringify(this.did) || scope !== this.scope;
+    this.total = total;
+    this.did = did;
+    if (news) this.fillLock();
     this.v.worldEl.classList.toggle('yard-shut', this.locked);
     if (scope !== this.scope) {
       // opening the Club, or a different squad: whatever's new since this phone last looked still gets its moment
@@ -190,7 +152,7 @@ export class HouseUI {
       return;
     }
     if (gone.length || fresh.length > 2) {
-      // (the test page putting everything back, or everything at once)
+      // (a different squad's, or everything at once)
       this.waiting = [];
       club.setHave(now, { quiet: true });
       this.keepSeen([...now]);
@@ -202,34 +164,6 @@ export class HouseUI {
     this.settle();
   }
 
-  buyer(id) {
-    const q = this.have[id];
-    return !q ? '' : q.by && q.by === this.me ? 'You' : q.name || '';
-  }
-
-  // did more than one of you pay for it?
-  shared(id) {
-    return chippers(this.chips, id).length > 1;
-  }
-
-  // somebody put Plates in since you last looked: it's in the clubhouse's news
-  tellChips(scope) {
-    const all = readSeen(CHIPS_KEY);
-    const was = all[scope];
-    const now = Object.fromEntries(Object.keys(this.chips).map((id) => [id, Object.fromEntries(Object.entries(this.chips[id]).map(([k, c]) => [k, c.n]))]));
-    if (was) {
-      const L = [];
-      for (const id of Object.keys(now)) for (const k of Object.keys(now[id])) if (k !== this.who && now[id][k] > (was[id]?.[k] || 0)) L.push({ id, c: this.chips[id][k], n: now[id][k] - (was[id]?.[k] || 0) });
-      for (const { id, c, n } of L.sort((a, b) => a.c.at - b.c.at).slice(-4)) this.v.club.log(`${c.name || 'Somebody'} put ${fmtN(n)} toward ${theThing(id)}`, 'gain', this.v.club.byId[c.u] ? c.u : null);
-    }
-    try {
-      all[scope] = now;
-      localStorage.setItem(CHIPS_KEY, JSON.stringify(all));
-    } catch {
-      // (told again next time)
-    }
-  }
-
   refresh() {
     const { v } = this;
     v.placeEveryone?.();
@@ -238,8 +172,8 @@ export class HouseUI {
       v.syncBuyBar();
     }
     if (this.pop.classList.contains('on')) {
-      // (whatever you had open just got paid off by somebody else)
-      if (hasHouse(this.have, this.popId) && !this.pop.querySelector('.yp-go').classList.contains('paid')) this.closePop();
+      // (somebody's workout just opened it)
+      if (hasHouse(this.have, this.popId)) this.closePop();
       else this.fillPop();
     }
     v.kick();
@@ -255,10 +189,10 @@ export class HouseUI {
     }
   }
 
-  // everything that's been bought and isn't in the house yet: in it goes, once you're looking at the house
+  // everything that's opened and isn't in the house yet: in it goes, once you're looking at the house
   settle() {
     const { v } = this;
-    if (!this.waiting.length || this.hold || !v.attached || v.asleep || !v.inView) return;
+    if (!this.waiting.length || !v.attached || v.asleep || !v.inView) return;
     if (!v.E.WORLD.isReady() || document.querySelector('.sp')) {
       // (still being drawn, or there's a card over it)
       clearTimeout(this.later);
@@ -272,12 +206,11 @@ export class HouseUI {
       setTimeout(() => {
         if (!hasHouse(this.have, id)) return;
         this.keepSeen([...new Set([...(readSeen()[this.scope] || []), id])]);
-        const name = this.buyer(id);
-        const { by } = this.have[id];
-        v.club.log(this.shared(id) ? `You all paid for ${theThing(id)}. ${name || 'Somebody'} put in the last of it` : id === 'yard' ? `${name || 'Somebody'} unlocked the yard for everybody` : `${name || 'Somebody'} got everybody ${aThing(id)}`, 'gain', by === this.me ? 'you' : v.club.byId[by] ? by : null);
+        const n = opensAt(id);
+        v.club.log(id === 'yard' ? `${n} workouts between you. The yard’s open` : `${n} workouts between you, and there’s ${/s$/.test(HOUSE_BY[id].n) ? '' : /^[aeiou]/i.test(HOUSE_BY[id].n) ? 'an ' : 'a '}${HOUSE_BY[id].n.toLowerCase()}`, 'gain');
         if (id === 'yard') this.openYard();
         else {
-          v.club.place(id, name);
+          v.club.place(id, '');
           v.userHold = 0;
         }
         v.kick();
@@ -317,14 +250,14 @@ export class HouseUI {
   }
 
   // ---------------------------------------------------------------- the lock out in the yard
-  // (the ring round it fills up as the squad pays it off)
+  // (the ring round it fills up as you all train)
   fillLock() {
-    const price = housePrice('yard');
-    const n = Math.min(price, chipTotal(this.chips, 'yard'));
-    this.lockEl.style.setProperty('--p', `${(n / price) * 360}deg`);
+    const at = opensAt('yard');
+    const n = Math.min(at, this.total);
+    this.lockEl.style.setProperty('--p', `${(n / at) * 360}deg`);
     this.lockEl.classList.toggle('going', n > 0);
-    this.lockEl.querySelector('.yl-price b').textContent = n > 0 ? `${fmtN(n)} / ${fmtN(price)}` : fmtN(price);
-    this.lockEl.setAttribute('aria-label', `The yard is locked. ${fmtN(n)} of ${fmtN(price)} Plates are in`);
+    this.lockEl.querySelector('.yl-price b').textContent = `${n} / ${at}`;
+    this.lockEl.setAttribute('aria-label', `The yard is locked. It opens at ${at} workouts, and you’ve done ${n}`);
   }
 
   syncLock() {
@@ -425,24 +358,15 @@ export class HouseUI {
   }
 
   // ---------------------------------------------------------------- the page
-  // amt: how much is picked when it opens
-  openPop(id = 'yard', { amt = 0 } = {}) {
+  openPop(id = 'yard') {
     const { v } = this;
     if (hasHouse(this.have, id) || v.gated) return;
-    // (from Customize it comes up over it, and that's where you are again when you close it)
-    this.over = v.sheet.classList.contains('on');
-    v.homeSheet();
     triggerHaptic(10);
     this.popId = id;
-    this.pop.classList.remove('just');
-    this.pop.querySelector('.yp-go').classList.remove('paid');
     this.pop.querySelector('.yp-body').scrollTop = 0;
-    const { steps, most } = chipAmounts(chipLeft(this.chips, id), v.wallet.balance);
-    this.amt = Math.min(most, amt || steps[1]);
     this.fillPop();
     this.pop.classList.add('on');
-    if (this.over) this.veil.classList.add('on');
-    else v.shade.classList.add('on');
+    v.shade.classList.add('on');
     this.play(id, this.pop.querySelector('canvas'));
     setTimeout(() => this.pop.querySelector('.yp-x').focus({ preventScroll: true }), 60);
   }
@@ -452,154 +376,53 @@ export class HouseUI {
     const { v } = this;
     this.pop.classList.remove('on');
     this.veil.classList.remove('on');
-    if (this.over && v.sheet.classList.contains('on')) {
-      this.over = false;
-      this.syncTab(v.cat === 'Club');
-      v.syncBuyBar();
-      return;
-    }
     v.shade.classList.remove('on');
     this.stop();
     this.settle();
   }
 
   fillPop() {
-    const { v } = this;
     const p = this.pop;
     const id = this.popId;
     const q = HOUSE_BY[id];
-    const yard = id === 'yard';
-    const squad = v.data?.inSquad !== false;
-    p.classList.toggle('yard', yard);
-    p.setAttribute('aria-label', yard ? 'Unlock the yard' : q.n);
-    p.querySelector('h2').textContent = yard ? 'Unlock the yard' : q.n;
-    p.querySelector('.yp-lead').textContent = `${yard ? '' : `${q.does}. `}${squad ? 'Put in what you like. Once it’s paid for, it’s everybody’s.' : 'Put in a bit at a time, or all at once.'}`;
-    p.querySelector('ul').innerHTML = (q.gives || []).map(([ic, t, d]) => `<li><i>${svg(GIVES[ic])}</i><div><b>${t}</b><span>${d}</span></div></li>`).join('');
-    const names = HOUSE.filter((x) => x.where === 'yard' && x.id !== 'yard').map((x) => x.n.toLowerCase());
-    const more = p.querySelector('.yp-more');
-    more.hidden = !yard;
-    if (yard) more.innerHTML = `Then make it yours. You can add a <b>${names.slice().reverse().slice(0, 5).join('</b>, <b>')}</b> and more in Customize.`;
-    this.fillProgress();
-    this.fillFoot();
-  }
-
-  // how far along it is, and who's in
-  fillProgress() {
-    const id = this.popId;
-    const p = this.pop;
-    const price = housePrice(id);
-    const L = chippers(this.chips, id).sort((a, b) => (b.uid === this.who) - (a.uid === this.who)); // (you first, then most first)
-    const n = Math.min(price, chipTotal(this.chips, id));
-    p.querySelector('.yp-nums b').textContent = fmtN(n);
-    p.querySelector('.yp-nums span').textContent = `of ${fmtN(price)} Plates`;
-    p.querySelector('.yp-bar i').style.width = `${(n / price) * 100}%`;
-    const who = p.querySelector('.yp-who');
     const squad = this.v.data?.inSquad !== false;
-    const sig = JSON.stringify([id, L, squad]);
+    p.classList.add('yard');
+    p.setAttribute('aria-label', q.n);
+    p.querySelector('h2').textContent = `${q.n} opens at ${q.at}`;
+    p.querySelector('.yp-lead').textContent = squad ? 'Every workout any of you does counts toward it.' : 'Every workout you do counts toward it.';
+    p.querySelector('ul').innerHTML = (q.gives || []).map(([ic, t, d]) => `<li><i>${svg(GIVES[ic])}</i><div><b>${t}</b><span>${d}</span></div></li>`).join('');
+    // what comes after it, a little picture each
+    const more = p.querySelector('.yp-more');
+    if (!more.childElementCount) {
+      for (const x of HOUSE.filter((y) => y.at > q.at)) {
+        const d = document.createElement('div');
+        const cv = document.createElement('canvas');
+        const n = document.createElement('b');
+        d.setAttribute('role', 'img');
+        d.setAttribute('aria-label', `${x.n} at ${x.at} workouts`);
+        n.textContent = String(x.at);
+        d.append(cv, n);
+        more.append(d);
+        this.picture(cv, x.id, this.v.E.WORLD);
+      }
+    }
+    // how close you are, and who's done what
+    const n = Math.min(q.at, this.total);
+    p.querySelector('.yp-nums b').textContent = String(n);
+    p.querySelector('.yp-nums span').textContent = `of ${q.at} workouts`;
+    p.querySelector('.yp-bar i').style.width = `${(n / q.at) * 100}%`;
+    const who = p.querySelector('.yp-who');
+    const L = squad ? this.did : [];
+    const sig = JSON.stringify([id, L]);
     if (who.sig === sig) return;
     who.sig = sig;
-    if (!L.length) {
-      who.innerHTML = `<p>${squad ? 'Nobody’s put anything in yet. Be the first.' : 'When you’re in a squad, they can put in too.'}</p>`;
-      return;
-    }
-    const row = (c) => {
-      const m = this.people[c.u] || {};
-      const you = c.uid === this.who;
-      const name = you ? 'You' : c.name || m.name || 'Somebody';
-      return `<span class="${you ? 'me' : ''}"><i style="background:${esc(m.hex || '#52525b')}">${m.face ? `<img src="${esc(m.face)}" alt="">` : esc(name.slice(0, 1).toUpperCase())}</i><em>${esc(name)}</em><b>${fmtN(c.n)}</b></span>`;
-    };
-    who.innerHTML = L.map(row).join('');
-  }
-
-  // how much you're putting in
-  fillFoot() {
-    const { v } = this;
-    const p = this.pop;
-    const go = p.querySelector('.yp-go');
-    const bal = v.wallet.balance;
-    const left = chipLeft(this.chips, this.popId);
-    const { steps, most, all } = chipAmounts(left, bal);
-    const low = Math.min(CHIP_MIN, left, bal);
-    this.amt = Math.max(low, Math.min(most, this.amt));
-    const none = bal < 1;
-    const amts = p.querySelector('.yp-amts');
-    amts.hidden = none;
-    const list = [...steps.filter((n) => n < left).map((n) => [n, fmtN(n), n > bal]), [most, all ? `All ${fmtN(most)}` : `Max ${fmtN(most)}`, none]];
-    amts.innerHTML = list.map(([n, t, off]) => `<button data-n="${n}" aria-pressed="${n === this.amt}"${n === this.amt ? ' class="on"' : ''}${off ? ' disabled' : ''}>${t}</button>`).join('');
-    for (const st of p.querySelectorAll('.yp-st')) {
-      st.hidden = none;
-      st.disabled = Number(st.dataset.d) < 0 ? this.amt <= low : this.amt >= most;
-    }
-    // (what it would look like, on the bar)
-    const price = housePrice(this.popId);
-    const u = p.querySelector('.yp-bar u');
-    u.style.left = `${((price - left) / price) * 100}%`;
-    u.style.width = `${(this.amt / price) * 100}%`;
-    if (go.classList.contains('paid')) return;
-    const n = Math.max(1, Math.ceil(Math.min(left, 150) / Math.max(20, this.perWorkout)));
-    go.classList.toggle('short', none);
-    go.disabled = none;
-    go.querySelector('.bb-p').hidden = none;
-    go.querySelector('.bb-p b').textContent = fmtN(this.amt);
-    p.querySelector('.yp-l').textContent = none ? 'You’re out of Plates' : this.amt >= left ? (this.popId === 'yard' ? 'Unlock it' : 'Get it') : 'Put in';
-    p.querySelector('.yp-bal').textContent = none ? `${n === 1 ? 'Your next workout pays' : `${n} workouts pay`} about ${fmtN(n * Math.max(20, this.perWorkout))}` : `You have ${fmtN(bal)} Plates`;
-  }
-
-  setAmt(n, tap = false) {
-    if (this.pop.querySelector('.yp-go').classList.contains('paid')) return;
-    const was = this.amt;
-    this.pop.classList.remove('just');
-    this.amt = n;
-    this.fillFoot();
-    if (tap || this.amt !== was) triggerHaptic(tap ? 8 : 4);
-  }
-
-  // less, more: small steps while it's little, bigger ones after that, always landing on round numbers
-  nudge(d) {
-    const by = this.amt + (d < 0 ? -1 : 0) < 100 ? 10 : this.amt + (d < 0 ? -1 : 0) < 500 ? 25 : 50;
-    this.setAmt(d > 0 ? Math.floor(this.amt / by) * by + by : Math.ceil(this.amt / by) * by - by);
-  }
-
-  // in it goes. `stamp`: see usePlates (the tour puts in its 150 once, however often it's asked)
-  putIn(stamp) {
-    const { v } = this;
-    const go = this.pop.querySelector('.yp-go');
-    if (go.classList.contains('paid')) return null;
-    const id = this.popId;
-    const got = houseBlock(id, this.have, v.wallet.balance) ? null : v.onChip?.(id, this.amt, stamp);
-    if (!got) {
-      this.nope(go);
-      return null;
-    }
-    if (v.sound) playCoin(true);
-    triggerHaptic(got.done ? [12, 50, 20] : [10, 40, 14]);
-    go.classList.add('paid');
-    this.pop.classList.add('just');
-    go.querySelector('.bb-p b').textContent = fmtN(got.n);
-    this.pop.querySelector('.yp-l').textContent = got.done ? (id === 'yard' ? 'Unlocked!' : 'It’s yours!') : 'You’re in';
-    const bar = this.pop.querySelector('.yp-bar');
-    flyCoins(go, bar.querySelector('i'), { n: Math.min(12, 4 + Math.round(got.n / 60)), toEnd: true, onLand: () => { bump(bar); if (v.sound) playTone(got.done ? 1567.98 : 1318.51, 0.18, 'triangle', 0.08); } });
-    const { over } = this;
-    setTimeout(() => {
-      if (got.done) {
-        // back to the house, to see it arrive
-        this.closePop();
-        if (over) v.closeSheet();
-        setTimeout(() => go.classList.remove('paid'), 320);
-        return;
-      }
-      go.classList.remove('paid');
-      if (this.pop.classList.contains('on')) this.fillPop();
-      this.v.syncBuyBar();
-    }, got.done ? 1250 : 1150);
-    return got;
-  }
-
-  nope(el) {
-    triggerHaptic([10, 40, 10]);
-    el.classList.remove('nope');
-    void el.offsetWidth;
-    el.classList.add('nope');
+    who.hidden = !L.length;
+    who.innerHTML = L.map((c) => {
+      const m = this.people[c.uid] || {};
+      const you = c.uid === this.me;
+      const name = you ? 'You' : c.name.split(' ')[0] || m.name || 'Somebody';
+      return `<span class="${you ? 'me' : ''}"><i style="background:${esc(m.hex || '#52525b')}">${m.face ? `<img src="${esc(m.face)}" alt="">` : esc(name.slice(0, 1).toUpperCase())}</i><em>${esc(name)}</em><b>${c.n}</b></span>`;
+    }).join('');
   }
 
   // ---------------------------------------------------------------- the Club tab in Customize
@@ -611,12 +434,13 @@ export class HouseUI {
       if (this.st?.canvas === this.stageC) this.stop();
       return;
     }
-    if (!this.pick) this.pick = this.locked ? 'yard' : (HOUSE.find((q) => !hasHouse(this.have, q.id)) || HOUSE[1]).id;
+    if (!this.pick) this.pick = nextUp(this.have, this.total)?.id || 'arcade';
     this.play(this.pick, this.stageC);
     const q = HOUSE_BY[this.pick];
     this.capEl.querySelector('b').textContent = q.n;
     const got = this.have[this.pick];
-    this.capEl.querySelector('span').textContent = got ? (this.shared(this.pick) ? 'You all paid for this' : this.buyer(this.pick) ? `${this.buyer(this.pick)} got this for everybody` : 'The squad has this') : q.does;
+    const left = q.at - this.total;
+    this.capEl.querySelector('span').textContent = got ? q.does : left > 0 ? `Opens at ${q.at} workouts, ${left} to go` : `Opens at ${q.at} workouts`;
   }
 
   choose(id) {
@@ -637,17 +461,18 @@ export class HouseUI {
       const i = document.createElement('i');
       const got = hasHouse(this.have, id);
       i.className = `lk${got ? ' got' : ''}`;
-      i.innerHTML = got ? svg(CHECK) : `${svg(LOCK)}<span>${fmtN(housePrice(id))}</span>`;
+      i.innerHTML = got ? svg(CHECK) : `${svg(LOCK)}<span>${opensAt(id)}</span>`;
       return i;
     };
-    const aria = (q) => (hasHouse(this.have, q.id) ? `${q.n}, the squad has it` : `${q.n}, locked, ${fmtN(chipTotal(this.chips, q.id))} of ${fmtN(q.price)} Plates in`);
-    // (how far along it is)
+    const aria = (q) => (hasHouse(this.have, q.id) ? `${q.n}, open` : `${q.n}, opens at ${q.at} workouts`);
+    // (how far along it is: only on the one that's next, or every one of them would say nearly the same)
+    const next = nextUp(this.have, this.total);
     const along = (id) => {
+      if (next?.id !== id || !this.total) return [];
       const u = document.createElement('u');
-      const n = chipTotal(this.chips, id);
       u.className = 'along';
-      u.innerHTML = `<i style="width:${Math.min(100, (n / housePrice(id)) * 100)}%"></i>`;
-      return n > 0 && !hasHouse(this.have, id) ? [u] : [];
+      u.innerHTML = `<i style="width:${Math.min(100, (this.total / next.at) * 100)}%"></i>`;
+      return [u];
     };
     const yardCard = () => {
       const q = HOUSE_BY.yard;
@@ -686,17 +511,16 @@ export class HouseUI {
       }
       host.append(g);
     };
-    // (what goes in the house first: that's what you can always get)
-    section('For the house', '', HOUSE.filter((q) => q.where === 'house'));
+    const tip = document.createElement('p');
+    tip.className = 'fit-tip top';
+    tip.innerHTML = `<b>${fmtN(this.total)}</b> workout${this.total === 1 ? '' : 's'} ${v.data?.inSquad === false ? 'so far' : 'together'}${next ? `. ${esc(theThing(next.id).replace(/^t/, 'T'))} is next, ${next.left ? `${next.left} to go` : 'any moment now'}` : '. Everything’s open'}.`;
+    host.append(tip);
+    section('In the house', '', HOUSE.filter((q) => q.where === 'house'));
     if (this.locked) {
       label('The yard', '');
       yardCard();
     }
-    section('For the yard', this.locked ? 'Unlock the yard first' : '', HOUSE.filter((q) => q.where === 'yard' && q.id !== 'yard'));
-    const tip = document.createElement('p');
-    tip.className = 'fit-tip';
-    tip.textContent = v.data?.inSquad === false ? 'Put in a bit at a time, or pay for something in one go. Once it’s in the Club, it’s there for good.' : `Everything here is for the whole squad. Put in as much or as little as you like, or pay for all of something yourself.${this.locked ? ` The yard also makes room for ${SQUAD_ROOM.yard} of you.` : ''}`;
-    host.append(tip);
+    section('In the yard', '', HOUSE.filter((q) => q.where === 'yard' && q.id !== 'yard'));
   }
 
   // the thing itself, cut out of the house's own picture
@@ -753,63 +577,5 @@ export class HouseUI {
     g.drawImage(buf, 672 - WORLD.X0, 26, 150, 96, 0, 0, 150, 96);
     WORLD.setHave(cur);
     this.post = cv;
-  }
-
-  // the bar at the bottom of Customize
-  bar() {
-    const id = this.pick;
-    if (!id || hasHouse(this.have, id)) return null;
-    const n = chipTotal(this.chips, id);
-    const why = houseBlock(id, this.have, this.v.wallet.balance);
-    return {
-      name: HOUSE_BY[id].n,
-      price: chipLeft(this.chips, id),
-      kind: n > 0 ? `${fmtN(n)} of ${fmtN(housePrice(id))} in` : this.v.data?.inSquad === false ? 'For the Club' : 'For the squad',
-      label: why === 'yard' ? 'Yard first' : 'Chip in',
-      off: why === 'yard',
-      short: Math.max(0, chipLeft(this.chips, id) - this.v.wallet.balance), // (how far off buying it outright they are)
-    };
-  }
-
-  // everything has its own page: that's where you put Plates in. (What goes in the yard: the yard's, while it's locked)
-  buy() {
-    this.openPop(houseBlock(this.pick, this.have, this.v.wallet.balance) === 'yard' ? 'yard' : this.pick);
-  }
-
-  // or all of what's left in one tap, and straight back to the house to see it arrive
-  buyAll(el) {
-    const { v } = this;
-    const id = this.pick;
-    if (!id || el.classList.contains('paid') || hasHouse(this.have, id)) return;
-    const left = chipLeft(this.chips, id);
-    const bal = v.wallet.balance;
-    const kind = v.buyBar.querySelector('.bb-k');
-    if (bal < left) {
-      this.nope(el);
-      kind.textContent = `Need ${fmtN(left - bal)} more`;
-      v.buyBar.classList.add('tell');
-      clearTimeout(this.kindT);
-      this.kindT = setTimeout(() => v.syncBuyBar(), 2600);
-      return;
-    }
-    el.classList.add('paid'); // (the bar holds still while it's this)
-    const got = houseBlock(id, this.have, bal) ? null : v.onChip?.(id, left);
-    if (!got) {
-      el.classList.remove('paid');
-      this.nope(el);
-      return;
-    }
-    clearTimeout(this.kindT);
-    el.querySelector('.bb-l').textContent = id === 'yard' ? 'Unlocked!' : 'It’s yours!';
-    if (v.sound) playCoin(true);
-    triggerHaptic([12, 50, 20]);
-    flyCoins(v.balEl, el, { n: Math.min(12, 4 + Math.round(got.n / 60)), onLand: () => { if (v.sound) playTone(1567.98, 0.18, 'triangle', 0.08); } });
-    setTimeout(() => {
-      if (v.sheet.classList.contains('on')) v.closeSheet();
-      setTimeout(() => {
-        el.classList.remove('paid');
-        v.syncBuyBar();
-      }, 320);
-    }, 1250);
   }
 }

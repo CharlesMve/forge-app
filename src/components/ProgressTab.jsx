@@ -13,6 +13,7 @@ import { MuscleMap } from './MuscleMap.jsx';
 import { Strength } from './Strength.jsx';
 import { WeightCard, WeighInSheet } from './Weight.jsx';
 import { numText } from '../lib/textFormat.js';
+import { tidyGoals } from '../lib/goals.js';
 
 const big = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1000)}k` : numText(Math.round(n)));
 
@@ -20,7 +21,7 @@ const whole = (n) => numText(Math.round(n));
 
 export function ProgressTab({
   profile, plan, stats, lifts, preps, workouts, weighIns, allExercises, getExerciseMeta, updateProfile,
-  onSettings, onHelp, onDelete, onEdit, onAdd, onResume, recapList, onRecap, onStartNext, onLogWeight, onDeleteWeight, onAddLift, onPlates, showToast, calFocus, build,
+  onSettings, onHelp, onDelete, onEdit, onAdd, onResume, recapList, onRecap, onStartNext, onLogWeight, onDeleteWeight, onAddLift, onPlates, showToast, calFocus, build, onGoals,
 }) {
   const [weigh, setWeigh] = useState(null); // null | 'log' | 'goal' | 'all'
   const goalWeight = Number(profile.goalWeight) > 0 ? convertBody(profile.goalWeight, profile.goalWeightUnit || profile.unit, profile.unit) : null;
@@ -71,8 +72,8 @@ export function ProgressTab({
         />
         {/* (nothing to show on these two before your first workout) */}
         {workouts.length > 0 && <Strength lifts={lifts} preps={preps} allExercises={allExercises} getExerciseMeta={getExerciseMeta} unit={profile.unit} onLoadBar={onPlates} look={look} build={build} />}
-        {workouts.length > 0 && <MuscleMap workouts={workouts} profile={profile} getExerciseMeta={getExerciseMeta} updateProfile={updateProfile} onAddLift={onAddLift} showToast={showToast} />}
-        <WeightCard weighIns={weighIns} unit={profile.unit} goal={goalWeight} onOpen={setWeigh} />
+        {workouts.length > 0 && <MuscleMap workouts={workouts} profile={profile} getExerciseMeta={getExerciseMeta} updateProfile={updateProfile} onAddLift={onAddLift} onGoals={onGoals} showToast={showToast} />}
+        <WeightCard weighIns={weighIns} unit={profile.unit} goal={goalWeight} goals={profile.goals} onOpen={setWeigh} />
       </div>
       {weigh && (
         <WeighInSheet
@@ -80,9 +81,16 @@ export function ProgressTab({
           weighIns={weighIns}
           unit={profile.unit}
           goal={goalWeight}
+          goals={profile.goals}
           onLog={onLogWeight}
           onDelete={onDeleteWeight}
-          onGoal={(g) => updateProfile({ goalWeight: g || null, goalWeightUnit: profile.unit })}
+          onGoal={(g, join) =>
+            updateProfile({
+              goalWeight: g || null,
+              goalWeightUnit: profile.unit,
+              ...(join ? { goals: tidyGoals({ gear: ['gym'], level: 1, ...profile.goals, list: [...(profile.goals?.list || []), { id: join }] }), goalsAsked: true } : {}),
+            })
+          }
           onClose={() => setWeigh(null)}
         />
       )}

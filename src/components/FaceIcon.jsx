@@ -20,7 +20,7 @@ export function FaceIcon({ uid, name, color, face: faceProp = null, className = 
   return (
     <div className={`relative ${shape} font-bold flex items-center justify-center flex-shrink-0 ${color || AVATAR_COLORS[0]} ${className}`} title={title}>
       {face ? (
-        <span className={`forge-face ${shape}`} aria-hidden="true">
+        <span className={`vexel-face ${shape}`} aria-hidden="true">
           <img src={face} alt="" draggable={false} />
         </span>
       ) : (

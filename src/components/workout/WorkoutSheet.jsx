@@ -23,6 +23,7 @@ import { Tube } from '../NeonSign.jsx';
 import { Tally } from '../ink.jsx';
 import { OnWall } from '../../app/Wall.jsx';
 import { signText, wide } from '../../lib/neonType.js';
+import { CameraButton } from '../GymPics.jsx';
 import { Haptic } from '../Haptic.jsx';
 import { SwapSheet } from '../SwapSheet.jsx';
 import { ExercisePickerModal } from '../modals/ExercisePickerModal.jsx';
@@ -83,7 +84,7 @@ const RestBar = memo(function RestBar({ endsAt, total, sound, next, onAdjust, on
   const text = formatDuration(left);
   return (
     <div className="ws-rest">
-      <div className="ws-rest-in forge-rise">
+      <div className="ws-rest-in vexel-rise">
         <div className={`gymclock ${left <= 3 ? 'last' : ''}`}>
           <p className="gymclock-t" role="timer" aria-label={`${text} of rest left`}>
             {text.split('').map((c, i) => (
@@ -202,13 +203,13 @@ function LiftMenu({ meta, ex, note, onClose, onPlates, onRamp, onSwap, onOrder, 
                   onSaveNote(text);
                   close();
                 }}
-                className="min-h-[46px] px-4 rounded-xl accent-bg text-[14.5px] font-bold forge-tap"
+                className="min-h-[46px] px-4 rounded-xl accent-bg text-[14.5px] font-bold vexel-tap"
               >
                 Save
               </button>
             </div>
           </div>
-          <button onClick={onRemove} className="w-full min-h-[48px] rounded-2xl bg-rose-500/10 text-rose-400 text-[15px] font-bold flex items-center justify-center gap-2 forge-tap">
+          <button onClick={onRemove} className="w-full min-h-[48px] rounded-2xl bg-rose-500/10 text-rose-400 text-[15px] font-bold flex items-center justify-center gap-2 vexel-tap">
             <Trash2 className="w-4 h-4" /> Take it out of today
           </button>
         </>
@@ -219,7 +220,7 @@ function LiftMenu({ meta, ex, note, onClose, onPlates, onRamp, onSwap, onOrder, 
 
 export function WorkoutSheet({
   aw, edit, stats, bests, lifts, profile, allExercises, getExerciseMeta, lastNote = null, planLift, onLight, onAddCustomExercise,
-  rest, onStartRest, onAdjustRest, onStopRest, onMinimize, onDiscard, onFinish, onPlates, onPinNote, showToast,
+  rest, onStartRest, onAdjustRest, onStopRest, onMinimize, onDiscard, onFinish, onPlates, onPinNote, showToast, pics,
 }) {
   const unit = profile.unit;
   const sound = profile.soundEnabled;
@@ -509,7 +510,7 @@ export function WorkoutSheet({
   const phases = [['warmup', `Warm-up${far(aw.warmup)}`], ['lifts', 'Lifts'], ['cooldown', `Cool-down${far(aw.cooldown)}`]];
 
   return (
-    <div className="fixed inset-0 z-50 ws inked text-zinc-100 flex flex-col w-full max-w-[480px] mx-auto forge-sheet">
+    <div className="fixed inset-0 z-50 ws inked text-zinc-100 flex flex-col w-full max-w-[480px] mx-auto vexel-sheet">
       <header style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 10px), 16px)' }} className="ws-top">
         <i className="bolt l" aria-hidden="true" />
         <i className="bolt r" aria-hidden="true" />
@@ -537,11 +538,12 @@ export function WorkoutSheet({
               </span>
             </>
           )}
+          <CameraButton pics={pics} />
         </div>
         <Segmented value={aw.phase} onChange={setPhase} options={phases.map(([value, label]) => ({ value, label }))} size="sm" />
       </header>
 
-      <div ref={scroller} onPointerDown={() => (settle.current.until = 0)} onScroll={(e) => { if (performance.now() < settle.current.until && Math.abs(e.currentTarget.scrollTop - settle.current.y) > 1) e.currentTarget.scrollTop = settle.current.y; places.current[aw.phase] = e.currentTarget.scrollTop; }} className="forge-solo relative z-[1] flex-1 overflow-y-auto overscroll-contain px-3.5 pt-4 space-y-3 pb-40">
+      <div ref={scroller} onPointerDown={() => (settle.current.until = 0)} onScroll={(e) => { if (performance.now() < settle.current.until && Math.abs(e.currentTarget.scrollTop - settle.current.y) > 1) e.currentTarget.scrollTop = settle.current.y; places.current[aw.phase] = e.currentTarget.scrollTop; }} className="vexel-solo relative z-[1] flex-1 overflow-y-auto overscroll-contain px-3.5 pt-4 space-y-3 pb-40">
         {aw.phase !== 'lifts' ? (
           <Phases
             key={aw.phase} aw={aw} edit={edit} sound={sound} showToast={showToast} phase={aw.phase} onNext={() => setPhase('lifts')} onFinish={onFinish}
@@ -553,11 +555,11 @@ export function WorkoutSheet({
               <div className="ws-card p-3.5">
                 <CoachSays className="flat" size={78} mood="chill" title="Lighter week?" line={say(aw.offerLight, {}, seed)} why="Less weight and one set fewer on each lift, just this once. This won't hurt your league score.">
                   <div className="flex gap-2 mt-3">
-                    <button onClick={() => { triggerHaptic(12); onLight(true); }} className="relative flex-1 min-h-[46px] rounded-2xl accent-bg font-bold text-[14.5px] forge-tap">
+                    <button onClick={() => { triggerHaptic(12); onLight(true); }} className="relative flex-1 min-h-[46px] rounded-2xl accent-bg font-bold text-[14.5px] vexel-tap">
                       Go light
                       <Haptic />
                     </button>
-                    <button onClick={() => onLight(false)} className="flex-1 min-h-[46px] rounded-2xl bg-white/[0.08] font-bold text-[14.5px] forge-tap">
+                    <button onClick={() => onLight(false)} className="flex-1 min-h-[46px] rounded-2xl bg-white/[0.08] font-bold text-[14.5px] vexel-tap">
                       Not today
                     </button>
                   </div>
@@ -639,7 +641,7 @@ export function WorkoutSheet({
                             triggerHaptic(10);
                             addLift(getExerciseMeta(id));
                           }}
-                          className="chip forge-tap ws-quick"
+                          className="chip vexel-tap ws-quick"
                         >
                           {shortLift(getExerciseMeta(id).name)}
                         </button>
@@ -651,7 +653,7 @@ export function WorkoutSheet({
             )}
 
             {allDone && (
-              <button onClick={onFinish} className="ws-done !mt-4 forge-pop-in">
+              <button onClick={onFinish} className="ws-done !mt-4 vexel-pop-in">
                 <Check className="w-5 h-5" strokeWidth={3} /> That&apos;s everything. Finish
                 <Haptic />
               </button>
@@ -676,7 +678,7 @@ export function WorkoutSheet({
               Drop this workout
             </OnWall>
           ) : (
-            <div className="niche inline-flex items-center gap-2.5 pl-4 pr-2 py-2 forge-pop-in">
+            <div className="niche inline-flex items-center gap-2.5 pl-4 pr-2 py-2 vexel-pop-in">
               <span className="text-[14px] text-rose-400 font-bold">Nothing gets saved</span>
               <button onClick={onDiscard} className="min-h-[40px] px-4 rounded-xl bg-rose-500 text-white text-[14px] font-bold">
                 Drop it
@@ -749,7 +751,7 @@ export function WorkoutSheet({
                         editSet(type.i, type.s, { type: t.id });
                         close();
                       }}
-                      className={`w-full min-h-[60px] px-3.5 rounded-2xl flex items-center gap-3.5 text-left forge-tap ${on ? 'accent-muted-bg' : 'bg-[#1C1C21]'}`}
+                      className={`w-full min-h-[60px] px-3.5 rounded-2xl flex items-center gap-3.5 text-left vexel-tap ${on ? 'accent-muted-bg' : 'bg-[#1C1C21]'}`}
                     >
                       <span className={`ws-row-n ${t.cls}`}>{t.short || '1'}</span>
                       <span className="flex-1">
@@ -767,7 +769,7 @@ export function WorkoutSheet({
                     deleteSet(type.i, type.s);
                     close();
                   }}
-                  className="w-full min-h-[48px] rounded-2xl bg-rose-500/10 text-rose-400 text-[15px] font-bold flex items-center justify-center gap-2 forge-tap"
+                  className="w-full min-h-[48px] rounded-2xl bg-rose-500/10 text-rose-400 text-[15px] font-bold flex items-center justify-center gap-2 vexel-tap"
                 >
                   <Trash2 className="w-4 h-4" /> Delete this set
                 </button>
@@ -796,7 +798,7 @@ export function WorkoutSheet({
                 }))}
                 onMove={(a, b) => edit((p) => ({ ...p, exercises: tidySupersets(moved(p.exercises, a, b)) }))}
               />
-              <button onClick={close} className="w-full min-h-[50px] rounded-2xl accent-bg font-bold text-[16px] forge-tap">
+              <button onClick={close} className="w-full min-h-[50px] rounded-2xl accent-bg font-bold text-[16px] vexel-tap">
                 Done
               </button>
             </>

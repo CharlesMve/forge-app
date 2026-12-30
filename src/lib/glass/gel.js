@@ -54,7 +54,7 @@ function kick() {
 const soft = (v, max) => Math.sign(v) * max * (1 - Math.exp(-Math.abs(v) / (max * 3.2)));
 
 function down(target, x, y) {
-  const el = target?.closest?.('.glass[data-gel], .glass.forge-tap');
+  const el = target?.closest?.('.glass[data-gel], .glass.vexel-tap');
   if (!el || calm()) return;
   const r = el.getBoundingClientRect();
   const w = el.offsetWidth;

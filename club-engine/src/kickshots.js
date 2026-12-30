@@ -1,4 +1,4 @@
-/* FORGE shoe pictures: the side-on shot of each shoe on its tile in Customize. Each one is drawn as panels (smooth
+/* Vexel shoe pictures: the side-on shot of each shoe on its tile in Customize. Each one is drawn as panels (smooth
    outlines filled in, one over another like the real thing is sewn), then lit, seamed, stitched and outlined pixel by
    pixel, in the same colours the shoe has on people's feet. Toe to the right, light from the upper left. */
 const KICKSHOTS = (() => {
@@ -93,7 +93,7 @@ const KICKSHOTS = (() => {
       b.dot(o.eye || null, o.eye ? 2 : 4, x - 1, y);
     }
   }
-  // two slanted bars, FORGE's own mark
+  // two slanted bars, Vexel's own mark
   const bars = (b, r, x, y, h = 7, w = 3, gap = 5, lean = 0.55) => { for (const q of [0, gap]) b.fill(r, [[x + q + h * lean, y, 1], [x + q + w + h * lean, y, 1], [x + q + w, y + h, 1], [x + q, y + h, 1]], { on: ['up'], flat: true }); };
   const mesh = (x, y) => ((x + y) % 2 && x % 2 ? 1 : 0);
   const foxed = (b, o = {}) => { // a thick rubber sole wrapped round, with a fine line in it

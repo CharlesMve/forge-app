@@ -12,7 +12,7 @@
 // be tried on, then unlocked with Plates.
 // ============================================================================
 import { boot } from '../../club-engine/engine.gen.js';
-import { cleanAvatar, fitOf, FIT_KEYS, MAX_FITS } from './clubData.js';
+import { cleanAvatar, dayText, fitOf, FIT_KEYS, MAX_FITS, seenText } from './clubData.js';
 import { noted, putOn, wayOf, hatOn, eyesOn, hatColOf, hairOn } from './colours.js';
 import { lockedIn, ownedOnly, priceOf, itemsIn } from './shop.js';
 import { PLATE_SVG } from './plateIcon.js';
@@ -41,23 +41,23 @@ export function clubEngine() {
 }
 
 // Places in the house, one per person (where they start, and where they sleep): you and up to eleven more, then
-// Marcus, who's always around and sleeps on the futon he rolls out in the gym. Beds fill up in this order: the two
+// Marcus, who's always around and sleeps on the futon he rolls out in the bunk room. Beds fill up in this order: the two
 // beds, the four bunks, the sleeping bag, the couch, and only when all of that's taken, the tent
 const MARCUS = 'marcus';
 const SLOTS = [
-  { x: 262, y: 176, sleep: 'bed0' },
-  { x: 226, y: 190, sleep: 'bed2' },
+  { x: 200, y: 186, sleep: 'bed0' },
+  { x: 90, y: 188, sleep: 'bed2' },
   { x: 452, y: 172, sleep: 'bed1' },
-  { x: 96, y: 182, sleep: 'bed5' },
+  { x: -84, y: 182, sleep: 'bed5' },
   { x: 700, y: 172, sleep: 'bed4' },
-  { x: -70, y: 178, sleep: 'bed3' },
+  { x: -250, y: 178, sleep: 'bed3' },
   { x: 610, y: 182, sleep: 'bag' },
-  { x: 312, y: 186, sleep: 'couch1' },
+  { x: 306, y: 188, sleep: 'couch1' },
   { x: 800, y: 184, sleep: 'couch0' },
-  { x: 20, y: 190, sleep: 'bed6' },
+  { x: -160, y: 190, sleep: 'bed6' },
   { x: 400, y: 188, sleep: 'bed7' },
   { x: 860, y: 170, sleep: 'bed8' },
-  { x: 200, y: 192, sleep: 'mat' },
+  { x: 264, y: 186, sleep: 'mat' },
 ];
 const HIS = SLOTS.length - 1; // (Marcus's place)
 
@@ -167,9 +167,9 @@ const isNightHour = (d) => d.getHours() >= 23 || d.getHours() < 6;
 const GATE_SCENES = [
   { room: 3, tw: 0 },
   { room: 1, tw: 0 },
-  { room: -1, tw: 0.26 },
+  { room: -2, tw: 0.26 },
   { room: 3, tw: 0.42 },
-  { room: 0, tw: 0.92 },
+  { room: -1, tw: 0.92 },
   { room: 4, tw: 1 },
 ];
 // ---- the sun: today's sunrise and sunset (roughly: 40° north, in your time zone), so the sky outside turns
@@ -196,26 +196,6 @@ export function skyAt(d) {
 // how close to lined up with a room (in rooms) the view has to be for it to lock in
 const SNAP = 0.3;
 const CTL_MS = 4500; // how long the full screen button and the clock stay after a tap
-// "Today", "Yesterday", "Monday", then the date
-const dayText = (d, now = new Date()) => {
-  const n = Math.round((new Date(now).setHours(12, 0, 0, 0) - new Date(d).setHours(12, 0, 0, 0)) / 86400000);
-  if (n <= 0) return 'Today';
-  if (n === 1) return 'Yesterday';
-  if (n < 7) return d.toLocaleDateString('en-US', { weekday: 'long' });
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
-};
-// when somebody last had the app open: [what, the finer detail, are they in it right now]
-export const seenText = ({ seenAt = 0, here = false, live = null }, now = Date.now()) => {
-  const ago = (now - seenAt) / 60000;
-  if (live?.active || (here && ago < 6)) return ['Now', '', true];
-  if (!seenAt) return ['Not lately', ''];
-  const at = new Date(seenAt);
-  const clock = at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  if (ago < 2) return ['Just now', ''];
-  if (ago < 60) return [`${Math.floor(ago)} min ago`, clock];
-  const day = dayText(at, new Date(now));
-  return [ago < 12 * 60 ? `${Math.floor(ago / 60)}h ago` : day, day === 'Today' || ago < 12 * 60 ? clock : ago < 7 * 1440 ? clock : ''];
-};
 // Customize: full screen or a sheet, the way you left it
 const BIG_KEY = 'forge_customize_full_v1';
 const readBig = () => {
@@ -237,10 +217,15 @@ const bubbleLine = (t, n = 120) => {
 // which station a workout goes to
 const stationFor = (name = '') => {
   const n = String(name).toLowerCase();
-  if (/run|cardio|hiit|condition|tread|bike|row|sprint|mile/.test(n)) return 'tread';
-  if (/leg|lower|squat|glute|quad|hamstring|full/.test(n)) return 'squat';
-  if (/push|pull|upper|arm|chest|back|shoulder|bicep|tricep|curl/.test(n)) return 'curl';
-  return ['squat', 'curl', 'tread'][Math.abs([...n].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)) % 3];
+  if (/\brow(ing|er)?\b(?!s)/.test(n) && !/bar|cable|bent|seated|pull|back/.test(n)) return 'row';
+  if (/box|mma|fight|spar|bag\b/.test(n)) return 'punch';
+  if (/run|cardio|hiit|tread|bike|sprint|mile/.test(n)) return 'tread';
+  if (/condition|strongman|crossfit|functional|circuit/.test(n)) return 'row';
+  if (/leg|lower|squat|glute|quad|hamstring|deadlift|full/.test(n)) return 'squat';
+  if (/push|chest|bench|press/.test(n)) return 'bench';
+  if (/pull|back|lat\b|lats\b/.test(n)) return 'cable';
+  if (/upper|arm|shoulder|bicep|tricep|curl/.test(n)) return 'curl';
+  return ['squat', 'curl', 'tread', 'bench', 'cable', 'row', 'punch'][Math.abs([...n].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)) % 7];
 };
 const fmtN = (n) => Math.round(n).toLocaleString('en-US');
 const SEEN_KEY = 'forge_club_seen_g';
@@ -354,9 +339,9 @@ export class ClubView {
     this.full = false;
     this.cat = 'Hair';
     this.onSave = null;
+    this.onPerson = null; // Open profile, on somebody's card
     this.onCreate = null;
     this.onBuy = null;
-    this.onChip = null; // (id, how much) → { n, done } or null
     this.house = new HouseUI(this);
     this.onStatus = null;
     this.onOpenSheet = null;
@@ -418,7 +403,8 @@ export class ClubView {
           <button class="fullbtn cglass" aria-label="Full screen">${SVG(EXPAND)}</button>
           <div class="who cglass">
             <canvas width="28" height="28"></canvas>
-            <div style="min-width:0"><div class="n"></div><div class="s"></div><div class="bar"><i></i></div><div class="g"></div></div>
+            <div class="what"><div class="n"></div><div class="s"></div><div class="bar"><i></i></div><div class="g"></div></div>
+            <button class="prof">Open profile</button>
             <button class="x" aria-label="Close">${SVG(X_ICON)}</button>
             <div class="when"><div class="w-train"><small>Last workout</small><b></b><em></em></div><div class="w-seen"><small>Last online</small><b></b><em></em></div></div>
           </div>
@@ -486,7 +472,6 @@ export class ClubView {
         <div class="buybar" aria-live="polite">
           <div class="bb-t"><span class="bb-k">Trying on</span><b class="bb-n"></b></div>
           <button class="bb-go"><span class="bb-l">Unlock</span><span class="bb-p">${PLATE_SVG}<b></b></span></button>
-          <button class="bb-buy" hidden><span class="bb-l">Buy</span><span class="bb-p">${PLATE_SVG}<b></b></span></button>
         </div>
         <div class="cta"><button class="cta-go">Enter the Club</button></div>
       </section>`;
@@ -572,6 +557,12 @@ export class ClubView {
     w.addEventListener('pointerup', endDrag);
     w.addEventListener('pointercancel', endDrag);
     this.whoEl.querySelector('.x').addEventListener('click', () => this.hideWho());
+    this.whoEl.querySelector('.prof').addEventListener('click', () => {
+      const id = this.whoId;
+      if (!id) return;
+      triggerHaptic(8);
+      this.onPerson?.(id);
+    });
     this.dressBtn.addEventListener('click', () => this.openSheet());
     this.fullBtn.addEventListener('click', () => {
       if (performance.now() - this.ctlAt < 350) return; // (the tap that brought it out doesn't press it too)
@@ -618,7 +609,6 @@ export class ClubView {
       this.shuffleLook();
     });
     this.buyBar.querySelector('.bb-go').addEventListener('click', () => this.buyTry());
-    this.buyBar.querySelector('.bb-buy').addEventListener('click', (e) => this.house.buyAll(e.currentTarget));
     this.ctaBtn.addEventListener('click', () => this.finishCreate());
     const box = sh.querySelector('.studio');
     box.addEventListener('pointerdown', (e) => {
@@ -1388,8 +1378,17 @@ export class ClubView {
     // Kitkat: whoever's in front wins the tap, him or the person next to him
     const c = this.club.kitkat.cat;
     const cy = c.y - c.z;
-    if (Math.abs(lx - c.x) < 11 && ly > cy - 22 && ly < cy + 6 && (!best || c.y >= best.y || Math.abs(lx - c.x) < bd - 2)) {
+    // (the second tap of two counts even if he's walked on a step)
+    const one = this.catTapped;
+    this.catTapped = null;
+    if (one && performance.now() - one.at < 400 && Math.hypot(e.clientX - one.x, e.clientY - one.y) < 34) {
       this.petCat();
+      return;
+    }
+    if (Math.abs(lx - c.x) < 11 && ly > cy - 22 && ly < cy + 6 && (!best || c.y >= best.y || Math.abs(lx - c.x) < bd - 2)) {
+      this.catTapped = { at: performance.now(), x: e.clientX, y: e.clientY };
+      triggerHaptic(6);
+      this.showCat();
       return;
     }
     if (best) this.showWho(best);
@@ -1413,15 +1412,20 @@ export class ClubView {
     this.worldEl.classList.remove('ctl');
   }
 
-  // a pet: he stops what he's doing, leans in and purrs
+  // two taps is a pet: he stops what he's doing, leans in and purrs
   petCat() {
     this.club.kitkat.pet();
     triggerHaptic([6, 40, 6, 40, 6, 40, 6]);
     if (this.sound) playPurr();
+    this.showCat('happy');
+  }
+
+  // one is just his card: he carries on with whatever he was up to
+  showCat(face = 'normal') {
     this.whoId = 'kitkat';
     this.catCardUntil = this.club.S.t + 7;
     this.whoEl.classList.add('on', 'cat');
-    this.crop(this.whoEl.querySelector('canvas'), this.club.kitkat.cat.cfg, 10, 31, 24, 24, 'sit', { face: 'happy', yaw: 0 });
+    this.crop(this.whoEl.querySelector('canvas'), this.club.kitkat.cat.cfg, 10, 31, 24, 24, 'sit', { face, yaw: 0 });
     this.fillWho();
     this.fitWho();
   }
@@ -1434,6 +1438,8 @@ export class ClubView {
       setTimeout(() => playTone(1720, 0.07, 'triangle', 0.07), 70);
       setTimeout(() => playTone(2050, 0.04, 'triangle', 0.04), 190);
     }
+    // a glove on leather
+    if (k === 'thud') playTone(84, 0.07, 'sine', 0.13);
     // something heavy set down
     if (k === 'land') {
       playTone(92, 0.16, 'sine', 0.3);
@@ -1467,6 +1473,7 @@ export class ClubView {
     this.whoId = a.id;
     this.whoEl.classList.add('on');
     this.whoEl.classList.remove('cat');
+    this.whoEl.classList.toggle('coach', a.id === 'marcus'); // (he has no page)
     this.headCanvas(a, this.whoEl.querySelector('canvas'));
     this.fillWho();
     this.fitWho();
@@ -1494,7 +1501,7 @@ export class ClubView {
       const c = this.club.kitkat.cat;
       this.whoEl.querySelector('.n').textContent = c.name;
       this.whoEl.querySelector('.s').textContent = c.status;
-      this.whoEl.querySelector('.g').innerHTML = textHtml(c.loved > 4 ? 'Loves you. Purring ♥' : c.loved > 1 ? 'Likes you ♥' : 'The club cat ♥');
+      this.whoEl.querySelector('.g').innerHTML = textHtml(c.loved > 4 ? 'Loves you ♥' : c.loved ? 'Likes you ♥' : 'Double tap to pet him');
       return undefined;
     }
     const a = this.club.byId[this.whoId];
@@ -1884,28 +1891,9 @@ export class ClubView {
 
   syncBuyBar() {
     const open = this.sheet.classList.contains('on');
-    // the Club tab sells things for the house
+    // (nothing on the Club tab is for sale: it opens up as you all train)
     if (open && this.cat === 'Club') {
-      if (this.buyBar.querySelector('.bb-buy').classList.contains('paid')) return; // (just bought: it says so, then this closes)
-      const q = this.house.bar();
-      this.sheetRoot.classList.toggle('trying', Boolean(q));
-      if (!q) return;
-      const el = this.buyBar;
-      // two ways to pay: a bit at a time, or all that's left in one go. (What goes in the yard waits for the yard)
-      const go = el.querySelector('.bb-go');
-      const all = el.querySelector('.bb-buy');
-      el.classList.toggle('two', !q.off);
-      el.classList.remove('tell');
-      all.hidden = q.off;
-      go.querySelector('.bb-p').hidden = !q.off;
-      el.querySelector('.bb-n').textContent = q.name;
-      for (const b of el.querySelectorAll('.bb-p b')) b.textContent = fmtN(q.price);
-      go.classList.toggle('short', q.off);
-      go.querySelector('.bb-l').textContent = q.label;
-      all.classList.toggle('short', q.short > 0);
-      all.querySelector('.bb-l').textContent = 'Buy';
-      all.setAttribute('aria-label', q.short > 0 ? `Buy it for ${fmtN(q.price)} Plates. You need ${fmtN(q.short)} more` : `Buy it for ${fmtN(q.price)} Plates`);
-      el.querySelector('.bb-k').textContent = q.kind;
+      this.sheetRoot.classList.remove('trying');
       return;
     }
     const id = this.tryOn;
@@ -1915,9 +1903,6 @@ export class ClubView {
     const price = priceOf(id);
     const short = Math.max(0, price - this.wallet.balance);
     const bar = this.buyBar;
-    bar.classList.remove('two');
-    bar.querySelector('.bb-buy').hidden = true;
-    bar.querySelector('.bb-go .bb-p').hidden = false;
     bar.querySelector('.bb-n').textContent = this.itemName(id);
     bar.querySelector('.bb-p b').textContent = fmtN(price);
     const go = bar.querySelector('.bb-go');
@@ -1927,10 +1912,7 @@ export class ClubView {
   }
 
   buyTry() {
-    if (this.cat === 'Club') {
-      this.house.buy(this.buyBar.querySelector('.bb-go'));
-      return;
-    }
+    if (this.cat === 'Club') return;
     const id = this.tryOn;
     if (!id) return;
     const price = priceOf(id);
@@ -2756,7 +2738,7 @@ export function getClubView() {
   if (!VIEW) {
     VIEW = new ClubView();
     // test hook: lets the automated checks look inside (set by the test harness only)
-    if (typeof window !== 'undefined' && window.__FORGE_CLUB_DEBUG === true) window.__club = VIEW;
+    if (typeof window !== 'undefined' && window.__VEXEL_CLUB_DEBUG === true) window.__club = VIEW;
   }
   return VIEW;
 }

@@ -11,15 +11,17 @@ const CLUB = (() => {
   const cache = new Map(), byLook = new Map();
   const keyOf = (cfg, pose, frame, opts) => JSON.stringify([cfg, pose, frame, opts.face || '', opts.yaw || 0, opts.food || '', opts.light || 0]);
   const lookOf = (cfg, pose, frame, opts) => JSON.stringify([cfg, pose, frame, opts.face || '', opts.yaw || 0, opts.food || '']);
+  // (the gym's moves are drawn on a bigger canvas: gymlifts.js)
+  const paint = (cfg, pose, frame, opts) => (AV.isBig(pose) ? __gymdraw(cfg, pose.slice(2), frame, opts) : AV.render(cfg, pose, frame, opts));
   function make(cfg, pose, frame, opts, key) {
-    const px = AV.render(cfg, pose, frame, opts);
-    const data = new Uint8ClampedArray(AV.W * AV.H * 4);
+    const px = paint(cfg, pose, frame, opts);
+    const data = new Uint8ClampedArray(px.length * 4);
     for (let i = 0; i < px.length; i++) { const h = px[i]; if (!h) continue; data[i * 4] = parseInt(h.slice(1, 3), 16); data[i * 4 + 1] = parseInt(h.slice(3, 5), 16); data[i * 4 + 2] = parseInt(h.slice(5, 7), 16); data[i * 4 + 3] = 255; }
     return store(cfg, pose, frame, opts, key, data, px.tone || new Int8Array(px.length).fill(2));
   }
   const waiters = new Map();
   function store(cfg, pose, frame, opts, key, data, tone) {
-    const e = { data, tone, c: null, sil: null };
+    const z = AV.isBig(pose) ? AV.BIG : AV, e = { data, tone, c: null, sil: null, w: z.W, h: z.H, ax: z.AX, ay: z.AY };
     if (cache.size > 2400) cache.delete(cache.keys().next().value);
     cache.set(key, e); if (opts.light) byLook.set(lookOf(cfg, pose, frame, opts), e);
     const w = waiters.get(key); if (w) { waiters.delete(key); for (const cb of w) cb(canvasOf(e)); }
@@ -28,14 +30,15 @@ const CLUB = (() => {
   // ---- background thread: the same renderer, fed from the queue; the page never waits on a sprite
   // a small pool of threads (one per spare core, up to three), each kept two jobs deep and fed the moment it finishes
   let worker = null, inflight = 0; const pending = new Map(); const pool = [];
-  const WORKER_MAIN = `self.onmessage = (ev) => { const j = ev.data; let data, tone; try { const px = AV.render(j.cfg, j.pose, j.frame, j.opts); data = new Uint8ClampedArray(AV.W * AV.H * 4);
+  const WORKER_MAIN = `let __gd = null; const __paint = (cfg, pose, frame, opts) => (AV.isBig(pose) ? (__gd || (__gd = __big(AV.BIG).GYMLIFTS.setUp(AV, FIG)))(cfg, pose.slice(2), frame, opts) : AV.render(cfg, pose, frame, opts));
+    self.onmessage = (ev) => { const j = ev.data; let data, tone; try { const px = __paint(j.cfg, j.pose, j.frame, j.opts); data = new Uint8ClampedArray(px.length * 4);
     for (let i = 0; i < px.length; i++) { const h = px[i]; if (!h) continue; data[i * 4] = parseInt(h.slice(1, 3), 16); data[i * 4 + 1] = parseInt(h.slice(3, 5), 16); data[i * 4 + 2] = parseInt(h.slice(5, 7), 16); data[i * 4 + 3] = 255; }
     tone = px.tone ? Int8Array.from(px.tone) : new Int8Array(px.length).fill(2); } catch (e) { self.postMessage({ key: j.key, err: String(e) }); return; }
     self.postMessage({ key: j.key, data, tone }, [data.buffer, tone.buffer]); };`;
   function startWorker() {
     if (!RENDER_SRC || typeof Worker === 'undefined' || typeof Blob === 'undefined') return;
     try {
-      const url = URL.createObjectURL(new Blob([RENDER_SRC, '\n', WORKER_MAIN], { type: 'text/javascript' }));
+      const url = URL.createObjectURL(new Blob([RENDER_SRC, '\nconst __big = (STAGE_SIZE) => {\n', RENDER_SRC, '\n;\n', typeof __GYM_SRC === 'string' ? __GYM_SRC : '', '\n; return { AV, FIG, GYMLIFTS }; };\n', WORKER_MAIN], { type: 'text/javascript' }));
       const n = Math.max(1, Math.min(3, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2) - 1));
       for (let k = 0; k < n; k++) {
         const w = new Worker(url); const slot = { w, busy: 0 };
@@ -55,8 +58,8 @@ const CLUB = (() => {
   function entry(cfg, pose, frame, opts) { const key = keyOf(cfg, pose, frame, opts); return cache.get(key) || make(cfg, pose, frame, opts, key); }
   function canvasOf(e) {
     if (e.c) return e.c;
-    const c = document.createElement('canvas'); c.width = AV.W; c.height = AV.H;
-    const x = c.getContext('2d'); const img = x.createImageData(AV.W, AV.H); img.data.set(e.data); x.putImageData(img, 0, 0);
+    const c = document.createElement('canvas'); c.width = e.w; c.height = e.h;
+    const x = c.getContext('2d'); const img = x.createImageData(e.w, e.h); img.data.set(e.data); x.putImageData(img, 0, 0);
     return (e.c = c);
   }
   function sprite(cfg, pose, frame, opts) { return canvasOf(entry(cfg, pose, frame, opts)); }
@@ -105,6 +108,7 @@ const CLUB = (() => {
   const FLOOR_MAX = WORLD.FLOOR_MAX;
   const SPOTS = {
     squat: LY.squat, curl: LY.curl, tread: LY.tread, mirror: LY.mirror, fridge: LY.fridge, counter: LY.counter, couch: LY.couch,
+    bench: LY.bench, cable: LY.cable, row: LY.row, punch: LY.punch,
     beds: LY.beds.map((b, i) => ({ x: b.x, bed: i })), bag: LY.bag, mat: LY.mat, bowl: LY.bowl, bowlW: LY.bowlW,
   };
   const BEDS = LY.beds.map((b) => ({ x: b.x, who: null }));
@@ -159,7 +163,7 @@ const CLUB = (() => {
     function floorMap(who = 'man', a = null) {
       if (mapsAt !== WORLD.version()) { maps = {}; mapsAt = WORLD.version(); } // (something's been bought, or the yard's just been unlocked)
       const T = S.track && !(a && a.outing && a.outing.kind === 'race') ? S.track : null, k = `${who}${isOut('bag') ? 1 : 0}${isOut('mat') ? 1 : 0}${T ? 't' : ''}`; if (maps[k]) return maps[k];
-      const Q = LY.solids, beds = [isOut('bag') && Q.bag, isOut('mat') ? Q.mat : Q.roll, T].filter(Boolean), all = [...Q.fixed, ...Object.keys(Q.bought).filter((q) => WORLD.has(q) || S.coming.has(q)).flatMap((q) => Q.bought[q])], m = who === 'cat' ? 6 : 10;
+      const Q = LY.solids, beds = [...(isOut('bag') ? Q.bag : []), ...(isOut('mat') ? Q.mat : []), T].filter(Boolean), all = [...Q.fixed, ...Object.keys(Q.bought).filter((q) => WORLD.has(q) || S.coming.has(q)).flatMap((q) => Q.bought[q])], m = who === 'cat' ? 6 : 10;
       const wall = (x, y) => WORLD.atWall(x, y, m);
       return (maps[k] = who === 'cat' ? nav.blockMap([...all.filter((q) => (q[4] == null && q[3] < 160) || q[6]), Q.box, ...beds], 4, 1, 3, wall) : nav.blockMap([...all, Q.box, Q.table, ...beds], 7, 2.5, 6, wall));
     }
@@ -167,7 +171,7 @@ const CLUB = (() => {
     // somewhere to stop? (not in the doorway, that's for walking through, and not right up against the outside of the house: the wall would hide half of them)
     const blocked = (x, y) => { if (nav.isShut(floorMap(), x, y) || WORLD.inDoorway(x, y)) return true; const w = WORLD.wall(Math.max(104, y)); return x > (w[0] + w[1]) / 2 && x < w[1] + 17; };
     // how much floor somebody takes up (from their middle): nobody else walks through that
-    const WIDE = { floorzen: 16, rope: 16, dance: 15, sweep: 15, water: 14, floor: 15, floorread: 15, floorphone: 15 };
+    const WIDE = { 'g:bench': 22, 'g:row': 26, 'g:bagL': 20, 'g:pushup': 26, 'g:swing': 20, floorzen: 16, rope: 16, dance: 15, sweep: 15, water: 14, floor: 15, floorread: 15, floorphone: 15 };
     const girth = (o) => (o.state === 'task' && o.task && WIDE[o.task.pose]) || 13;
     const off = (o) => (o.state === 'sleep' && o.sleepAt && o.sleepAt.kind !== 'couch') || o.z > 0 || !!o.dip; // in bed, up on the box, or in the water
     const apart = (ax, ay, o, x = o.x, y = o.y) => Math.hypot((ax - x) / girth(o), (ay - y) / 5.5);
@@ -180,15 +184,21 @@ const CLUB = (() => {
     }
     // the last steps to places the floor plan would say no to: in to the rack, up on the treadmill, between table and couch
     const COUCH_X = Math.round(LY.table.x0 - 11), COUCH_Y = 125, atCouch = (x, y) => y < LANE - 4 && x > COUCH_X + 2;
+    // (stop: they stand next to that one, and get on from there: MOVES' `on`)
+    const beside = (k) => { const q = MOVES[SPOTS[k].pose.slice(2)].on.at || [0, 0]; return [SPOTS[k].x + q[0], SPOTS[k].y + q[1]]; };
     const DOCKS = [
-      { at: SPOTS.squat, by: [[222, 153], [222, 138]] },
-      { at: SPOTS.tread, by: [[307.5, 150], [307.5, 124]] },
+      { at: SPOTS.squat, by: [[SPOTS.squat.x, 146], [SPOTS.squat.x, 138]] },
+      { at: SPOTS.mirror, by: [[SPOTS.mirror.x - 5, 162]] },
+      { at: SPOTS.tread, by: [[SPOTS.tread.x - 5, 162], [LY.treadin.x, LY.treadin.y]] },
+      { at: SPOTS.cable, stop: 1, by: [[362, 150], [346, 141], beside('cable')] },
+      { low: 1, at: SPOTS.bench, stop: 1, by: [beside('bench')] },
+      { low: 1, at: SPOTS.row, stop: 1, by: [beside('row')] },
       ...SPOTS.couch.map((q) => ({ at: q, by: [[q.x, COUCH_Y]] })),
       ...OUTINGS.DOCKS,
     ];
     // which stretch of the way in to d they're on (-1: not on it)
     const legOf = (d, x, y) => {
-      const P0 = [...d.by, [d.at.x, d.at.y]]; if (y >= LANE - 6) return -1;
+      const P0 = [...d.by, [d.at.x, d.at.y]]; if (d.low ? !nav.isShut(floorMap(), x, y) : y >= LANE - 6) return -1;
       for (let i = P0.length - 2; i >= 0; i--) { const [x0, y0] = P0[i], [x1, y1] = P0[i + 1], L = (x1 - x0) ** 2 + (y1 - y0) ** 2 || 1, t = clamp(((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / L, 0, 1); if (Math.hypot(x0 + (x1 - x0) * t - x, y0 + (y1 - y0) * t - y) < 4) return i; }
       return -1;
     };
@@ -196,11 +206,11 @@ const CLUB = (() => {
     function route(ax, ay, bx, by, map, avoid) {
       const pts = [], d1 = DOCKS.find((d) => Math.hypot(d.at.x - bx, d.at.y - by) < 3), on = d1 ? legOf(d1, ax, ay) : -1; let sx = ax, sy = ay;
       // already on the way in: carry on
-      if (on >= 0) return [...d1.by.slice(on + 1), [d1.at.x, d1.at.y]];
+      if (on >= 0) return [...d1.by.slice(on + 1), ...(d1.stop ? [] : [[d1.at.x, d1.at.y]])];
       // out the way they came in (from wherever along it they are)
       const d0 = dockOf(ax, ay); if (d0) for (let i = legOf(d0, ax, ay); i >= 0; i--) { pts.push(d0.by[i]); [sx, sy] = d0.by[i]; }
       const [ex, ey] = d1 ? d1.by[0] : [bx, by]; pts.push(...nav.find(map, sx, sy, ex, ey, avoid));
-      if (d1) pts.push(...d1.by.slice(1), [d1.at.x, d1.at.y]);
+      if (d1) pts.push(...d1.by.slice(1), ...(d1.stop ? [] : [[d1.at.x, d1.at.y]]));
       return pts;
     }
     const standing = (a) => bodies(a).filter((o) => o.isCat || o.state !== 'walk' || o.held > 0).map((o) => ({ x: o.x, y: o.y, rx: girth(o) + 1.5, ry: 6.5 }));
@@ -261,6 +271,8 @@ const CLUB = (() => {
       }
       return true;
     }
+    // nobody hangs about right in front of what's in the gym: whoever's on it, you can see them
+    const SHOW = [[4, 72, 187], [72, 146, 210], [122, 174, 178], [184, 278, 183], [278, 352, 210]], inShow = (x, y, w = 0) => SHOW.some(([l, r, b]) => x + w > l && x - w < r && y < b);
     function freeSpot(a) {
       for (let k = 0; k < 24; k++) {
         const y = LANE + 6 + Math.random() * (FLOOR_MAX - LANE - 6), [lo, hi] = WORLD.floorX(y, 18);
@@ -268,12 +280,12 @@ const CLUB = (() => {
         let x;
         if (a && Math.random() < 0.65) { const z = WORLD.ZONES[WORLD.zoneAt(a.x, a.y)]; x = Math.max(lo, Math.min(hi, z.x0 + 14 + Math.random() * (z.x1 - z.x0 - 28))); }
         else x = lo + Math.random() * (hi - lo);
-        if (!blocked(x, y) && !inGame(a, x, y) && agents.every((o) => Math.hypot(o.x - x, o.y - y) > 26 && (!o.path.length || Math.hypot(o.path[o.path.length - 1][0] - x, o.path[o.path.length - 1][1] - y) > 26))) return [x, y];
+        if (!blocked(x, y) && !inShow(x, y, 6) && !inGame(a, x, y) && agents.every((o) => Math.hypot(o.x - x, o.y - y) > 26 && (!o.path.length || Math.hypot(o.path[o.path.length - 1][0] - x, o.path[o.path.length - 1][1] - y) > 26))) return [x, y];
       }
-      return [270, LANE + 14];
+      return [-150 - Math.random() * 60, LANE + 30];
     }
-    function stand(a) { offBox(a); release(a); a.withCat = null; a.catThere = false; a.state = 'idle'; a.pose = 'idle'; a.task = null; a.food = null; a.face = 'normal'; a.wait = 1.5 + Math.random() * 3; a.status = 'Chilling'; }
-    function offBox(a) { a.keep = null; if (a.z > 0 || a.dip) { const q = a.back || [LY.box.x0 - 17, LY.box.y1 - 2]; a.x = q[0]; a.y = q[1]; } a.back = null; a.dip = null; a.lit = null; a.seatYaw = undefined; a.outing = null; a.bob = null; a.swim = false; a.z = 0; if (a.claim === 'box' && claims.box === a.id) S.boxClear = false; }
+    function stand(a) { offBox(a); release(a); a.withCat = null; a.catThere = false; a.bell = false; a.state = 'idle'; a.pose = 'idle'; a.task = null; a.food = null; a.face = 'normal'; a.wait = 1.5 + Math.random() * 3; a.status = 'Chilling'; }
+    function offBox(a) { a.keep = null; if (a.z > 0 || a.dip) { const q = a.back || [LY.box.x0 - 17, LY.box.y1 - 2]; a.x = q[0]; a.y = q[1]; } if (a.lit === 'bean') a.y = LY.bean.y + 6; a.back = null; a.dip = null; a.lit = null; a.seatYaw = undefined; a.outing = null; a.bob = null; a.swim = false; a.z = 0; if (a.claim === 'box' && claims.box === a.id) S.boxClear = false; }
     // is anyone standing (or heading) within r of (x, y)?
     // (a game of frisbee needs its room, wherever the players happen to be running this second)
     const inGame = (a, x, y, pad = 0) => (S.games || []).some((G) => G.kind === 'frisbee' && !G.over && !G.who.includes(a) && (G.spots || G.spots0 || []).some((q) => Math.abs(q[0] - x) < 40 + pad && Math.abs(q[1] - y) < 14));
@@ -317,30 +329,108 @@ const CLUB = (() => {
     const act = (a, pose, secs, o = {}) => doTask(a, 'pose', secs, { pose, ...o, onEnd: o.then || (() => stand(a)) });
     const free2 = (k) => !claims[k];
     const puff = (x, y, c, n = 3) => { for (let i = 0; i < n; i++) S.particles.push({ type: 'dust', x: x + R1(-3, 3), y: y - R1(0, 2), vx: R1(-7, 7), vy: R1(-6, -2), life: R1(0.5, 0.9), age: 0, c }); };
+    // ---- the gym: anybody can have a go on anything that's free, whether or not they're really training
+    const GYMKEYS = ['bench', 'cable', 'row', 'punch'], TRAINING_AT = ['squat', 'curl', 'tread', ...GYMKEYS];
+    const FACE = { bench: 'On the bench', cable: 'On the pulldown', row: 'Rowing', punch: 'On the punching bag' };
+    const warm = (a, pose) => { a.warm = pose; }; // (its pictures are drawn while they're on their way: sim's renderer does it)
+    const useIt = (a, k, secs) => { claim(a, k); a.status = 'Off to the gym'; warm(a, SPOTS[k].pose); walkTo(a, SPOTS[k].x, SPOTS[k].y, () => { if (claims[k] !== a.id) return stand(a); a.facing = 0; act(a, SPOTS[k].pose, secs, { yaw: 0, status: FACE[k], then: () => { if (k === 'bench' || k === 'row') return stand(a); a.facing = 0; doTask(a, 'pose', 1.5, { pose: 'idle', yaw: 0, status: FACE[k], onEnd: () => stand(a) }); return undefined; } }); if (Math.random() < 0.35) timer(secs * 0.6, () => { if (a.task && a.task.pose === SPOTS[k].pose) mutter(a, 'gym'); }); return undefined; }); };
+    const inUse = (k) => !free2(k) || agents.some((o) => o.training && o.trainAt === k);
+    // the ring's a step up, with ropes round it: in through the corner, one at a time, and out the same way
+    const RING = LY.ring;
+    // the beanbag gives when somebody drops into it, bounces once and settles; and fills out again when they get up.
+    // bean(): how squashed it is (0 as it was, 1 half, 2 right down) and how far above where they'll end up they are
+    const inBean = (a) => a.lit === 'bean' && a.state === 'task' && !(a.z > 0);
+    let beanIn = -9, beanOut = -9, beaner = null;
+    function tickBean() {
+      const a = agents.find(inBean) || null; if (a === beaner) return; if (a) { beanIn = S.t + 0.24; timer(0.26, () => { if (!inBean(a)) return; for (let i = 0; i < 9; i++) S.particles.push({ type: 'dust', x: a.x + (i % 2 ? 1 : -1) * R1(12, 20), y: a.y - R1(0, 7), vx: (i % 2 ? 1 : -1) * R1(6, 20), vy: R1(-9, -1), life: R1(0.35, 0.7), age: 0, c: '#d9d2c6' }); if (club.sfx) club.sfx('thud'); }); } else beanOut = S.t; beaner = a;
+    }
+    const bean = () => { if (!beaner) { const u = S.t - beanOut; return { d: u < 0.3 ? 1 : 0, up: 0 }; } const u = S.t - beanIn; if (u < 0) return { d: 0, up: 5 }; return { d: u < 0.1 ? 1 : u < 0.36 ? 2 : u < 0.52 ? 1 : 2, up: u < 0.1 ? 8 - u * 60 : u < 0.36 ? -1 : u < 0.52 ? 1 : 0 }; };
+    const RSTEP = [[RING.inX, RING.inY - 5, Math.round(RING.z * 0.36)], [RING.inX, RING.inY - 10, Math.round(RING.z * 0.7)]], IN = [RING.inX - 3, RING.box[3] - 7, RING.z];
+    const ropes = (a, x, y, status, then) => {
+      const on = () => { a.back = [RING.inX, RING.inY]; a.lit = 'ring'; }; on();
+      hop(a, RSTEP[0], 0.24, 2, { pose: 'walk', yaw: 180, status }, () => { on(); hop(a, RSTEP[1], 0.24, 2, { pose: 'walk', yaw: 180, status }, () => { on(); hop(a, IN, 0.62, 4, { pose: 'scoop', yaw: 180, status }, () => { on(); glide(a, x, y, status, then); }); }); });
+    };
+    const glide = (a, x, y, status, then) => { const t0 = S.t, x0 = a.x, y0 = a.y, d = Math.hypot(x - x0, (y - y0) * 1.5), secs = Math.max(0.2, d / 30); doTask(a, 'pose', secs, { pose: 'walk', yaw: walkYaw(x - x0, y - y0), status, move: () => { const u = clamp((S.t - t0) / secs, 0, 1); a.x = x0 + (x - x0) * u; a.y = y0 + (y - y0) * u; a.z = RING.z; }, onEnd: () => { a.x = x; a.y = y; a.z = RING.z; then(); } }); };
+    const intoRing = (a, x, y, status, then) => walkTo(a, RING.inX, RING.inY, () => ropes(a, x, y, status, then));
+    const outOfRing = (a, then) => { const o = (pose) => ({ pose, yaw: 0, status: 'Climbing out' }); glide(a, IN[0], IN[1], 'Climbing out', () => hop(a, RSTEP[1], 0.6, 4, o('scoop'), () => hop(a, RSTEP[0], 0.24, 1, o('walk'), () => hop(a, [RING.inX, RING.inY, 0], 0.24, 1, o('walk'), () => { a.z = 0; a.back = null; a.lit = null; then(); })))); };
+    // two of them, gloves on, a few friendly rounds. bout: { a, b, step, next, left }
+    let bout = null;
+    const ringFree = () => free2('ring') && !bout && !kitkat.on('ring');
+    function spar(a, b) {
+      claim(a, 'ring'); claim(b, 'ring2'); const G = (bout = { a, b, on: 0, until: S.t + 45 }); warm(a, 'g:sparR'); warm(b, 'g:sparL');
+      const mine = (o) => bout === G && byId[o.id] === o && claims[o === a ? 'ring' : 'ring2'] === o.id;
+      const go = (o, x, y, yaw) => { o.status = 'Off to the ring'; intoRing(o, x, y, 'Getting in the ring', () => { if (!mine(o)) return; doTask(o, 'pose', 60, { pose: 'idle', yaw, status: 'In the ring' }); if (++G.on === 2) { say(rnd([a, b]), lineBy('spar', a), 'chat', 2.2); G.next = S.t + 1.9; G.left = 16 + Math.floor(Math.random() * 12); G.go = true; } }); };
+      go(a, RING.L[0], RING.L[1], 60); timer(1.3, () => { if (mine(b)) go(b, RING.R[0], RING.R[1], -60); }); return true;
+    }
+    // one exchange: somebody throws something, and the other one blocks it, slips it, or wears it
+    const THROW = { jab: [2, 3], cross: [4, 5], hook: [6, 7], body: [8, 9] }, TAKE = { block: [10, 11], slip: [12, 13], hit: [14, 15] };
+    function endBout(why) {
+      const G = bout; if (!G) return; bout = null; for (const o of [G.a, G.b]) { if (byId[o.id] !== o || !(claims.ring === o.id || claims.ring2 === o.id)) continue; release(o); if (o.z > 0 && o.state !== 'walk' && !o.training && !o.talking) { if (why === 'done') { doTask(o, 'pose', 1.7, { pose: 'five', facing: o === G.a ? 1 : -1, yaw: o === G.a ? 60 : -60, face: 'laugh', status: 'Good round', onEnd: () => {} }); timer(o === G.a ? 1.75 : 3.1, () => { if (byId[o.id] === o && o.z > 0 && !o.training && !o.talking) { release(o); outOfRing(o, () => stand(o)); } }); if (o === G.b) { doTask(o, 'pose', 3.2, { pose: 'five', yaw: -60, facing: -1, face: 'laugh', status: 'Good round', onEnd: () => {} }); } } else outOfRing(o, () => stand(o)); } else if (o.state === 'walk') stand(o); }
+      if (why === 'done') timer(0.35, () => burst((G.a.x + G.b.x) / 2, G.a.y - RING.z - 44, 'spark', 8));
+    }
+    function tickBout() {
+      const G = bout; if (!G) return; const { a, b } = G, ok = (o, k) => byId[o.id] === o && claims[k] === o.id && !o.training && !o.talking && (!G.go || o.z > 0);
+      if (!ok(a, 'ring') || !ok(b, 'ring2') || S.night > 0.5 || (!G.go && S.t > G.until)) return endBout('off');
+      if (!G.go) return undefined;
+      const set = (o, at) => { const p = o === a ? 'g:sparR' : 'g:sparL'; if (o.state === 'task' && o.task && o.task.pose === p) o.task.at = at; else doTask(o, 'pose', 60, { pose: p, at, yaw: 0, status: 'Sparring' }); };
+      if (!G.ready) { set(a, 0); set(b, 1); G.ready = 1; }
+      if (G.do) { const u = S.t - G.do.t0, [h, d] = G.do.a ? [a, b] : [b, a], T1 = THROW[G.do.what], T2 = TAKE[G.do.how]; set(h, u < 0.11 ? T1[0] : u < 0.27 ? T1[1] : u < 0.38 ? T1[0] : 0); set(d, u < 0.07 ? 0 : u < 0.13 ? T2[0] : u < 0.36 ? T2[1] : u < 0.46 ? T2[0] : 1); if (!G.do.said && u > 0.12) { G.do.said = 1; const sx = (h.x + d.x) / 2 + (G.do.a ? 5 : -5), sy = d.y - RING.z - (G.do.what === 'body' ? 27 : 38); if (G.do.how !== 'slip') burst(sx, sy, 'spark', G.do.how === 'hit' ? 5 : 2); if (G.do.how === 'hit' && club.sfx) club.sfx('thud'); } if (u > 0.5) G.do = null; return undefined; }
+      // shuffling about between punches
+      set(a, Math.floor(S.t * 4.2) % 2); set(b, Math.floor(S.t * 4.2 + 1) % 2);
+      if (S.t > G.next) { if (--G.left <= 0) return endBout('done'); const k = Math.random(); G.do = { t0: S.t, a: Math.random() < 0.5, what: rnd(['jab', 'jab', 'jab', 'cross', 'cross', 'hook', 'body']), how: k < 0.5 ? 'block' : k < 0.78 ? 'slip' : 'hit' }; G.next = S.t + (Math.random() < 0.4 ? 0.56 : R1(0.8, 1.7)); }
+      return undefined;
+    }
+    // what each move does to the things round it: the bag swings, the stack goes up
+    function tickMoves() {
+      S.lift = 0; for (const a of agents) {
+        const L = a.seq || (a.state === 'task' && a.task) ? look(a) : null, id = L && AV.isBig(L.pose) ? L.pose.slice(2) : null, m = id && MOVES[id]; if (!m || !m.per) { a.lastAt = -1; continue; }
+        const at = L.frame, was = a.lastAt; if (id === 'pulldown') { const u = a.seq ? at / m.n : (a.anim / m.per / m.n) % 1; S.lift = u < 0.5 ? Math.min(1, u / 0.44) : 1 - Math.min(1, (u - 0.5) / 0.44); S.lift = S.lift * S.lift * (3 - 2 * S.lift); } if (at === was) continue; a.lastAt = at; if (was < 0) continue;
+        if (m.hits && m.hits[at]) { const d = id === 'bagR' ? 1 : -1, k = m.hits[at]; GYMLIFE.hitBag(d, k, S.t); for (let i = 0; i < 2 + k * 2; i++) S.particles.push({ type: 'dust', x: a.x + d * 25 + R1(-1, 1), y: a.y - (k === 1.1 ? 25 : 36) + R1(-3, 3), vx: d * R1(-14, 6), vy: R1(-10, 4), life: R1(0.25, 0.5), age: 0, c: '#d8c3a4' }); if (club.sfx) club.sfx('thud'); }
+      }
+    }
     const DO = {
+      bench: { w: 0.9, ok: () => !inUse('bench'), go: (a) => useIt(a, 'bench', R1(12, 20)) },
+      cable: { w: 0.8, ok: () => !inUse('cable'), go: (a) => useIt(a, 'cable', R1(12, 20)) },
+      row: { w: 0.8, ok: () => !inUse('row') && !kitkat.on('row'), go: (a) => useIt(a, 'row', R1(12, 22)) },
+      punch: { w: 1.3, ok: () => !inUse('punch'), go: (a) => useIt(a, 'punch', R1(12, 22)) },
+      kettle: { w: 0.6, ok: () => free2('bell'), go: (a) => {
+        // off the floor with it, over to some open space, a few swings, and back where it came from
+        const p = floorSpot(a); if (!p) return stand(a); claim(a, 'bell'); a.status = 'Getting a kettlebell'; warm(a, 'g:swing'); const mine = () => claims.bell === a.id, [bx, by] = LY.bellat;
+        const down = (pose, secs, then) => act(a, pose, secs, { yaw: 180, status: 'Getting a kettlebell', then: () => { if (mine()) then(); else stand(a); } });
+        return walkTo(a, bx, by, () => down('scoop', 0.6, () => { a.bell = true; down('scoopbell', 0.3, () => walkTo(a, ...(floorSpot(a) || p), () => act(a, 'g:swing', R1(8, 14), { yaw: 0, status: 'Swinging a kettlebell', then: () => { if (!mine()) return stand(a); a.status = 'Putting it back'; return walkTo(a, bx, by, () => down('scoopbell', 0.5, () => { a.bell = false; down('scoop', 0.12, () => stand(a)); })); } }))); })); } },
+      pushup: { w: 0.6, go: (a) => floorMove(a, 'g:pushup', 'Doing push-ups', R1(8, 14)) },
+      spar: { w: 1.2, coach: 1.7, ok: () => ringFree(), go: (a) => { const L = agents.filter((o) => o !== a && !o.partner && !o.training && !o.talking && !o.withCat && !o.outing && !(o.z > 0) && !o.dip && o.x < 540 && (o.state === 'idle' || (o.state === 'task' && o.task && o.task.soft))).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x)); if (!L.length) return DO.punch.ok() ? DO.punch.go(a) : stand(a); const b = L[0]; release(b); b.path = []; return spar(...(Math.random() < 0.5 ? [a, b] : [b, a])); } },
       phone: { w: 0.9, go: (a) => { const [x, y] = freeSpot(a); walkTo(a, x, y, () => act(a, 'phone', R1(9, 18), { yaw: R1(-22, 22), face: 'normal', soft: true, status: 'On their phone' })); } },
       rug: { w: 1.1, ok: () => S.night < 0.5 && !isOut('bag') && (free2('rug0') || free2('rug1')), go: (a) => {
         const k = free2('rug0') && (!free2('rug1') || Math.random() < 0.5) ? 0 : 1; claim(a, 'rug' + k); a.status = 'Off to the rug'; const what = rnd(['floorread', 'floorread', 'floorphone', 'floor']);
-        walkTo(a, k ? 113 : 78, k ? 170 : 163, () => act(a, what, R1(18, 34), { yaw: k ? -14 : 14, face: what === 'floor' ? 'blink' : 'normal', status: what === 'floorread' ? 'Reading a book' : what === 'floor' ? 'Taking a minute' : 'On their phone, on the rug' })); } },
+        walkTo(a, k ? -67 : -102, k ? 170 : 163, () => act(a, what, R1(18, 34), { yaw: k ? -14 : 14, face: what === 'floor' ? 'blink' : 'normal', status: what === 'floorread' ? 'Reading a book' : what === 'floor' ? 'Taking a minute' : 'On their phone, on the rug' })); } },
       couch: { w: 1.5, go: (a) => couch(a) },
       snack: { w: 1.0, ok: () => free2('fridge'), go: (a) => snack(a) },
       cook: { w: 0.6, ok: () => free2('counter1'), go: (a) => { claim(a, 'counter1'); a.status = 'Off to the kitchen'; const c = SPOTS.counter[1]; walkTo(a, c.x, c.y, () => { const n = R1(10, 16); act(a, 'stir', n, { yaw: 126, status: 'Cooking something', then: () => { a.food = rnd(['drum', 'shake']); release(a); const seat = openSeat(a); if (seat) walkTo(a, seat.x, seat.y, () => eat(a, 'sit')); else { const [x, y] = freeSpot(a); walkTo(a, x, y, () => eat(a, 'idle')); } } }); for (let t = 0.6; t < n; t += 0.5) timer(t, () => { if (a.task && a.task.pose === 'stir') S.particles.push({ type: 'steam', x: c.x + 12 + R1(-2, 2), y: c.y - 25, vx: R1(-2, 2), vy: -9, life: 1.3, age: 0, c: '#ffffff' }); }); }); } },
       coffee: { w: 0.8, ok: () => free2('counter0'), go: (a) => { claim(a, 'counter0'); a.status = 'Making a coffee'; const c = SPOTS.counter[0]; walkTo(a, c.x, c.y, () => act(a, 'reach', 2.6, { yaw: 170, status: 'Making a coffee', then: () => { release(a); a.food = 'coffee'; const win = Math.random() < 0.5 && free2('window1'), [x, y] = win ? [494, 163] : freeSpot(a); if (win) claim(a, 'window1'); walkTo(a, x, y, () => { a.facing = win ? 1 : a.facing; doTask(a, 'eat', R1(9, 15), { base: 'idle', yaw: win ? 40 : undefined, status: win ? 'Coffee by the window' : 'Having a coffee', onEnd: () => { a.food = null; stand(a); } }); }); } })); } },
-      window: { w: 0.5, ok: () => free2('window0') && !isOut('bag'), go: (a) => { claim(a, 'window0'); a.status = 'Looking outside'; walkTo(a, 121, 140, () => act(a, 'idle', R1(6, 11), { yaw: -158, status: 'Looking out the window' })); } },
-      rope: { w: 1.0, ok: () => free2('floor0') && !isOut('mat'), go: (a) => { claim(a, 'floor0'); a.status = 'Finding the jump rope'; walkTo(a, 262, 168, () => act(a, 'rope', R1(8, 14), { yaw: R1(-16, 16), face: 'happy', status: 'Jumping rope' })); } },
-      // a few minutes on the mat: get comfy, close the eyes, breathe
-      meditate: { w: 1.0, ok: () => free2('mat') && !isOut('mat'), go: (a) => { claim(a, 'mat'); a.status = 'Off to the mat'; walkTo(a, 205, 172, () => { const n = R1(15, 26); act(a, 'floor', 1.2, { yaw: 0, status: 'Getting comfy', then: () => { act(a, 'floorzen', n, { yaw: 0, face: 'calm', status: 'Meditating', then: () => act(a, 'floor', 0.9, { yaw: 0, face: 'happy', status: 'Feeling lighter' }) }); for (let t = 1.6; t < n - 1; t += R1(1.3, 2.4)) timer(t, () => { if (a.task && a.task.pose === 'floorzen') S.particles.push({ type: 'steam', x: a.x + (Math.random() < 0.5 ? -1 : 1) * R1(13, 19), y: a.y - R1(14, 30), vx: R1(-0.8, 0.8), vy: -5, life: 2.4, age: 0, c: '#ffe9b0' }); }); } }); }); } },
+      window: { w: 0.5, ok: () => free2('window0') && !isOut('bag'), go: (a) => { claim(a, 'window0'); a.status = 'Looking outside'; walkTo(a, -59, 140, () => act(a, 'idle', R1(6, 11), { yaw: -158, status: 'Looking out the window' })); } },
+      rope: { w: 0.8, ok: () => free2('floor0'), go: (a) => { claim(a, 'floor0'); a.status = 'Finding the jump rope'; walkTo(a, ...LY.ropeat, () => act(a, 'rope', R1(8, 14), { yaw: R1(-16, 16), face: 'happy', status: 'Jumping rope' })); } },
+      // a few minutes on the round rug in the bunk room: get comfy, close the eyes, breathe
+      meditate: { w: 1.0, ok: () => free2('zen'), go: (a) => { claim(a, 'zen'); a.status = 'Off to the rug'; walkTo(a, -260, 176, () => { const n = R1(15, 26); act(a, 'floor', 1.2, { yaw: 0, status: 'Getting comfy', then: () => { act(a, 'floorzen', n, { yaw: 0, face: 'calm', status: 'Meditating', then: () => act(a, 'floor', 0.9, { yaw: 0, face: 'happy', status: 'Feeling lighter' }) }); for (let t = 1.6; t < n - 1; t += R1(1.3, 2.4)) timer(t, () => { if (a.task && a.task.pose === 'floorzen') S.particles.push({ type: 'steam', x: a.x + (Math.random() < 0.5 ? -1 : 1) * R1(13, 19), y: a.y - R1(14, 30), vx: R1(-0.8, 0.8), vy: -5, life: 2.4, age: 0, c: '#ffe9b0' }); }); } }); }); } },
       box: { w: 1.0, ok: () => free2('box') && !kitkat.on('box'), go: (a) => boxJumps(a) },
-      mirror: { w: 0.7, ok: () => free2('mirror'), go: (a) => { claim(a, 'mirror'); a.status = 'Checking the mirror'; walkTo(a, SPOTS.mirror.x + R1(-3, 3), SPOTS.mirror.y, () => { a.facing = 0; act(a, 'flex', 3.6, { face: 'smug', status: 'Mirror check' }); emote(a, 'spark', 1.4); if (Math.random() < 0.4) mutter(a, 'mirror'); }); } },
+      mirror: { w: 0.7, ok: () => !inUse('tread'), go: (a) => { claim(a, 'tread'); a.status = 'Checking the mirror'; walkTo(a, SPOTS.mirror.x + R1(-3, 3), SPOTS.mirror.y, () => { a.facing = 0; act(a, 'flex', 3.6, { yaw: 172, face: 'smug', status: 'Mirror check' }); emote(a, 'spark', 1.4); if (Math.random() < 0.4) mutter(a, 'mirror'); }); } },
       stretch: { w: 0.6, go: (a) => { const [x, y] = freeSpot(a); walkTo(a, x, y, () => act(a, 'stretch', R1(4, 6), { face: 'blink', soft: true, status: 'Stretching' })); } },
       dance: { w: 0.5, ok: () => !agents.some((o) => o.task && o.task.pose === 'dance'), go: (a) => { const [x, y] = freeSpot(a); a.status = 'This is their song'; walkTo(a, x, y, () => { const n = R1(6, 11); act(a, 'dance', n, { sway: 18, face: 'laugh', status: 'Dancing' }); for (let t = 0.3; t < n; t += 0.8) timer(t, () => { if (a.task && a.task.pose === 'dance') S.particles.push({ type: 'note', x: a.x + R1(-13, 13), y: a.y - R1(44, 54), vx: R1(-4, 4), vy: -9, life: 1.4, age: 0, c: rnd(['#fde047', '#7dd3fc', '#f9a8d4', '#a3e635']) }); }); }); } },
-      plants: { w: 0.6, ok: () => free2('plants'), go: (a) => { claim(a, 'plants'); a.status = 'Fetching the watering can'; const left = a.x < 270 || !has('yard'), d = left ? -1 : 1; walkTo(a, ...PLANTS[left ? 0 : 1], () => { const n = R1(5, 8); act(a, 'water', n, { yaw: d * 74, face: 'happy', status: 'Watering the plants' }); for (let t = 0.5; t < n - 0.3; t += 0.09) timer(t, () => { if (a.task && a.task.pose === 'water') S.particles.push({ type: 'drop', x: a.x + d * R1(14, 17), y: a.y - 21, vx: d * R1(6, 14), vy: R1(-4, 6), life: 0.4, age: 0, c: rnd(['#7dd3fc', '#bae6fd', '#38bdf8']) }); }); }); } },
+      plants: { w: 0.6, ok: () => free2('plants'), go: (a) => { claim(a, 'plants'); a.status = 'Fetching the watering can'; const left = a.x < 180 || !has('yard'), d = left ? -1 : 1; walkTo(a, ...PLANTS[left ? 0 : 1], () => { const n = R1(5, 8); act(a, 'water', n, { yaw: d * 74, face: 'happy', status: 'Watering the plants' }); for (let t = 0.5; t < n - 0.3; t += 0.09) timer(t, () => { if (a.task && a.task.pose === 'water') S.particles.push({ type: 'drop', x: a.x + d * R1(14, 17), y: a.y - 21, vx: d * R1(6, 14), vy: R1(-4, 6), life: 0.4, age: 0, c: rnd(['#7dd3fc', '#bae6fd', '#38bdf8']) }); }); }); } },
       sweep: { w: 0.4, coach: 1.5, ok: () => !agents.some((o) => o.task && o.task.pose === 'sweep'), go: (a) => { let n = 3; const d = Math.random() < 0.5 ? 1 : -1, y = R1(LANE + 12, FLOOR_MAX - 6); a.status = 'Getting the broom'; const [x0] = freeSpot(a); const go = () => { act(a, 'sweep', 4.4, { yaw: d * 24, status: 'Sweeping up', then: () => { if (--n > 0) { const x = roomClamp(a.x + d * 24, y, a.x, 26); if (!blocked(x, y) && !crowdAt(a, x, y, 24)) { a.status = 'Sweeping up'; return walkTo(a, x, y, go); } } return stand(a); } }); for (let t = 0.5; t < 4.2; t += 1.1) timer(t, () => { if (a.task && a.task.pose === 'sweep') puff(a.x + d * 8, a.y, 'rgba(220,205,180,0.6)', 2); }); }; walkTo(a, blocked(x0, y) ? 280 : x0, y, go); } },
       stroll: { w: 0.7, go: (a) => { const [x, y] = freeSpot(a); walkTo(a, x, y, () => { stand(a); a.wait = R1(4, 9); }); } },
     };
     // (somebody already standing about where that happens: not now)
-    const AT = { rope: [262, 168], meditate: [205, 172], window: [121, 140], box: [304, 153], plants: (a) => (a.x < 270 || !has('yard') ? PLANTS[0] : PLANTS[1]) }, atOf = (k) => AT[k] || OUT.AT[k];
+    const AT = { rope: LY.ropeat, meditate: [-260, 176], window: [-59, 140], box: [LY.box.x0 - 17, LY.box.y1 - 2], ...Object.fromEntries(GYMKEYS.map((k) => [k, [SPOTS[k].x, SPOTS[k].y]])), plants: (a) => (a.x < 180 || !has('yard') ? PLANTS[0] : PLANTS[1]) }, atOf = (k) => AT[k] || OUT.AT[k];
     const taken = (a, x, y) => agents.some((o) => { if (o === a || off(o)) return false; const e = o.state === 'walk' && o.goal ? o.goal : [o.x, o.y]; return Math.abs(e[0] - x) < 26 && Math.abs(e[1] - y) < 9; });
+    // something that only needs a bit of open floor in the gym
+    function floorSpot(a) {
+      let p = null; for (let k = 0; k < 30 && !p; k++) { const x = R1(26, 340), y = R1(LANE + 18, FLOOR_MAX - 5); if (!blocked(x, y) && !blocked(x - 16, y) && !blocked(x + 16, y) && !inShow(x, y, 8) && !crowdAt(a, x, y, 36)) p = [x, y]; }
+      return p;
+    }
+    function floorMove(a, pose, status, secs) {
+      const p = floorSpot(a); if (!p) return stand(a); a.status = 'Off to the gym'; warm(a, pose); return walkTo(a, p[0], p[1], () => act(a, pose, secs, { yaw: 0, status }));
+    }
     // up on the jump box and back down, a few times (whoever's towel that is gets moved first)
     function boxJumps(a) {
       claim(a, 'box'); const B = LY.box, x0 = B.x0 - 17, y0 = B.y1 - 2, z1 = B.sortY + 0.2 - B.topY; let n = 4 + Math.floor(Math.random() * 3); a.status = 'Eyeing the jump box';
@@ -471,7 +561,7 @@ const CLUB = (() => {
       let best = null;
       for (let k = 0; k < 70; k++) {
         const y = LANE + 9 + Math.random() * (FLOOR_MAX - LANE - 14), mid = (a.x + b.x) / 2, x = roomClamp(k < 40 ? mid + (Math.random() * 2 - 1) * (30 + k * 5) : X0 + Math.random() * W, y, mid, 30);
-        if (blocked(x - 13, y) || blocked(x + 13, y) || blocked(x, y) || inGame(a, x, y, 13)) continue;
+        if (blocked(x - 13, y) || blocked(x + 13, y) || blocked(x, y) || inShow(x, y, 20) || inGame(a, x, y, 13)) continue;
         if (convos().some((c) => Math.abs(c.x - x) < ROOM_TO_TALK && !c.who.includes(a) && !c.who.includes(b))) continue;
         // (nobody else's spot, or on the way to being it)
         if (agents.some((o) => { if (o === a || o === b) return false; const e = o.state === 'walk' && o.goal ? o.goal : [o.x, o.y]; return Math.abs(e[0] - x) < 40 && Math.abs(e[1] - y) < 13; })) continue;
@@ -515,33 +605,42 @@ const CLUB = (() => {
       };
       timer(0.35, next);
     }
+    // up onto the bed, and in under the quilt: they slide up to the pillow from wherever they got in (a.tuck: { from: [x, y] of the top of their picture })
+    const slip = (a, low = 0) => { a.tuck = { from: [a.x, a.y - (a.z || 0) - AV.AY + low], t0: S.t }; a.z = 0; a.back = null; a.lit = null; };
+    function climbIn(a, B, then) { const x = B.sx + (B.x - B.sx) * 0.4; a.back = [B.sx, B.sy]; hop(a, [x, B.sy, 14], 0.4, 4, { pose: 'sit', yaw: 0, status: 'Getting into bed' }, () => { a.back = [B.sx, B.sy]; doTask(a, 'pose', 0.45, { pose: 'sit', yaw: 0, face: 'blink', status: 'Getting into bed', onEnd: () => { slip(a, 3); then(); } }); }); }
+    // (and the futons, from beside them)
+    const futonTop = (k) => { const L = LY[k], y = Math.round(L.sortY) + 1; return [L.x - 3, y, Math.max(2, y - (L.headY + 19 + 17))]; };
     function tuckIn(a, i) { const B = LY.beds[i]; a.state = 'sleep'; a.sleepAt = { kind: 'bed', i }; BEDS[i].who = a.id; a.x = B.x; a.y = B.sortY; a.status = B.tent ? 'Asleep in the tent' : i > 1 ? 'Asleep in a bunk' : 'Sleeping'; }
     // up the ladder between the bunks (or down it)
     function climb(a, up, then) { const L = LY.ladder; a.x = L.x; a.y = L.y + 3; a.back = [L.x, L.y + 3]; a.z = up ? 0 : 58; hop(a, [L.x + 2, L.y + 3, up ? 58 : 0], 1.7, 0, { pose: 'climb', yaw: 180, status: up ? 'Climbing into bed' : 'Climbing down' }, then); }
+    // where somebody stands to roll out a futon (or roll it up): x, y, and which way they're facing
+    const bedside = (k) => (k === 'mat' ? [LY.mat.standX, LY.mat.standY, -112] : [LY.bag.x, LY.bag.sortY + 6, 180]);
     function goSleep(a) {
       a.status = 'Heading to bed';
       const s = a.sleepSpot;
       if (s.startsWith('bed')) {
         const i = +s.slice(3), B = LY.beds[i];
-        if (!B.up) walkTo(a, B.sx, B.sy, () => tuckIn(a, i));
+        if (!B.up) walkTo(a, B.sx, B.sy, () => { if (S.night < 0.5) return stand(a); if (B.tent) { slip(a); return tuckIn(a, i); } return climbIn(a, B, () => tuckIn(a, i)); });
         // a top bunk: one at a time on the ladder
         else if (claims.ladder && claims.ladder !== a.id) { const x = LY.ladder.x + (i > 3 ? 40 : -34); walkTo(a, x, LANE + 9, () => doTask(a, 'pose', 1.4, { pose: 'idle', yaw: 180, status: 'Waiting for the ladder', onEnd: () => (S.night > 0.5 ? goSleep(a) : stand(a)) })); }
-        else { claim(a, 'ladder'); walkTo(a, LY.ladder.x, LY.ladder.y + 3, () => { if (S.night < 0.5) return stand(a); return climb(a, true, () => { release(a); a.z = 0; a.back = null; tuckIn(a, i); }); }); }
+        else { claim(a, 'ladder'); walkTo(a, LY.ladder.x, LY.ladder.y + 3, () => { if (S.night < 0.5) return stand(a); return climb(a, true, () => { release(a); slip(a); tuckIn(a, i); }); }); }
       }
       else if (s === 'bag' || s === 'mat') {
         const L = LY[s], label = s === 'mat' ? 'Asleep on his futon' : 'Sleeping';
-        walkTo(a, L.x, s === 'mat' ? L.standY : L.sortY + 6, () => {
+        // (at the foot of the one, beside the other: there's no room in front of that)
+        const [bx, by, byaw] = bedside(s), to = (then) => walkTo(a, bx, by, then);
+        to(() => {
           // roll it out, straighten the quilt, get in
           a.status = 'Rolling out the futon'; fbed[s] = Math.max(1, fbed[s]);
           for (const o of agents) {
             if (o === a) continue;
             if (o.state === 'walk') reroute(o);
             // (someone standing right where it goes steps out of the way)
-            else if (o.state !== 'sleep' && !o.withCat && (inside(LY.solids[s], o.x, o.y) || blocked(o.x, o.y)) && !dockOf(o.x, o.y) && o.y > LANE - 8) { interrupt(o); const [x, y] = freeSpot(o); walkTo(o, x, y, () => stand(o)); }
+            else if (o.state !== 'sleep' && !o.withCat && (LY.solids[s].some((q) => inside(q, o.x, o.y)) || blocked(o.x, o.y)) && !dockOf(o.x, o.y) && o.y > LANE - 8) { interrupt(o); const [x, y] = freeSpot(o); walkTo(o, x, y, () => stand(o)); }
           }
-          doTask(a, 'pose', 0.8, { pose: 'reach', yaw: 180, status: 'Rolling out the futon', onEnd: () => {
+          doTask(a, 'pose', 0.8, { pose: 'reach', yaw: byaw, status: 'Rolling out the futon', onEnd: () => {
             fbed[s] = 2;
-            doTask(a, 'pose', 0.8, { pose: 'reach', yaw: 180, status: 'Making the bed', onEnd: () => { if (S.night < 0.5) { rollUp(s); stand(a); return; } a.state = 'sleep'; a.sleepAt = { kind: s }; a.x = L.x; a.y = L.sortY; a.status = label; } });
+            doTask(a, 'pose', 0.8, { pose: 'reach', yaw: byaw, status: 'Making the bed', onEnd: () => { if (S.night < 0.5) { rollUp(s); stand(a); return; } a.back = [bx, by]; hop(a, futonTop(s), 0.4, 3, { pose: 'floor', yaw: 0, status: 'Getting into bed' }, () => { a.back = [bx, by]; doTask(a, 'pose', 0.55, { pose: 'floor', yaw: 0, face: 'blink', status: 'Getting into bed', onEnd: () => { slip(a, 12); a.state = 'sleep'; a.sleepAt = { kind: s }; a.x = L.x; a.y = L.sortY; a.status = label; } }); }); } });
           } });
         });
       }
@@ -565,19 +664,23 @@ const CLUB = (() => {
     }
     function wake(a, groggy) {
       if (a.state !== 'sleep') return;
-      release(a);
+      release(a); a.tuck = null;
       const B = a.sleepAt.kind === 'bed' ? LY.beds[a.sleepAt.i] : null; if (B) { BEDS[a.sleepAt.i].who = null; a.x = B.up ? LY.ladder.x : B.sx; a.y = B.up ? LY.ladder.y + 3 : B.sy; }
       const fb = a.sleepAt.kind === 'bag' || a.sleepAt.kind === 'mat' ? a.sleepAt.kind : null;
-      if (fb) { a.y = fb === 'mat' ? LY.mat.standY : LY.bag.sortY + 6; if (groggy) rollUp(fb); else fbed[fb] = 2; }
+      if (fb) { [a.x, a.y] = bedside(fb); if (groggy) rollUp(fb); else fbed[fb] = 2; }
       a.state = 'idle'; a.sleepAt = null;
       // from a top bunk: down the ladder first (and wait your turn for it)
       if (!groggy && B && B.up) { const down = () => { if (claims.ladder && claims.ladder !== a.id) { a.z = 58; a.back = [LY.ladder.x, LY.ladder.y + 3]; BEDS[a.bunk].who = a.id; a.state = 'sleep'; a.sleepAt = { kind: 'bed', i: a.bunk }; a.x = B.x; a.y = B.sortY; a.z = 0; return; } claim(a, 'ladder'); climb(a, false, () => { release(a); a.z = 0; a.back = null; doTask(a, 'pose', 1.6, { pose: 'stretch', face: 'blink', status: 'Waking up' }); if (canRemark(6)) { const t = lineBy('wake', a); say(a, t, 'chat', readTime(t)); } }); }; a.bunk = LY.beds.indexOf(B); down(); return; }
-      if (!groggy) { doTask(a, 'pose', 1.6, { pose: 'stretch', face: 'blink', status: 'Waking up', onEnd: () => {
+      // sit up on the edge of it, then down onto the floor
+      if (!groggy && B && !B.tent) { const x = B.sx + (B.x - B.sx) * 0.4; a.x = x; a.z = 14; a.back = [B.sx, B.sy]; doTask(a, 'pose', 0.7, { pose: 'sit', yaw: 0, face: 'blink', status: 'Waking up', onEnd: () => hop(a, [B.sx, B.sy, 0], 0.36, 3, { pose: 'sit', yaw: 0, status: 'Waking up' }, () => { a.z = 0; a.back = null; rise(); }) }); }
+      else if (!groggy && fb) { const [x, y, z] = futonTop(fb), to = [a.x, a.y]; a.x = x; a.y = y; a.z = z; a.back = to; doTask(a, 'pose', 0.8, { pose: 'floor', yaw: 0, face: 'blink', status: 'Waking up', onEnd: () => hop(a, [...to, 0], 0.4, 4, { pose: 'idle', yaw: to[0] > x ? 60 : -60, status: 'Waking up' }, () => { a.z = 0; a.back = null; rise(); }) }); }
+      else if (!groggy) rise();
+      function rise() { doTask(a, 'pose', 1.6, { pose: 'stretch', face: 'blink', status: 'Waking up', onEnd: () => {
           if (!fb) return stand(a);
           // and the futon gets rolled up again
-          doTask(a, 'pose', 0.7, { pose: 'reach', yaw: 180, status: 'Rolling up the futon', onEnd: () => {
+          doTask(a, 'pose', 0.7, { pose: 'reach', yaw: bedside(fb)[2], status: 'Rolling up the futon', onEnd: () => {
             if (S.night > 0.5) { a.state = 'idle'; a.wait = 0.2; return; }
-            fbed[fb] = 1; doTask(a, 'pose', 0.7, { pose: 'reach', yaw: 180, status: 'Rolling up the futon', onEnd: () => { if (S.night < 0.5) fbed[fb] = 0; stand(a); } });
+            fbed[fb] = 1; doTask(a, 'pose', 0.7, { pose: 'reach', yaw: bedside(fb)[2], status: 'Rolling up the futon', onEnd: () => { if (S.night < 0.5) fbed[fb] = 0; stand(a); } });
           } });
         } }); { const t = lineBy('wake', a); say(a, t, 'chat', readTime(t)); } }
     }
@@ -597,7 +700,7 @@ const CLUB = (() => {
 
     // ---------------- public events
     function interrupt(a) {
-      offBox(a); release(a); a.talking = null; a.hurry = 1; a.withCat = null; a.catThere = false;
+      offBox(a); release(a); a.talking = null; a.hurry = 1; a.withCat = null; a.catThere = false; a.bell = false;
       if (a.partner) { const p = a.partner; a.partner = null; p.partner = null; hushFor(a); hushFor(p); if (p.state !== 'sleep') { p.path = []; stand(p); } }
       if (a.state === 'sleep') wake(a, true);
       a.food = null; a.task = null; a.state = 'idle'; a.path = [];
@@ -724,8 +827,8 @@ const CLUB = (() => {
       interrupt(a); a._toBuild = undefined; a.liveSince = since || 0; a.trainLabel = label; a.trainEnd = S.t + secs;
       const spot = SPOTS[ex];
       const holder = agents.find((o) => o !== a && o.training && o.trainAt === ex);
-      if (holder) ex = ['squat', 'curl', 'tread'].find((e) => !agents.some((o) => o.training && o.trainAt === e)) || ex;
-      const jogger = ex === 'tread' && agents.find((o) => o !== a && claims.tread === o.id); if (jogger) { interrupt(jogger); stand(jogger); }
+      if (holder) ex = TRAINING_AT.find((e) => !agents.some((o) => o.training && o.trainAt === e)) || ex;
+      const user = agents.find((o) => o !== a && claims[ex] === o.id); if (user) { interrupt(user); stand(user); } if (SPOTS[ex].pose[1] === ':') warm(a, SPOTS[ex].pose);
       const sp = SPOTS[ex]; if (ex === 'tread') kitkat.shoo('tread');
       a.training = true; a.trainAt = ex; a.status = `Training · ${label || sp.label}`;
       if (!quiet) log(`${a.name === 'You' ? 'You' : a.name} started a workout`, 'train', a.id);
@@ -733,10 +836,11 @@ const CLUB = (() => {
       atStation(a, secs, true);
       return spot;
     }
-    function atStation(a, secs, fans) {
+    function atStation(a, secs, fans, fetch) {
       const sp = SPOTS[a.trainAt];
       walkTo(a, sp.x, sp.y, () => {
         a.facing = 0;
+        if (a.trainAt === 'curl' && fetch !== 1) { doTask(a, 'pose', 0.9, { pose: 'reach', yaw: 180, onEnd: () => atStation(a, secs, fans, 1) }); return; } // (the dumbbells are right behind them)
         doTask(a, 'train', secs, { pose: sp.pose, onEnd: () => finishTraining(a, a._toBuild) });
         // squadmates cheer
         if (fans) timer(2.2, () => { if (a.training) cheer(a); });
@@ -868,7 +972,7 @@ const CLUB = (() => {
     // through the air (or up a ladder): to [x, y, z] in so many seconds, `up` pixels high on the way
     function hop(a, to, secs, up, o, then) { const t0 = S.t, [fx, fy, fz] = [a.x, a.y, a.z || 0]; doTask(a, 'pose', secs, { jump: true, ...o, move: () => { const u = clamp((S.t - t0) / secs, 0, 1); a.x = fx + (to[0] - fx) * u; a.y = fy + (to[1] - fy) * u; a.z = Math.max(0.01, fz + ((to[2] || 0) - fz) * u + Math.sin(u * Math.PI) * up); }, onEnd: () => { [a.x, a.y] = to; a.z = to[2] || 0; then(); } }); }
     const inTrack = (x, y) => S.track && inside([S.track[0] - 7, S.track[1] - 3, S.track[2] + 7, S.track[3] + 3], x, y);
-    const PLANTS = [[-146, 192], [872, 166]];
+    const PLANTS = [[-326, 192], [872, 166]];
     const OUT = OUTINGS.create({ S, agents, byId, claims, claim, release, free2, act, doTask, walkTo, stand, interrupt, say, emote, burst, floatText, log, focus, timer, lineBy, readTime, canRemark, hop, crowdAt, blocked, LANE, talkedOut, eat, freeSpot,
       talkTo: (a, o) => { if (S.t < nextTalk || !roomToTalk((a.x + o.x) / 2)) return false; nextTalk = S.t + 13 + Math.random() * 30; a.partner = o; o.partner = a; converse(a, o, true); return true; },
       catNear: (x, y) => { const c = catBody(); return !!c && Math.abs(c.x - x) < 24 && Math.abs(c.y - y) < 10; },
@@ -882,6 +986,8 @@ const CLUB = (() => {
     function setHave(set, o = {}) {
       const was = S.have; S.have = new Set(set); if (o.quiet) { S.drops = S.drops.filter((d) => d.down); S.coming.clear(); maps = {}; } const opened = !was.has('yard') && has('yard'), shut = was.has('yard') && !has('yard'); WORLD.setHave(S.have);
       if (opened) S.lockK = o.quiet ? 0 : 1; if (shut) { S.lockK = 1; S.doorK = 0; OUT.groups.slice().forEach((q) => { q.over = true; }); S.track = null; S.disc = null; S.ball = null; }
+      // (whatever was going on it stops with it: the song, the fire, the smoke off the grill)
+      if (!has('record')) S.musicT = 0; if (!has('fire')) S.fireT = 0; if (!has('grill')) S.grillT = 0;
       for (const a of agents) {
         const out = a.x > WORLD.wallX(clamp(a.y, 104, 204)) || (a.state === 'walk' && a.goal && a.goal[0] > 520), gone = a.claim && Object.keys(USES).some((k) => was.has(k) && !has(k) && USES[k].includes(a.claim)) && !(a.claim === 'dock0' && has('yard'));
         if (shut && out) { interrupt(a); if (a.state === 'sleep') wake(a, true); const [x, y] = freeSpot(a); a.x = x; a.y = y; stand(a); }
@@ -920,11 +1026,14 @@ const CLUB = (() => {
       S.twT += (S.tw - S.twT) * Math.min(1, dt * 1.2);
       for (let i = timers.length - 1; i >= 0; i--) if (timers[i].at <= S.t) { const t = timers.splice(i, 1)[0]; t.fn(); }
       for (const a of agents) {
+        tickLook(a);
         if (a.morph) { const k = clamp((S.t - a.morph.t0) / a.morph.dur, 0, 1); const e = 1 - Math.pow(1 - k, 3); a.build = a.morph.from + (a.morph.to - a.morph.from) * e; a.cfg.build = Math.round(a.build * 20) / 20; if (k >= 1) a.morph = null; }
         const pumpTarget = a.training && a.state === 'task' ? 0.15 : 0;
         a.pump += (pumpTarget - a.pump) * Math.min(1, dt * 0.8);
         if (a.bubble && a.bubble.until < S.t) a.bubble = null;
         if (a.emote && a.emote.until < S.t) a.emote = null;
+        // getting on something, or off it: that first, and then on with whatever's next
+        if (a.seq) { if (a.task) a.task.until += dt; const G = a.seq, dd = angDiff(a.yaw, G.yaw), st = 420 * dt; a.yawT = G.yaw; a.yaw = Math.abs(dd) <= st ? G.yaw : a.yaw + Math.sign(dd) * st; if (G.t0 === null) { if (Math.abs(angDiff(a.yaw, G.yaw)) < 8) { G.t0 = S.t + 0.05; if (G.on && G.home) { a.x = G.home[0]; a.y = G.home[1]; } } } else if (S.t >= G.t0 + G.len) endSeq(a); continue; }
         a.anim += dt;
         // where should this body face, and turn toward it
         let yt;
@@ -932,7 +1041,7 @@ const CLUB = (() => {
         else if (a.state === 'sleep') yt = 0;
         else if (a.state === 'task' && a.task && a.task.yaw !== undefined) yt = a.task.yaw;
         else if (a.state === 'task' && a.task && a.task.sway) yt = Math.sin(S.t * 3.4) > 0 ? a.task.sway : -a.task.sway;
-        else if (a.state === 'task' && a.task && (a.task.kind === 'train' || a.task.kind === 'jog')) yt = a.task.kind === 'jog' || a.task.pose === 'run' ? 72 : 0;
+        else if (a.state === 'task' && a.task && (a.task.kind === 'train' || a.task.kind === 'jog')) yt = a.task.kind === 'jog' || a.task.pose === 'run' ? 172 : 0; // (the gym's own moves have their angle built in)
         else if (a.state === 'task' && a.task && (a.task.kind === 'sit' || a.task.pose === 'sit' || a.task.base === 'sit')) yt = a.seatYaw || 0;
         else if (a.state === 'task' && a.task && a.task.facing) yt = a.task.facing * 40;
         else if (a.facing && (a.partner || (a.state === 'task' && a.task && (a.task.kind === 'chat' || a.task.kind === 'pose')))) yt = a.facing * 40;
@@ -941,6 +1050,8 @@ const CLUB = (() => {
         const dd = angDiff(a.yaw, a.yawT), step = 520 * dt;
         a.yaw = Math.abs(dd) <= step ? a.yawT : a.yaw + Math.sign(dd) * step;
         if (a.yaw > 180) a.yaw -= 360; if (a.yaw < -180) a.yaw += 360;
+        // (up off the floor or out of a chair first, then off they go)
+        if (a.state === 'walk' && a.tw && a.tw.hold && S.t < a.tw.end) continue;
         if (a.state === 'walk') {
           const p = a.path[0];
           if (!p) {
@@ -990,7 +1101,7 @@ const CLUB = (() => {
         if (p.age > p.life) S.particles.splice(i, 1);
       }
       for (let i = S.floaters.length - 1; i >= 0; i--) { const f = S.floaters[i]; f.age += dt; f.y -= dt * 6; if (f.age > f.life) S.floaters.splice(i, 1); }
-      tickTalk(); kitkat.update(dt); OUT.update(dt); tickDoor(dt); if (S.lockK > 0 && !WORLD.locked()) S.lockK = Math.max(0, S.lockK - dt / 2.6);
+      tickTalk(); tickBout(); tickMoves(); tickBean(); GYMLIFE.tick(dt); kitkat.update(dt); OUT.update(dt); tickDoor(dt); if (S.lockK > 0 && !WORLD.locked()) S.lockK = Math.max(0, S.lockK - dt / 2.6);
       // (nobody's ever left outside a locked house)
       if (!has('yard')) for (const a of agents) if (a.x > WORLD.wall(clamp(a.y, 104, 204))[1] + 1) { interrupt(a); if (a.state === 'sleep') wake(a, true); const [x, y] = freeSpot(a); a.x = x; a.y = y; stand(a); }
       for (const d of S.drops) if (d.wait && S.t > d.from && (S.t > d.wait || !agents.some(inWay))) { d.wait = 0; d.t0 = S.t; }
@@ -1010,8 +1121,8 @@ const CLUB = (() => {
     }
 
     // ---------------- pose resolution for drawing
-    const PER = { phone: 1.3, sitphone: 1.3, floorphone: 1.3, read: 6, floorread: 6, floor: 1, rope: 0.095, box: 1, floorzen: 1.05, water: 0.6, stir: 0.19, dance: 0.21, sweep: 0.3,
-      throw: 1, catch: 1, leap: 1, shoot: 1, fish: 1, ready: 1, held: 1, dribble: 0.3, roast: 1.4, guitar: 0.21, soak: 1.3, swim: 0.28, peer: 1.6, play: 0.16, pant: 0.42, flip: 0.34, climb: 0.17, run: 0.085, walk: 0.105 };
+    const PER = { scoop: 99, scoopbell: 99, phone: 1.3, sitphone: 1.3, floorphone: 1.3, read: 6, floorread: 6, floor: 1, rope: 0.095, box: 1, floorzen: 1.05, water: 0.6, stir: 0.19, dance: 0.21, sweep: 0.3,
+      throw: 1, catch: 1, leap: 1, shoot: 1, fish: 1, ready: 1, held: 1, dribble: 0.3, roast: 1.4, guitar: 0.21, soak: 0.9, soakr: 0.9, swim: 0.28, peer: 1.6, play: 0.16, pant: 0.42, flip: 0.34, climb: 0.17, run: 0.085, walk: 0.105 };
     // which way they'll be facing `ah` seconds from now: on round to where they're turning, or round the next corner
     function yawIn(a, ah) {
       let y = a.yaw, to = a.yawT === undefined ? a.yaw : a.yawT, left = ah; const go = (secs) => { const dd = angDiff(y, to), st = 520 * secs; y = Math.abs(dd) <= st ? to : y + Math.sign(dd) * st; };
@@ -1019,28 +1130,79 @@ const CLUB = (() => {
       if (p && q) { const t = Math.hypot(p[0] - a.x, p[1] - a.y) / (a.speed * (a.hurry > 1 ? a.hurry : a.training ? 1.25 : 1)); if (t < left) { go(t); left -= t; to = walkYaw(q[0] - p[0], q[1] - p[1]); } }
       go(left); return y > 180 ? y - 360 : y < -180 ? y + 360 : y;
     }
-    // (`ah`: how they'll look that many seconds from now, if they carry on: so the picture's ready by then)
+    // ---------------- from one thing to the next. Nobody ever just switches from one pose to another: tickLook notices when
+    // what they're doing has changed, and look() draws what's in between: a blend (fig.js), or getting on or off a machine
+    const UP = (p) => (p.startsWith('bean_') ? 1.6 : /^(sit|read|lappet|siteat|sitphone|roast|guitar|fish|soak|soakr)$/.test(p) ? 1 : p.startsWith('floor') ? 2 : /^(pet|rub|scoop|scoopbell|ready)$/.test(p) ? 1.3 : 0); // (how far down they are)
+    const same = (p) => (p === 'breath' ? 'idle' : p), PACE = { squat: 0.36, curl: 0.3, reach: 0.22, stretch: 0.34, throw: 0.12, catch: 0.14, shoot: 0.14, hold: 0.3, eat: 0.14, siteat: 0.14, water: 0.24, fish: 0.3, roast: 0.3, box: 0.09, wave: 0.1, floorzen: 0.4, lappet: 0.12, pet: 0.1 }; // (and the ones that go back and forth slowly enough to see: how long each way takes)
+    const HOME = { bench: 'bench', row: 'row', pulldown: 'cable' };
+    function tickLook(a) {
+      if (a.isCat) return; const L = raw(a, 0), was = a.was, now = { pose: same(L.pose), frame: L.frame, food: L.food }, big = AV.isBig(now.pose); a.was = now; if (!was) return;
+      if (a.state === 'sleep' || was.gone) { now.gone = a.state === 'sleep' && a.sleepAt && a.sleepAt.kind !== 'couch'; if (now.gone || was.gone) { a.tw = null; a.seq = null; return; } }
+      const wasBig = AV.isBig(was.pose), other = now.pose !== was.pose;
+      if (a.seq) { if (other && a.seq.on && now.pose !== a.seq.pose) turnBack(a); return; }
+      if (big || wasBig) { if (other) { if (wasBig) getOff(a, was); else getOnTo(a, now.pose); } return; }
+      if (!other && !(PACE[now.pose] && now.frame !== was.frame)) return;
+      if (now.pose === 'walk' && was.pose === 'run') return; if (now.pose === 'run' && was.pose === 'walk') return;
+      const d = Math.abs(UP(now.pose) - UP(was.pose)), secs = !other ? PACE[now.pose] : d >= 1 ? 0.4 : d > 0.2 ? 0.32 : now.pose === 'box' || was.pose === 'box' || now.pose === 'climb' ? 0.12 : /walk$/.test(now.pose) || /walk$/.test(was.pose) ? 0.13 : 0.19;
+      let from = was; if (a.tw && S.t < a.tw.end) from = S.t - a.tw.t0 < a.tw.secs / 2 ? a.tw.from : a.tw.to; if (from.pose === now.pose && from.frame === now.frame) { a.tw = null; return; }
+      const n = Math.max(3, Math.round(secs / 0.047)), P = `${from.pose}~${from.frame}`, Q2 = `${now.pose}~${now.frame}`, back = P > Q2; // (there and back are the same pictures)
+      a.tw = { from, to: now, name: back ? `${Q2}~${P}~${n}` : `${P}~${Q2}~${n}`, back, n, t0: S.t + 0.035, secs, end: S.t + 0.035 + secs, hold: d >= 0.8 };
+    }
+    // on: next to it, facing the right way, and through the pictures of getting on. off: whatever they're in the middle of
+    // gets finished (quickly), and then the same pictures backwards
+    function getOnTo(a, pose) {
+      const id = pose.slice(2), o = MOVES[id].on; a.tw = null; if (!o) return; const k = HOME[id];
+      a.seq = { on: 1, pose, id, yaw: o.yaw, home: k ? [SPOTS[k].x, SPOTS[k].y] : null, t0: null, list: Array.from({ length: o.n }, (_, i) => [pose + '+', i]), per: Array(o.n).fill(o.per), len: o.n * o.per };
+    }
+    function getOff(a, was, from) {
+      const id = was.pose.slice(2), o = MOVES[id].on, m = MOVES[id]; a.tw = null; if (!o) return; const k = HOME[id], list = [], per = [];
+      if (from === undefined) { let f = was.frame, n = 0; const fwd = o.rest.map((r) => (r - f + m.n) % m.n).sort((p, q) => p - q)[0], bk = o.turn ? o.rest.map((r) => (f - r + m.n) % m.n).sort((p, q) => p - q)[0] : 99, d = bk < fwd ? -1 : 1; while (!o.rest.includes(f) && n++ < m.n) { f = (f + d + m.n) % m.n; list.push([was.pose, f]); per.push((m.per || 0.1) * 0.62); } }
+      for (let i = from === undefined ? o.n - 1 : from; i >= 0; i--) { list.push([was.pose + '+', i]); per.push(o.per * 0.85); }
+      a.seq = { on: 0, pose: was.pose, id, yaw: o.yaw, home: k ? [SPOTS[k].x, SPOTS[k].y] : null, t0: S.t, list, per, len: per.reduce((t, v) => t + v, 0) }; a.yaw = o.yaw;
+    }
+    // (called away before they'd even got on)
+    function turnBack(a) { const G = a.seq; if (G.t0 === null || S.t < G.t0) { a.seq = null; a.tw = null; return; } getOff(a, { pose: G.pose, frame: 0 }, seqAt(G, S.t)); }
+    const seqAt = (G, T) => { let u = T - G.t0, i = 0; while (i < G.list.length - 1 && u >= G.per[i]) { u -= G.per[i]; i++; } return i; };
+    function endSeq(a) {
+      const G = a.seq; a.seq = null; a.yaw = a.yawT = G.yaw; a.anim = 0;
+      if (!G.on) { if (G.home) { const [x, y] = beside(HOME[G.id]); a.x = x; a.y = y; } a.was = { pose: a.bell ? 'lug' : 'idle', frame: 0 }; }
+    }
     function look(a, ah = 0) {
+      const T = S.t + ah, G = a.seq, w = a.tw;
+      if (G) {
+        const face = a.faceOverride && a.faceOverride.until > T ? a.faceOverride.face : (T % 4.2) > 4.05 ? 'blink' : 'normal';
+        if (G.t0 === null || T < G.t0) { const y = a.yaw + clamp(angDiff(a.yaw, G.yaw), -420 * ah, 420 * ah); if (G.t0 === null && Math.abs(angDiff(y, G.yaw)) > 4) return { pose: a.bell ? 'lug' : 'idle', frame: 0, face, facing: 0, food: null, yaw: Math.round(y / 18) * 18 }; if (G.t0 !== null || !ah) return { pose: a.bell ? 'lug' : 'idle', frame: 0, face, facing: 0, food: null, yaw: Math.round(G.yaw / 18) * 18 }; return { pose: G.list[0][0], frame: 0, face, facing: 0, food: null, yaw: 0 }; }
+        if (T >= G.t0 + G.len) return G.on ? { pose: G.pose, frame: 0, face, facing: 0, food: null, yaw: 0 } : { pose: a.bell ? 'lug' : 'idle', frame: 0, face, facing: 0, food: null, yaw: Math.round(G.yaw / 18) * 18 };
+        const i = seqAt(G, T), [pose, frame] = G.list[i], o = MOVES[G.id].on.at, far = pose.endsWith('+') && o ? 1 - Math.min(1, frame / (MOVES[G.id].on.n * 0.55)) : 0; return { pose, frame, face, facing: 0, food: null, yaw: 0, off: far ? [o[0] * far, o[1] * far] : null };
+      }
+      const L = raw(a, ah); if (!w || T >= w.end || AV.isBig(L.pose) || (L.pose !== 'idle' && L.pose !== 'breath' && L.pose !== w.to.pose)) return L;
+      if (T < w.t0) return { ...L, pose: w.from.pose, frame: w.from.frame, food: w.from.food || L.food };
+      const k = Math.min(w.n - 1, 1 + Math.floor(((T - w.t0) / w.secs) * (w.n - 1))); return { ...L, pose: w.name, frame: w.back ? w.n - k : k, food: L.food || (k < w.n / 2 ? w.from.food : null) };
+    }
+    // (`ah`: how they'll look that many seconds from now, if they carry on: so the picture's ready by then)
+    function raw(a, ah = 0) {
       const T = S.t + ah, AN = a.anim + ah, yaw = ah ? yawIn(a, ah) : a.yaw;
       let pose = 'idle', frame = 0, face = 'normal', facing = a.facing, food = a.food;
       const blink = (T % 4.2) > 4.05 + (a.id.length % 3) * 0.03;
-      if (a.state === 'walk' && a.held > 0.06) { pose = SPOTS.couch.some((q) => Math.abs(q.x - a.x) < 3 && Math.abs(q.y - a.y) < 3) ? 'sit' : Math.floor((T + a.x * 0.01) / 0.75) % 2 ? 'breath' : 'idle'; facing = a.facing; }
-      else if (a.state === 'walk') { pose = a.training ? 'run' : 'walk'; frame = Math.floor(AN / (a.training ? 0.085 : 0.105)) % 6; if (a.vert) facing = 0; else if (Math.abs(a.facing) !== 1) facing = 1; }
+      if (a.state === 'walk' && a.held > 0.06) { pose = SPOTS.couch.some((q) => Math.abs(q.x - a.x) < 3 && Math.abs(q.y - a.y) < 3) ? 'sit' : a.bell ? 'lug' : Math.floor((T + a.x * 0.01) / 0.75) % 2 ? 'breath' : 'idle'; facing = a.facing; }
+      else if (a.state === 'walk') { pose = a.training ? 'run' : a.bell ? 'lugwalk' : 'walk'; frame = Math.floor(AN / (a.training ? 0.085 : 0.105)) % 6; if (a.vert) facing = 0; else if (Math.abs(a.facing) !== 1) facing = 1; }
       else if (a.state === 'sleep') { pose = a.sleepAt.kind === 'couch' ? 'sit' : 'idle'; face = 'sleep'; frame = Math.floor(T / 1.6) % 2 ? 3 : 0; facing = 0; }
       else if (a.state === 'task' && a.task) {
         const k = a.task;
-        if (k.kind === 'jog') { pose = 'run'; frame = Math.floor(AN / 0.095) % 6; facing = 1; }
-        else if (k.kind === 'train') { pose = k.pose; const per = pose === 'run' ? 0.085 : pose === 'squat' ? 0.75 : 0.6; frame = Math.floor(AN / per) % (pose === 'run' ? 6 : 2); face = frame % 2 ? 'strain' : 'normal'; if (pose === 'run') { face = 'normal'; facing = 1; } }
+        if (k.kind === 'jog') { const slow = AN < 1.5 || k.until - T < 1.3; pose = slow ? 'walk' : 'run'; frame = Math.floor(AN / (slow ? 0.125 : 0.095)) % 6; facing = 1; }
+        else if (k.pose && AV.isBig(k.pose)) { const m = MOVES[k.pose.slice(2)]; return { pose: k.pose, frame: k.at != null ? k.at : Math.floor(AN / m.per) % m.n, face: a.faceOverride && a.faceOverride.until > T ? a.faceOverride.face : 'normal', facing: 0, food: null, yaw: 0 }; }
+        else if (k.kind === 'train') { pose = k.pose; const per = pose === 'run' ? 0.085 : pose === 'squat' ? 0.75 : 0.6; frame = Math.floor(AN / per) % (pose === 'run' ? 6 : 2); face = frame % 2 ? 'strain' : 'normal'; if (pose !== 'run' && Math.abs(yaw) > 24) { pose = 'idle'; frame = 0; face = 'normal'; a.anim = 0; } /* (turn round first) */ if (pose === 'run') { face = 'normal'; facing = 1; if (AN < 2.2 || k.until - T < 1.4) { pose = 'walk'; frame = Math.floor(AN / 0.125) % 6; } } }
         else if (k.kind === 'eat') { const q = AV.eatAt(T - (ah ? k.t0 || T : (k.t0 = k.t0 || S.t)), a.food); pose = k.base === 'sit' ? 'siteat' : 'eat'; frame = q.f; face = q.face; food = q.food; if (k.base === 'sit') facing = 0; }
         else if (k.kind === 'sit') { pose = k.pose && k.pose !== 'sit' ? k.pose : 'sit'; frame = PER[pose] ? Math.floor(AN / PER[pose]) % 2 : 0; facing = 0; face = Math.sin(T * 0.7 + a.x) > 0.95 ? 'laugh' : 'normal'; }
         else if (k.kind === 'chat') { pose = k.base === 'sit' ? 'sit' : 'idle'; const rest = k.mood || 'happy'; face = k.talkUntil > T ? (Math.floor(T / 0.16) % 2 ? 'talk' : k.mood || 'normal') : rest; frame = 0; if (k.base === 'sit') facing = 0; }
         else if (k.kind === 'pose' && PER[k.pose]) { pose = k.pose; face = k.face || 'normal'; frame = k.at != null ? k.at : Math.floor(AN / PER[pose]) % AV.FRAMES[pose]; if (pose === 'read' || pose === 'floorread') frame = AN % 6.4 > 5.9 ? 1 : 0; }
         else if (k.kind === 'pose') { pose = k.pose || 'idle'; face = k.face || 'normal'; frame = Math.floor(AN / (pose === 'clap' ? 0.18 : pose === 'cheer' ? 0.26 : pose === 'wave' ? 0.22 : pose === 'reach' ? 0.55 : pose === 'pet' ? 0.2 : pose === 'rub' ? 0.13 : pose === 'lappet' ? 0.3 : pose === 'hold' ? 0.9 : pose === 'point' ? 0.24 : pose === 'stretch' ? 1.2 : 0.45)) % (pose === 'reach' || pose === 'hold' || pose === 'point' ? 2 : 4);
-          if (pose === 'flex' && Math.abs(yaw) > 40 && !k.facing) { pose = 'idle'; frame = 0; if (!ah) k.t0 = 0; } // (turn round first, then flex)
+          if (pose === 'flex' && Math.abs(angDiff(yaw, k.yaw || 0)) > 40 && !k.facing) { pose = 'idle'; frame = 0; if (!ah) k.t0 = 0; } // (turn round first, then flex)
           else if (pose === 'flex') { const q = AV.flexAt(T - (ah ? k.t0 || T : (k.t0 = k.t0 || S.t)), face === 'normal' ? 'smug' : face); frame = q.f; face = q.face; } if (k.facing) facing = k.facing; if (k.talk && a.bubble && (T - a.bubble.born) < 1.6 && pose === 'idle') face = Math.floor(T / 0.16) % 2 ? 'talk' : face; }
-      } else { pose = Math.floor((T + a.x * 0.01) / 0.75) % 2 ? 'breath' : 'idle'; }
+      } else { pose = a.bell ? 'lug' : Math.floor((T + a.x * 0.01) / 0.75) % 2 ? 'breath' : 'idle'; }
       // (just got to the couch: turn round first, then sit down)
       if (Math.abs(yaw) > 50 && a.state !== 'walk' && ['sit', 'sitphone', 'read', 'siteat', 'lappet'].includes(pose) && SPOTS.couch.some((q) => Math.abs(q.x - a.x) < 3 && Math.abs(q.y - a.y) < 3)) { pose = 'idle'; frame = 0; food = null; }
+      if (a.lit === 'bean' && !a.isCat && AV.FRAMES['bean_' + pose]) { pose = 'bean_' + pose; facing = 0; }
       if (a.faceOverride && a.faceOverride.until > T) face = a.faceOverride.face;
       if (blink && face === 'normal') face = 'blink';
       return { pose, frame, face, facing, food, yaw: Math.round(yaw / 18) * 18 };
@@ -1055,9 +1217,9 @@ const CLUB = (() => {
       watch(id, secs = 12) { S.eye = byId[id] ? { id, until: S.t + secs } : null; S.catWatch = 0; },
       doing: () => [...Object.keys(DO), ...Object.keys(OUT.DO)],
       have(id, k) {
-        const a = byId[id], spot = { rug: 'rug0', box: 'box', meditate: 'mat', rope: 'floor0', cook: 'counter1', coffee: 'counter0', window: 'window0', plants: 'plants', mirror: 'mirror', snack: 'fridge', hoops: 'hoop', grill: 'grill', scope: 'scope', arcade: 'arcade', bean: 'bean', record: 'dresser', tub: 'tub0', fish: 'dock0', cannonball: 'lake', cooler: 'cooler' }[k], what = DO[k] || OUT.DO[k];
+        const a = byId[id], spot = { rug: 'rug0', box: 'box', meditate: 'zen', rope: 'floor0', bench: 'bench', cable: 'cable', row: 'row', punch: 'punch', spar: 'ring', cook: 'counter1', coffee: 'counter0', window: 'window0', plants: 'plants', mirror: 'tread', snack: 'fridge', hoops: 'hoop', grill: 'grill', scope: 'scope', arcade: 'arcade', bean: 'bean', record: 'dresser', tub: 'tub0', fish: 'dock0', cannonball: 'lake', cooler: 'cooler' }[k], what = DO[k] || OUT.DO[k];
         const need = { ...OUT.NEEDS, dock: 'yard', lawn: 'yard', cooler: 'grill' }[k];
-        if (!a || !what || S.night > 0.5 || (need && !has(need))) return false; interrupt(a); a.training = false; a.trainAt = null; stand(a);
+        if (!a || !what || S.night > 0.5 || (need && !has(need))) return false; if (k === 'spar' && bout) { if (bout.a === a || bout.b === a) return true; endBout('off'); } interrupt(a); a.training = false; a.trainAt = null; stand(a);
         if (k === 'couch' && claims.couch0 && claims.couch1) { kitkat.shoo('couch0'); kitkat.shoo('couch1'); const o = byId[claims.couch1] || byId[claims.couch0]; if (o && o !== a) { interrupt(o); stand(o); } }
         const h = spot && claims[spot] && byId[claims[spot]]; if (h && h !== a) { interrupt(h); h.training = false; stand(h); } if (spot === 'box' && kitkat.on('box')) kitkat.act('wander');
         if (k === 'cannonball' || k === 'fish') for (const q of ['dock0', 'dock1', 'lake']) { const o = byId[claims[q]]; if (o && o !== a) { interrupt(o); stand(o); } }
@@ -1079,7 +1241,7 @@ const CLUB = (() => {
       } };
     // somebody for a staged picture (they don't live here)
     const actor = (cfg, x, y, o = {}) => { const a = mkAgent({ id: 'x' + Math.round(x * 7 + y), name: '', cfg, x, y, color: '#fff' }, 0); a.state = 'task'; a.task = { kind: 'pose', until: 1e9, pose: 'idle', yaw: 0, ...o.task }; a.yaw = a.task.yaw; return Object.assign(a, o.is || {}); };
-    return Object.assign(club, { actor, stir, setHave, place, has, send: (a, x, y) => { interrupt(a); walkTo(a, x, y, () => stand(a)); }, S, agents, byId, kitkat, OUT, outing: (k) => OUT.start(k), setLight: (l) => { lightNow = l; }, setFacts, gossip, folk, fbed, talkQueue: () => talks.length + (cur ? 1 : 0), update, look, talk, train, pr, skip, setNight, setBuild, setCfg, focus, log, BEDS, SPOTS, burst, say, emote, on: (f) => S.listeners.push(f),
+    return Object.assign(club, { docks: DOCKS, bean, inBean, actor, stir, setHave, place, has, send: (a, x, y) => { interrupt(a); walkTo(a, x, y, () => stand(a)); }, S, agents, byId, kitkat, OUT, outing: (k) => OUT.start(k), setLight: (l) => { lightNow = l; }, setFacts, gossip, folk, fbed, tickLook, talkQueue: () => talks.length + (cur ? 1 : 0), update, look, talk, train, pr, skip, setNight, setBuild, setCfg, focus, log, BEDS, SPOTS, burst, say, emote, on: (f) => S.listeners.push(f),
       addAgent, removeAgent, finish, arrive, setSky, sleepNow: (id) => { const a = byId[id]; if (a) sleepNow(a); }, setRace, setChamp, setPR, wakeAll, interrupt, stand: (id) => { const a = byId[id]; if (a) { interrupt(a); a.training = false; a.trainAt = null; a._toBuild = undefined; if (S.night > 0.5) goSleep(a); else stand(a); } } });
   }
 
@@ -1141,14 +1303,14 @@ const CLUB = (() => {
   const qLight = (L) => { const az = Math.round(((Math.atan2(L[0], L[2]) * 180) / Math.PI) / Q) * Q, el = Math.round(((Math.asin(Math.max(-1, Math.min(1, -L[1]))) * 180) / Math.PI) / Q) * Q; const a = (az * Math.PI) / 180, e = (el * Math.PI) / 180; return [+(Math.sin(a) * Math.cos(e)).toFixed(3), +(-Math.sin(e)).toFixed(3), +(Math.cos(a) * Math.cos(e)).toFixed(3)]; };
   const angBetween = (p, q) => Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]))) * 57.3;
   // per sprite row, per band: rgb multipliers (already through the room's tone curve)
-  function bandRows(L, mPerPx, rowOff, out) {
+  function bandRows(L, mPerPx, rowOff, out, H1 = AV.H, AY = AV.AY) {
     const Ks = [keyAt(L, 0), keyAt(L, 1), keyAt(L, 2)];
     const F = new Float32Array(3 * 5 * 3); // height, band, channel: the room's light relative to typical daylight
     for (let k = 0; k < 3; k++) for (let t = 0; t < 5; t++) for (let c = 0; c < 3; c++) {
       const K = Ks[k]; F[(k * 5 + t) * 3 + c] = Math.max(0, K.A[c] + K.b[c] * NL[t]) / (A_REF * (1 + S_REF * NL[t]));
     }
-    for (let r = 0; r < AV.H; r++) {
-      const h = (AV.AY - r + rowOff) * mPerPx; let k0 = 0, u = 0;
+    for (let r = 0; r < H1; r++) {
+      const h = (AY - r + rowOff) * mPerPx; let k0 = 0, u = 0;
       if (h <= HTS[0]) { k0 = 0; u = 0; } else if (h >= HTS[2]) { k0 = 1; u = 1; } else if (h < HTS[1]) { k0 = 0; u = (h - HTS[0]) / (HTS[1] - HTS[0]); } else { k0 = 1; u = (h - HTS[1]) / (HTS[2] - HTS[1]); }
       for (let t = 0; t < 5; t++) {
         const f = [0, 1, 2].map((c) => F[(k0 * 5 + t) * 3 + c] * (1 - u) + F[((k0 + 1) * 5 + t) * 3 + c] * u), fl = lum3(...f);
@@ -1161,16 +1323,38 @@ const CLUB = (() => {
   // write the lit sprite into dst (ImageData) using the per-row band factors
   // (occ: { x, y, row } where the sprite's corner goes in the world and the row its owner stands at: pixels behind
   // something nearer than that are left out, so nobody's ever drawn over what's in front of them)
-  function relight(e, rows, dst, y0 = 0, y1 = AV.H, occ = null) {
+  function relight(e, rows, dst, y0 = 0, y1 = e.h, occ = null) {
     const d = e.data, tone = e.tone, o = dst.data, Z = WORLD.DEPTH, lim = occ ? occ.row + 1.5 : 0; o.fill(0);
-    for (let y = y0; y < y1; y++) for (let x = 0; x < AV.W; x++) {
-      const i = y * AV.W + x, p = i * 4; if (!d[p + 3]) continue;
+    const w = e.w; for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, p = i * 4; if (!d[p + 3]) continue;
       if (occ) { const X = occ.x + x - X0, Y = occ.y + y; if (X >= 0 && X < W && Y >= 0 && Y < H && Z[Y * W + X] > lim) continue; }
       const t = tone[i] < 0 ? 3 : tone[i], f = (y * 5 + t) * 3;
       o[p] = L2S[Math.min(4096, (S2L[d[p]] * rows[f] * 4096) | 0)];
       o[p + 1] = L2S[Math.min(4096, (S2L[d[p + 1]] * rows[f + 1] * 4096) | 0)];
       o[p + 2] = L2S[Math.min(4096, (S2L[d[p + 2]] * rows[f + 2] * 4096) | 0)];
       o[p + 3] = 255;
+    }
+  }
+
+  // somebody in the water. What's above it stays as it is; below it you see the rest of them through it: bent by the ripples,
+  // shallower than it is, the colour of the water, and fainter the deeper it goes. The water comes round them in a curve, with a
+  // thin line of foam where it meets them. im: their picture (w x h, drawn at X, Y); clip: the water's row; cx: their middle
+  const wetBuf = { d: null };
+  function wet(im, w, h, X, Y, o) {
+    const s = im.data, n = w * h * 4; if (!wetBuf.d || wetBuf.d.length < n) wetBuf.d = new Uint8ClampedArray(n); const b = wetBuf.d; b.set(n === s.length ? s : s.subarray(0, n)); const { clip, cx, t, nt, tub, k = 1 } = o, [tr, tg, tb] = tub ? [0.72 - 0.1 * nt, 0.9, 0.92 + 0.08 * nt] : [0.42, 0.62, 0.72], [ar, ag, ab] = tub ? [22, 96, 116] : [16, 62, 84];
+    for (let x = 0; x < w; x++) {
+      const px = X + x, u = (px + 0.5 - cx) / (10 * k), c = clip + Math.round(2.4 * k * Math.sqrt(Math.max(0, 1 - u * u)) + (tub ? Math.sin(t * 1.7 + px * 0.5) * 0.35 : 0)), at = c - Y - 1, body = at >= 0 && at < h && b[(at * w + x) * 4 + 3] > 0;
+      for (let y = 0; y < h; y++) {
+        const p = (y * w + x) * 4, row = Y + y;
+        if (row < c) { if (s[p + 3] && tub && row > clip - 11 && !WORLD.onRim(px, row)) s[p + 3] = 0; continue; }
+        if (tub ? !WORLD.inTub(px, row) : WORLD.hides(px, row, o.row)) { s[p + 3] = 0; continue; }
+        const dep = row - c; if (dep === 0 && body) { const f = (px * 3 + Math.floor(t * 3.2)) % 7; s[p] = nt > 0.5 ? 214 : 240; s[p + 1] = 252; s[p + 2] = 255; s[p + 3] = f < 2 ? 130 : 225; continue; }
+        const sy = Math.round(c - Y + dep / 0.72), sx = x + Math.round((Math.sin(t * 2.3 + row * 0.8) * 0.62 + Math.sin(t * 1.4 - row * 0.41) * 0.42) * Math.min(1, dep / 2)), q = (sy * w + sx) * 4;
+        if (sy >= h || sx < 0 || sx >= w || !b[q + 3]) { s[p + 3] = 0; continue; }
+        const dark = b[q] + b[q + 1] + b[q + 2] < 130, li = Math.sin(px * 0.62 + t * 1.5 + Math.sin(row * 0.8 + t * 0.9) * 1.3) + Math.sin(row * 1.25 - t * 1.2 + px * 0.27), hot = li > 1.66 ? 0.34 : 0;
+        const m = (v, k1, a) => { const c1 = v * k1 * 0.8 + a * 0.55; return c1 + (255 - c1) * hot; };
+        s[p] = m(b[q], tr, ar); s[p + 1] = m(b[q + 1], tg, ag); s[p + 2] = m(b[q + 2], tb, ab); s[p + 3] = 255 * Math.max(0, (tub ? 0.86 : 0.62) - dep * (tub ? 0.028 : 0.06) / k) * (dark ? 0.72 : 1);
+      }
     }
   }
 
@@ -1193,16 +1377,14 @@ const CLUB = (() => {
     const g = buf.getContext('2d'); g.translate(TX, 0);
     const FRONT_EDGE = WORLD.rowOf(0);
     // per-agent scratch: lit sprite canvas, its pixels, band table, current shading direction
-    function slot(a) {
-      if (a._lit) return a._lit;
-      const c = document.createElement('canvas'); c.width = AV.W; c.height = AV.H; const x = c.getContext('2d');
-      const sc = document.createElement('canvas'); sc.width = AV.W; sc.height = AV.H; const sx = sc.getContext('2d');
-      return (a._lit = { c, x, img: x.createImageData(AV.W, AV.H), rows: new Float32Array(AV.H * 15), LL: null, sc, sx, last: '' });
-    }
+    const sheets = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), sc = document.createElement('canvas'); sc.width = w; sc.height = h; return { c, x, img: x.createImageData(w, h), rows: new Float32Array(h * 15), sc, sx: sc.getContext('2d') }; };
+    function slot(a) { return a._lit || (a._lit = { ...sheets(AV.W, AV.H), LL: null, last: '' }); }
+    // (the sheets the size of this picture)
+    const sized = (sl, e) => (e.w === AV.W ? sl : sl.big || (sl.big = sheets(e.w, e.h)));
     function silOf(e) {
       if (e.sil) return e.sil;
-      const c = document.createElement('canvas'); c.width = AV.W; c.height = AV.H; const x = c.getContext('2d'); const im = x.createImageData(AV.W, AV.H);
-      for (let i = 0; i < AV.W * AV.H; i++) if (e.data[i * 4 + 3]) { im.data[i * 4 + 3] = 255; }
+      const c = document.createElement('canvas'); c.width = e.w; c.height = e.h; const x = c.getContext('2d'); const im = x.createImageData(e.w, e.h);
+      for (let i = 0; i < e.w * e.h; i++) if (e.data[i * 4 + 3]) { im.data[i * 4 + 3] = 255; }
       x.putImageData(im, 0, 0); return (e.sil = c);
     }
     // the look of an agent in this light: picks (and if needed, starts rendering) the sprite shaded toward the key light
@@ -1214,7 +1396,7 @@ const CLUB = (() => {
       const sl = slot(a), want0 = viewLight(K, look.yaw);
       const base = { face: look.face, yaw: look.yaw, food: look.food };
       if (!sl.LL) sl.LL = qLight(want0);
-      const long = cfg.cat && CAT.FRAMES[look.pose] > 60; // (a long one keeps the light it started in)
+      const mid = look.pose.indexOf('~') > 0, long = mid || (cfg.cat && CAT.FRAMES[look.pose] > 60); // (a long one keeps the light it started in)
       if (!long && angBetween(sl.LL, want0) > Q * 0.75) {
         const nx = qLight(want0);
         if (!sl.next || angBetween(sl.next, nx) > 1) sl.next = nx;
@@ -1230,6 +1412,7 @@ const CLUB = (() => {
       const near = byLook.get(lookOf(cfg, look.pose, look.frame, base)) || cache.get(keyOf(cfg, look.pose, look.frame, base));
       if (near) return hold(near);
       if (early) return null;
+      if (mid && worker && sl.lastE && sl.lastCfg === cfg) return sl.lastE; // (one of the pictures in between isn't there yet: the one before it, a moment longer)
       // something nobody could see coming: the background thread gets one frame to draw it, and then it's drawn right here,
       // so nobody's ever left standing in their last picture (one of these a frame, so a crowd can't hold everything up)
       if (worker && sl.lastE && sl.lastCfg === cfg && (!sl.late || syncLeft < 1)) { sl.late = 1; return sl.lastE; }
@@ -1238,7 +1421,7 @@ const CLUB = (() => {
     }
     // What somebody will look like in a moment (the next step, partway round a turn, about to blink) gets drawn now, so it's
     // there the moment it's needed and nobody's ever caught in their last picture
-    const AHEAD = [0.21, 0.14, 0.09, 0.05]; // (seconds. Furthest first: whatever's asked for last is drawn first)
+    const AHEAD = [0.3, 0.25, 0.21, 0.17, 0.14, 0.09, 0.05]; // (seconds. Furthest first: whatever's asked for last is drawn first)
     function ahead(a, cfg, L, see = club.look) {
       if (!worker || staged) return; const sl = slot(a); let was = '';
       for (const t of AHEAD) { const N = see(a, t), k = `${N.pose}|${N.frame}|${N.yaw}|${N.face}|${N.food}`; if (k === was || (N.pose === L.pose && N.frame === L.frame && N.yaw === L.yaw && N.face === L.face && N.food === L.food)) continue; was = k; wantEntry(cfg, N.pose, N.frame, { face: N.face, yaw: N.yaw, food: N.food, light: sl.LL }, 1); }
@@ -1248,7 +1431,8 @@ const CLUB = (() => {
     const dressed = (a) => (a.dip && a.dip.ring ? swimwear(a) : a.pump > 0.02 ? { ...a.cfg, build: Math.min(2, Math.round((a.cfg.build + a.pump) * 20) / 20) } : a.cfg);
     // the shape someone's silhouette throws on the floor (feet at sprite row `ay`, standing at cx, y); returns its strength
     const hs = document.createElement('canvas'); hs.width = W; hs.height = H; const hg = hs.getContext('2d');
-    function castShadow(sl, e, K, cx, y, ay, k = 1) {
+    function castShadow(sl0, e, K, cx, y, ay, k = 1) {
+      const sl = sized(sl0, e);
       // only hard light (sun, lamps) throws a shape; soft window/sky light just leaves the contact shadow
       const hl = K.h, ly = Math.max(0.22, hl[1]);
       const z = WORLD.floorZ(y), kx = Math.max(-1.6, Math.min(1.6, -hl[0] / ly)), ky = Math.max(-0.9, Math.min(1.15, (hl[2] / ly) * (23.85 / (z + 30))));
@@ -1256,24 +1440,24 @@ const CLUB = (() => {
       if (alpha > 0.04) {
         const col = [1 - alpha * 0.95, 1 - alpha * 0.92, 1 - alpha * 0.84]; // shadows stay neutral, a touch cool
         sl.sx.globalCompositeOperation = 'copy'; sl.sx.drawImage(silOf(e), 0, 0);
-        sl.sx.globalCompositeOperation = 'source-in'; sl.sx.fillStyle = `rgb(${col.map((v) => Math.round(255 * Math.max(0, Math.min(1, v)))).join(',')})`; sl.sx.fillRect(0, 0, AV.W, AV.H);
-        const fx = cx, fy = y + 0.5, wide = Math.ceil(70 * Math.abs(kx) * k + 40), bx = Math.max(0, Math.round(TX + fx - (kx > 0 ? 34 : wide))), bw = Math.min(W - bx, wide + 34), by = Math.max(0, Math.round(fy - Math.max(0, -ky) * 70 * k) - 4), bh = Math.max(1, Math.min(FRONT_EDGE, Math.round(fy + Math.max(0.02, ky) * 70 * k) + 6) - by);
+        sl.sx.globalCompositeOperation = 'source-in'; sl.sx.fillStyle = `rgb(${col.map((v) => Math.round(255 * Math.max(0, Math.min(1, v)))).join(',')})`; sl.sx.fillRect(0, 0, e.w, e.h);
+        const fx = cx, fy = y + 0.5, side = e.w > AV.W ? 62 : 34, wide = Math.ceil(70 * Math.abs(kx) * k + side + 6), bx = Math.max(0, Math.round(TX + fx - (kx > 0 ? side : wide))), bw = Math.min(W - bx, wide + side), by = Math.max(0, Math.round(fy - Math.max(0, -ky) * 70 * k) - 4), bh = Math.max(1, Math.min(FRONT_EDGE, Math.round(fy + Math.max(0.02, ky) * 70 * k) + 6) - by);
         // (cut out on a sheet of its own first: it falls on the ground, not up the side of whatever's standing there)
         hg.setTransform(1, 0, 0, 1, 0, 0); hg.globalCompositeOperation = 'source-over'; hg.save(); hg.beginPath(); hg.rect(bx, by, bw, bh); hg.clip(); hg.clearRect(bx, by, bw, bh);
-        hg.imageSmoothingEnabled = false; hg.setTransform(k, 0, -kx * k, -ky * k, TX + fx - (AV.AX - kx * ay) * k, fy + ky * ay * k); hg.drawImage(sl.sc, 0, 0);
+        hg.imageSmoothingEnabled = false; hg.setTransform(k, 0, -kx * k, -ky * k, TX + fx - (e.ax - kx * ay) * k, fy + ky * ay * k); hg.drawImage(sl.sc, 0, 0);
         hg.setTransform(1, 0, 0, 1, 0, 0); hg.globalCompositeOperation = 'destination-in'; hg.drawImage(WORLD.ground(), 0, 0); hg.restore();
         g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(hs, bx, by, bw, bh, bx + X0, by, bw, bh); g.restore();
       }
       return alpha;
     }
     // shadow the person casts on the floor from the key light, and the soft contact shadow under the feet
-    function shadows(a, e, K, x, feetY, k = 1) {
+    function shadows(a, e, K, x, feetY, k = 1, off = null) {
       const sl = slot(a), y = feetY;
-      const alpha = castShadow(sl, e, K, x, y, AV.AY, k);
+      const alpha = castShadow(sl, e, K, x, y, e.ay, k);
       // contact shadow: darkest right under the feet, a little wider than the stance
       const ao = 0.4 - 0.12 * Math.min(1, alpha / 0.5);
       g.save(); g.globalCompositeOperation = 'multiply';
-      const cx = x, cy = Math.round(y);
+      const cx = Math.round(x + (off ? off[0] : 0)), cy = Math.round(y + (off ? off[1] : 0));
       const rowsAO = [[-1, 8, 0.5], [0, 11, 0.55], [0, 8, 0.5], [1, 9, 0.5], [1, 6, 0.3], [2, 6, 0.28]];
       for (const [dy, hw0, q] of rowsAO) { const v = Math.round(255 * (1 - ao * q)), hw = Math.round(hw0 * k); if (k < 1 && dy * k > 1.2) continue; g.fillStyle = `rgb(${v},${v},${Math.round(255 * (1 - ao * q * 0.85))})`; let x0 = null; for (let i = cx - hw; i <= cx + hw; i++) { const no = i === cx + hw || WORLD.hides(i, cy + dy, y); if (!no && x0 === null) x0 = i; else if (no && x0 !== null) { g.fillRect(x0, cy + dy, i - x0, 1); x0 = null; } } }
       g.restore();
@@ -1285,42 +1469,52 @@ const CLUB = (() => {
       for (const [dy, hw, q] of SETTLE) { const v = Math.round(255 * (1 - q)), x0 = Math.max(cx - hw, LY.sofa.x0 + 5), x1 = Math.min(cx + hw, LY.sofa.x1 - 4); g.fillStyle = `rgb(${v},${v},${Math.round(255 * (1 - q * 0.85))})`; g.fillRect(x0, cy + dy, x1 - x0, 1); }
       g.restore();
     }
-    // the gym mirror shows whoever stands in front of it: the back of them, flipped, further away, in their own light
+    // the gym mirror shows whoever's in front of it: them from the other side, flipped, as far behind the glass as they are in
+    // front of it, in their own light. The treadmill's in front of it, so its console covers part of whoever that is
     const MR = WORLD.MIRROR, mir = document.createElement('canvas'); mir.width = MR.w; mir.height = MR.h; const mg = mir.getContext('2d');
     const rc = document.createElement('canvas'); rc.width = AV.W; rc.height = AV.H; const rx = rc.getContext('2d'); const rimg = rx.createImageData(AV.W, AV.H);
+    const TM = LY.tread, CONSOLE = [WORLD.rowUp(1.33, 2 * MR.z - 3.43), WORLD.rowUp(1.07, 2 * MR.z - 3.43)]; // (the rows its console takes up in there)
     function reflections() {
-      const near = agents.filter((a) => a.state !== 'sleep' && a._K && WORLD.floorZ(a.y) < MR.z - 0.25 && WORLD.floorZ(a.y) > MR.z - 2.6).sort((p, q) => q.y - p.y);
-      if (!near.length) return;
-      mg.clearRect(0, 0, MR.w, MR.h);
-      let any = false;
+      const nt = st ? st.nt : S.nightT, near = agents.filter((a) => a.state !== 'sleep' && a._K && !(a.z > 0) && WORLD.floorZ(a.y) < MR.z - 0.25 && WORLD.floorZ(a.y) > MR.z - 2.9).sort((p, q) => q.y - p.y);
+      mg.clearRect(0, 0, MR.w, MR.h); let any = false;
       for (const a of near) {
-        // mirror image: across the wall at the same distance (x shifts toward the vanishing point); drawn
-        // at chest height so the reflection reads as their own (a camera this high would only catch legs)
-        const zp = WORLD.floorZ(a.y), zv = 2 * MR.z - zp, Xw = WORLD.worldX(a.x, a.y);
-        const vx = WORLD.screenX(Xw, WORLD.rowOf(zv)), vy = MR.y + MR.h + 33 + Math.min(4, (MR.z - zp) * 2.5);
+        const on = Math.abs(a.x - TM.x) < 3 && Math.abs(a.y - TM.y) < 3, zp = on ? 2.85 : WORLD.floorZ(a.y), zv = 2 * MR.z - zp, vx = WORLD.screenX(WORLD.worldX(a.x, a.y), WORLD.rowOf(zv)), vy = on ? WORLD.rowUp(0.194, zv) + 2 : Math.max(WORLD.rowOf(zv), MR.y + 53); // (on: up on the belt. Anybody else: far enough down that you can see their face)
         if (vx < MR.x - 14 || vx > MR.x + MR.w + 14) continue;
-        const L = club.look(a);
+        const L = club.look(a); if (AV.isBig(L.pose)) continue;
         let yaw = L.yaw + 180; if (yaw > 180) yaw -= 360;
         const cfg = a.pump > 0.02 ? { ...a.cfg, build: Math.min(2, Math.round((a.cfg.build + a.pump) * 20) / 20) } : a.cfg;
         const e = wantEntry(cfg, L.pose, L.frame, { face: L.face, yaw, food: L.food }, true) || (a.refl && a.refl.cfg === cfg && a.refl.e);
         if (!e) continue;
         a.refl = { cfg, e };
         relight(e, slot(a).rows, rimg); rx.putImageData(rimg, 0, 0);
-        const al = Math.max(0, Math.min(0.8, 1.2 - (zv - MR.z) * 0.35));
-        mg.save(); mg.globalAlpha = al;
-        mg.translate(Math.round(vx) - MR.x, 0); mg.scale(-1, 1);
-        mg.drawImage(rc, -AV.AX, Math.round(vy) - MR.y - AV.AY);
-        mg.restore(); any = true;
+        mg.save(); mg.translate(Math.round(vx) - MR.x, 0); mg.scale(-1, 1);
+        mg.drawImage(rc, -AV.AX, Math.round(vy) - MR.y - AV.AY); mg.restore(); any = true;
+        // whoever's behind the treadmill in there is hidden by it from the console down; whoever's on it, only by the console
+        const hx = Math.max(0, Math.round(TM.x) - 12 - MR.x), hw = 24, r0 = Math.round(CONSOLE[0]) - MR.y, r1 = Math.round(CONSOLE[1]) - MR.y; if (on) mg.clearRect(hx, r0, hw, r1 - r0); else mg.clearRect(0, r0, MR.w, MR.h);
       }
-      if (!any) return;
-      mg.globalCompositeOperation = 'source-atop'; mg.fillStyle = `rgba(150,178,210,${0.26 + (st ? st.nt : S.nightT) * 0.16})`; mg.fillRect(0, 0, MR.w, MR.h);
-      mg.globalCompositeOperation = 'source-over';
-      g.drawImage(mir, MR.x, MR.y);
-      WORLD.mirrorGlint(g, 0.7);
+      // the glass takes a little of the light, and its own shine lies over all of it
+      if (any) { mg.globalCompositeOperation = 'source-atop'; mg.fillStyle = nt > 0.5 ? 'rgba(50,58,84,0.24)' : 'rgba(120,140,165,0.12)'; mg.fillRect(0, 0, MR.w, MR.h); mg.globalCompositeOperation = 'source-over'; g.drawImage(mir, MR.x, MR.y); }
+      WORLD.mirrorGlint(g, nt);
     }
+    // how far down in the squat (0 to 1)
+    const down = (a) => { const L = club.look(a); if (L.pose === 'squat') return L.frame % 2; const q = L.pose.split('~'); if (q.length < 5) return 0; const u = L.frame / q[4], s = u * u * (3 - 2 * u), d = (p, f) => (p === 'squat' ? f % 2 : 0); return d(q[0], +q[1]) * (1 - s) + d(q[2], +q[3]) * s; };
     const inKitchen = (a) => WORLD.zoneAt(a.x, a.y) === 2;
     const mmss = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
     let st = null;
+    // ---- for the gym's TV. A head: cut from their picture (looking straight out), kept until they change how they look
+    const heads = new Map();
+    function faceOf(id) {
+      const a = club.byId[id]; if (!a) return null; const h = heads.get(id); if (h && h.cfg === a.cfg) return h.c; const e = wantEntry(a.cfg, 'idle', 0, { face: 'normal', yaw: 0 }, true); if (!e) return h ? h.c : null;
+      const c = document.createElement('canvas'); c.width = 24; c.height = 27; c.getContext('2d').drawImage(canvasOf(e), AV.AX - 12, 5, 24, 27, 0, 0, 24, 27); heads.set(id, { cfg: a.cfg, c }); return c;
+    }
+    // live: them, as they are this moment, from the waist up (or all of it, for the ones who lie down)
+    function onCamera(o, a, x, y, w, h) {
+      const K = club.look(a), L = Math.abs(K.yaw || 0) > 120 ? { ...K, yaw: K.yaw > 0 ? K.yaw - 180 : K.yaw + 180 } : K; // (with their back to the room: the camera's on the far side)
+      const sl = a._lit, cfg = dressed(a), e = (sl && sl.LL && cache.get(keyOf(cfg, L.pose, L.frame, { face: L.face, yaw: L.yaw, food: L.food, light: sl.LL }))) || wantEntry(cfg, L.pose, L.frame, { face: L.face, yaw: L.yaw, food: L.food }, 1) || (a.shown && a.shown.cfg === cfg && a.shown.e); if (!e) return;
+      a.shown = { cfg, e };
+      // (from the waist up. The ones who lie or sit down for it: all of them, the camera closer to the floor)
+      const [mx, up] = { 'g:bench': [-12, 38], 'g:row': [5, 55], 'g:pushup': [0, 34], 'g:pulldown': [4, 57] }[L.pose] || [0, 57]; o.save(); o.beginPath(); o.rect(x, y, w, h); o.clip(); o.drawImage(canvasOf(e), x + Math.round(w / 2) - e.ax - mx, y - e.ay + up); o.restore();
+    }
     // the row somebody counts as being at when it comes to what's in front of what: on the couch it's the front of the couch
     // (they sit on it, with their legs down the front of it), everywhere else it's where their feet are
     const atSofa = (x, y) => x > LY.sofa.x0 && x < LY.sofa.x1 && y > LY.sofa.y0 && y <= LY.sofa.row;
@@ -1329,23 +1523,25 @@ const CLUB = (() => {
     // view: [x0, x1], the stretch of the world the camera can see (nothing else gets drawn)
     let lastV0 = 0; // (which way the camera's going)
     function frame(view = null) {
-      syncLeft = 1; const [V0, V1] = view || [X0, X1], slid = staged ? 0 : Math.sign(V0 - lastV0), seen = (x, m = 30) => x > V0 - m && x < V1 + m;
+      syncLeft = 1; if (!staged) for (const a of agents) club.tickLook(a); const [V0, V1] = view || [X0, X1], slid = staged ? 0 : Math.sign(V0 - lastV0), seen = (x, m = 30) => x > V0 - m && x < V1 + m;
       // dark outside (evening, before sunrise) or lights out: the lamps are on
       const tw = Math.max(S.twT, S.nightT), nt = Math.max(S.nightT, sstep(0.3, 0.86, S.twT));
       const trainer = agents.find((a) => a.training && a.state === 'task' && a.task && a.task.kind === 'train');
-      const someoneTread = S.catTread || agents.some((a) => a.state === 'task' && a.task && (a.task.kind === 'jog' || (a.training && a.trainAt === 'tread' && a.task.kind === 'train')));
-      const squatting = agents.some((a) => a.training && a.trainAt === 'squat' && a.state === 'task' && a.task && a.task.kind !== 'pose');
+      const runner = agents.find((a) => a.state === 'task' && a.task && (a.task.kind === 'jog' || (a.training && a.trainAt === 'tread' && a.task.kind === 'train'))), someoneTread = S.catTread || !!runner; if (someoneTread && !staged) S.belt = (S.belt || 0) + Math.max(0, Math.min(0.1, S.t - (S.beltAt || S.t))) * (runner && club.look(runner).pose !== 'run' ? 7 : 14); S.beltAt = S.t;
+      const lifter = agents.find((a) => a.training && a.trainAt === 'squat' && a.state === 'task' && a.task && a.task.kind !== 'pose'), squatting = lifter && club.look(lifter).pose.includes('squat') && !(lifter.tw && lifter.tw.from.pose !== 'squat' && S.t < lifter.tw.t0 + lifter.tw.secs / 2) ? { down: down(lifter) } : null;
       const floorBed = (k) => (agents.some((a) => a.state === 'sleep' && a.sleepAt.kind === k) ? 3 : club.fbed[k]);
       const tvOn = nt > 0.15 && agents.some((a) => inKitchen(a) && ((a.state === 'sleep' && a.sleepAt.kind === 'couch') || (a.task && (a.task.kind === 'sit' || a.task.base === 'sit'))));
       const tvK = 0.72 + 0.28 * Math.abs(Math.sin(S.t * 3.1)) - (Math.sin(S.t * 13) > 0.8 ? 0.18 : 0);
-      const race = agents.filter((a) => S.race && S.race[a.id] !== undefined).map((a) => ({ color: a.color, v: S.race[a.id] })).sort((p, q) => q.v - p.v);
-      const task = (p) => agents.some((a) => a.state === 'task' && a.task && a.task.pose === p);
-      st = { view: [V0, V1], out: S.nightT, door: S.doorK, lock: S.lockK, fire: !club.has('fire') ? 0 : S.night > 0.5 ? 0.6 : nt > 0.12 || S.fireT > S.t ? 1 : 0, fireK: 1 + 0.12 * Math.sin(S.t * 7.3) + 0.07 * Math.sin(S.t * 13.7 + 1) + 0.06 * Math.sin(S.t * 2.1), grill: S.grillT > S.t, tub: agents.filter((a) => a.dip && a.dip.clip > 100).length, arcade: task('play'), arcadeT: S.t - (S.arcadeT0 || 0), music: S.musicT > S.t, bf: S.bf, aurora: S.aurora != null ? S.aurora : S.lights0 || 0, t: S.t, now: S.t, nt, tw, mug: S.mug.at === 'hand' ? null : S.mug, beds: club.BEDS.map((b) => !!b.who), bag: floorBed('bag'), mat: floorBed('mat'), squatting, treadmill: someoneTread, boxClear: S.boxClear, behind: [...agents.filter((a) => a.state !== 'sleep' && !(a.z > 0)).map((a) => [a.x, a.y]), [club.kitkat.cat.x, club.kitkat.cat.y]], fridgeOpen: S.fridgeOpenUntil > S.t,
+      const race = agents.filter((a) => S.race && S.race[a.id] !== undefined).map((a) => ({ id: a.id, name: a.name, color: a.color, v: S.race[a.id] })).sort((p, q) => q.v - p.v);
+      const shown = (...L) => agents.some((a) => a.seq || (a.state === 'task' && a.task) ? L.includes(club.look(a).pose) : false), task = (p) => agents.some((a) => a.state === 'task' && a.task && a.task.pose === p), doing = task;
+      // the gym's TV: everybody's face, and whoever's training live on camera
+      const wall = V0 < 280 && V1 > 180 ? { face: faceOf, live: trainer && { name: trainer.id === 'you' ? 'YOU' : trainer.name, what: trainer.trainLabel || (SPOTS[trainer.trainAt] || {}).label || '', time: mmss(trainer.liveSince ? Math.max(0, (Date.now() - trainer.liveSince) / 1000) : trainer.anim), draw: (o, x, y, w, h) => onCamera(o, trainer, x, y, w, h) } } : null;
+      st = { view: [V0, V1], out: S.nightT, door: S.doorK, lock: S.lockK, fire: !club.has('fire') ? 0 : S.night > 0.5 ? 0.6 : nt > 0.12 || S.fireT > S.t ? 1 : 0, fireK: 1 + 0.12 * Math.sin(S.t * 7.3) + 0.07 * Math.sin(S.t * 13.7 + 1) + 0.06 * Math.sin(S.t * 2.1), grill: S.grillT > S.t, tub: agents.filter((a) => a.dip && a.dip.tub).length, arcade: task('play'), arcadeT: S.t - (S.arcadeT0 || 0), music: S.musicT > S.t, bf: S.bf, aurora: S.aurora != null ? S.aurora : S.lights0 || 0, t: S.t, now: S.t, nt, tw, mug: S.mug.at === 'hand' ? null : S.mug, beds: club.BEDS.map((b) => !!b.who), bag: floorBed('bag'), mat: floorBed('mat'), squatting, treadmill: someoneTread, belt: S.belt || 0, benching: shown('g:bench'), rowing: shown('g:row', 'g:row+'), pulling: shown('g:pulldown'), bellOut: agents.some((a) => a.bell), lift: S.lift || 0, wall, bean: staged ? 0 : club.bean().d || (club.kitkat.on('bean') ? 1 : 0), beaner: agents.some(club.inBean), boxClear: S.boxClear, behind: [...agents.filter((a) => a.state !== 'sleep' && !(a.z > 0)).map((a) => [a.x, a.y]), [club.kitkat.cat.x, club.kitkat.cat.y]], fridgeOpen: S.fridgeOpenUntil > S.t,
         tv: tvOn, tvK, champ: S.champ || null, prs: S.pr, prFlash: S.tvFlash > S.t && S.prFlash ? { name: S.prFlash.name, v: (S.pr.find((e) => e.name === S.prFlash.name) || {}).v, t: S.tvFlash - 4 } : null,
         hour: S.hour, minute: S.minute, training: !!trainer, timer: trainer ? mmss(trainer.liveSince ? Math.max(0, (Date.now() - trainer.liveSince) / 1000) : trainer.anim) : `${String(S.hour).padStart(2, '0')}:${String(S.minute).padStart(2, '0')}`, race };
       club.setLight(st);
       WORLD.drawBase(g, st);
-      if (V0 < 360 && V1 > 180) reflections();
+      if (V0 < MR.x + MR.w && V1 > MR.x) reflections();
       WORLD.fx(g, S.t, nt, S.lockK);
       // people and the furniture that can stand in front of them, back to front
       const ents = []; if (!staged) lastV0 = V0;
@@ -1358,7 +1554,7 @@ const CLUB = (() => {
       ents.sort((p, q) => p.y - q.y);
       for (const e of ents) { if (e.a) drawAgent(e.a); else if (e.cat) drawCat(); else e.draw(g); }
       if (!staged) warmCat();
-      OUTDOORS.air(g, st, V0, V1);
+      OUTDOORS.air(g, st, V0, V1); GYMLIFE.air(g, st, V0, V1);
       WORLD.grade(g, S.twT, S.nightT);
       // the laser's dot on the floor
       if (S.laser && S.laser.on) { const x = Math.round(S.laser.x + Math.sin(S.t * 31) * 0.5), y = Math.round(S.laser.y); g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,40,40,0.22)'; g.fillRect(x - 2, y - 1, 5, 3); g.fillRect(x - 1, y - 2, 3, 5); g.restore(); g.fillStyle = '#ff3b3b'; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); g.fillStyle = '#ffd9d9'; g.fillRect(x, y, 1, 1); }
@@ -1399,7 +1595,7 @@ const CLUB = (() => {
       Object.assign(S, over); agents = sc.cast; staged = true; try { return frame(view); } finally { Object.assign(S, keep); agents = club.agents; staged = false; }
     }
     function headY(a) {
-      const k = a.isCat ? 1 : WORLD.scaleAt(a.y); if (a.dip) return a.dip.y - (a.swim ? 56 : 48) * k;
+      const k = a.isCat ? 1 : WORLD.scaleAt(a.y); if (a.dip) return a.dip.y - (a.swim ? 56 : 48) * k; if (!a.isCat && club.inBean(a)) return a.y - 40;
       if (a.isCat) return a.y - a.z - (a.pos === 'curl' ? 9 : a.pos === 'loaf' || a.pos === 'belly' ? 11 : 15);
       if (a.state === 'sleep') return a.sleepAt.kind === 'bed' ? LY.beds[a.sleepAt.i].bubbleY : a.sleepAt.kind === 'bag' ? LY.bag.headY + 4 : a.sleepAt.kind === 'mat' ? LY.mat.headY + 4 : a.y - 52;
       return a.y - (a.z || 0) - (a.state === 'task' && a.task && a.task.pose && a.task.pose.startsWith('floor') ? 42 : 54) * k;
@@ -1415,42 +1611,52 @@ const CLUB = (() => {
       else { const seat = LY.couch.find((c) => Math.abs(c.x - a.x) < 3 && Math.abs(c.y - a.y) < 3); if (seat && a.state !== 'walk') at = seat.probe; }
       return WORLD.light(a.x, a.y, { nt: s.nt, tv: s.tv, tvK: s.tvK, fridgeOpen: s.fridgeOpen, fireK: s.fireK }, at);
     }
+    const mk = () => { const c = document.createElement('canvas'); c.width = AV.W + 8; c.height = AV.H + 8; return c; }, bgc = mk(), bg = bgc.getContext('2d'), bkc = mk(), bk = bkc.getContext('2d');
     function drawAgent(a) {
-      const L = club.look(a), sl = slot(a);
+      const L = club.look(a), sl0 = slot(a);
       const cfg = dressed(a);
       const LT = lightFor(a); if (!LT) return;
       const K = keyAt(LT, 1); a._K = K;
-      const e = litEntry(a, cfg, L, K);
+      const e = litEntry(a, cfg, L, K), sl = sized(sl0, e);
       ahead(a, cfg, L);
       const x = Math.round(a.x) - AV.AX;
       const lying = a.state === 'sleep' && a.sleepAt.kind !== 'couch';
       // metres per sprite pixel where they stand (people are drawn at one size; the loft's perspective is gentle)
       const mpp = 1 / WORLD.pxPerM(Math.min(a.y, WORLD.FLOOR_MAX));
-      bandRows(LT, mpp, lying ? 40 : 0, sl.rows);
+      bandRows(LT, mpp, lying ? 40 : 0, sl.rows, e.h, e.ay); if (sl !== sl0) bandRows(LT, mpp, 0, sl0.rows);
       if (lying) {
         const k = a.sleepAt.kind, top = k === 'bed' ? LY.beds[a.sleepAt.i].headY : k === 'mat' ? LY.mat.headY : LY.bag.headY, hh = k === 'bed' ? 28 : 29;
-        relight(e, sl.rows, sl.img, 0, hh); sl.x.putImageData(sl.img, 0, 0);
-        g.drawImage(sl.c, 0, 0, AV.W, hh, x, top, AV.W, hh);
+        const q = a.tuck ? sstep(0, 1, (S.t - a.tuck.t0) / 0.6) : 1; if (q >= 1) a.tuck = null; const X = q < 1 ? Math.round(a.tuck.from[0] - AV.AX + (x - a.tuck.from[0] + AV.AX) * q) : x, Y = q < 1 ? Math.round(Math.min(a.tuck.from[1], top + 13) * (1 - q) + top * q) : top, h1 = clamp(top + hh - Y, 1, e.h); // (as much of them as there is above the quilt)
+        relight(e, sl.rows, sl.img, 0, h1); sl.x.putImageData(sl.img, 0, 0); g.drawImage(sl.c, 0, 0, AV.W, h1, X, Y, AV.W, h1);
         return;
       }
-      const k = sizeOf(a.y), ax = Math.round(AV.AX * k), ay = Math.round(AV.AY * k), px = Math.round(a.x);
+      const k = sizeOf(a.y), ax = Math.round(e.ax * k), ay = Math.round(e.ay * k), px = Math.round(a.x);
       // feet at row `fy`, as somebody standing at row a.y; `clip`: nothing below this row (the water's there)
       const put = (fy, clip) => {
         const X = px - ax, Y = fy - ay;
-        if (k === 1) { const hh = clip == null ? AV.H : Math.max(0, Math.min(AV.H, clip - Y)); if (!hh) return; relight(e, sl.rows, sl.img, 0, hh, { x: X, y: Y, row: rowOf(a) }); sl.x.putImageData(sl.img, 0, 0); g.drawImage(sl.c, X, Y); return; }
-        const w = Math.ceil(AV.W * k), h = Math.ceil(AV.H * k), hh = clip == null ? h : Math.max(0, Math.min(h, clip - Y)); if (!hh) return;
+        const row = rowOf(a) + (L.off ? L.off[1] : 0) + (L.pose.startsWith('g:row') ? 7 : 0); // (the rower's rail is in their own picture: a leg goes either side of it)
+        const pool = a.dip && a.dip.ring && { clip, cx: a.x, t: S.t, nt: st ? st.nt : 0, tub: a.dip.tub, k, row: a.y };
+        if (k === 1) { const hh = clip == null || pool ? e.h : Math.max(0, Math.min(e.h, clip - Y)); if (!hh) return; relight(e, sl.rows, sl.img, 0, hh, pool ? null : { x: X, y: Y, row }); if (pool) wet(sl.img, e.w, e.h, X, Y, pool); sl.x.putImageData(sl.img, 0, 0); g.drawImage(sl.c, X, Y); return; }
+        const w = Math.ceil(AV.W * k), h = Math.ceil(AV.H * k), hh = clip == null || pool ? h : Math.max(0, Math.min(h, clip - Y)); if (!hh) return;
         relight(e, sl.rows, sl.img); if (!sl.far || sl.far.width !== w || sl.far.height !== h) { sl.far = new ImageData(w, h); sl.fc = document.createElement('canvas'); sl.fc.width = w; sl.fc.height = h; }
-        shrink(sl.img, k, sl.far, w, h); hideIn(sl.far, w, h, X, Y, a.y); sl.fc.getContext('2d').putImageData(sl.far, 0, 0); g.drawImage(sl.fc, 0, 0, w, hh, X, Y, w, hh);
+        shrink(sl.img, k, sl.far, w, h); hideIn(sl.far, w, h, X, Y, a.y); if (pool) wet(sl.far, w, h, X, Y, pool); sl.fc.getContext('2d').putImageData(sl.far, 0, 0); g.drawImage(sl.fc, 0, 0, w, hh, X, Y, w, hh);
       };
       // in the water (or sitting on the end of the dock): only what's above it
       if (a.dip) {
         put(Math.round(a.dip.y), a.dip.clip);
-        if (a.dip.ring) { const r = a.dip.ring, q = (S.t * 0.8 + a.x) % 1; g.fillStyle = (st && st.nt > 0.5) ? '#aef1f7' : '#ffffff'; for (const [m, al] of [[1, 0.75], [1.25 + q * 0.5, 0.5 * (1 - q)]]) for (let i = 0; i < 26; i++) { const an = (i / 26) * 6.283; if (Math.sin(an) < -0.25) continue; const rx = Math.round(a.x + Math.cos(an) * r * m), ry = Math.round(a.dip.clip + Math.sin(an) * r * m * 0.26); if (WORLD.hides(rx, ry, a.dip.clip > 100 ? 250 : a.y)) continue; g.globalAlpha = al * (0.6 + 0.4 * Math.sin(S.t * 4 + i)); g.fillRect(rx, ry, 1, 1); } g.globalAlpha = 1; }
+        if (a.dip.ring) { const r = a.dip.ring, q = (S.t * 0.8 + a.x) % 1; g.fillStyle = (st && st.nt > 0.5) ? '#aef1f7' : '#ffffff'; for (const [m, al] of a.dip.tub ? [[1.1 + q * 0.7, 0.55 * (1 - q)]] : [[1, 0.75], [1.25 + q * 0.5, 0.5 * (1 - q)]]) for (let i = 0, was = ''; i < 72; i++) { const an = (i / 72) * 6.283; if (Math.sin(an) < -0.25) continue; const rx = Math.round(a.x + Math.cos(an) * r * m), ry = Math.round(a.dip.clip + (a.dip.tub ? 2 : 0) + Math.sin(an) * r * m * 0.26); if (was === `${rx},${ry}`) continue; was = `${rx},${ry}`; if (a.dip.tub ? !WORLD.inTub(rx, ry) : WORLD.hides(rx, ry, a.y)) continue; g.globalAlpha = al * (0.6 + 0.4 * Math.sin(S.t * 4 + i * 0.36)); g.fillRect(rx, ry, 1, 1); } g.globalAlpha = 1; }
         return;
+      }
+      // in the beanbag: down in the middle of it, the bag pressed dark round them, and its sides (drawn after them) coming up over their hips
+      if (club.inBean(a)) {
+        const q = club.bean(), by = Math.round(a.y) + 6 - Math.round(q.up), X = px - ax, Y = by - ay; relight(e, sl.rows, sl.img); sl.x.putImageData(sl.img, 0, 0);
+        bg.clearRect(0, 0, e.w + 8, e.h + 8); bg.globalCompositeOperation = 'source-over'; for (const [dx, dy] of [[-3, 1], [3, 1], [-2, 0], [2, 0], [-2, 2], [2, 2], [0, -1]]) bg.drawImage(sl.c, 4 + dx, 4 + dy); bg.globalCompositeOperation = 'source-in'; bg.fillStyle = 'rgb(6,30,34)'; bg.fillRect(0, 0, e.w + 8, e.h + 8);
+        bg.globalCompositeOperation = 'destination-in'; bk.clearRect(0, 0, e.w + 8, e.h + 8); bk.save(); bk.translate(4 - X, 4 - Y); WORLD.drawFront(bk, 'beans:sunk' + Math.max(1, q.d), 0); bk.restore(); bg.drawImage(bkc, 0, 0);
+        g.globalAlpha = 0.36; g.drawImage(bgc, 0, 0, e.w + 8, e.h + 8, X - 4, Y - 4, e.w + 8, e.h + 8); g.globalAlpha = 1; g.drawImage(sl.c, X, Y); return;
       }
       const seated = a.state !== 'walk' && LY.couch.some((c) => Math.abs(c.x - a.x) < 3 && Math.abs(c.y - a.y) < 3);
       const fy = Math.round(a.y - (a.z || 0)); // (up on the box, or on the way: drawn higher than where they count as being)
-      if (!seated && !(a.task && a.task.jump && a.task.at === 1)) shadows(a, e, keyAt(LT, 0), px, fy, k);
+      if (!seated && !(a.task && a.task.jump && a.task.at === 1)) shadows(a, e, keyAt(LT, 0), px, fy, k, L.off);
       if (seated) settle(px, fy);
       if (a.flash && k === 1 && S.t - a.flash.t0 < 1.1) {
         const u = (S.t - a.flash.t0) / 1.1, on = Math.floor((S.t - a.flash.t0) * 12) % 2 === 0 || u > 0.5;
@@ -1489,7 +1695,7 @@ const CLUB = (() => {
       if (L.face === 'sleep' && !c.lock && S.t - (c.zAt || 0) > 2.6) { c.zAt = S.t; S.particles.push({ type: 'z', x: x - 5, y: y - 14, vx: -2, vy: -6, life: 2, age: 0, c: '#fbd9b0' }); }
     }
     // for the water: a tank instead of whatever's on top, hats and coats left on the dock
-    function swimwear(a) { const k = a.cfg; if (a._wet && a._wet.of === k) return a._wet.cfg; const cfg = { ...k, top: k.gender === 'f' ? 'crop' : 'tank', topColor: k.gender === 'f' ? k.accent || '#e85d8a' : k.topColor, outer: undefined, acc: { ...(k.acc || {}), hat: undefined, cap: undefined, crown: undefined, bag: undefined, phones: undefined } }; a._wet = { of: k, cfg }; return cfg; }
+    function swimwear(a) { const k = a.cfg; if (a._wet && a._wet.of === k) return a._wet.cfg; const cfg = { ...k, top: k.gender === 'f' ? 'crop' : 'tank', topColor: k.gender === 'f' ? k.accent || '#e85d8a' : k.topColor, outer: undefined, bottom: 'shorts', bottomWay: undefined, bottomColor: k.accent || (k.gender === 'f' ? '#e85d8a' : k.bottomColor), bare: 1, shoe: undefined, shoeWay: undefined, acc: { ...(k.acc || {}), hat: undefined, cap: undefined, crown: undefined, bag: undefined, phones: undefined } }; a._wet = { of: k, cfg }; return cfg; }
     const silCache = new Map();
     function silhouette(img, c) {
       const key = c; let entry = silCache.get(img); if (entry && entry[key]) return entry[key];

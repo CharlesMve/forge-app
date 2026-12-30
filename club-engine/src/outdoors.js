@@ -1,4 +1,4 @@
-/* FORGE Club: everything that's alive outside. The view past the bank (sky, mountains, woods, the far shore, the lake with
+/* Vexel Club: everything that's alive outside. The view past the bank (sky, mountains, woods, the far shore, the lake with
    all of it upside down in the water) slides in layers behind the yard and behind every window, and then the small things:
    clouds, birds, a balloon, a sailboat, ducks, fish, butterflies by day; stars, the moon, now and then the northern
    lights, fireflies by night; the camp fire, steam off the tub, smoke off the grill, and fireworks when somebody earns them. */
@@ -79,6 +79,7 @@ const OUTDOORS = (() => {
   function paint(s, v0, w) {
     S.v0 = v0; S.vw = w;
     const t = s.t, tw = s.tw != null ? s.tw : s.nt, q = at(tw), g = b, dk = dusk(tw), nk = dark(tw), off = (p) => -Math.round(v0 * (1 - p)); // (a layer that follows the camera by p)
+    const lay = (n, x) => { const c = layer(n, tw); g.drawImage(c, x, 0); if (x > 0) g.drawImage(c, x - c.width, 0); }; // (past its left end it starts over)
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     // ---- sky, in bands (pixel art, not a smooth blend)
     for (let y = 0; y < HZ; y += 2) { const k = y / HZ, n = Math.floor(k * 22) / 22; g.fillStyle = rgb(n < 0.55 ? mix(q.sky[0], q.sky[1], n / 0.55) : mix(q.sky[1], q.sky[2], (n - 0.55) / 0.45)); g.fillRect(0, y, w, 2); }
@@ -107,7 +108,7 @@ const OUTDOORS = (() => {
     if (nk < 0.5) { const X = Math.round((((t * 0.55 + 330) % 1500) - 120) + off(0.8)), Y = Math.round(20 + Math.sin(t * 0.13) * 5); if (X > -14 && X < w) { g.globalAlpha = 1 - sstep(0.3, 0.5, nk); g.drawImage(pic('bal' + tk(tw), BALLOON, palOf({ r: '#e2503f', o: '#f5a33a', y: '#ffe07a', l: '#7a5a3a', b: '#8a5a34' }, tw, 0.6)), X, Y); g.globalAlpha = 1; } }
     if (S.birds && nk < 0.5) { g.fillStyle = rgb(mix([58, 74, 104], [70, 44, 80], dk)); for (const [dx, dy, ph] of S.birds.L) { const X = Math.round(S.birds.x + dx + off(0.7)), Y = Math.round(S.birds.y + dy + Math.sin(t * 0.8 + ph)), up = Math.sin(t * 9 + ph) > 0; if (X < -4 || X > w + 4) continue; g.fillRect(X, Y, 1, 1); if (up) { g.fillRect(X - 1, Y - 1, 1, 1); g.fillRect(X + 1, Y - 1, 1, 1); g.fillRect(X - 2, Y - 1, 1, 1); g.fillRect(X + 2, Y - 1, 1, 1); } else { g.fillRect(X - 1, Y, 1, 1); g.fillRect(X + 1, Y, 1, 1); g.fillRect(X - 2, Y + 1, 1, 1); g.fillRect(X + 2, Y + 1, 1, 1); } } }
     // ---- fireworks go off between the sky and the hills
-    g.drawImage(layer('far', tw), off(0.75) + V.u0, 0); g.drawImage(layer('hill', tw), off(0.62) + V.u0, 0);
+    lay('far', off(0.75) + V.u0); lay('hill', off(0.62) + V.u0);
     for (const f of S.fw) { const k = (t - f.at) / 0.75; if (k < 0 || k > 1 || f.x == null) continue; const X = Math.round(f.x - v0 + Math.sin(k * 9) * 0.8), e = 1 - (1 - k) ** 1.8; for (let i = 0; i < 7; i++) { const Y = HZ - (HZ - f.y) * Math.max(0, e - i * 0.035); g.globalAlpha = (1 - i / 7) * 0.95; g.fillStyle = i < 2 ? '#fff6d8' : '#ffb45a'; g.fillRect(X, Math.round(Y), 1, 1); } } g.globalAlpha = 1;
     for (const p of S.pops) { const k = 1 - (t - p.t0) / 0.5, X = Math.round(p.x - v0), Y = Math.round(p.y); g.save(); g.beginPath(); g.rect(0, 0, w, HZ); g.clip(); halo(g, X, Y, p.r * (1.5 - 0.5 * k), p.c, k * k * 0.42); g.restore(); if (k > 0.72) disc(g, X, Y, 2, '#ffffff'); }
     if (S.sparks.length) {
@@ -121,7 +122,7 @@ const OUTDOORS = (() => {
       }
       g.restore(); g.globalAlpha = 1;
     }
-    const shx = off(0.5) + V.u0; g.drawImage(layer('shore', tw), shx, 0);
+    const shx = off(0.5) + V.u0; lay('shore', shx);
     // smoke from the cabins' chimneys
     for (const [cx, cy] of [[521, 48], [257, 49], [809, 48], [1011, 49]]) { const X = cx + shx; if (X < -12 || X > w + 4) continue; for (let i = 0; i < 6; i++) { const k = (t * 0.16 + i / 6 + cx * 0.01) % 1; g.globalAlpha = 0.42 * (1 - k) * (k < 0.12 ? k / 0.12 : 1); g.fillStyle = rgb(mix(mix([232, 238, 244], [240, 190, 190], dk), [92, 104, 156], nk)); const z = k > 0.55 ? 2 : 1; g.fillRect(Math.round(X + k * 7 + Math.sin(k * 7 + t * 0.4)), Math.round(cy - k * 15), z, z); } } g.globalAlpha = 1;
     // ---- the lake: all of it again, upside down, shaken by the ripples
@@ -179,7 +180,7 @@ const OUTDOORS = (() => {
   }
   function room(g, s, v0, v1) {
     const t = s.t, nt = s.nt;
-    if (v0 < 0) {
+    if (v0 < -100) {
       if (WORLD.has('arcade')) { marquee(g, s); arcade(g, s); }
       // the record: a glint going round
       if (LY0.record && WORLD.has('record')) { const [x, y] = LY0.record, a = s.music ? t * 3.5 : 0.8; g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(Math.round(x + Math.cos(a) * 3.4), Math.round(y + Math.sin(a) * 1.9), 1, 1); g.fillRect(Math.round(x - Math.cos(a) * 3.4), Math.round(y - Math.sin(a) * 1.9), 1, 1); }

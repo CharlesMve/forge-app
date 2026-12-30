@@ -1,4 +1,4 @@
-/* FORGE Club: finding a way across the house. A grid over the floor, with everything solid blocked out (furniture,
+/* Vexel Club: finding a way across the house. A grid over the floor, with everything solid blocked out (furniture,
    the jump box, whatever's on the floor, the beds that come out at night) and people as things to walk around.
    find() returns a short list of straight stretches. y counts for more than x: the floor is seen at a slant. */
 const NAV = (() => {

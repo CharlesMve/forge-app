@@ -310,6 +310,8 @@ const CHATTER = (() => {
     cardio: ["is he on the TREADMILL", "look at his little legs", "voluntary cardio. unbelievable.", "somebody film this", "his pace is better than mine"],
     zoom: ["there he goes", "zoomies!", "what did he SEE", "somebody's awake"],
     // at the mirror, the fridge, the TV, the treadmill, getting up
+    gym: ["who loaded this", "one more. I mean it.", "okay that counts", "this got heavy fast", "somebody count for me", "don't look, I'm resting"],
+    spar: ["gloves up", "light rounds, right?", "not the face", "you first", "winner picks dinner"],
     mirror: ["okay, shoulders", "who IS that", "honest lighting today", "left arm, catch up", "we're getting there", "don't mind me", "hold on. new angle."],
     fridge: ["hello again", "just looking", "who finished the good yogurt", "still nothing. okay.", "one shelf is just eggs", "this is a snack, not a meal", "what goes with hot sauce?"],
     eat: ["okay, that's good", "worth the walk", "macros, probably", "don't look at me", "mmm. fuel."],
@@ -344,6 +346,8 @@ const CHATTER = (() => {
     mugpick: ["good mug", "I'll add it to his tab"],
     cardio: ["steady pace. good.", "finally, some discipline in here", "nobody asked him to. that's the lesson."],
     zoom: ["sprint work", "good knee drive"],
+    gym: ["slow on the way down", "two more", "good weight"],
+    spar: ["hands up", "keep moving", "let's go"],
     mirror: ["checking form", "still here", "symmetry", "headband's straight"],
     fridge: ["rice", "where's the chicken", "eggs. more eggs."],
     eat: ["fuel", "needs salt", "good chicken"],

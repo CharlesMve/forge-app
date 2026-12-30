@@ -30,11 +30,11 @@ const restoreBuild = (saved, workouts, nextRoutine) => {
 // Reels as they look once they've landed (no animation on the way back in)
 const settledReels = (reels) => reels.map((r) => ({ item: r.item, ms: 0, spinKey: r.spinKey, strip: [r.item.ex] }));
 const TONE = {
-  gap: 'forge-qb-tone-gap',
-  fresh: 'forge-qb-tone-fresh',
-  recover: 'forge-qb-tone-recover',
-  plan: 'forge-qb-tone-fresh',
-  trim: 'forge-qb-tone-trim',
+  gap: 'vexel-qb-tone-gap',
+  fresh: 'vexel-qb-tone-fresh',
+  recover: 'vexel-qb-tone-recover',
+  plan: 'vexel-qb-tone-fresh',
+  trim: 'vexel-qb-tone-trim',
 };
 
 // ---------------------------------------------------------------------------
@@ -124,7 +124,7 @@ function Lever({ onPull, disabled, soundEnabled }) {
           }}
           disabled={disabled}
           aria-label="Pull the lever down to build a workout"
-          className={`absolute left-1/2 w-[44px] h-[44px] -ml-[22px] rounded-full lever-ball ${hint && !dragging ? 'forge-lever-hint' : ''} ${pct > 0.72 ? 'armed' : ''}`}
+          className={`absolute left-1/2 w-[44px] h-[44px] -ml-[22px] rounded-full lever-ball ${hint && !dragging ? 'vexel-lever-hint' : ''} ${pct > 0.72 ? 'armed' : ''}`}
           style={{
             top: -2 + y,
             transition: dragging ? 'none' : 'top 520ms cubic-bezier(0.34, 1.56, 0.64, 1)',
@@ -203,6 +203,7 @@ export function QuickBuilder({
         routines: profile.routines,
         weeklyTarget: profile.weeklyTarget,
         muscleGoal: profile.muscleGoal,
+        goals: profile.goals,
         getExerciseMeta,
         allExercises,
         lastExerciseMap,
@@ -307,7 +308,7 @@ export function QuickBuilder({
             }
             setMinutes(v);
           }}
-          className="forge-range w-full"
+          className="vexel-range w-full"
           style={{ '--fill': `${((minutes - MIN_MINUTES) / (90 - MIN_MINUTES)) * 100}%` }}
           aria-label="Minutes available"
         />
@@ -350,7 +351,7 @@ export function QuickBuilder({
       </div>
 
       {mode === 'gaps' ? (
-        <div className="relative flex gap-1.5 overflow-x-auto -mx-5 px-5 no-scrollbar forge-fade">
+        <div className="relative flex gap-1.5 overflow-x-auto -mx-5 px-5 no-scrollbar vexel-fade">
           {FOCUS.map((f) => (
             <button
               key={f.id}
@@ -358,14 +359,14 @@ export function QuickBuilder({
                 triggerHaptic(5);
                 setFocus(f.id);
               }}
-              className={`qb-chip forge-tap ${focus === f.id ? 'on' : ''}`}
+              className={`qb-chip vexel-tap ${focus === f.id ? 'on' : ''}`}
             >
               <DayIcon emoji={f.emoji} size={18} /> {f.label}
             </button>
           ))}
         </div>
       ) : (
-        <p className="relative text-[13px] text-zinc-300 forge-fade">
+        <p className="relative text-[13px] text-zinc-300 vexel-fade">
           Fits <span className="font-bold text-zinc-50">{nextRoutine?.name}</span> into {minutes} minutes. The big lifts stay.
         </p>
       )}
@@ -374,12 +375,12 @@ export function QuickBuilder({
       <div className="relative flex gap-3 items-stretch">
         <div className="flex-1 min-w-0 qb-window">
           {rows.map((r, i) => (
-            <div key={i} className={`relative flex items-center gap-1.5 qb-reel ${landed[i] ? 'forge-reel-landed' : ''} ${locked[i] ? 'forge-reel-locked' : ''}`}>
+            <div key={i} className={`relative flex items-center gap-1.5 qb-reel ${landed[i] ? 'vexel-reel-landed' : ''} ${locked[i] ? 'vexel-reel-locked' : ''}`}>
               <div className="relative flex-1 min-w-0 overflow-hidden" style={{ height: ITEM_H }}>
                 {r ? (
                   <div
                     key={r.spinKey}
-                    className="forge-reel-strip"
+                    className="vexel-reel-strip"
                     style={{
                       '--reel-end': `${-(r.strip.length - 1) * ITEM_H}px`,
                       animationDuration: `${r.ms}ms`,
@@ -406,7 +407,7 @@ export function QuickBuilder({
                     })}
                   </div>
                 ) : (
-                  <div className="h-full flex items-center px-3 text-[14px] font-black text-zinc-600 tracking-[0.3em] forge-qb-placeholder" style={{ animationDelay: `${i * 160}ms` }}>
+                  <div className="h-full flex items-center px-3 text-[14px] font-black text-zinc-600 tracking-[0.3em] vexel-qb-placeholder" style={{ animationDelay: `${i * 160}ms` }}>
                     • • •
                   </div>
                 )}
@@ -419,7 +420,7 @@ export function QuickBuilder({
                     setLocked((l) => ({ ...l, [i]: !l[i] }));
                   }}
                   disabled={spinning}
-                  className={`w-9 h-9 mr-1 rounded-[9px] flex items-center justify-center forge-tap flex-shrink-0 ${locked[i] ? 'accent-bg' : 'bg-white/[0.06] text-zinc-400'}`}
+                  className={`w-9 h-9 mr-1 rounded-[9px] flex items-center justify-center vexel-tap flex-shrink-0 ${locked[i] ? 'accent-bg' : 'bg-white/[0.06] text-zinc-400'}`}
                   aria-label={locked[i] ? `Unlock ${r.item.ex.name}` : `Keep ${r.item.ex.name} on the next pull`}
                 >
                   {locked[i] ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
@@ -433,7 +434,7 @@ export function QuickBuilder({
       </div>
 
       {plan && !spinning && (
-        <div key={doneKey} className="relative space-y-3 forge-pop-in">
+        <div key={doneKey} className="relative space-y-3 vexel-pop-in">
           <div className="flex flex-wrap gap-1.5 text-[12.5px] font-semibold">
             <span className="qb-tag"><Timer /> ~{plan.minutes} min</span>
             <span className="qb-tag"><Dumbbell /> {totalSets} sets</span>
@@ -441,7 +442,7 @@ export function QuickBuilder({
               <span className="qb-tag"><Scissors /> {plan.fullMin} to {plan.minutes} min</span>
             )}
             {plan.mode === 'smart' && plan.newlyOnTarget.length > 0 && (
-              <span className="qb-tag good forge-pop-in" style={{ animationDelay: '200ms' }}>
+              <span className="qb-tag good vexel-pop-in" style={{ animationDelay: '200ms' }}>
                 <Target /> Puts {plan.newlyOnTarget.slice(0, 3).map(muscleLabel).join(', ')} on target
               </span>
             )}

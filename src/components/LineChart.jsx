@@ -52,7 +52,7 @@ export function LineChart({ points, dots = null, goal = null, height = 208, form
     let lo = Math.min(...all);
     let hi = Math.max(...all);
     const pad = Math.max((hi - lo) * 0.14, hi * 0.012, 0.6);
-    lo -= pad;
+    lo = lo >= 0 ? Math.max(0, lo - pad) : lo - pad; // (nothing on these goes under zero)
     hi += pad;
     const step = nice((hi - lo) / 3);
     const ticks = [];
@@ -87,7 +87,7 @@ export function LineChart({ points, dots = null, goal = null, height = 208, form
     <div
       ref={box}
       data-no-swipe
-      className="relative select-none forge-chart"
+      className="relative select-none vexel-chart"
       style={{ height, touchAction: 'pan-y' }}
       onPointerDown={(e) => pick(e.clientX)}
       onPointerMove={(e) => (e.pointerType !== 'mouse' || e.buttons || at !== null) && pick(e.clientX)}
@@ -108,8 +108,8 @@ export function LineChart({ points, dots = null, goal = null, height = 208, form
           const yy = c.Y(v);
           return (
             <g key={v}>
-              <line x1={PAD.l} x2={w - PAD.r} y1={yy} y2={yy} className="forge-chart-grid" />
-              <text x={PAD.l - 8} y={yy + 4} textAnchor="end" className="forge-chart-tick">
+              <line x1={PAD.l} x2={w - PAD.r} y1={yy} y2={yy} className="vexel-chart-grid" />
+              <text x={PAD.l - 8} y={yy + 4} textAnchor="end" className="vexel-chart-tick">
                 {format(v)}
               </text>
             </g>
@@ -117,34 +117,34 @@ export function LineChart({ points, dots = null, goal = null, height = 208, form
         })}
         {c.goalY !== null && (
           <g>
-            <line x1={PAD.l} x2={w - PAD.r} y1={c.goalY} y2={c.goalY} className="forge-chart-goal" />
-            <text x={PAD.l + 2} y={c.goalY - 6} className="forge-chart-goal-text">
+            <line x1={PAD.l} x2={w - PAD.r} y1={c.goalY} y2={c.goalY} className="vexel-chart-goal" />
+            <text x={PAD.l + 2} y={c.goalY - 6} className="vexel-chart-goal-text">
               goal {format(goal)}
             </text>
           </g>
         )}
-        {area && <path d={area} fill={`url(#a${gid})`} className="forge-chart-area" />}
+        {area && <path d={area} fill={`url(#a${gid})`} className="vexel-chart-area" />}
         {c.dots.map((p, i) => (
-          <circle key={i} cx={p.x} cy={p.y} r="2.6" className="forge-chart-dot" />
+          <circle key={i} cx={p.x} cy={p.y} r="2.6" className="vexel-chart-dot" />
         ))}
-        {c.d && <path d={c.d} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" pathLength="1" className="forge-chart-line" />}
-        {c.line.map((p, i) => (p.star ? <circle key={i} cx={p.x} cy={p.y} r="4.2" className="forge-chart-star" /> : c.line.length <= 14 && !dots ? <circle key={i} cx={p.x} cy={p.y} r="3.2" fill="var(--accent)" /> : null))}
-        {!on && <circle cx={last.x} cy={last.y} r="5.5" className="forge-chart-now" />}
-        <text x={PAD.l} y={height - 5} className="forge-chart-tick">
+        {c.d && <path d={c.d} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" pathLength="1" className="vexel-chart-line" />}
+        {c.line.map((p, i) => (p.star ? <circle key={i} cx={p.x} cy={p.y} r="4.2" className="vexel-chart-star" /> : c.line.length <= 14 && !dots ? <circle key={i} cx={p.x} cy={p.y} r="3.2" fill="var(--accent)" /> : null))}
+        {!on && <circle cx={last.x} cy={last.y} r="5.5" className="vexel-chart-now" />}
+        <text x={PAD.l} y={height - 5} className="vexel-chart-tick">
           {day(c.t0)}
         </text>
-        <text x={w - PAD.r} y={height - 5} textAnchor="end" className="forge-chart-tick">
+        <text x={w - PAD.r} y={height - 5} textAnchor="end" className="vexel-chart-tick">
           {day(c.t1)}
         </text>
         {on && (
           <g>
-            <line x1={on.x} x2={on.x} y1={PAD.t - 6} y2={height - PAD.b} className="forge-chart-hair" />
-            <circle cx={on.x} cy={on.y} r="7" className="forge-chart-now" />
+            <line x1={on.x} x2={on.x} y1={PAD.t - 6} y2={height - PAD.b} className="vexel-chart-hair" />
+            <circle cx={on.x} cy={on.y} r="7" className="vexel-chart-now" />
           </g>
         )}
       </svg>
       {on && (
-        <div className="forge-chart-tip" style={{ width: tipW, transform: `translate3d(${Math.max(0, Math.min(w - tipW, on.x - tipW / 2)).toFixed(1)}px,0,0)` }}>
+        <div className="vexel-chart-tip" style={{ width: tipW, transform: `translate3d(${Math.max(0, Math.min(w - tipW, on.x - tipW / 2)).toFixed(1)}px,0,0)` }}>
           <b>
             {format(on.v)} {unit}
           </b>

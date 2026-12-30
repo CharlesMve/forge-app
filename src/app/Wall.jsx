@@ -97,7 +97,7 @@ export function Lamp({ color, power = 1, w = 440, h = 380, lampRef = null, class
   const host = pane.lamps?.() || null;
 
   useLayoutEffect(() => {
-    const root = pane.lamps?.()?.closest('.forge-pane-in');
+    const root = pane.lamps?.()?.closest('.vexel-pane-in');
     if (!root || !at.current) return undefined;
     return pinTo(root, {
       el: () => at.current,
@@ -128,7 +128,7 @@ export function OnWall({ as: Tag = 'span', className = '', style, children, ...r
   const ref = useRef(null);
   const pane = usePane();
   useLayoutEffect(() => {
-    const root = ref.current?.closest('.forge-pane-in, .forge-solo, .wall-page');
+    const root = ref.current?.closest('.vexel-pane-in, .vexel-solo, .wall-page');
     if (!root) return undefined;
     let was = '';
     return pinTo(root, {

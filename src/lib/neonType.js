@@ -1,6 +1,6 @@
 // ============================================================================
-// FORGE NEON: the sign's own letters, each one tube bent into a hollow outline.
-// (assets/fonts/forge-neon-*.woff2: capitals, digits and the usual punctuation.)
+// Vexel NEON: the sign's own letters, each one tube bent into a hollow outline.
+// (assets/fonts/vexel-neon-*.woff2: capitals, digits and the usual punctuation.)
 // This picks the biggest size a name fits the sign at.
 // ============================================================================
 const EM = {

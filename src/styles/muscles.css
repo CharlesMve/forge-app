@@ -11,5 +11,5 @@
 .mus-row.small .mus { height: auto; padding: 0; background: none; box-shadow: none; font-size: 13px; line-height: 17px; gap: 5px; }
 .mus-row.small .mus i { width: 7px; height: 7px; }
 .mus-gear { font-size: 13px; font-weight: 600; color: #8B8B94; }
-.forge-light .mus-gear { color: #6B7280; }
-.forge-light .mus.half { color: color-mix(in srgb, var(--mc) 70%, #4B4134); }
+.vexel-light .mus-gear { color: #6B7280; }
+.vexel-light .mus.half { color: color-mix(in srgb, var(--mc) 70%, #4B4134); }

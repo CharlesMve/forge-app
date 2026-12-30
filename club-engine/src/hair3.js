@@ -1,4 +1,4 @@
-/* Hair volumes for FORGE avatars v3. Each style is a shell around the skull
+/* Hair volumes for Vexel avatars v3. Each style is a shell around the skull
    (with its own hairline) plus extra masses (tails, buns, hanging locs). The
    texture is computed from where on the head a pixel lands, so it holds
    together from every angle. Angles in degrees: 0 front, +-90 sides, 180 back. */

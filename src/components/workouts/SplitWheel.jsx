@@ -3,8 +3,10 @@
 // to "up next" when the tab opens (at most once every 2 hours) and spins to any day
 // you tap or flick. The bulbs only run while it turns, and they light the bricks;
 // the flapper ticks on every slice. Whatever it points at opens underneath (onPick).
+// Put another plan up and it takes a proper spin: the flapper wipes the old slices off
+// and leaves the new ones behind it, then it lands on that plan's next day (onTurn).
 // ============================================================================
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { triggerHaptic, playWheelClick, playWheelLand } from '../../lib/feedback.js';
 import { wheelAutoSpinDue, markWheelAutoSpin } from '../../lib/storage.js';
 import { usePane } from '../../app/pane.jsx';
@@ -40,7 +42,71 @@ const shortName = (name, n) => {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 };
 
-export function SplitWheel({ routines, colors, identities, nextId, picked, onPick, soundEnabled, corner = null }) {
+// the slice of the wheel from a0 round to a1, as big as it goes
+const wedge = (a0, a1) => {
+  if (a1 - a0 >= 359.9) return `M0 0H${VB}V${VB}H0Z`;
+  const [x0, y0] = pt(a0, 200);
+  const [x1, y1] = pt(a1, 200);
+  return `M${C} ${C}L${x0} ${y0}A200 200 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}Z`;
+};
+const REPAINT_MS = 2200;
+
+// one plan's slices. `shown`: the one that's sticking out
+function Slices({ routines, colors, identities, rot, shown, moving }) {
+  const n = routines.length;
+  const seg = 360 / n;
+  const segments = useMemo(
+    () =>
+      routines.map((r, i) => {
+        const mid = i * seg;
+        const gap = n > 1 ? Math.min(1.4, seg * 0.04) : 0;
+        return { r, i, mid, d: n === 1 ? ring() : arc(mid - seg / 2 + gap, mid + seg / 2 - gap) };
+      }),
+    [routines, seg, n]
+  );
+  const labelSize = n <= 3 ? 14 : n <= 5 ? 12.5 : 10.5;
+  return (
+    <>
+      {segments.map(({ r, i, mid, d }) => {
+        const active = i === shown;
+        const off = active && n > 1 ? 5 : 0;
+        const a = (mid * Math.PI) / 180;
+        const art = pixelIcon(identities[r.id]?.emoji);
+        const px = n <= 4 ? 24 : n <= 6 ? 21 : 18;
+        // keep labels the right way up wherever the slice ends up
+        const under = (((mid + rot) % 360) + 360) % 360;
+        return (
+          <g
+            key={r.id}
+            style={{
+              transform: `translate(${Math.sin(a) * off}px, ${-Math.cos(a) * off}px)`,
+              transition: 'transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+              cursor: 'pointer',
+            }}
+          >
+            <path d={d} fillRule="evenodd" style={{ '--day': colors[r.id] }} className={`wheel-seg ${active || moving ? 'on' : ''}`} />
+            <g transform={`rotate(${mid} ${C} ${C})${under > 90 && under < 270 ? ` rotate(180 ${C} ${C - 113})` : ''}`} pointerEvents="none" className={`wheel-paint ${active || moving ? 'on' : ''}`}>
+              {art ? (
+                <g transform={`translate(${C - px / 2} ${C - 124 - px / 2}) scale(${px / 16})`} shapeRendering="crispEdges">
+                  <PixelPaths art={art} />
+                </g>
+              ) : (
+                <text x={C} y={C - 123} textAnchor="middle" dominantBaseline="middle" fontSize={px * 0.85}>
+                  {identities[r.id]?.emoji}
+                </text>
+              )}
+              <text x={C} y={C - 100} textAnchor="middle" dominantBaseline="middle" fontSize={labelSize} fontWeight="800" className="wheel-label">
+                {shortName(r.name, n)}
+              </text>
+            </g>
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+export function SplitWheel({ routines, colors, identities, planId = null, nextId, picked, onPick, onTurn = null, soundEnabled, corner = null }) {
   const pane = usePane();
   const n = routines.length;
   const seg = 360 / n;
@@ -117,10 +183,88 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
   }, [pane.active]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => clearTimers, []);
 
-  // Split changed (reordered / added / removed): settle on the same day quietly
+  // Split changed (reordered / added / removed): settle on the same day quietly.
+  // Another plan altogether: repaint it (below)
   const idsKey = routines.map((r) => r.id).join('|');
   const selIdRef = useRef(routines[selIdx]?.id);
+  const was = useRef({ planId, routines, colors, identities });
+  const [swap, setSwap] = useState(null); // { old, from, done }: a new plan going up
+  const turnRef = useRef(onTurn);
+  turnRef.current = onTurn;
+  const raf = useRef(0);
   useEffect(() => {
+    turnRef.current?.(false);
+    return () => cancelAnimationFrame(raf.current);
+  }, []);
+  useLayoutEffect(() => {
+    const old = was.current;
+    was.current = { planId, routines, colors, identities };
+    if (old.planId !== planId && old.routines.length) repaint(old);
+  }, [planId, routines, colors, identities]); // eslint-disable-line react-hooks/exhaustive-deps
+  function repaint(old) {
+    clearTimers();
+    cancelAnimationFrame(raf.current);
+    drag.current = null;
+    setDragging(false);
+    setAnimMs(0);
+    setCheer(false);
+    const from = rotRef.current;
+    const base = -nextIdx * seg;
+    // at least two turns, and it lands right on the next day
+    const to = base + Math.ceil((from + 720 - base) / 360) * 360;
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !pane.active;
+    const land = () => {
+      setSwap(null);
+      setSpinning(false);
+      setRot(to);
+      setSettleKey((k) => k + 1);
+      turnRef.current?.(false);
+      if (calm) return;
+      setCheer(true);
+      timers.current.push(setTimeout(() => setCheer(false), 900));
+      if (soundEnabled) playWheelLand();
+      triggerHaptic([10, 40, 14]);
+    };
+    setSelIdx(nextIdx);
+    if (calm) {
+      land();
+      return;
+    }
+    setSpinning(true);
+    turnRef.current?.(true);
+    setSwap({ old, from: -from, done: 0 });
+    // a short wind-up, then a long run down (the speed matches where the two meet)
+    const W = 0.18;
+    const P = 2.4;
+    const top = P / (W * P + 2 * (1 - W)); // how far the wind-up gets it
+    const ease = (t) => (t < W ? W * top * (t / W) ** 2 : 1 - (1 - W * top) * ((1 - t) / (1 - W)) ** P);
+    let t0 = 0;
+    let clicks = 0;
+    const step = (now) => {
+      t0 = t0 || now;
+      const t = Math.min(1, (now - t0) / REPAINT_MS);
+      const at = from + (to - from) * ease(t);
+      rotRef.current = at;
+      setRot(at);
+      setSwap((s) => s && { ...s, done: Math.min(360, at - from) });
+      const k = Math.floor((at - from) / 45);
+      if (k > clicks) {
+        clicks = k;
+        if (soundEnabled) playWheelClick(k % 2 === 0);
+        triggerHaptic(4);
+        tick(1);
+      }
+      if (t < 1) raf.current = requestAnimationFrame(step);
+      else land();
+    };
+    raf.current = requestAnimationFrame(step);
+  }
+  const quiet = useRef(planId);
+  useEffect(() => {
+    if (quiet.current !== planId) {
+      quiet.current = planId; // (the repaint sees to where it stops)
+      return;
+    }
     const keepIdx = routines.findIndex((r) => r.id === selIdRef.current);
     const idx = keepIdx === -1 ? nextIdx : keepIdx;
     const base = -idx * seg;
@@ -128,15 +272,15 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
     setAnimMs(500);
     setRot(base + turns * 360);
     setSelIdx(idx);
-  }, [idsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [idsKey, planId]); // eslint-disable-line react-hooks/exhaustive-deps
   selIdRef.current = routines[selIdx]?.id;
   // a workout moved "up next" along: follow it, unless you're looking at another day
   const nextRef = useRef(nextId);
   useEffect(() => {
     if (nextRef.current === nextId) return;
-    const was = nextRef.current;
+    const old = nextRef.current;
     nextRef.current = nextId;
-    if (selIdRef.current === was) goTo(nextIdx);
+    if (selIdRef.current === old && !swap) goTo(nextIdx);
   }, [nextId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goTo = (idx) => {
@@ -179,6 +323,7 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onPointerDown = (e) => {
+    if (swap) return;
     const g = geom(e.clientX, e.clientY);
     if (!inRing(g.r)) return;
     clearTimers();
@@ -258,23 +403,12 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
   useEffect(() => {
     if (!spinning) pickRef.current(sel.id);
   }, [sel.id, spinning]);
-  const labelSize = n <= 3 ? 14 : n <= 5 ? 12.5 : 10.5;
   const moving = spinning || dragging;
   const turn = (transformOrigin) => ({
     transform: `rotate(${rot}deg)`,
     transformOrigin,
     transition: animMs ? `transform ${animMs}ms cubic-bezier(0.17, 0.89, 0.24, 1.03)` : 'none',
   });
-
-  const segments = useMemo(
-    () =>
-      routines.map((r, i) => {
-        const mid = i * seg;
-        const gap = n > 1 ? Math.min(1.4, seg * 0.04) : 0;
-        return { r, i, mid, d: n === 1 ? ring() : arc(mid - seg / 2 + gap, mid + seg / 2 - gap) };
-      }),
-    [routines, seg, n]
-  );
 
   return (
     <section className="relative wheel-card" data-no-swipe>
@@ -285,7 +419,7 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        className="relative mx-auto w-full max-w-[320px] aspect-square select-none forge-wheel-wrap"
+        className="relative mx-auto w-full max-w-[320px] aspect-square select-none vexel-wheel-wrap"
       >
         <Lamp color="#FFB347" w={620} h={620} power={moving ? 0.85 : cheer ? 0.6 : 0} className="ease" />
         <span className="wheel-grease" aria-hidden="true" />
@@ -306,47 +440,36 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
           })}
 
           <g data-wheel-rot style={turn(`${C}px ${C}px`)}>
-            {segments.map(({ r, i, mid, d }) => {
-              const active = i === shownIdx && !spinning;
-              const off = active && n > 1 ? 5 : 0;
-              const a = (mid * Math.PI) / 180;
-              const art = pixelIcon(identities[r.id]?.emoji);
-              const px = n <= 4 ? 24 : n <= 6 ? 21 : 18;
-              // keep labels the right way up wherever the slice ends up
-              const under = (((mid + rot) % 360) + 360) % 360;
-              return (
-                <g
-                  key={r.id}
-                  style={{
-                    transform: `translate(${Math.sin(a) * off}px, ${-Math.cos(a) * off}px)`,
-                    transition: 'transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <path d={d} fillRule="evenodd" style={{ '--day': colors[r.id] }} className={`wheel-seg ${active || moving ? 'on' : ''}`} />
-                  <g transform={`rotate(${mid} ${C} ${C})${under > 90 && under < 270 ? ` rotate(180 ${C} ${C - 113})` : ''}`} pointerEvents="none" className={`wheel-paint ${active || moving ? 'on' : ''}`}>
-                    {art ? (
-                      <g transform={`translate(${C - px / 2} ${C - 124 - px / 2}) scale(${px / 16})`} shapeRendering="crispEdges">
-                        <PixelPaths art={art} />
-                      </g>
-                    ) : (
-                      <text x={C} y={C - 123} textAnchor="middle" dominantBaseline="middle" fontSize={px * 0.85}>
-                        {identities[r.id]?.emoji}
-                      </text>
-                    )}
-                    <text x={C} y={C - 100} textAnchor="middle" dominantBaseline="middle" fontSize={labelSize} fontWeight="800" className="wheel-label">
-                      {shortName(r.name, n)}
-                    </text>
+            {swap ? (
+              <>
+                <defs>
+                  <clipPath id="wheel-old">
+                    <path d={wedge(swap.from - 360, swap.from - swap.done)} />
+                  </clipPath>
+                  <clipPath id="wheel-new">
+                    <path d={wedge(swap.from - swap.done, swap.from)} />
+                  </clipPath>
+                </defs>
+                {swap.done < 360 && (
+                  <g clipPath="url(#wheel-old)">
+                    <Slices {...swap.old} rot={rot} shown={-1} moving />
                   </g>
-                </g>
-              );
-            })}
+                )}
+                {swap.done > 0 && (
+                  <g clipPath="url(#wheel-new)">
+                    <Slices routines={routines} colors={colors} identities={identities} rot={rot} shown={-1} moving />
+                  </g>
+                )}
+              </>
+            ) : (
+              <Slices routines={routines} colors={colors} identities={identities} rot={rot} shown={spinning ? -1 : shownIdx} moving={moving} />
+            )}
           </g>
         </svg>
         {/* years of hands on it */}
         <span className="wheel-wear" style={turn('50% 50%')} aria-hidden="true" />
         <svg viewBox={`0 0 ${VB} ${VB}`} className="absolute inset-0 w-full h-full overflow-visible pointer-events-none">
-          <g key={settleKey} className="forge-wheel-pointer" style={{ transformOrigin: `${C}px 2px` }}>
+          <g key={settleKey} className="vexel-wheel-pointer" style={{ transformOrigin: `${C}px 2px` }}>
             <g ref={flapper} style={{ transformOrigin: `${C}px 2px` }}>
               <path d={`M${C - 12} -7 Q${C} -13 ${C + 12} -7 L${C + 2.5} 24 Q${C} 28 ${C - 2.5} 24 Z`} className="wheel-flapper" />
               <circle cx={C} cy="0" r="4.4" className="wheel-pin" />
@@ -363,7 +486,7 @@ export function SplitWheel({ routines, colors, identities, nextId, picked, onPic
                 <circle cx="24" cy="24" r="9" />
               </svg>
             ) : (
-              <div key={sel.id} className="flex flex-col items-center forge-pop-in">
+              <div key={sel.id} className="flex flex-col items-center vexel-pop-in">
                 <DayIcon emoji={identities[sel.id]?.emoji} size={48} />
                 <span className="text-[16.5px] font-extrabold leading-[1.15] line-clamp-2 mt-1.5 text-balance">{sel.name.split(/\s[—–-]\s/)[0]}</span>
                 <span className={`text-[13px] font-bold mt-0.5 ${isNext ? 'accent-text' : 'text-zinc-400'}`}>{isNext ? 'Up next' : `Day ${shownIdx + 1}`}</span>

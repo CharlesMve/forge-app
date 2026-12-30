@@ -1,8 +1,8 @@
 // ============================================================================
 // STILLNESS: decoration only moves when it can be seen and you're around.
 //  · nothing touched for 15 seconds: the endless little loops hold still
-//    (html.forge-calm); the next touch wakes them
-//  · sections scrolled out of view never animate (.forge-away)
+//    (html.vexel-calm); the next touch wakes them
+//  · sections scrolled out of view never animate (.vexel-away)
 // Both save a surprising amount of battery over a 90-minute session.
 // ============================================================================
 import { useEffect } from 'react';
@@ -15,8 +15,8 @@ export function useStillness(ready = true) {
     let t = 0;
     const wake = () => {
       clearTimeout(t);
-      root.classList.remove('forge-calm');
-      t = setTimeout(() => root.classList.add('forge-calm'), CALM_MS);
+      root.classList.remove('vexel-calm');
+      t = setTimeout(() => root.classList.add('vexel-calm'), CALM_MS);
     };
     wake();
     const opts = { passive: true, capture: true };
@@ -25,7 +25,7 @@ export function useStillness(ready = true) {
     document.addEventListener('visibilitychange', wake);
     return () => {
       clearTimeout(t);
-      root.classList.remove('forge-calm');
+      root.classList.remove('vexel-calm');
       on.forEach((e) => window.removeEventListener(e, wake, opts));
       document.removeEventListener('visibilitychange', wake);
     };
@@ -33,11 +33,11 @@ export function useStillness(ready = true) {
 
   useEffect(() => {
     if (!ready || typeof IntersectionObserver !== 'function') return undefined;
-    const io = new IntersectionObserver((list) => list.forEach((e) => e.target.classList.toggle('forge-away', !e.isIntersecting)), { rootMargin: '80px 0px' });
+    const io = new IntersectionObserver((list) => list.forEach((e) => e.target.classList.toggle('vexel-away', !e.isIntersecting)), { rootMargin: '80px 0px' });
     const known = new Set();
     const scan = () => {
-      document.querySelectorAll('.forge-pane section, .forge-pane [data-still]').forEach((el) => {
-        if (known.has(el) || el.parentElement?.closest('section:not(.forge-pane)')) return;
+      document.querySelectorAll('.vexel-pane section, .vexel-pane [data-still]').forEach((el) => {
+        if (known.has(el) || el.parentElement?.closest('section:not(.vexel-pane)')) return;
         known.add(el);
         io.observe(el);
       });
@@ -56,7 +56,7 @@ export function useStillness(ready = true) {
         scan();
       }, 400);
     });
-    const host = document.querySelector('.forge-pages');
+    const host = document.querySelector('.vexel-pages');
     if (!host) return undefined;
     scan();
     mo.observe(host, { childList: true, subtree: true });

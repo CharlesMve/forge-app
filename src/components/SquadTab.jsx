@@ -1,8 +1,8 @@
 // ============================================================================
 // SQUAD: who's training, the league, trash talk, and what everyone's been up to
 // ============================================================================
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, Crown, LogOut, Users, MoreHorizontal, UserMinus, Undo2, Share, User, X } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Copy, Crown, LogOut, Users, MoreHorizontal, UserMinus, Undo2, Share, User, Plus } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { useSticky, HOUR } from '../hooks/useSticky.js';
 import { LeagueCard, useStandings } from './LeagueCard.jsx';
@@ -12,6 +12,9 @@ import { TabHeader } from './TabHeader.jsx';
 import { TrashTalkCard } from './squad/TrashTalkCard.jsx';
 import { ordinal } from '../lib/league.js';
 import { SquadFeed } from './squad/SquadFeed.jsx';
+import { NewSquad, SquadHead, SquadName, SquadRoll } from './squad/Squads.jsx';
+import { MAX_SQUADS, squadTitle } from '../lib/squads.js';
+import { swapRows } from '../app/swapRows.js';
 import { FaceIcon } from './FaceIcon.jsx';
 import { Haptic } from './Haptic.jsx';
 import { Sheet } from './Sheet.jsx';
@@ -22,11 +25,13 @@ import { avatarOf, memberGains } from '../club/clubData.js';
 import { hasHouse, roomFor, SQUAD_ROOM } from '../club/house.js';
 import { medalsOf, trophiesOf } from '../lib/hardware.js';
 
-// Who's in the squad, and (for its owner) removing people / handing it over
-function SquadMembers({ me, house, members, ownerUid, removed = [], profile, onRemove, onReadmit, onClaim, onHandOver }) {
+// Who's in the squad, and (for whoever runs it) removing people. The owner picks co-owners; nobody can be handed the
+// squad: once its owner leaves, the first one to claim it has it
+function SquadMembers({ me, house, members, ownerUid, coOwners, unowned, removed = [], profile, onRemove, onReadmit, onClaim, onCoOwner, onPerson }) {
   const [open, setOpen] = useState(null); // uid whose actions are showing
-  const [confirm, setConfirm] = useState(null); // { uid, what: 'remove' | 'owner' }
+  const [confirm, setConfirm] = useState(null); // uid: sure you want them out?
   const iOwn = Boolean(ownerUid && ownerUid === me);
+  const iRun = iOwn || coOwners.has(me);
   const rows = [
     ...members.filter((m) => m.uid === me),
     ...members.filter((m) => m.uid !== me).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))),
@@ -44,11 +49,11 @@ function SquadMembers({ me, house, members, ownerUid, removed = [], profile, onR
         </span>
       </div>
       {count >= room && !hasHouse(house, 'yard') && <p className="text-[13px] text-zinc-400 leading-snug px-0.5">The house is full. Unlock the yard in the Club and there’s room for {SQUAD_ROOM.yard}.</p>}
-      {!ownerUid && (
-        <div className="rounded-2xl bg-[#1C1C21] p-3.5 flex items-center gap-3 forge-pop-in">
+      {unowned && (
+        <div className="rounded-2xl bg-[#1C1C21] p-3.5 flex items-center gap-3 vexel-pop-in">
           <Crown className="w-5 h-5 text-amber-400 flex-shrink-0" />
-          <p className="text-[13px] text-zinc-300 leading-snug flex-1">Nobody runs this squad yet. Claim it to manage who&apos;s in.</p>
-          <button onClick={() => { triggerHaptic(10); onClaim(); }} className="min-h-[38px] px-3.5 rounded-xl accent-bg text-sm font-bold flex-shrink-0 forge-tap">
+          <p className="text-[13px] text-zinc-300 leading-snug flex-1">This squad has no owner. The first one to claim it gets it.</p>
+          <button onClick={() => { triggerHaptic(10); onClaim(); }} className="min-h-[38px] px-3.5 rounded-xl accent-bg text-sm font-bold flex-shrink-0 vexel-tap">
             Claim
           </button>
         </div>
@@ -57,26 +62,31 @@ function SquadMembers({ me, house, members, ownerUid, removed = [], profile, onR
         {rows.map((m) => {
           const isMe = m.uid === me;
           const owner = m.uid === ownerUid;
+          const co = coOwners.has(m.uid);
+          const can = !isMe && (iOwn || (iRun && !owner && !co));
           const showing = open === m.uid;
-          const asking = confirm && confirm.uid === m.uid ? confirm.what : null;
+          const asking = confirm === m.uid;
           return (
-            <div key={m.uid} className="rounded-2xl bg-[#1C1C21] forge-pop-in">
+            <div key={m.uid} className="rounded-2xl bg-[#1C1C21] vexel-pop-in">
               <div className="flex items-center gap-3 px-3 py-2.5">
+                <button type="button" className="flex-1 min-w-0 flex items-center gap-3 text-left vexel-tap" aria-label={`${isMe ? 'Your' : `${first(m.name)}’s`} page`} onClick={() => { triggerHaptic(8); onPerson(m.uid); }}>
                 <FaceIcon uid={m.uid} name={m.name} color={m.avatarColor || 'bg-blue-500 text-white'} className="w-9 h-9 text-[12px]">
                   {owner && <Crown className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-4 h-4 text-amber-400 fill-amber-400" aria-label="Owner" />}
+                  {co && <Crown className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-4 h-4 text-zinc-300 fill-zinc-300 sq-co" aria-label="Co-owner" />}
                 </FaceIcon>
                 <div className="min-w-0 flex-1">
                   <p className={`text-[15px] font-bold truncate ${isMe ? 'accent-text' : 'text-zinc-100'}`}>{isMe ? 'You' : m.name || 'Athlete'}</p>
-                  <p className="text-[12.5px] text-zinc-400">{owner ? 'Owner' : 'Member'}</p>
+                  <p className="text-[12.5px] text-zinc-400">{owner ? 'Owner' : co ? 'Co-owner' : 'Member'}</p>
                 </div>
-                {iOwn && !isMe && (
+                </button>
+                {can && (
                   <button
                     onClick={() => {
                       triggerHaptic(6);
                       setConfirm(null);
                       setOpen(showing ? null : m.uid);
                     }}
-                    className="w-10 h-10 rounded-xl flex items-center justify-center text-zinc-400 forge-tap"
+                    className="w-10 h-10 rounded-xl flex items-center justify-center text-zinc-400 vexel-tap"
                     aria-label={`Manage ${first(m.name)}`}
                     aria-expanded={showing}
                   >
@@ -84,33 +94,32 @@ function SquadMembers({ me, house, members, ownerUid, removed = [], profile, onR
                   </button>
                 )}
               </div>
-              {iOwn && !isMe && showing && (
-                <div className="px-3 pb-3 forge-fade">
+              {can && showing && (
+                <div className="px-3 pb-3 vexel-fade">
                   {!asking ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      <button onClick={() => setConfirm({ uid: m.uid, what: 'owner' })} className="min-h-[42px] rounded-xl bg-[#131316] text-[13.5px] font-semibold text-zinc-200 flex items-center justify-center gap-1.5 forge-tap">
-                        <Crown className="w-4 h-4 text-amber-400" /> Make owner
-                      </button>
-                      <button onClick={() => setConfirm({ uid: m.uid, what: 'remove' })} className="min-h-[42px] rounded-xl bg-rose-500/10 text-[13.5px] font-bold text-rose-400 flex items-center justify-center gap-1.5 forge-tap">
+                    <div className={`grid gap-2 ${iOwn ? 'grid-cols-2' : ''}`}>
+                      {iOwn && <button onClick={() => { triggerHaptic(10); onCoOwner(m, !co); setOpen(null); }} className="min-h-[42px] rounded-xl bg-[#131316] text-[13.5px] font-semibold text-zinc-200 flex items-center justify-center gap-1.5 vexel-tap">
+                        <Crown className="w-4 h-4 text-zinc-300" /> {co ? 'Back to member' : 'Make co-owner'}
+                      </button>}
+                      <button onClick={() => setConfirm(m.uid)} className="min-h-[42px] rounded-xl bg-rose-500/10 text-[13.5px] font-bold text-rose-400 flex items-center justify-center gap-1.5 vexel-tap">
                         <UserMinus className="w-4 h-4" /> Remove
                       </button>
                     </div>
                   ) : (
-                    <div className={`rounded-xl px-3 py-2.5 flex items-center gap-2 ${asking === 'remove' ? 'bg-rose-500/10 border border-rose-500/20' : 'bg-[#131316]'}`}>
-                      <span className={`text-[13px] font-semibold flex-1 leading-snug ${asking === 'remove' ? 'text-rose-400' : 'text-zinc-200'}`}>
-                        {asking === 'remove' ? `Remove ${first(m.name)}? They can't rejoin unless you let them back.` : `Make ${first(m.name)} the owner? You'll be a member.`}
+                    <div className="rounded-xl px-3 py-2.5 flex items-center gap-2 bg-rose-500/10 border border-rose-500/20">
+                      <span className="text-[13px] font-semibold flex-1 leading-snug text-rose-400">
+                        {`Remove ${first(m.name)}? They can’t rejoin unless you let them back.`}
                       </span>
                       <button
                         onClick={() => {
                           triggerHaptic(12);
-                          if (asking === 'remove') onRemove(m);
-                          else onHandOver(m);
+                          onRemove(m);
                           setConfirm(null);
                           setOpen(null);
                         }}
-                        className={`min-h-[36px] px-3 rounded-lg text-[13px] font-bold flex-shrink-0 ${asking === 'remove' ? 'bg-rose-500 text-white' : 'accent-bg'}`}
+                        className="min-h-[36px] px-3 rounded-lg text-[13px] font-bold flex-shrink-0 bg-rose-500 text-white"
                       >
-                        {asking === 'remove' ? 'Remove' : 'Confirm'}
+                        Remove
                       </button>
                       <button onClick={() => setConfirm(null)} className="min-h-[36px] px-2.5 rounded-lg bg-[#1C1C21] text-zinc-300 text-[13px] flex-shrink-0">
                         Cancel
@@ -123,13 +132,13 @@ function SquadMembers({ me, house, members, ownerUid, removed = [], profile, onR
           );
         })}
       </div>
-      {iOwn && removed.length > 0 && (
+      {iRun && removed.length > 0 && (
         <div className="space-y-1.5 pt-1">
           <p className="text-[14px] font-bold text-zinc-400 px-0.5">Removed</p>
           {removed.map((m) => (
             <div key={m.uid} className="rounded-2xl border border-white/[0.06] px-3 py-2 flex items-center gap-3">
               <p className="text-[14px] font-semibold text-zinc-400 truncate flex-1">{m.name || 'Athlete'}</p>
-              <button onClick={() => { triggerHaptic(8); onReadmit(m); }} className="min-h-[36px] px-3 rounded-xl bg-[#1C1C21] text-[13px] font-semibold accent-text flex items-center gap-1.5 forge-tap">
+              <button onClick={() => { triggerHaptic(8); onReadmit(m); }} className="min-h-[36px] px-3 rounded-xl bg-[#1C1C21] text-[13px] font-semibold accent-text flex items-center gap-1.5 vexel-tap">
                 <Undo2 className="w-3.5 h-3.5" /> Let back in
               </button>
             </div>
@@ -141,9 +150,9 @@ function SquadMembers({ me, house, members, ownerUid, removed = [], profile, onR
 }
 
 // Send the code (and the app) to a friend
-const invite = async (code, showToast) => {
+const invite = async (code, name, showToast) => {
   triggerHaptic(10);
-  const text = `Join my squad on FORGE. The code is ${code}`;
+  const text = `Join ${name || 'my squad'} on Vexel. The code is ${code}`;
   try {
     if (navigator.share) {
       await navigator.share({ title: 'Join my squad', text, url: window.location.origin.startsWith('http') ? window.location.origin : undefined });
@@ -208,12 +217,49 @@ function JoinSquad({ onCreate, onJoin }) {
 
 export function SquadTab({
   onOpenSettings, onHelp, squad, house, profile, isCloudSynced, showToast,
-  onCheer, talk, feed, build, caseFor = null, onCaseShown,
+  onCheer, talk, feed, build, caseFor = null, onCaseShown, onPerson,
 }) {
   const [manage, setManage] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const { code, people, weekKey, livePeople, others, members, myUid } = squad;
   const alone = others.length === 0;
+  const { name, squads } = squad;
+  const title = squadTitle({ name, code });
+  const [listing, setListing] = useState(false); // the list of your squads is down
+  const [starting, setStarting] = useState(false);
+  // from one squad to another: every row makes way for the same one of the other squad's
+  const body = useRef(null);
+  const swap = useRef(null); // { code, go, stop, timer }
+  const change = useCallback(
+    (act) => {
+      triggerHaptic([8, 30, 8]);
+      setListing(false);
+      swap.current?.stop();
+      const s = swapRows(body.current);
+      const from = code;
+      swap.current = { ...s, from };
+      const did = act();
+      // (joining asks the squad first, and it can say no)
+      did?.then?.((ok) => ok === false && swap.current?.go === s.go && (s.stop(), clearTimeout(swap.current.timer), (swap.current = null)));
+      // (it doesn't wait forever: no signal, and it goes with what there is)
+      swap.current.timer = setTimeout(() => swap.current && land(), 1500);
+    },
+    [code] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const land = () => {
+    const s = swap.current;
+    if (!s) return;
+    clearTimeout(s.timer);
+    swap.current = null;
+    s.go();
+  };
+  const there = squad.docs.code === code;
+  useLayoutEffect(() => {
+    if (!swap.current || swap.current.from === code || !there) return undefined;
+    const t = setTimeout(land, 90); // (a moment for everybody's picture)
+    return () => clearTimeout(t);
+  }, [code, there]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => swap.current?.stop(), []);
   const { me } = useStandings(people, weekKey);
   // who stands on the boxes: everyone's avatar, as big as they are today
   const bodies = useMemo(
@@ -258,83 +304,110 @@ export function SquadTab({
         eyebrow={
           code ? (
             <>
-              <span>
-                <b className="tracking-wider">{code}</b>
-              </span>
+              <SquadName
+                title={title}
+                many={squads.length > 1}
+                open={listing}
+                onToggle={() => {
+                  triggerHaptic(listing ? [6, 30, 10] : [8, 30, 6]);
+                  if (!listing) squad.lookIn();
+                  setListing(!listing);
+                }}
+              />
               <span aria-hidden="true">·</span>
               <span>{alone ? 'just you so far' : `${others.length + 1} of you`}</span>
             </>
           ) : null
         }
         compactExtra={!alone && me && !me.out ? `${ordinal(me.place)} · ${me.score}` : null}
-        actions={code ? [{ icon: MoreHorizontal, label: 'Manage squad', onClick: () => setManage(true) }] : []}
+        actions={code ? [{ icon: MoreHorizontal, label: 'Manage squad', fresh: squad.unowned, onClick: () => setManage(true) }] : []}
       />
 
-      <div className="px-4 pt-2 space-y-4">
-        {!code && <JoinSquad onCreate={squad.create} onJoin={squad.join} />}
+      {squads.length > 1 && (
+        <SquadRoll
+          open={listing}
+          squads={squads}
+          code={code}
+          here={others.length + 1}
+          away={squad.away}
+          onPick={(c) => (c === code ? setListing(false) : change(() => squad.open(c)))}
+          onNew={() => {
+            triggerHaptic(8);
+            setListing(false);
+            setStarting(true);
+          }}
+        />
+      )}
+      <div className="relative">
+        <div ref={body} className="px-4 pt-2 space-y-4">
+          {!code && <JoinSquad onCreate={() => setStarting(true)} onJoin={squad.join} />}
 
-        {code && alone && (
-          <section>
-            <div className="paper flyer torn space-y-3">
-              <i className="tape t1" aria-hidden="true" />
-              <i className="tape t2" aria-hidden="true" />
-              <h2>Gym buddies wanted</h2>
-              <p>The league starts as soon as someone joins. They need this code:</p>
-              <p className="flyer-code">{code}</p>
-              <div className="flyer-tabs" aria-hidden="true">
-                {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-                  <span key={i}>
-                    <b>{code}</b>
-                  </span>
-                ))}
+          {code && alone && (
+            <section>
+              <div className="paper flyer torn space-y-3">
+                <i className="tape t1" aria-hidden="true" />
+                <i className="tape t2" aria-hidden="true" />
+                <h2>Gym buddies wanted</h2>
+                <p>The league starts as soon as someone joins. They need this code:</p>
+                <p className="flyer-code">{code}</p>
+                <div className="flyer-tabs" aria-hidden="true">
+                  {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                    <span key={i}>
+                      <b>{code}</b>
+                    </span>
+                  ))}
+                </div>
               </div>
-            </div>
-            <button onClick={() => invite(code, showToast)} className="press w-full min-h-[54px] mt-6 font-extrabold text-[16.5px] flex items-center justify-center gap-2">
-              <Share className="w-5 h-5" /> Invite a friend
-              <Haptic />
-            </button>
-          </section>
-        )}
+              <button onClick={() => invite(code, name, showToast)} className="press w-full min-h-[54px] mt-6 font-extrabold text-[16.5px] flex items-center justify-center gap-2">
+                <Share className="w-5 h-5" /> Invite a friend
+                <Haptic />
+              </button>
+            </section>
+          )}
 
-        <LiveTrainingCard people={livePeople} onCheer={onCheer} />
+          <LiveTrainingCard people={livePeople} onCheer={onCheer} />
 
-        {code && !alone && (
-          <>
-            <LeagueCard people={people} weekKey={weekKey} bodies={bodies} />
-            {caseDoor}
-            <TrashTalkCard rivals={talk.rivals} buildContext={talk.buildContext} recentTids={talk.recentTids} limits={talk.limits} onSend={talk.onSend} hasSquad />
-          </>
-        )}
+          {code && !alone && (
+            <>
+              <LeagueCard people={people} weekKey={weekKey} bodies={bodies} onPerson={onPerson} />
+              {caseDoor}
+              <TrashTalkCard rivals={talk.rivals} buildContext={talk.buildContext} recentTids={talk.recentTids} limits={talk.limits} onSend={talk.onSend} hasSquad />
+            </>
+          )}
 
-        {alone && (full || caseFor || caseOpen) && caseDoor}
+          {alone && (full || caseFor || caseOpen) && caseDoor}
 
-        {(code || feed.items.length > 0) && (
-          <section className="pt-2">
-            <OnWall as="h2" className="w-head px-1">
-              On the wall
-            </OnWall>
-            <SquadFeed items={feed.items} me={feed.me} people={feed.people} onReact={feed.onReact} highlightId={feed.highlightId} down={feed.down} />
-          </section>
-        )}
+          {(code || feed.items.length > 0) && (
+            <section className="pt-2">
+              <OnWall as="h2" className="w-head px-1">
+                On the wall
+              </OnWall>
+              <SquadFeed items={feed.items} me={feed.me} people={feed.people} onReact={feed.onReact} highlightId={feed.highlightId} down={feed.down} />
+            </section>
+          )}
+        </div>
       </div>
 
       {caseOpen && <TrophyCase people={people} code={code || ''} weekKey={weekKey} door={door} fresh={caseOpen.fresh} onClose={closeCase} />}
 
+      {starting && (
+        <NewSquad
+          join={Boolean(code)}
+          onClose={() => setStarting(false)}
+          onCreate={(n) => {
+            if (code) setTimeout(() => change(() => squad.create(n)), 240);
+            else squad.create(n);
+          }}
+          onJoin={(c) => new Promise((done) => change(() => squad.join(c).then((ok) => (done(ok), ok))))}
+        />
+      )}
       {manage && (
         <Sheet onClose={() => setManage(false)} label="Your squad" className="max-h-[90dvh] overflow-y-auto overscroll-contain p-5 pt-6 space-y-4">
           {(close) => (
             <>
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-[14px] font-semibold text-zinc-400">Squad code</p>
-                  <p className="text-[28px] leading-tight font-black tracking-[0.12em] accent-text">{code}</p>
-                </div>
-                <button onClick={close} className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center text-zinc-400" aria-label="Close">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+              <SquadHead key={code} code={code} name={name} canName={squad.iRun} onRename={squad.rename} onClose={close} />
               <div className="grid grid-cols-2 gap-2">
-                <button onClick={() => invite(code, showToast)} className="min-h-[50px] rounded-2xl accent-bg font-bold text-[15px] flex items-center justify-center gap-2 forge-tap">
+                <button onClick={() => invite(code, name, showToast)} className="min-h-[50px] rounded-2xl accent-bg font-bold text-[15px] flex items-center justify-center gap-2 vexel-tap">
                   <Share className="w-4 h-4" /> Invite
                 </button>
                 <button
@@ -342,7 +415,7 @@ export function SquadTab({
                     navigator.clipboard?.writeText(code);
                     showToast(`Copied ${code}`);
                   }}
-                  className="min-h-[50px] rounded-2xl bg-[#1C1C21] font-bold text-[15px] flex items-center justify-center gap-2 forge-tap"
+                  className="min-h-[50px] rounded-2xl bg-[#1C1C21] font-bold text-[15px] flex items-center justify-center gap-2 vexel-tap"
                 >
                   <Copy className="w-4 h-4 accent-text" /> Copy code
                 </button>
@@ -352,25 +425,48 @@ export function SquadTab({
                 house={house}
                 members={members}
                 ownerUid={squad.ownerUid}
+                coOwners={squad.coOwners}
+                unowned={squad.unowned}
                 removed={squad.removed}
                 profile={profile}
                 onRemove={squad.remove}
                 onReadmit={squad.readmit}
                 onClaim={squad.claim}
-                onHandOver={squad.handOver}
+                onCoOwner={squad.makeCoOwner}
+                onPerson={onPerson}
               />
+              <button
+                disabled={squads.length >= MAX_SQUADS}
+                onClick={() => {
+                  triggerHaptic(8);
+                  close();
+                  setTimeout(() => setStarting(true), 240);
+                }}
+                className="way vexel-tap disabled:opacity-50"
+              >
+                <span className="way-ic">
+                  <Plus strokeWidth={2.6} />
+                </span>
+                <span className="flex-1 min-w-0">
+                  <b>New squad</b>
+                  <span>{squads.length >= MAX_SQUADS ? 'You’re in three, and that’s the most' : 'Start or join another one'}</span>
+                </span>
+              </button>
               <div className="pt-2 border-t border-white/[0.06] text-center">
                 {!leaving ? (
                   <button onClick={() => setLeaving(true)} className="min-h-[44px] text-[14.5px] font-semibold text-zinc-400 inline-flex items-center gap-1.5">
                     <LogOut className="w-4 h-4" /> Leave squad
                   </button>
                 ) : (
-                  <div className="inline-flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/20 pl-4 pr-2 py-2 rounded-2xl forge-pop-in">
-                    <span className="text-[14px] text-rose-400 font-bold">Leave {code}?</span>
+                  <div className="inline-flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/20 pl-4 pr-2 py-2 rounded-2xl vexel-pop-in">
+                    <span className="text-[14px] text-rose-400 font-bold">Leave {title}?</span>
                     <button
                       onClick={() => {
-                        squad.leave();
                         close();
+                        setLeaving(false);
+                        // (to one of your others, if you have any)
+                        if (squads.length > 1) setTimeout(() => change(squad.leave), 240);
+                        else squad.leave();
                       }}
                       className="min-h-[40px] px-4 rounded-xl bg-rose-500 text-white text-[14px] font-bold"
                     >

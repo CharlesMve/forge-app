@@ -4,7 +4,8 @@
 // plan, never on raw weight. Where you finish in the squad that week gives you
 // league points; the most at the end of the month wins the season.
 //
-// A week's score (only workouts that count: 9+ sets, 30+ minutes):
+// A week's score (only workouts that count: 9+ sets and 30+ minutes, or a run of 20 minutes or 2 miles, which is worth
+// 9 sets and up):
 //   Show up : 40 × (days ÷ your goal), up to 40
 //   Days    : 4 for every day you train, so a bigger goal pays      → up to 28
 //   Work    : 30 × (sets ÷ your usual week), up to 110%             → up to 33
@@ -17,7 +18,7 @@
 // ============================================================================
 import { getDateKey, getStartOfWeek, addDays } from './utils.js';
 import { goalAt, pausedDaysIn, dayFromKey, shiftKey } from './trainPlan.js';
-import { MIN_SETS, setsOf } from './rules.js';
+import { MIN_SETS, workOf } from './rules.js';
 import { dateText } from './textFormat.js';
 
 export const LEAGUE_FROM = '2026-12-21'; // weeks before this keep the score they got under the old rules
@@ -39,7 +40,7 @@ export const weekStats = (workouts, weekStart) => {
   return {
     days,
     workouts: days.length,
-    sets: list.reduce((n, w) => n + setsOf(w), 0),
+    sets: list.reduce((n, w) => n + workOf(w), 0),
     prs: list.reduce((n, w) => n + (Number(w.prsCount) || 0), 0),
     light: list.length > 0 && list.filter((w) => w.light).length * 2 >= list.length,
   };
@@ -238,6 +239,7 @@ export const leaguePerson = (m, thisWeekKey) => ({
   streak: m.streak || 0,
   trophies: Array.isArray(m.trophies) ? m.trophies : [],
   placings: m.placings && typeof m.placings === 'object' ? m.placings : null,
+  pics: Array.isArray(m.pics) ? m.pics : [],
   pausedUntil: (Array.isArray(m.pauses) ? m.pauses : []).find((p) => p && p.from <= getDateKey(new Date()) && getDateKey(new Date()) <= p.to)?.to || null,
   // a score from an older week: they haven't opened the app since, so that week is final and this one is empty
   history: { ...(m.duelHistory || {}), ...(m.duelWeek && m.duelWeek < thisWeekKey && m.duel && !m.duel.out ? { [m.duelWeek]: Number(m.duel.score) || 0 } : {}) },

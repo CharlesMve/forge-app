@@ -1,19 +1,21 @@
-/* FORGE Club: things to do out in the yard (and the two new toys in the bunk room). Frisbee, races down the lawn and back,
+/* Vexel Club: things to do out in the yard (and the two new toys in the bunk room). Frisbee, races down the lawn and back,
    shooting hoops, burgers, the camp fire, the hot tub, fishing off the dock, cannonballs off the end of it. sim.js runs the
    people; this gives them their ideas, and keeps the things in the air: the disc, the ball, the line in the water. */
 const OUTINGS = (() => {
   const R = (a, b) => a + Math.random() * (b - a), rnd = (a) => a[Math.floor(Math.random() * a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const RIM = WORLD.LAYOUT.rimat, O = WORLD.LAYOUT.out;
-  const lineX = (m, y) => WORLD.screenX(m, y), START = 11.35, FAR = 17.15;
+  const lineX = (m, y) => WORLD.screenX(m, y), START = 12, FAR = 17.15;
   const BENCH = [{ k: 'fireL', x: O.fireL.x, y: O.fireL.y, yaw: 54 }, { k: 'fireR', x: O.fireR.x, y: O.fireR.y, yaw: -54 }, { k: 'fireB0', x: O.fireB0.x, y: O.fireB0.y, yaw: 12 }, { k: 'fireB1', x: O.fireB1.x, y: O.fireB1.y, yaw: -12 }];
-  const GRILL = [Math.round(O.grill.x), Math.round(O.grill.y)], SCOPE = [630, 158], DECKMATE = [[594, 163], [586, 175], [610, 173]], TUBIN = [590, 151], TUBW = 106;
+  const GRILL = [Math.round(O.grill.x), Math.round(O.grill.y)], SCOPE = [635, 162], DECKMATE = [[604, 161], [592, 174], [622, 172]], TUBIN = [598, 145];
+  // sitting in the tub: which row the water's at in front of them, and where their feet are under it
+  const TUBW = Math.round(O.tub0.y) - 18, soaking = () => ({ clip: TUBW, y: Math.round(O.tub0.y) + 9, ring: 11, tub: true });
   // the lake: where somebody who's jumped in is (well past the end of the dock), and how much smaller they are out there
   const WATER = 73, FARK = WORLD.scaleAt(WATER), SEAT = WORLD.LAYOUT.dockseats, DOCKY = WORLD.DOCK.y0 + 2;
   // ways in to places the floor plan would say no to
   const DOCKS = [
-    { at: BENCH[0], by: [[673, 152]] }, { at: BENCH[1], by: [[732, 152]] },
+    { at: BENCH[0], by: [[679, 152]] }, { at: BENCH[1], by: [[732, 152]] },
     ...BENCH.slice(2).map((b) => ({ at: b, by: [[750, 151], [748, 119.5], [b.x + 4, 119.5]] })),
-    { at: WORLD.LAYOUT.bean, by: [[WORLD.LAYOUT.bean.x, 154]] },
+    { at: { x: WORLD.LAYOUT.bean.x + 1, y: WORLD.LAYOUT.bean.y + 6 }, by: [[WORLD.LAYOUT.bean.x + 1, 156]] },
   ];
   function create(E) {
     const { S, agents, byId, claims, claim, free2, act, doTask, walkTo, stand, interrupt, say, emote, burst, floatText, log, focus, timer, lineBy, readTime, canRemark, hop, crowdAt, blocked, busyLane, LANE, talkedOut, talkTo, has } = E;
@@ -171,8 +173,8 @@ const OUTINGS = (() => {
         if (!mine(a, 'tub' + i)) return; a.back = [...TUBIN]; a.lit = null;
         hop(a, [q.x, q.y, 12], 0.62, 24, { pose: 'box', at: 1, yaw: i ? 40 : -10, status: 'Getting in the hot tub' }, () => {
           if (!mine(a, 'tub' + i)) return; for (let k = 0; k < 16; k++) S.particles.push({ type: 'drop', row: q.y, x: q.x + R(-9, 9), y: TUBW + R(-3, 2), vx: R(-20, 20), vy: R(-40, -16), life: 0.55, age: 0, c: rnd(['#c8fbff', '#8fe6f0', '#ffffff']) });
-          a.z = 0; a.dip = { clip: TUBW, y: 133, ring: 11 }; a.lit = 'tub' + i; a.back = [...TUBIN]; if (Math.random() < 0.6) timer(1, () => word(a, 'tub'));
-          doTask(a, 'pose', R(22, 42), { pose: 'soak', yaw: i ? -16 : 16, face: Math.random() < 0.5 ? 'blink' : 'happy', status: 'In the hot tub', onEnd: () => { if (!mine(a, 'tub' + i)) return stand(a); a.dip = null; a.z = 12; hop(a, [...TUBIN, 0], 0.6, 20, { pose: 'box', at: 1, yaw: 0, status: 'Getting out' }, () => { a.z = 0; a.back = null; a.lit = null; drips(a); stand(a); }); } });
+          a.z = 0; a.dip = soaking(); a.lit = 'tub' + i; a.back = [...TUBIN]; if (Math.random() < 0.6) timer(1, () => word(a, 'tub'));
+          doTask(a, 'pose', R(22, 42), { pose: i ? 'soakr' : 'soak', yaw: i ? -16 : 16, face: Math.random() < 0.5 ? 'blink' : 'happy', status: 'In the hot tub', onEnd: () => { if (!mine(a, 'tub' + i)) return stand(a); a.dip = null; a.z = 12; hop(a, [...TUBIN, 0], 0.6, 20, { pose: 'box', at: 1, yaw: 0, status: 'Getting out' }, () => { a.z = 0; a.back = null; a.lit = null; drips(a); stand(a); }); } });
         });
       });
     }
@@ -236,11 +238,11 @@ const OUTINGS = (() => {
       scope: { w: () => (eve() ? 1.2 : 0.4), ok: () => has('scope') && free2('scope'), go: (a) => { claim(a, 'scope'); a.status = 'Off to the telescope'; walkTo(a, SCOPE[0], SCOPE[1], () => { if (Math.random() < 0.6) timer(2.4, () => word(a, eve() ? 'stars' : 'view')); act(a, 'peer', R(8, 15), { yaw: 146, status: eve() ? 'Looking at the stars' : 'Looking across the lake' }); }); } },
       lawn: { w: 0.8, ok: () => has('yard') && !S.track && !playing(), go: (a) => { let p = null; for (let k = 0; k < 20 && !p; k++) { const x = R(690, 872), y = R(LANE + 8, 194); if (!blocked(x, y) && !crowdAt(a, x, y, 30)) p = [x, y]; } if (!p) return stand(a); const what = rnd(['floor', 'floorread', 'floorphone', 'floorzen']); a.status = 'Off to the lawn'; return walkTo(a, p[0], p[1], () => act(a, what, R(14, 28), { yaw: R(-20, 20), face: what === 'floor' ? 'blink' : what === 'floorzen' ? 'calm' : 'normal', status: { floor: 'Lying about in the sun', floorread: 'Reading on the grass', floorphone: 'On their phone, on the grass', floorzen: 'Meditating by the lake' }[what] })); } },
       cooler: { w: 0.5, ok: () => has('grill') && free2('cooler'), go: (a) => { claim(a, 'cooler'); a.status = 'Getting a cold one'; walkTo(a, O.cooler.x, O.cooler.y + 2, () => act(a, 'pet', 1.5, { yaw: 180, status: 'In the cooler', then: () => { E.release(a); a.food = 'shake'; E.eat(a, 'idle'); } })); } },
-      arcade: { w: 1.2, ok: () => has('arcade') && free2('arcade'), go: (a) => { claim(a, 'arcade'); a.status = 'Off to the arcade'; walkTo(a, 10, 132, () => { if (!mine(a, 'arcade')) return; S.arcadeT0 = S.t; if (Math.random() < 0.5) timer(4, () => word(a, 'arcade')); const n = R(12, 22); act(a, 'play', n, { yaw: 176, face: 'normal', status: 'Playing the arcade', then: () => { const hi = Math.floor(n * 7) * 10; if (hi > (S.hiScore || 0)) { S.hiScore = hi; floatText(10, 62, 'HI ' + hi, '#fde047'); burst(10, 80, 'spark', 10); word(a, 'hiscore', true); doTask(a, 'pose', 1.8, { pose: 'cheer', yaw: 0, face: 'laugh', status: 'New high score', onEnd: () => stand(a) }); } else stand(a); } }); }); } },
-      record: { w: 0.7, ok: () => has('record') && free2('dresser') && !(S.musicT > S.t), go: (a) => { claim(a, 'dresser'); a.status = 'Picking a record'; walkTo(a, -17, 122, () => act(a, 'reach', 2.6, { yaw: -150, status: 'Putting a record on', then: () => { if (!mine(a, 'dresser')) return; S.musicT = S.t + 48; word(a, 'record'); E.release(a); const L = nearest(a.x, 2, [a]).filter((o) => Math.abs(o.x - a.x) < 190); [a, ...L].forEach((o, i) => timer(0.4 + i * 1.3, () => { if (!here(o) || (o !== a && !free(o))) return; let p = null; for (let k = 0; k < 24 && !p; k++) { const x = R(-140, 40), y = R(LANE + 8, 194); if (!blocked(x, y) && !crowdAt(o, x, y, 34)) p = [x, y]; } if (!p) return stand(o); walkTo(o, p[0], p[1], () => act(o, 'dance', R(9, 17), { sway: 18, face: 'laugh', status: 'Dancing' })); })); } })); } },
-      bean: { w: 1.0, ok: () => free2('bean'), go: (a) => { claim(a, 'bean'); a.status = 'Off to the beanbag'; walkTo(a, LY.bean.x, LY.bean.y, () => { if (!mine(a, 'bean')) return; a.lit = 'bean'; const what = rnd(['read', 'sitphone', 'guitar', 'sit']); act(a, what, R(16, 32), { yaw: -10, status: { read: 'Reading a book', sitphone: 'On their phone', guitar: 'Playing guitar', sit: 'Sunk into the beanbag' }[what] }); }); } },
+      arcade: { w: 1.2, ok: () => has('arcade') && free2('arcade'), go: (a) => { claim(a, 'arcade'); a.status = 'Off to the arcade'; walkTo(a, -170, 132, () => { if (!mine(a, 'arcade')) return; S.arcadeT0 = S.t; if (Math.random() < 0.5) timer(4, () => word(a, 'arcade')); const n = R(12, 22); act(a, 'play', n, { yaw: 176, face: 'normal', status: 'Playing the arcade', then: () => { const hi = Math.floor(n * 7) * 10; if (hi > (S.hiScore || 0)) { S.hiScore = hi; floatText(10, 62, 'HI ' + hi, '#fde047'); burst(10, 80, 'spark', 10); word(a, 'hiscore', true); doTask(a, 'pose', 1.8, { pose: 'cheer', yaw: 0, face: 'laugh', status: 'New high score', onEnd: () => stand(a) }); } else stand(a); } }); }); } },
+      record: { w: 0.7, ok: () => has('record') && free2('dresser') && !(S.musicT > S.t), go: (a) => { claim(a, 'dresser'); a.status = 'Picking a record'; walkTo(a, -197, 122, () => act(a, 'reach', 2.6, { yaw: -150, status: 'Putting a record on', then: () => { if (!mine(a, 'dresser')) return; S.musicT = S.t + 48; word(a, 'record'); E.release(a); const L = nearest(a.x, 2, [a]).filter((o) => Math.abs(o.x - a.x) < 190); [a, ...L].forEach((o, i) => timer(0.4 + i * 1.3, () => { if (!here(o) || (o !== a && !free(o))) return; let p = null; for (let k = 0; k < 24 && !p; k++) { const x = R(-320, -140), y = R(LANE + 8, 194); if (!blocked(x, y) && !crowdAt(o, x, y, 34)) p = [x, y]; } if (!p) return stand(o); walkTo(o, p[0], p[1], () => act(o, 'dance', R(9, 17), { sway: 18, face: 'laugh', status: 'Dancing' })); })); } })); } },
+      bean: { w: 1.0, ok: () => free2('bean'), go: (a) => { claim(a, 'bean'); a.status = 'Off to the beanbag'; walkTo(a, LY.bean.x + 1, LY.bean.y + 6, () => { if (!mine(a, 'bean')) return; act(a, 'idle', 0.42, { yaw: -10, status: 'Getting comfy', then: () => { if (!mine(a, 'bean')) return stand(a); a.y = LY.bean.y; a.lit = 'bean'; const what = rnd(['read', 'sitphone', 'guitar', 'sit']); act(a, what, R(16, 32), { yaw: -10, status: { read: 'Reading a book', sitphone: 'On their phone', guitar: 'Playing guitar', sit: 'Sunk into the beanbag' }[what] }); } }); }); } },
     };
-    const AT = { hoops: [RIM[0], 172], grill: GRILL, scope: SCOPE, cooler: [O.cooler.x, O.cooler.y], arcade: [10, 132], record: [-17, 122], cannonball: [O.dockin.x, 116] };
+    const AT = { hoops: [RIM[0], 172], grill: GRILL, scope: SCOPE, cooler: [O.cooler.x, O.cooler.y], arcade: [-170, 132], record: [-197, 122], cannonball: [O.dockin.x, 116] };
 
     // fireworks over the lake: whoever's outside with nothing on turns round to watch, and has something to say about it
     function show(n = 16, secs = 9) {
@@ -269,7 +271,7 @@ const OUTINGS = (() => {
       if (kind === 'record') S.musicT = 0; if (kind === 'grill') S.grillT = 0;
       // (whoever's using it makes way)
       for (const k of { cannonball: ['dock0', 'dock1', 'lake'], fish: ['dock0', 'lake'], hoops: ['hoop'], grill: ['grill'], tub: ['tub0'], scope: ['scope'], arcade: ['arcade'], record: ['dresser'] }[kind] || []) { const o = byId[claims[k]]; if (o) { interrupt(o); stand(o); o.wait = 6; } }
-      const d = DO[kind]; if (!d || (d.ok && !d.ok())) return false; const [o] = pull(1); if (!o) return false; if (kind === 'grill') cook(o, true); else d.go(o); o.hurry = 2; o.quick = true; focus((AT[kind] || [{ tub: 604, fish: 762, dock: 762, lawn: 780, bean: -30 }[kind] || o.x])[0], 3, 12); return true;
+      const d = DO[kind]; if (!d || (d.ok && !d.ok())) return false; const [o] = pull(1); if (!o) return false; if (kind === 'grill') cook(o, true); else d.go(o); o.hurry = 2; o.quick = true; focus((AT[kind] || [{ tub: 624, fish: 762, dock: 762, lawn: 780, bean: -210 }[kind] || o.x])[0], 3, 12); return true;
     }
     function update(dt) {
       for (const a of agents) if (a.quick && a.state !== 'walk') { a.quick = false; if (!a.talking) a.hurry = 1; }
@@ -283,7 +285,7 @@ const OUTINGS = (() => {
       if (S.t > nextGroup) { nextGroup = S.t + R(55, 120); if (has('yard') && S.night < 0.5 && !groups.length && agents.filter(free).length >= 2) { const L = (eve() ? ['fire', 'fire', 'grill'] : ['race', 'frisbee', 'grill', 'frisbee', 'race']).filter((q) => has(NEEDS[q])), k = L.length ? rnd(L) : 'race'; const a = rnd(agents.filter(free)); if (k === 'fire') { nearest(705, 3).forEach((o, i) => timer(i * 1.5, () => { if (free(o) && seatAt()) fire(o); })); } else if (!DO[k].ok || DO[k].ok()) DO[k].go(a); } }
       if (S.ball && (!byId[S.ball.by] || claims.hoop !== S.ball.by)) S.ball = null;
       if (S.track && !groups.some((g) => g.kind === 'race' && !g.over)) S.track = null;
-      if (S.musicT > S.t && Math.random() < dt * 1.6) S.particles.push({ type: 'note', x: -29 + R(-4, 4), y: 74, vx: R(-5, 5), vy: R(-13, -8), life: 1.7, age: 0, c: rnd(['#a855f7', '#22d3ee', '#f472b6', '#fde047']) });
+      if (S.musicT > S.t && Math.random() < dt * 1.6) S.particles.push({ type: 'note', x: -209 + R(-4, 4), y: 74, vx: R(-5, 5), vy: R(-13, -8), life: 1.7, age: 0, c: rnd(['#a855f7', '#22d3ee', '#f472b6', '#fde047']) });
       for (const a of agents) if (a.state === 'task' && a.task && a.task.pose === 'guitar' && Math.random() < dt * 1.5) S.particles.push({ type: 'note', x: a.x + R(-8, 8), y: a.y - 40 - (a.z || 0), vx: R(-5, 5), vy: R(-12, -8), life: 1.6, age: 0, c: rnd(['#ffd27a', '#fff1c2', '#ff9f6b']) });
     }
 
@@ -319,18 +321,18 @@ const OUTINGS = (() => {
       const mk = (i, x, y, task, is) => E.actor(who[i % who.length], x, y, { task, is }), spin = (a, dt) => { a.anim += dt; };
       const seat = (i, k, task) => { const b = BENCH.find((q) => q.k === k); return mk(i, b.x, b.y, { yaw: b.yaw, ...task }, { seatYaw: b.yaw, lit: k }); };
       const dock = (i, k, task, is) => { const q = SEAT[k], K = WORLD.scaleAt(q.y); return mk(i, q.x, q.y, { pose: 'sit', yaw: k ? 165 : -165, ...task }, { dip: { clip: Math.round(q.y) - 1, y: Math.round(q.y + 15 * K) }, lit: 'dockend', ...is }); };
-      const soak = (i, k) => { const q = k ? O.tub1 : O.tub0; return mk(i, q.x, q.y, { pose: 'soak', yaw: k ? -16 : 16, face: k ? 'blink' : 'happy' }, { dip: { clip: TUBW, y: 133, ring: 11 }, lit: 'tub' + k }); };
+      const soak = (i, k) => { const q = k ? O.tub1 : O.tub0; return mk(i, q.x, q.y, { pose: k ? 'soakr' : 'soak', yaw: k ? -16 : 16, face: k ? 'blink' : 'happy' }, { dip: soaking(), lit: 'tub' + k }); };
       const T = {
-        yard: () => { const run = mk(1, 700, 186, { pose: 'run', yaw: 78 }), wave = mk(2, 604, 172, { pose: 'wave', face: 'laugh', yaw: 10 }); return { at: [720, 118], h: 164, pan: 1, tw: 0, cast: [dock(0, 0), run, wave, mk(3, 826, 184, { pose: 'floor', face: 'blink', yaw: -12 })], tick: (t) => { const u = (t * 0.16) % 2, d = u < 1; run.x = 664 + (d ? u : 2 - u) * 190; run.task.yaw = d ? 78 : -78; run.yaw = run.task.yaw; } }; },
+        yard: () => { const run = mk(1, 700, 186, { pose: 'run', yaw: 78 }), wave = mk(2, 604, 172, { pose: 'wave', face: 'laugh', yaw: 10 }); return { at: [720, 118], h: 164, pan: 1, tw: 0, cast: [dock(0, 0), run, wave, mk(3, 826, 184, { pose: 'floor', face: 'blink', yaw: -12 })], tick: (t) => { const u = (t * 0.16) % 2, d = u < 1; run.x = 690 + (d ? u : 2 - u) * 166; run.task.yaw = d ? 78 : -78; run.yaw = run.task.yaw; } }; },
         disc: () => { const a = mk(0, 668, 180, { pose: 'throw', yaw: 62 }), b = mk(1, 768, 178, { pose: 'catch', yaw: -58 }), P = 2.3; return { at: [718, 146], h: 124, tw: 0, cast: [a, b], tick: (t) => { const u = t % (P * 2), back = u > P, v = u % P, [p, q] = back ? [b, a] : [a, b], d = back ? -1 : 1; const at = v < 0.45 ? 0 : v < 0.6 ? 1 : v < 1.1 ? 2 : null; Object.assign(p.task, at === null ? { pose: 'idle', at: null, yaw: d * 40 } : { pose: 'throw', at, yaw: d * 62 }); Object.assign(q.task, { pose: 'catch', at: v > 1.55 ? 1 : 0, yaw: -d * 58, face: v > 1.55 ? 'laugh' : 'normal' }); p.yaw = p.task.yaw; q.yaw = q.task.yaw; return { disc: v > 0.6 && v < 1.55 ? { x0: p.x + d * 13, y0: p.y, z0: 33, x1: q.x - d * 10, y1: q.y, z1: 32, t0: t - (v - 0.6), dur: 0.95, up: 13, bend: 3 } : null }; } }; },
         rods: () => { const a = dock(0, 0, { pose: 'fish', at: 0, yaw: -146 }), b = dock(1, 1, {}); a.bob = { x: SEAT[0].x - 20, y: 73, t: 0 }; return { at: [738, 92], h: 112, tw: 0.12, cast: [a, b], tick: (t) => { const v = t % 7; a.task.at = v > 4.4 && v < 5.4 ? 1 : 0; a.task.face = v > 5.4 ? 'laugh' : 'normal'; a.bob.fish = v > 5.4 ? t - (v - 5.4) : 0; } }; },
         hoop: () => { const a = mk(0, RIM[0] + 4, 176, { pose: 'shoot', yaw: 176 }), b = mk(1, RIM[0] + 44, 184, { pose: 'clap', yaw: -40, face: 'happy' }), P = 3.1; return { at: [RIM[0] + 12, 97], h: 182, tw: 0, cast: [a, b], tick: (t) => { const v = t % P; Object.assign(a.task, v < 0.7 ? { pose: 'shoot', at: 0 } : v < 0.95 ? { pose: 'shoot', at: 1 } : v < 1.5 ? { pose: 'shoot', at: 2 } : { pose: 'idle', at: null }); return { ball: v > 0.95 ? { by: 0, x0: a.x, y0: a.y - 55, s0: a.y, t0: t - (v - 0.95), hit: true, side: 1 } : null }; } }; },
-        grill: () => ({ at: [568, 122], h: 128, tw: 0.3, cast: [mk(0, GRILL[0], GRILL[1], { pose: 'flip', yaw: 140, face: 'happy' }), mk(1, 612, 166, { kind: 'eat', base: 'idle', yaw: -20 }, { food: 'burger' })], tick: () => ({ grillT: 1e9 }) }),
-        fire: () => ({ at: [697, 112], h: 136, tw: 1, cast: [seat(0, 'fireR', { pose: 'roast' }), seat(1, 'fireL', { pose: 'guitar', face: 'happy' }), seat(2, 'fireB0', { pose: 'sit', face: 'happy' })], tick: () => ({ fireT: 1e9 }) }),
-        scope: () => ({ at: [650, 108], h: 150, tw: 1, cast: [mk(0, SCOPE[0], SCOPE[1], { pose: 'peer', yaw: 146 }), mk(1, 602, 176, { pose: 'idle', yaw: 150 })], tick: () => ({}) }),
-        tub: () => ({ at: [600, 112], h: 124, tw: 0.42, cast: [soak(0, 0), soak(1, 1)], tick: () => ({}) }),
-        arcade: () => ({ at: [6, 104], h: 124, tw: 0, cast: [mk(0, 10, 132, { pose: 'play', yaw: 176 }), mk(1, 42, 172, { pose: 'cheer', yaw: -40, face: 'laugh' })], tick: (t) => ({ arcadeT0: t - (t % 24) }) }),
-        record: () => ({ at: [-24, 128], h: 144, tw: 0.6, cast: [mk(0, -62, 176, { pose: 'dance', face: 'laugh', yaw: 12 }), mk(1, -14, 184, { pose: 'dance', face: 'laugh', yaw: -14 }), mk(2, 28, 174, { pose: 'dance', face: 'happy', yaw: -20 })], tick: () => ({ musicT: 1e9 }) }),
+        grill: () => ({ at: [584, 118], h: 128, tw: 0.3, cast: [mk(0, GRILL[0], GRILL[1], { pose: 'flip', yaw: 140, face: 'happy' }), mk(1, 626, 164, { kind: 'eat', base: 'idle', yaw: -20 }, { food: 'burger' })], tick: () => ({ grillT: 1e9 }) }),
+        fire: () => ({ at: [700, 112], h: 136, tw: 1, cast: [seat(0, 'fireR', { pose: 'roast' }), seat(1, 'fireL', { pose: 'guitar', face: 'happy' }), seat(2, 'fireB0', { pose: 'sit', face: 'happy' })], tick: () => ({ fireT: 1e9 }) }),
+        scope: () => ({ at: [655, 110], h: 150, tw: 1, cast: [mk(0, SCOPE[0], SCOPE[1], { pose: 'peer', yaw: 146 }), mk(1, 602, 176, { pose: 'idle', yaw: 150 })], tick: () => ({}) }),
+        tub: () => ({ at: [622, 106], h: 124, tw: 0.42, cast: [soak(0, 0), soak(1, 1)], tick: () => ({}) }),
+        arcade: () => ({ at: [-174, 104], h: 124, tw: 0, cast: [mk(0, -170, 132, { pose: 'play', yaw: 176 }), mk(1, -138, 172, { pose: 'cheer', yaw: -40, face: 'laugh' })], tick: (t) => ({ arcadeT0: t - (t % 24) }) }),
+        record: () => ({ at: [-204, 128], h: 144, tw: 0.6, cast: [mk(0, -242, 176, { pose: 'dance', face: 'laugh', yaw: 12 }), mk(1, -194, 184, { pose: 'dance', face: 'laugh', yaw: -14 }), mk(2, -152, 174, { pose: 'dance', face: 'happy', yaw: -20 })], tick: () => ({ musicT: 1e9 }) }),
       }, q = (T[id] || T.yard)();
       let last = 0; const go = q.tick; q.tick = (t) => { const dt = Math.max(0, Math.min(0.2, t - last)); last = t; q.cast.forEach((a) => spin(a, dt)); return go(t) || {}; }; return q;
     }

@@ -9,6 +9,10 @@ import { averages, weightTrend } from '../lib/weight.js';
 import { LineChart } from './LineChart.jsx';
 import { Haptic } from './Haptic.jsx';
 import { Sheet } from './Sheet.jsx';
+import { Toggle } from './ui.jsx';
+import { GoalLine } from './plans/Goals.jsx';
+import { GOAL_BY_ID, MAX_GOALS, weightGoalOf } from '../lib/goals.js';
+import '../styles/panel.css';
 import { dateText } from '../lib/textFormat.js';
 
 const f1 = (n) => (Number(n) % 1 ? Number(n).toFixed(1) : String(Number(n)));
@@ -27,7 +31,7 @@ function Dial({ value, onChange, unit, step = 0.2 }) {
   };
   return (
     <div className="flex items-center justify-between gap-3">
-      <button onClick={() => bump(-step)} className="relative w-[58px] h-[58px] rounded-[20px] bg-[#1C1C21] flex items-center justify-center forge-tap" aria-label="Less">
+      <button onClick={() => bump(-step)} className="relative w-[58px] h-[58px] rounded-[20px] bg-[#1C1C21] flex items-center justify-center vexel-tap" aria-label="Less">
         <Minus className="w-6 h-6" strokeWidth={2.6} />
         <Haptic />
       </button>
@@ -51,7 +55,7 @@ function Dial({ value, onChange, unit, step = 0.2 }) {
         />
         <span className="text-[17px] font-bold text-zinc-400 -ml-1">{unit}</span>
       </label>
-      <button onClick={() => bump(step)} className="relative w-[58px] h-[58px] rounded-[20px] bg-[#1C1C21] flex items-center justify-center forge-tap" aria-label="More">
+      <button onClick={() => bump(step)} className="relative w-[58px] h-[58px] rounded-[20px] bg-[#1C1C21] flex items-center justify-center vexel-tap" aria-label="More">
         <Plus className="w-6 h-6" strokeWidth={2.6} />
         <Haptic />
       </button>
@@ -59,7 +63,7 @@ function Dial({ value, onChange, unit, step = 0.2 }) {
   );
 }
 
-export function WeighInSheet({ weighIns, unit, goal, onLog, onGoal, onDelete, onClose, start = 'log' }) {
+export function WeighInSheet({ weighIns, unit, goal, goals = null, onLog, onGoal, onDelete, onClose, start = 'log' }) {
   const last = weighIns[weighIns.length - 1];
   const [view, setView] = useState(start); // 'log' | 'goal' | 'all'
   const [value, setValue] = useState(Number(last?.weight) || (unit === 'kg' ? 75 : 165));
@@ -67,6 +71,10 @@ export function WeighInSheet({ weighIns, unit, goal, onLog, onGoal, onDelete, on
   const [edit, setEdit] = useState(null); // an old one being fixed
   const today = last && when(last.date) === 'Today' ? last : null;
   const list = [...weighIns].reverse();
+  // a weight to get to is a goal like any other: it can go with the rest of yours
+  const way = Number(last?.weight) && target !== Number(last.weight) ? (target < Number(last.weight) ? 'lose' : 'gain') : null;
+  const room = Boolean(way && !weightGoalOf(goals) && (goals?.list.length || 0) < MAX_GOALS);
+  const [join, setJoin] = useState(true);
   return (
     <Sheet onClose={onClose} label="Bodyweight" className="p-5 pt-6 space-y-5 max-h-[88dvh] overflow-y-auto overscroll-contain">
       {(close) => (
@@ -88,7 +96,7 @@ export function WeighInSheet({ weighIns, unit, goal, onLog, onGoal, onDelete, on
                     setView('all');
                   } else close();
                 }}
-                className="relative w-full min-h-[56px] rounded-[18px] accent-bg font-extrabold text-[17px] forge-tap"
+                className="relative w-full min-h-[56px] rounded-[18px] accent-bg font-extrabold text-[17px] vexel-tap"
               >
                 {edit ? 'Fix it' : today ? 'Update today' : 'Log it'}
                 <Haptic />
@@ -99,10 +107,10 @@ export function WeighInSheet({ weighIns, unit, goal, onLog, onGoal, onDelete, on
                 </button>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => setView('goal')} className="min-h-[50px] rounded-2xl bg-[#1C1C21] font-bold text-[15px] flex items-center justify-center gap-2 forge-tap">
+                  <button onClick={() => setView('goal')} className="min-h-[50px] rounded-2xl bg-[#1C1C21] font-bold text-[15px] flex items-center justify-center gap-2 vexel-tap">
                     <Target className="w-[18px] h-[18px] accent-text" /> {goal ? `Goal ${f1(goal)}` : 'Set a goal'}
                   </button>
-                  <button disabled={!list.length} onClick={() => setView('all')} className="min-h-[50px] rounded-2xl bg-[#1C1C21] font-bold text-[15px] flex items-center justify-center gap-1 forge-tap disabled:opacity-40">
+                  <button disabled={!list.length} onClick={() => setView('all')} className="min-h-[50px] rounded-2xl bg-[#1C1C21] font-bold text-[15px] flex items-center justify-center gap-1 vexel-tap disabled:opacity-40">
                     Past ones <ChevronRight className="w-4 h-4 text-zinc-500" />
                   </button>
                 </div>
@@ -112,7 +120,13 @@ export function WeighInSheet({ weighIns, unit, goal, onLog, onGoal, onDelete, on
           {view === 'goal' && (
             <>
               <Dial value={target} onChange={setTarget} unit={unit} step={unit === 'kg' ? 0.5 : 1} />
-              <button onClick={() => { triggerHaptic([10, 30, 14]); onGoal(target); close(); }} className="relative w-full min-h-[56px] rounded-[18px] accent-bg font-extrabold text-[17px] flex items-center justify-center gap-2 forge-tap">
+              {room && (
+                <div className="flex items-center justify-between gap-3 px-1">
+                  <span className="text-[15px] font-semibold">Add “{GOAL_BY_ID[way].name}” to my goals</span>
+                  <Toggle on={join} onChange={setJoin} label={`Add ${GOAL_BY_ID[way].name} to my goals`} />
+                </div>
+              )}
+              <button onClick={() => { triggerHaptic([10, 30, 14]); onGoal(target, room && join ? way : null); close(); }} className="relative w-full min-h-[56px] rounded-[18px] accent-bg font-extrabold text-[17px] flex items-center justify-center gap-2 vexel-tap">
                 <Check className="w-5 h-5" strokeWidth={2.8} /> Set goal
                 <Haptic />
               </button>
@@ -141,7 +155,8 @@ export function WeighInSheet({ weighIns, unit, goal, onLog, onGoal, onDelete, on
   );
 }
 
-export function WeightCard({ weighIns, unit, goal, onOpen }) {
+export function WeightCard({ weighIns, unit, goal, goals = null, onOpen }) {
+  const mine = goals?.list.filter((g) => GOAL_BY_ID[g.id].scale) || []; // losing it or gaining it, if that's one of your goals
   const pts = useMemo(() => averages(weighIns).slice(-60), [weighIns]);
   const t = useMemo(() => weightTrend(weighIns, goal), [weighIns, goal]);
   if (!t) {
@@ -152,7 +167,7 @@ export function WeightCard({ weighIns, unit, goal, onOpen }) {
         </span>
         <div className="flex-1 min-w-0">
           <h2 className="text-[17px] font-extrabold tracking-tight">Bodyweight</h2>
-          <p className="text-[14px] text-zinc-400 leading-snug">It also makes pull-ups and dips count properly.</p>
+          {mine.length ? <GoalLine list={mine} size={20} className="mt-0.5" /> : <p className="text-[14px] text-zinc-400 leading-snug">It also makes pull-ups and dips count properly.</p>}
         </div>
         <button onClick={() => onOpen('log')} className="press min-h-[46px] px-4 font-bold text-[15px]">
           Weigh in
@@ -167,6 +182,7 @@ export function WeightCard({ weighIns, unit, goal, onOpen }) {
         <div>
           <h2 className="text-[19px] font-extrabold tracking-tight">Bodyweight</h2>
           <p className="text-[14px] font-semibold text-zinc-400 mt-0.5">{rate || 'Weekly average'}</p>
+          {mine.length > 0 && <GoalLine list={mine} size={20} className="mt-1.5" />}
         </div>
         <p className="text-right scale-read">
           <span className="led">

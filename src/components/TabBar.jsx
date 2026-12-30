@@ -39,7 +39,7 @@ const Cells = memo(function Cells({ tabs, badge, ink }) {
     <span key={id} className="tb-cell" data-cell={id}>
       <span className="tb-icon" data-ink={ink}>
         <Icon className="w-[23px] h-[23px]" />
-        {badge?.[id] > 0 && <span className="forge-tab-badge">{badge[id] > 9 ? '9+' : badge[id]}</span>}
+        {badge?.[id] > 0 && <span className="vexel-tab-badge">{badge[id] > 9 ? '9+' : badge[id]}</span>}
       </span>
       <span className="tb-label" data-ink={ink}>{label}</span>
     </span>
@@ -115,7 +115,7 @@ export const TabBar = memo(function TabBar({ tabs, active, badge, pager, onTap, 
       try {
         lens = lens || makeLens(box, { width: LENS.w, height: LENS.h });
         if (!lens) return;
-        const light = Boolean(bar.closest('.forge-light'));
+        const light = Boolean(bar.closest('.vexel-light'));
         const pic = await pictureOf(hotRef.current, { barW: bw, barH: bh, padX: LENS.padX, padY: LENS.padY, dpr: lens.dpr, day: light });
         if (gone || !pic) return;
         day = light ? 1 : 0;
@@ -272,7 +272,7 @@ export const TabBar = memo(function TabBar({ tabs, active, badge, pager, onTap, 
 
   return (
     <nav className="tb-nav" aria-label="Tabs">
-      <div ref={barRef} className="glass cap forge-tabbar tb">
+      <div ref={barRef} className="glass cap vexel-tabbar tb">
         <Bend deep={0.34} far={0.36} />
         <span className="tb-light" aria-hidden="true">
           <i ref={glowRef} />

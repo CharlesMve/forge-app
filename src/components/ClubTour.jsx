@@ -92,7 +92,7 @@ function Guide({ tour, squad, plates, house, sound }) {
   const now = useRef({});
   now.current = { step, id, plates, sound, words };
 
-  const pill = () => document.querySelector('.forge-pane:not([data-off]) [data-plates-pill="big"]');
+  const pill = () => document.querySelector('.vexel-pane:not([data-off]) [data-plates-pill="big"]');
   const sheetOn = (v) => v.sheet.classList.contains('on');
   const popOn = (v) => v.house.pop.classList.contains('on');
   const next = useCallback(() => {
@@ -129,7 +129,7 @@ function Guide({ tour, squad, plates, house, sound }) {
     const top = () => {
       if (popOn(v)) h.closePop();
       if (sheetOn(v)) v.closeSheet();
-      const sc = v.root.closest('.forge-pane-scroll');
+      const sc = v.root.closest('.vexel-pane-scroll');
       if (sc && sc.scrollTop > 2) sc.scrollTo({ top: 0, behavior: 'smooth' });
     };
     const customize = (cat) => {

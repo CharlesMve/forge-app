@@ -16,6 +16,7 @@ export const NOTICE_LOOKS = {
   glaze: { emoji: '🍩', a: '#F9A8D4', b: '#C084FC', fx: 'sprinkles' },
   finished: { emoji: '🏁', a: '#F4F4F5', b: '#71717A', fx: 'checker' },
   pr: { emoji: '🏆', a: '#FDE68A', b: '#D97706', fx: 'sparkle' },
+  share: { emoji: '📥', a: '#34D399', b: '#3B82F6', fx: 'sparkle' },
   house: { emoji: '🏡', a: '#6EE7B7', b: '#0EA5E9', fx: 'sparkle' },
   rest: { emoji: '⏱️', a: '#60A5FA', b: '#6366F1', fx: 'ring' },
   reminder: { emoji: '🗓️', a: '#38BDF8', b: '#8B5CF6', fx: 'none' },
@@ -34,9 +35,9 @@ function Effects({ fx, a }) {
   const bits = useMemo(() => Array.from({ length: 12 }, (_, i) => ({ i, x: Math.random() * 100, d: Math.random() * 0.9, r: Math.random() * 360 })), []);
   if (fx === 'sparkle') {
     return (
-      <span className="forge-nfx" aria-hidden="true">
+      <span className="vexel-nfx" aria-hidden="true">
         {bits.slice(0, 8).map((p) => (
-          <span key={p.i} className="forge-nfx-spark" style={{ left: `${p.x}%`, animationDelay: `${p.d}s`, background: a }} />
+          <span key={p.i} className="vexel-nfx-spark" style={{ left: `${p.x}%`, animationDelay: `${p.d}s`, background: a }} />
         ))}
       </span>
     );
@@ -44,11 +45,11 @@ function Effects({ fx, a }) {
   if (fx === 'sprinkles') {
     const colors = ['#F472B6', '#60A5FA', '#FDE047', '#4ADE80', '#C084FC', '#FB923C'];
     return (
-      <span className="forge-nfx" aria-hidden="true">
+      <span className="vexel-nfx" aria-hidden="true">
         {bits.map((p) => (
           <span
             key={p.i}
-            className="forge-nfx-sprinkle"
+            className="vexel-nfx-sprinkle"
             style={{ left: `${p.x}%`, animationDelay: `${p.d}s`, background: colors[p.i % colors.length], '--r': `${p.r}deg` }}
           />
         ))}
@@ -57,25 +58,25 @@ function Effects({ fx, a }) {
   }
   if (fx === 'rain') {
     return (
-      <span className="forge-nfx" aria-hidden="true">
+      <span className="vexel-nfx" aria-hidden="true">
         {bits.slice(0, 9).map((p) => (
-          <span key={p.i} className="forge-nfx-rain" style={{ left: `${p.x}%`, animationDelay: `${p.d * 1.2}s` }}>
+          <span key={p.i} className="vexel-nfx-rain" style={{ left: `${p.x}%`, animationDelay: `${p.d * 1.2}s` }}>
             <Pics>😂</Pics>
           </span>
         ))}
       </span>
     );
   }
-  if (fx === 'flames') return <span className="forge-nfx forge-nfx-flames" aria-hidden="true" />;
-  if (fx === 'checker') return <span className="forge-nfx forge-nfx-checker" aria-hidden="true" />;
-  if (fx === 'radar') return <span className="forge-nfx-radar" aria-hidden="true" />;
+  if (fx === 'flames') return <span className="vexel-nfx vexel-nfx-flames" aria-hidden="true" />;
+  if (fx === 'checker') return <span className="vexel-nfx vexel-nfx-checker" aria-hidden="true" />;
+  if (fx === 'radar') return <span className="vexel-nfx-radar" aria-hidden="true" />;
   return null;
 }
 
 // ============================================================================
 // IN-APP NOTIFICATION: drops in from the top while the app is open
 // ============================================================================
-export function ForgeNotice({ notice, onDone, onOpen, duration = 5200, inline = false }) {
+export function VexelNotice({ notice, onDone, onOpen, duration = 5200, inline = false }) {
   const look = NOTICE_LOOKS[notice.kind] || NOTICE_LOOKS.flex;
   const faces = useFaces();
   const [leaving, setLeaving] = useState(false);
@@ -128,13 +129,13 @@ export function ForgeNotice({ notice, onDone, onOpen, duration = 5200, inline = 
 
   return (
     <div
-      className={inline ? 'forge-notice-inline' : 'forge-notice-wrap'}
+      className={inline ? 'vexel-notice-inline' : 'vexel-notice-wrap'}
       style={inline ? undefined : { paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 8px), 12px)' }}
     >
       <div
         role="status"
         aria-live="polite"
-        className={`forge-notice forge-fx-${look.fx} ${leaving ? 'out' : ''}`}
+        className={`vexel-notice vexel-fx-${look.fx} ${leaving ? 'out' : ''}`}
         style={{ '--na': look.a, '--nb': look.b, transform: dragY ? `translateY(${dragY}px)` : undefined }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -142,22 +143,22 @@ export function ForgeNotice({ notice, onDone, onOpen, duration = 5200, inline = 
         onPointerCancel={onPointerUp}
       >
         <Effects fx={look.fx} a={look.a} />
-        <span className="forge-notice-sticker" aria-hidden="true">
-          <span className="forge-notice-emoji"><Pics>{notice.emoji || look.emoji}</Pics></span>
+        <span className="vexel-notice-sticker" aria-hidden="true">
+          <span className="vexel-notice-emoji"><Pics>{notice.emoji || look.emoji}</Pics></span>
         </span>
         <span className="min-w-0 flex-1 relative">
-          <span className="forge-notice-title"><Pics>{notice.title}</Pics></span>
-          {notice.body && <span className="forge-notice-body"><Pics>{notice.body}</Pics></span>}
+          <span className="vexel-notice-title"><Pics>{notice.title}</Pics></span>
+          {notice.body && <span className="vexel-notice-body"><Pics>{notice.body}</Pics></span>}
         </span>
         {look.stamp ? (
-          <span className="forge-notice-stamp" aria-hidden="true">{look.stamp}</span>
+          <span className="vexel-notice-stamp" aria-hidden="true">{look.stamp}</span>
         ) : notice.fromName ? (
           <span
-            className={`forge-notice-avatar ${notice.avatarColor || AVATAR_COLORS[0]}`}
+            className={`vexel-notice-avatar ${notice.avatarColor || AVATAR_COLORS[0]}`}
             aria-hidden="true"
           >
             {notice.fromUid && faces[notice.fromUid] ? (
-              <span className="forge-face rounded-full">
+              <span className="vexel-face rounded-full">
                 <img src={faces[notice.fromUid]} alt="" draggable={false} />
               </span>
             ) : (
@@ -165,7 +166,7 @@ export function ForgeNotice({ notice, onDone, onOpen, duration = 5200, inline = 
             )}
           </span>
         ) : null}
-        {!inline && <span className="forge-notice-timer" style={{ animationDuration: `${duration}ms` }} />}
+        {!inline && <span className="vexel-notice-timer" style={{ animationDuration: `${duration}ms` }} />}
       </div>
     </div>
   );

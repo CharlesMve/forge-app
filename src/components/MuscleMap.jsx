@@ -26,6 +26,8 @@ import {
   planGaps,
   gapFix,
 } from '../lib/muscles.js';
+import { goalTargets } from '../lib/goals.js';
+import { GoalLine } from './plans/Goals.jsx';
 import { Haptic } from './Haptic.jsx';
 import { Pics } from './DayIcon.jsx';
 
@@ -57,18 +59,18 @@ function Side({ view, label, values, targets, selected, onSelect, revealed, scan
   );
 }
 
-function GoalSheet({ goal, routines, weeklyTarget, getExerciseMeta, knownMuscles, onSave, onClose }) {
+function GoalSheet({ goal, goals, routines, weeklyTarget, getExerciseMeta, knownMuscles, onSave, onGoals, onClose }) {
   const [mode, setMode] = useState(goal.mode);
   const planned = useMemo(() => planTargets(routines, weeklyTarget, getExerciseMeta), [routines, weeklyTarget, getExerciseMeta]);
   const [custom, setCustom] = useState(() => {
     if (goal.custom && Object.keys(goal.custom).length) return { ...goal.custom };
-    return { ...resolveTargets(goal, routines, weeklyTarget, getExerciseMeta) };
+    return { ...resolveTargets(goal, routines, weeklyTarget, getExerciseMeta, goals) };
   });
   const allMuscles = useMemo(
     () => [...new Set([...MUSCLE_ORDER, ...knownMuscles, ...Object.keys(custom)])].sort(muscleSort),
     [knownMuscles, custom]
   );
-  const preview = mode === 'custom' ? custom : mode === 'plan' ? planned || {} : GOAL_PRESETS[mode].targets;
+  const preview = mode === 'custom' ? custom : mode === 'goals' ? goalTargets(goals, weeklyTarget) || {} : mode === 'plan' ? planned || {} : GOAL_PRESETS[mode].targets;
 
   const bump = (m, key, delta) => {
     triggerHaptic(5);
@@ -119,15 +121,20 @@ function GoalSheet({ goal, routines, weeklyTarget, getExerciseMeta, knownMuscles
                 aria-pressed={on}
                 onClick={() => {
                   triggerHaptic([10, 20, 6]);
+                  // (nothing to go by yet: pick some first)
+                  if (key === 'goals' && !goals) {
+                    onGoals();
+                    return;
+                  }
                   setMode(key);
                   if (key === 'custom' && !Object.keys(custom).length) setCustom({ ...(planned || GOAL_PRESETS.muscle.targets) });
                 }}
-                className={`goal-key disabled:opacity-40 ${on ? 'on' : ''} ${key === 'custom' ? 'col-span-2 !min-h-0' : ''}`}
+                className={`goal-key disabled:opacity-40 ${on ? 'on' : ''} ${['custom', 'goals'].includes(key) ? 'col-span-2 !min-h-0' : ''}`}
               >
                 <i className="pilot" aria-hidden="true" />
                 <span className="text-[27px] leading-none"><Pics>{p.emoji}</Pics></span>
                 <b>{p.label}</b>
-                <small>{disabled ? 'Make a day first.' : p.blurb}</small>
+                {key === 'goals' && goals ? <GoalLine list={goals.list} size={20} className="mt-1.5" /> : <small>{disabled ? 'Make a day first.' : p.blurb}</small>}
               </button>
             );
           })}
@@ -181,14 +188,19 @@ function GoalSheet({ goal, routines, weeklyTarget, getExerciseMeta, knownMuscles
           </div>
         )}
 
-        <div className="sticky bottom-0 -mx-5 px-5 pt-2 -mb-1 forge-sheet-footer">
+        <div className="sticky bottom-0 -mx-5 px-5 pt-2 -mb-1 vexel-sheet-footer flex gap-2.5">
+        {mode === 'goals' && (
+          <button onClick={onGoals} className="press steel flex-1 min-h-[54px] font-bold text-base">
+            Change them
+          </button>
+        )}
         <button
           onClick={() => {
             triggerHaptic([10, 30, 10]);
             onSave({ mode, custom: mode === 'custom' ? custom : goal.custom || {} });
           }}
           disabled={mode === 'custom' && !Object.keys(custom).length}
-          className="press w-full min-h-[54px] font-bold text-base disabled:opacity-40"
+          className="press flex-1 min-h-[54px] font-bold text-base disabled:opacity-40"
         >
           Save goals
         </button>
@@ -200,9 +212,9 @@ function GoalSheet({ goal, routines, weeklyTarget, getExerciseMeta, knownMuscles
 }
 
 // A plan that leaves a muscle behind can't score 100% by being followed, so it offers the fix
-function PlanCheck({ routines, weeklyTarget, getExerciseMeta, onAddLift }) {
+function PlanCheck({ routines, weeklyTarget, getExerciseMeta, goals, onAddLift }) {
   const [skipped, setSkipped] = useSticky('plan-gap-skip', [], { ttl: 14 * 24 * HOUR });
-  const gaps = useMemo(() => planGaps(routines, weeklyTarget, getExerciseMeta), [routines, weeklyTarget, getExerciseMeta]);
+  const gaps = useMemo(() => planGaps(routines, weeklyTarget, getExerciseMeta, goals), [routines, weeklyTarget, getExerciseMeta, goals]);
   const gap = gaps.find((g) => !skipped.includes(g.m));
   if (!gap) return null;
   const fix = gapFix(gap, routines, weeklyTarget, getExerciseMeta);
@@ -275,7 +287,7 @@ const RANGES = [
   ['avg', '4-week average'],
 ];
 
-export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, onAddLift, showToast }) {
+export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, onAddLift, onGoals, showToast }) {
   const weeksData = useMemo(() => muscleWeeks(workouts, getExerciseMeta, 8), [workouts, getExerciseMeta]);
   // Early in the week with nothing logged yet? Open on last week so the map isn't blank
   const [range, setRange] = useSticky('muscle-range', () =>
@@ -286,10 +298,10 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
   const [scanKey, setScanKey] = useState(0);
   const [showGoals, setShowGoals] = useState(false);
 
-  const goal = useMemo(() => muscleGoalOf(profile.muscleGoal, profile.routines), [profile.muscleGoal, profile.routines]);
+  const goal = useMemo(() => muscleGoalOf(profile.muscleGoal, profile.routines, profile.goals), [profile.muscleGoal, profile.routines, profile.goals]);
   const targets = useMemo(
-    () => resolveTargets(goal, profile.routines, profile.weeklyTarget, getExerciseMeta),
-    [goal, profile.routines, profile.weeklyTarget, getExerciseMeta]
+    () => resolveTargets(goal, profile.routines, profile.weeklyTarget, getExerciseMeta, profile.goals),
+    [goal, profile.routines, profile.weeklyTarget, getExerciseMeta, profile.goals]
   );
   const view = useMemo(() => muscleView(weeksData, range), [weeksData, range]);
 
@@ -361,7 +373,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
 
   return (
     <>
-    <section className="roll-up forge-mm" onClick={() => setSelected(null)}>
+    <section className="roll-up vexel-mm" onClick={() => setSelected(null)}>
       <svg className="cal-wire" viewBox="0 0 150 32" aria-hidden="true">
         <path d="M10 30 L75 3 L140 30" />
       </svg>
@@ -372,7 +384,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
         <div>
           <h2 className="w-head">Muscle map</h2>
           <p>
-            {view.done} set{view.done === 1 ? '' : 's'}, aiming for {goal.mode === 'plan' ? 'your plan' : goal.mode === 'custom' ? 'your goals' : (GOAL_PRESETS[goal.mode]?.label || 'your goals').toLowerCase()}
+            {view.done} set{view.done === 1 ? '' : 's'}, aiming for {goal.mode === 'plan' ? 'your plan' : ['custom', 'goals'].includes(goal.mode) ? 'your goals' : (GOAL_PRESETS[goal.mode]?.label || 'your goals').toLowerCase()}
           </p>
         </div>
         <button
@@ -411,7 +423,7 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
         <div className="min-w-0">
           <p>
             {onTarget} of {tracked.length} on target
-            {score >= 100 && <span className="ml-1.5 forge-pop-in inline-block"><Pics>🏆</Pics></span>}
+            {score >= 100 && <span className="ml-1.5 vexel-pop-in inline-block"><Pics>🏆</Pics></span>}
           </p>
           {neglected ? (
             <button
@@ -426,10 +438,10 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
         </div>
       </div>
 
-      <PlanCheck routines={profile.routines} weeklyTarget={profile.weeklyTarget} getExerciseMeta={getExerciseMeta} onAddLift={onAddLift} />
+      <PlanCheck routines={profile.routines} weeklyTarget={profile.weeklyTarget} getExerciseMeta={getExerciseMeta} goals={goal.mode === 'goals' ? targets : null} onAddLift={onAddLift} />
 
       {/* The body */}
-      <div className="forge-mm-stage">
+      <div className="vexel-mm-stage">
         <Side view="front" label="Front" values={view.sets} targets={targets} selected={sel} onSelect={select} revealed={revealed} scanKey={scanKey} />
         <Side view="back" label="Back" values={view.sets} targets={targets} selected={sel} onSelect={select} revealed={revealed} scanKey={scanKey} />
       </div>
@@ -514,6 +526,11 @@ export function MuscleMap({ workouts, profile, getExerciseMeta, updateProfile, o
         <div>
           <GoalSheet
             goal={goal}
+            goals={profile.goals}
+            onGoals={() => {
+              setShowGoals(false);
+              onGoals();
+            }}
             routines={profile.routines}
             weeklyTarget={profile.weeklyTarget}
             getExerciseMeta={getExerciseMeta}

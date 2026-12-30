@@ -4,17 +4,20 @@
 // adding one afterwards.
 // ============================================================================
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { doc, setDoc, deleteDoc, getDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { db, appId } from '../lib/firebase.js';
 import { LOCAL_SESSION_KEY, LOCAL_REST_KEY, LOCAL_WORKOUTS_KEY, readLocalJSON, writeLocalJSON, removeLocalKey, readSavedRest } from '../lib/storage.js';
 import { getDateKey } from '../lib/utils.js';
+import { planWithDay, putDays } from '../lib/plans.js';
+import { feedIn, squadCodes } from '../lib/squads.js';
 import { sanitizeRoutine } from '../lib/routines.js';
 import { AVATAR_COLORS } from '../constants.js';
 import { playChime, triggerHaptic } from '../lib/feedback.js';
 import { useSticky, clearSticky, HOUR } from '../hooks/useSticky.js';
 import { autoFinishDue, autoFinishId, autoFeedId, buildAutoFinish, buildWorkoutDoc, canResume, IDLE_MIN } from '../lib/autoFinish.js';
 import { applyEdit, buildLate, ripple } from '../lib/workoutEdit.js';
-import { canEdit, canAddTo, countsFull, isWorking } from '../lib/rules.js';
+import { canEdit, canAddTo, countsFull, isRun, isWorking } from '../lib/rules.js';
+import { buildLateRun, buildRun, distText, distUnit, editRun, paceText, runElapsed, timeText } from '../lib/runs.js';
 import { convertSession } from '../lib/units.js';
 import { planDay, wantsLight } from '../lib/coach.js';
 import { isTimed } from '../lib/exerciseData.js';
@@ -43,7 +46,7 @@ export const setsFromTarget = (exId, target, timed) =>
     completed: false,
   }));
 
-export function useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf, plates, showToast, onSaved, onAutoFinished }) {
+export function useWorkout({ cloud, comms, bests, lifts, counted, metaOf, plates, showToast, onSaved, onAutoFinished, onDropped }) {
   const { user, profile, updateProfile, workouts, setRawWorkouts, withUser, saveSession, unitBase, weighIns } = cloud;
   const unit = profile.unit;
 
@@ -131,17 +134,28 @@ export function useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf,
   const start = useCallback(
     (routine = null, force = false) => {
       const cur = awRef.current;
+      const run = routine?.kind === 'run';
       if (cur && !force) {
-        const touched = (cur.exercises || []).some((ex) => (ex.sets || []).some((s) => s.completed)) || [...(cur.warmup || []), ...(cur.cooldown || [])].some((x) => x.completed);
+        if (run && isRun(cur)) {
+          setMinimized(false);
+          return;
+        }
+        const touched = (isRun(cur) && runElapsed(cur) > 30) || (cur.exercises || []).some((ex) => (ex.sets || []).some((s) => s.completed)) || [...(cur.warmup || []), ...(cur.cooldown || [])].some((x) => x.completed);
         if (routine && routine.id === cur.routineId && !routine.express) {
           setMinimized(false);
           return;
         }
         if (touched) {
           triggerHaptic(10);
-          setSwitchTo({ routine, current: cur.name, setsDone: (cur.exercises || []).reduce((n, ex) => n + (ex.sets || []).filter(isWorking).length, 0) });
+          setSwitchTo({ routine, run: isRun(cur), current: cur.name, setsDone: (cur.exercises || []).reduce((n, ex) => n + (ex.sets || []).filter(isWorking).length, 0) });
           return;
         }
+      }
+      if (run) {
+        setAw({ kind: 'run', run: { mi: 0, paused: 0, at: null }, routineId: 'run', name: 'Run', category: 'Cardio', unit, startedAt: Date.now(), warmup: [], exercises: [], cooldown: [], lastProgressAt: Date.now(), tz: timeZone() });
+        setRest((r) => ({ ...r, endsAt: null }));
+        setMinimized(false);
+        return;
       }
       const base = routine
         ? sanitizeRoutine(routine)
@@ -223,7 +237,16 @@ export function useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf,
     },
     [putLocal, withUser]
   );
-  const summaryOf = useCallback((w) => `${Math.round(w.durationSec / 60)}m · ${w.completedSets} sets · ${Math.round(w.totalVolume).toLocaleString()} ${unit}`, [unit]);
+  // one more thing about a saved workout
+  const patchWorkout = useCallback(
+    (id, patch) => {
+      putLocal((prev) => prev.map((w) => (w.id === id ? { ...w, ...patch } : w)));
+      withUser((u) => updateDoc(workoutRef(u.uid, id), patch).catch(() => {}));
+    },
+    [putLocal, withUser]
+  );
+  const du = distUnit(profile);
+  const summaryOf = useCallback((w) => isRun(w) ? [timeText(w.run.secs), w.run.mi > 0 ? `${paceText(w.run.secs, w.run.mi, du)} a ${du === 'km' ? 'km' : 'mile'}` : ''].filter(Boolean).join(' · ') : `${Math.round(w.durationSec / 60)}m · ${w.completedSets} sets · ${Math.round(w.totalVolume).toLocaleString()} ${unit}`, [unit, du]);
   const post = useCallback(
     (w, feedId, { auto = false } = {}) => {
       const item = {
@@ -232,7 +255,7 @@ export function useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf,
         userName: profile.displayName || 'Athlete',
         avatarColor: profile.avatarColor || AVATAR_COLORS[0],
         type: 'workout',
-        title: `Finished ${w.name}`,
+        title: isRun(w) ? (w.run.mi > 0 ? `Ran ${distText(w.run.mi, du)}` : 'Went for a run') : `Finished ${w.name}`,
         summary: summaryOf(w),
         prsCount: w.prsCount,
         workoutId: w.id,
@@ -244,13 +267,14 @@ export function useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf,
         comms.addLocal({ ...item, id: `local-w-${w.id}` });
         return;
       }
+      // it goes up in every squad you're in (and somebody who's in two of them with you hears about it once: the server sees to that)
       withUser((u) =>
-        setDoc(feedRef(feedId), { ...item, uid: u.uid })
-          .then(() => notifyServer(u, { kind: 'finished', to: squad.others.map((m) => m.uid), itemId: feedId, workout: w.name, minutes: Math.round(w.durationSec / 60), sets: w.completedSets, prs: w.prsCount }))
+        Promise.all(squadCodes(profile).map((code) => setDoc(feedRef(feedIn(feedId, code, profile.squadCode)), { ...item, squadCode: code, uid: u.uid })))
+          .then(() => notifyServer(u, { kind: 'finished', all: true, itemId: feedId, workout: w.name, minutes: Math.round(w.durationSec / 60), sets: w.completedSets, prs: w.prsCount, ...(isRun(w) ? { run: w.run.mi > 0 ? distText(w.run.mi, du) : 'yes' } : {}) }))
           .catch((err) => console.error('Squad feed error:', err))
       );
     },
-    [profile.squadCode, profile.displayName, profile.avatarColor, user, summaryOf, comms, squad.others, withUser]
+    [profile.squadCode, profile.squads, profile.displayName, profile.avatarColor, user, summaryOf, du, comms, withUser] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // ---- finish
@@ -268,18 +292,15 @@ export function useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf,
         // only workouts that count are worth telling the squad about
         if (countsFull(saved)) post(saved, feedId);
         if (saveTemplate && cur.routineId !== 'custom' && !cur.express) {
-          updateProfile({
-            routines: profile.routines.map((r) =>
-              r.id === cur.routineId
-                ? {
-                    ...r,
-                    warmup: cur.warmup.map(({ completed, did, doneSets, ...x }) => x),
-                    exercises: cur.exercises.map(({ sets, coach, effort, k, ...x }) => ({ ...x, targetSets: Math.max(1, sets.filter((s) => s.type !== 'W').length + (cur.light ? 1 : 0)) })),
-                    cooldown: cur.cooldown.map(({ completed, did, doneSets, ...x }) => x),
-                  }
-                : r
-            ),
+          // (into whichever plan it came from: you may have put another one up since you started)
+          const from = planWithDay(profile, cur.routineId);
+          const changed = (r) => ({
+            ...r,
+            warmup: cur.warmup.map(({ completed, did, doneSets, ...x }) => x),
+            exercises: cur.exercises.map(({ sets, coach, effort, k, ...x }) => ({ ...x, targetSets: Math.max(1, sets.filter((s) => s.type !== 'W').length + (cur.light ? 1 : 0)) })),
+            cooldown: cur.cooldown.map(({ completed, did, doneSets, ...x }) => x),
           });
+          if (from) updateProfile(putDays(profile, from.id, from.days.map((r) => (r.id === cur.routineId ? changed(r) : r))));
         }
         setAw(null);
         stopRest();
@@ -291,7 +312,24 @@ export function useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf,
         setBusy(false);
       }
     },
-    [busy, bests, metaOf, bw, unit, user, save, post, profile.routines, updateProfile, stopRest, onSaved, showToast]
+    [busy, bests, metaOf, bw, unit, user, save, post, profile, updateProfile, stopRest, onSaved, showToast]
+  );
+
+  // a run: off the clock (`aw`), or typed in
+  const saveRun = useCallback(
+    ({ secs, mi, note, feel, picKey = null, typed = false }) => {
+      const cur = awRef.current;
+      if (!typed && !isRun(cur)) return null;
+      const at = typed ? Date.now() : Math.round(cur.startedAt);
+      const feedId = `w-${user?.uid || 'me'}-${at}`;
+      const saved = { ...buildRun({ secs, mi, typed, unit, note, feel, picKey: picKey || (typed ? null : cur.pic) || null }), id: `w-${at}`, feedId };
+      save([saved]);
+      if (countsFull(saved)) post(saved, feedId);
+      if (!typed) setAw(null);
+      onSaved(saved, saved);
+      return saved;
+    },
+    [user, unit, save, post, onSaved]
   );
 
   // ---- it finishes itself: halfway or more through and untouched for 90 minutes, it's saved ending when you last
@@ -352,12 +390,12 @@ export function useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf,
       const items = comms.feedItems.filter(near);
       comms.removeLocal(near);
       withUser(() => {
-        const ids = new Set([...(w.feedId ? [w.feedId] : []), ...items.filter((f) => !String(f.id).startsWith('local')).map((f) => f.id)]);
+        const ids = new Set([...(w.feedId ? [w.feedId, ...squadCodes(profile).map((code) => `${w.feedId}-${code}`)] : []), ...items.filter((f) => !String(f.id).startsWith('local')).map((f) => f.id)]);
         ids.forEach((id) => deleteDoc(feedRef(id)).catch(() => {}));
       });
       return items;
     },
-    [comms, user, withUser]
+    [comms, user, withUser, profile.squads] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const resume = useCallback(
@@ -381,6 +419,12 @@ export function useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf,
   const editPast = useCallback(
     (original, changes) => {
       if (!canEdit(original)) return showToast('That one is locked. Workouts can be edited for 7 days');
+      if (isRun(original)) {
+        const w = editRun(original, changes);
+        save([w]);
+        showToast('Saved your changes');
+        return w;
+      }
       const { doc: w, others } = applyEdit(original, changes, workouts, metaOf);
       save([w, ...others]);
       showToast('Saved your changes');
@@ -389,8 +433,13 @@ export function useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf,
     [workouts, metaOf, save, showToast]
   );
   const addPast = useCallback(
-    ({ dayKey, routine, exercises, minutes, note }) => {
+    ({ dayKey, routine, exercises, minutes, note, run = null }) => {
       if (!canAddTo(dayKey)) return showToast('Too late to add one to that day');
+      if (run) {
+        const w = buildLateRun({ dayKey, ...run, unit, note });
+        save([w]);
+        return w;
+      }
       const w = buildLate({ dayKey, routine, exercises, minutes, unit, bw, note, history: workouts, metaOf });
       save([w, ...ripple([w, ...workouts], w, metaOf)]);
       return w;
@@ -411,22 +460,27 @@ export function useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf,
       const changed = ripple(rest1, w, metaOf);
       if (changed.length) save(changed);
       const posts = removePost(w);
+      onDropped(w);
       if (countsFull(w) && !rest1.some((x) => countsFull(x) && getDateKey(x.date) === day)) plates.unpay(day);
       showToast('Workout deleted', () => {
         save([w, ...ripple([w, ...rest1], w, metaOf)]);
         posts.forEach((f) => {
           if (String(f.id).startsWith('local')) comms.addLocal(f);
-          else withUser(() => setDoc(feedRef(f.id), (({ id: _id, scope: _s, ...x }) => x)(f)).catch(() => {}));
+          else {
+            const { id: _id, scope: _s, ...x } = f;
+            const codes = f.id === w.feedId ? squadCodes(profile) : [f.squadCode];
+            withUser(() => codes.forEach((code) => setDoc(feedRef(feedIn(f.id, code, f.squadCode)), { ...x, squadCode: code }).catch(() => {})));
+          }
         });
       });
     },
-    [workouts, drop, metaOf, save, removePost, plates, showToast, comms, withUser]
+    [workouts, drop, metaOf, save, removePost, plates, showToast, comms, withUser, profile.squads] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   return {
     aw, awRef, setAw, edit, live, minimized, setMinimized, busy, switchTo, setSwitchTo,
     rest, startRest, adjustRest, stopRest, restDone,
-    start, goLight, planLift, targetsFor, finish, resume, editPast, addPast, deletePast, bw,
+    start, goLight, planLift, targetsFor, finish, saveRun, resume, editPast, addPast, deletePast, patchWorkout, bw,
     discard: () => {
       setAw(null);
       stopRest();

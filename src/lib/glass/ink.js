@@ -8,7 +8,7 @@
 //           and dark surfaces are, a little at a time so nothing stutters
 //   look    compares the glass with that list: only sums, so it can run as you scroll
 // ============================================================================
-const GLASS = '.glass, .tb-nav, .forge-topbar, .dock, .sr-only';
+const GLASS = '.glass, .tb-nav, .vexel-topbar, .dock, .sr-only';
 let seen = new WeakMap(); // picture -> its shrunken copy
 let map = null; // { root, scroller, list, wall }
 
@@ -83,16 +83,16 @@ function surface(e, cs, day) {
 let walking = 0;
 function survey(then) {
   const id = ++walking;
-  const shell = document.querySelector('.forge-shell');
-  const root = document.querySelector('.forge-sheet.ws') || document.querySelector('.forge-pane:not([data-off])');
+  const shell = document.querySelector('.vexel-shell');
+  const root = document.querySelector('.vexel-sheet.ws') || document.querySelector('.vexel-pane:not([data-off])');
   if (!shell || !root) return;
-  const day = shell.classList.contains('forge-light');
+  const day = shell.classList.contains('vexel-light');
   if (frosted()) {
-    map = { root, scroller: root.querySelector('.forge-pane-scroll'), list: [], wall: day ? 1 : 0 };
+    map = { root, scroller: root.querySelector('.vexel-pane-scroll'), list: [], wall: day ? 1 : 0 };
     then?.();
     return;
   }
-  const scroller = root.querySelector('.forge-pane-scroll');
+  const scroller = root.querySelector('.vexel-pane-scroll');
   const list = [];
   const all = { l: -1e6, t: -1e6, r: 1e6, b: 1e6 };
   const stack = [[root, all]];
@@ -149,7 +149,7 @@ function look() {
   const top = map.scroller ? map.scroller.scrollTop : 0;
   const jobs = [];
   for (const part of document.querySelectorAll('[data-ink]')) {
-    if (part.closest('.forge-pane[data-off]')) continue;
+    if (part.closest('.vexel-pane[data-off]')) continue;
     const r = part.getBoundingClientRect();
     if (r.width < 8 || r.bottom < 0 || r.top > window.innerHeight) continue;
     const spots = r.width > 90 ? WIDE : MARK;

@@ -3,7 +3,8 @@
 // ============================================================================
 import { getStartOfWeek, addDays } from './utils.js';
 import { MUSCLE_ORDER, normalizeMuscle, muscleSort } from './muscleNames.js';
-import { creditsOf, isTimed } from './exerciseData.js';
+import { creditsOf, isPower, isTimed } from './exerciseData.js';
+import { goalTargets } from './goals.js';
 import { isWorking, setsOf } from './rules.js';
 import { prepCredits, setWorth } from './prep.js';
 
@@ -19,6 +20,11 @@ const preset = (big, small, extra = {}) => {
 };
 
 export const GOAL_PRESETS = {
+  goals: {
+    label: 'My goals',
+    emoji: '🎯',
+    blurb: 'What each muscle needs for the goals you picked.',
+  },
   plan: {
     label: 'Match my plan',
     emoji: '🧭',
@@ -42,7 +48,7 @@ const WAS = {
   strength: preset([5, 10], null, { Back: { min: 6, max: 12 } }),
   fitness: preset([4, 8], [2, 6], { Core: { min: 3, max: 8 } }),
 };
-export const muscleGoalOf = (goal, routines) => (!goal?.mode ? defaultMuscleGoal(routines) : WAS[goal.mode] ? { mode: 'custom', custom: WAS[goal.mode] } : goal);
+export const muscleGoalOf = (goal, routines, goals = null) => (!goal?.mode || (goal.mode === 'goals' && !goals) ? defaultMuscleGoal(routines, goals) : WAS[goal.mode] ? { mode: 'custom', custom: WAS[goal.mode] } : goal);
 
 // The least weekly sets (helpers counted as half) a muscle needs to keep growing. A plan below this can't
 // score 100% just by being followed.
@@ -85,13 +91,17 @@ export const planTargets = (routines = [], weeklyTarget = 4, getExerciseMeta) =>
   });
   return out;
 };
+// Jumps and sprints work your calves plenty without one lift being just for them
+const helped = (routines, m, getExerciseMeta) => routines.some((r) => (r.exercises || []).some((e) => isPower(getExerciseMeta(e.id)) && creditsOf(getExerciseMeta(e.id))[m]));
 // What a plan is short on, worst first: [{ m, planned, floor, short }]
-export const planGaps = (routines = [], weeklyTarget = 4, getExerciseMeta) => {
+// (`goals`: what your goals ask of each muscle, when that's what the map goes by)
+export const planGaps = (routines = [], weeklyTarget = 4, getExerciseMeta, goals = null) => {
   if (!routines.length || !routines.some((r) => (r.exercises || []).length)) return [];
   const planned = plannedSets(routines, weeklyTarget, getExerciseMeta);
-  return [...new Set([...ALWAYS, ...Object.keys(planned)])]
-    .map((m) => ({ m, planned: planned[m] || 0, floor: MUSCLE_FLOOR[m] || 4 }))
-    .filter((g) => g.planned < g.floor - 0.25)
+  return (goals ? Object.keys(goals) : [...new Set([...ALWAYS, ...Object.keys(planned)])])
+    .map((m) => ({ m, planned: planned[m] || 0, floor: goals ? goals[m].min : MUSCLE_FLOOR[m] || 4 }))
+    .filter((g) => !goals || g.planned || ALWAYS.includes(g.m) || !helped(routines, g.m, getExerciseMeta))
+    .filter((g) => g.planned < g.floor - (goals ? 1 : 0.25))
     .map((g) => ({ ...g, short: round1(g.floor - g.planned) }))
     .sort((a, b) => b.short / b.floor - a.short / a.floor);
 };
@@ -134,11 +144,12 @@ export const gapFix = (gap, routines, weeklyTarget, getExerciseMeta) => {
   return { exerciseId: id, routine: best.r, sets, reps: isTimed(getExerciseMeta(id)) ? '30-60' : ['Calves', 'Core', 'Forearms', 'Shoulders'].includes(gap.m) ? '12-15' : '10-12' };
 };
 
-export const defaultMuscleGoal = (routines) => ({ mode: routines?.length ? 'plan' : 'muscle', custom: {} });
+export const defaultMuscleGoal = (routines, goals = null) => ({ mode: goals ? 'goals' : routines?.length ? 'plan' : 'muscle', custom: {} });
 
 // Resolve the goal setting into { muscle: {min, max} }
-export const resolveTargets = (goal, routines, weeklyTarget, getExerciseMeta) => {
-  const g = muscleGoalOf(goal, routines);
+export const resolveTargets = (goal, routines, weeklyTarget, getExerciseMeta, goals = null) => {
+  const g = muscleGoalOf(goal, routines, goals);
+  if (g.mode === 'goals') return goalTargets(goals, weeklyTarget);
   if (g.mode === 'plan') return planTargets(routines, weeklyTarget, getExerciseMeta) || GOAL_PRESETS.muscle.targets;
   if (g.mode === 'custom') {
     const c = g.custom || {};

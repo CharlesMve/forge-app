@@ -21,9 +21,9 @@
 .tro-tube::before { left: -9px; } .tro-tube::after { right: -9px; }
 .tro-row::before { content: ''; position: absolute; left: -16px; right: -16px; top: -86px; bottom: 6px; pointer-events: none;
   background: radial-gradient(62% 50% at 50% 40%, color-mix(in srgb, var(--glow) 34%, transparent), color-mix(in srgb, var(--glow) 13%, transparent) 52%, transparent 78%); }
-.forge-light .tro-tube { background: #fff; box-shadow: 0 0 4px 1px var(--glow), 0 0 16px 3px color-mix(in srgb, var(--glow) 70%, transparent); }
-.forge-light .tro-tube::before, .forge-light .tro-tube::after { background: linear-gradient(#E9DEC8, #A89A80); box-shadow: 0 1px 2px rgba(var(--sh),0.5); }
-.forge-light .tro-row::before { background: radial-gradient(62% 50% at 50% 40%, color-mix(in srgb, var(--glow) 42%, transparent), color-mix(in srgb, var(--glow) 15%, transparent) 52%, transparent 78%); }
+.vexel-light .tro-tube { background: #fff; box-shadow: 0 0 4px 1px var(--glow), 0 0 16px 3px color-mix(in srgb, var(--glow) 70%, transparent); }
+.vexel-light .tro-tube::before, .vexel-light .tro-tube::after { background: linear-gradient(#E9DEC8, #A89A80); box-shadow: 0 1px 2px rgba(var(--sh),0.5); }
+.vexel-light .tro-row::before { background: radial-gradient(62% 50% at 50% 40%, color-mix(in srgb, var(--glow) 42%, transparent), color-mix(in srgb, var(--glow) 15%, transparent) 52%, transparent 78%); }
 
 /* one of them. Everything in it is measured in --u, so it's the same thing at any size:
    the sheet of metal with you raised out of it, dark mahogany boards bolted round that, a
@@ -41,9 +41,9 @@
 .tro-bar em { font-style: normal; font-size: calc(12.4 * var(--p)); line-height: 1; letter-spacing: 0.012em; max-width: 100%; padding: 0 calc(3.5 * var(--p)); text-wrap: balance; }
 .tro-bar b { font-size: calc(13.6 * var(--p)); line-height: 1.02; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tro-bar b small { margin-left: calc(1.5 * var(--p)); font-size: calc(11.4 * var(--p)); font-weight: 600; }
-.forge-light .tro-metal { filter: brightness(1.12); }
-.forge-light .tro-wood { background-image: url('../assets/trophy/body-light.webp'); }
-.forge-light .tro-one { filter: drop-shadow(calc(3 * var(--p)) calc(3 * var(--p)) calc(3 * var(--p)) rgba(var(--sh),0.5)); }
+.vexel-light .tro-metal { filter: brightness(1.12); }
+.vexel-light .tro-wood { background-image: url('../assets/trophy/body-light.webp'); }
+.vexel-light .tro-one { filter: drop-shadow(calc(3 * var(--p)) calc(3 * var(--p)) calc(3 * var(--p)) rgba(var(--sh),0.5)); }
 
 /* the plank, in the same wood as the height marks, and the bar it rests on */
 .tro-plank { position: relative; display: block; height: 42px; }
@@ -51,7 +51,7 @@
 .tro-plank .tp-wood { left: 17px; right: 17px; top: 0; height: 13px; border-radius: 1.5px;
   background: var(--t-wear) 30px 0 / 300px, repeating-linear-gradient(1deg, rgba(20,10,2,0.20) 0 1px, transparent 1px 3px, rgba(20,10,2,0.10) 3px 4px, transparent 4px 7px), linear-gradient(180deg, #A8825A, #86653F 35%, #5F4427);
   box-shadow: inset 0 1px 0 rgba(255,235,200,0.4), inset 0 0 0 0.5px rgba(20,10,2,0.6), 0 7px 8px -2px rgba(var(--sh),0.6), 0 14px 16px -4px rgba(var(--sh),0.4); }
-.forge-light .tro-plank .tp-wood { background: var(--t-wear) 30px 0 / 300px, repeating-linear-gradient(1deg, rgba(120,72,24,0.18) 0 1px, transparent 1px 3px, rgba(120,72,24,0.10) 3px 4px, transparent 4px 7px), linear-gradient(180deg, #EDCF9F, #D6AE79 40%, #B88A55); background-blend-mode: soft-light, normal, normal; }
+.vexel-light .tro-plank .tp-wood { background: var(--t-wear) 30px 0 / 300px, repeating-linear-gradient(1deg, rgba(120,72,24,0.18) 0 1px, transparent 1px 3px, rgba(120,72,24,0.10) 3px 4px, transparent 4px 7px), linear-gradient(180deg, #EDCF9F, #D6AE79 40%, #B88A55); background-blend-mode: soft-light, normal, normal; }
 .tro-plank .tp-bar { left: 0; right: 0; top: 16px; height: 6px; border-radius: 3px; background: repeating-linear-gradient(115deg, rgba(0,0,0,0.26) 0 1px, transparent 1px 2.5px) 50% 0 / 46% 100% no-repeat, linear-gradient(180deg, #E9ECF1, #A5ABB6 42%, #565B66); box-shadow: 0 5px 5px -1px rgba(var(--sh),0.55); }
 .tro-stack { top: 0; height: 38px; display: flex !important; align-items: center; gap: 1px; }
 .tro-stack.l { left: 2px; flex-direction: row-reverse; right: calc(100% - 17px); justify-content: flex-start; } .tro-stack.r { right: 2px; left: calc(100% - 17px); }
@@ -61,23 +61,18 @@
 .tro-plank .tp-hook { top: 9px; width: 13px; height: 22px; border-radius: 2px 2px 5px 5px; background: linear-gradient(90deg, #56525B, #2C2A30); box-shadow: inset 0 0 0 0.5px #0B0A0C, 0 3px 4px rgba(var(--sh),0.55); }
 .tro-plank .tp-hook::after { content: ''; position: absolute; left: 4px; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #B9B4AC, #4F4A46 60%, #2A2725); }
 .tro-plank .tp-hook.a { left: 23%; } .tro-plank .tp-hook.b { right: 23%; }
-.forge-light .tro-plank .tp-hook { background: linear-gradient(90deg, #D9CCB2, #9C8D70); box-shadow: inset 0 0 0 0.5px rgba(var(--sh),0.6), 0 3px 4px rgba(var(--sh),0.45); }
+.vexel-light .tro-plank .tp-hook { background: linear-gradient(90deg, #D9CCB2, #9C8D70); box-shadow: inset 0 0 0 0.5px rgba(var(--sh),0.6), 0 3px 4px rgba(var(--sh),0.45); }
 
-/* ---------- the whole wall of them ---------- */
+/* ---------- another stretch of the wall, the whole screen of it (Sheet.jsx, `wall`) ---------- */
 .wall-sheet { background: var(--wall-c); overflow: hidden; }
 .wall-page { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none;
   background: var(--t-dirt) 50% 0 / var(--wall-w) var(--dirt-h), var(--wall-c) var(--t-wall) 50% 0 / var(--wall-w) var(--wall-h); background-attachment: local; }
 .wall-page::-webkit-scrollbar { display: none; }
 .wall-in { position: relative; max-width: 480px; margin: 0 auto; padding: max(calc(env(safe-area-inset-top, 0px) + 12px), 18px) 16px calc(max(env(safe-area-inset-bottom, 0px), 14px) + 40px); }
-.forge-head-btn.wall-x { position: absolute; z-index: 3; right: 14px; top: max(calc(env(safe-area-inset-top, 0px) + 8px), 14px); }
-.tro-tier { display: flex; align-items: baseline; justify-content: space-between; margin: 26px 2px 2px; }
+.vexel-head-btn.wall-x { position: absolute; z-index: 3; right: 14px; top: max(calc(env(safe-area-inset-top, 0px) + 8px), 14px); }
 .tro-title { font-family: 'Permanent Marker', var(--brush); font-size: min(33px, 8.1vw); line-height: 1.1; margin-right: 56px; white-space: nowrap; }
-.tro-name { font-family: 'Permanent Marker', var(--brush); font-weight: 400; font-size: 25px; line-height: 1.12; }
-.press.tro-more { width: 100%; min-height: 50px; margin-top: 26px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15.5px; font-weight: 700; }
 .tro-home { padding-top: 14px; }
-.tro-prep { padding-top: 12px; }
-.tro-prep .pick-chips { margin: 0 -16px 8px; padding: 0 16px; }
 /* a lift's page: its trophy in a lit recess */
 .tro-solo { position: relative; display: flex; flex-direction: column; align-items: center; margin: 0 -20px; padding: 14px 20px 0; overflow: hidden;
   background: radial-gradient(70% 90% at 50% 0%, color-mix(in srgb, var(--glow) 36%, transparent), color-mix(in srgb, var(--glow) 10%, transparent) 60%, transparent), var(--wall-c) var(--t-wall) 50% 30% / var(--wall-w) var(--wall-h); box-shadow: inset 0 9px 12px -8px #000, inset 0 -1px 0 #000, 0 1px 0 var(--lip); }
-.forge-light .tro-solo { box-shadow: inset 0 9px 12px -8px rgba(var(--sh),0.6), 0 1px 0 #fff; }
+.vexel-light .tro-solo { box-shadow: inset 0 9px 12px -8px rgba(var(--sh),0.6), 0 1px 0 #fff; }

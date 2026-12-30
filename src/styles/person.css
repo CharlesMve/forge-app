@@ -1,0 +1,59 @@
+/* ---------- somebody's page (components/PersonPage.jsx) ---------- */
+.ps { display: flex; flex-direction: column; gap: 26px; }
+.ps > section { display: flex; flex-direction: column; gap: 12px; }
+.ps .ledge { margin: 0 -2px; }
+.ps-top { display: flex; align-items: flex-end; gap: 16px; min-height: 212px; padding: 12px 4px 0; margin-bottom: -26px; }
+.ps-who { flex: 0 0 42%; display: flex; justify-content: center; align-items: flex-end; min-height: 200px; }
+.ps-body { position: relative; display: block; margin-bottom: -4px; overflow: hidden; filter: drop-shadow(0 1px 1px rgba(var(--sh),0.6)); animation: psStand 520ms var(--spring) 120ms backwards; transform-origin: 50% 100%; }
+.ps-body img { position: absolute; max-width: none; image-rendering: pixelated; }
+@keyframes psStand { from { opacity: 0; transform: translateY(26px) scale(0.92); } }
+.ps-face { width: 124px; height: 124px; font-size: 40px; margin-bottom: 26px; }
+.ps-id { flex: 1; min-width: 0; padding: 0 0 24px; }
+.ps-id h2 { font-family: 'Permanent Marker', var(--brush); font-weight: 400; font-size: 40px; line-height: 1.05; overflow-wrap: anywhere; }
+.ps-id p { font-family: var(--brush); font-size: 20px; line-height: 1.2; margin-top: 6px; }
+.ps-role { display: flex; align-items: center; gap: 6px; } .ps-role svg { width: 17px; height: 17px; fill: currentColor; }
+.ps-now.on::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: #22C55E; box-shadow: 0 0 7px rgba(34,197,94,0.75); vertical-align: 1px; }
+.ps-streak b { font-family: 'Permanent Marker', var(--brush); font-weight: 400; font-size: 34px; line-height: 1; margin-right: 3px; }
+/* the week */
+.board.ps-board { margin: 14px 7px 4px; }
+.ps-week { display: flex; align-items: center; gap: 12px; }
+.ps-week b { display: block; font-family: var(--brush); font-weight: 400; font-size: 23px; line-height: 1.1; }
+.ps-week .lg-days { gap: min(9px, 2vw); margin-top: 9px; } .ps-week .lg-days i { width: 24px; height: 27px; font-size: 23px; }
+.ps-score { text-align: center; color: var(--ch); } .ps-score b { font-size: 50px; line-height: 0.9; } .ps-score small { display: block; font-family: var(--brush); font-size: 21px; line-height: 1.1; color: #F2D48A; } .vexel-light .ps-score small { color: #B4600C; }
+.ps-board .board-foot { padding-top: 12px; }
+/* their last workouts */
+.ps-log { padding: 12px 6px 8px; margin: 4px 6px 0; list-style: none; }
+.ps-log li + li { border-top: 1.4px dashed color-mix(in srgb, var(--pi) 26%, transparent); }
+.ps-log button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 62px; padding: 9px 10px; text-align: left; }
+.ps-log b { display: block; font-size: 17px; font-weight: 750; line-height: 1.25; color: var(--pi); }
+.ps-log button span span { display: block; font-size: 14.5px; font-weight: 550; color: var(--pi2); }
+.ps-log em { font-style: normal; font-family: var(--brush); font-size: 18px; margin-left: 8px; color: #B4431C; }
+.ps-log svg { width: 21px; height: 21px; color: var(--pi2); flex-shrink: 0; transition: transform 260ms var(--ease-out); } .ps-log .open svg { transform: rotate(180deg); }
+.ps-log dl { padding: 0 10px 12px; animation: vexelFadeIn 220ms ease; }
+.ps-log dl div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 14.5px; color: var(--pi); }
+.ps-log dt { font-weight: 600; min-width: 0; } .ps-log dd { flex-shrink: 0; color: var(--pi2); font-weight: 550; font-variant-numeric: tabular-nums; } .ps-log dd b { display: inline; font-size: 14.5px; margin-left: 8px; }
+/* what they lift, and what you lift */
+.ps-lifts { position: relative; padding: 18px 20px 20px; display: grid; gap: 17px; margin: 0 2px; }
+.ps-lift b { display: block; font-size: 15.5px; font-weight: 800; margin-bottom: 6px; }
+.ps-lift p { display: grid; grid-template-columns: 54px 1fr 84px; align-items: center; gap: 9px; min-height: 25px; font-size: 14px; font-weight: 650; }
+.ps-lift p > span { color: var(--t2, #A1A1AA); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .vexel-light .ps-lift p > span { color: #6A5F4E; }
+.ps-lift p > i { height: 12px; border-radius: 2px; background: linear-gradient(90deg, var(--c) calc(var(--w) * 100%), rgba(0,0,0,0.34) 0); box-shadow: inset 0 1px 2px rgba(0,0,0,0.6); }
+.vexel-light .ps-lift p > i { background: linear-gradient(90deg, var(--c) calc(var(--w) * 100%), rgba(90,70,40,0.2) 0); box-shadow: inset 0 1px 1.5px rgba(var(--sh),0.35); }
+.ps-lift.solo p { grid-template-columns: 1fr 84px; }
+.ps-lift .them { --c: var(--them); } .ps-lift .me { --c: var(--accent); }
+.ps-lift em { font-style: normal; font-size: 17px; font-weight: 850; font-variant-numeric: tabular-nums; white-space: nowrap; } .ps-lift em small { font-size: 13px; font-weight: 650; opacity: 0.7; }
+/* what they've won */
+.ps-won { position: relative; display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px 16px; padding: 4px 14px 0; }
+.ps-won > .ledge { flex: 1 0 calc(100% + 32px); margin: -8px -18px 0; }
+.ps-won > span { line-height: 0; }
+/* (medals hang off a steel rail) */
+.ps-medals { position: relative; display: flex; align-items: flex-start; gap: 5px; align-self: flex-start; padding: 5px 0 14px; } .ps-medals::before { content: ''; position: absolute; left: -9px; right: -9px; top: 2px; height: 8px; border-radius: 3px; background: linear-gradient(180deg, #8C8891, #4A474F 55%, #2B292E); box-shadow: 0 2px 3px rgba(var(--sh),0.6); }
+.ps-weeks { font-style: normal; line-height: 1.2 !important; align-self: center; margin-left: 6px; }
+.vexel-light .ps-medals::before { background: linear-gradient(180deg, #F2ECDD, #CDC3AC 55%, #A99D84); }
+.ps-medals .hw { position: relative; }
+/* what you can do about it */
+.ps-do { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; padding-top: 6px; }
+.ps-do .press { min-height: 54px; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 16px; font-weight: 800; position: relative; } .ps-do svg { width: 19px; height: 19px; }
+.glass-sheet.ps-talk { padding: 26px 14px 14px; } .ps-talk > .plate { margin: 0; }
+@media (max-width: 350px) { .ps-id h2 { font-size: 33px; } .ps-week .lg-days i { width: 20px; } .ps-lift p { grid-template-columns: 46px 1fr 78px; } }
+@media (prefers-reduced-motion: reduce) { .ps-body { animation: none; } }

@@ -8,6 +8,7 @@ import { LOCAL_PROFILE_KEY, LOCAL_WORKOUTS_KEY, LOCAL_BW_KEY, writeLocalJSON } f
 import { DEFAULT_NOTIFY_PREFS } from '../lib/notifyContent.js';
 import { heartbeat, syncPushProfile, scheduleRestAlarm, cancelRestAlarm, setBadge } from '../lib/push.js';
 import { removeMembership } from '../lib/squad.js';
+import { squadCodes } from '../lib/squads.js';
 import { isWorking } from '../lib/rules.js';
 import { stampUnits } from '../lib/units.js';
 import { activePause } from '../lib/trainPlan.js';
@@ -22,8 +23,8 @@ const REST_QUIET = 6000; // still in the app this close to the end of a rest: yo
 const sigOf = ({ profile, rawWorkouts, rawWeighIns }) =>
   hashText(
     JSON.stringify([
-      rawWorkouts, rawWeighIns, profile.routines, profile.customExercises, profile.pinnedNotes, profile.displayName, profile.goalLog, profile.pauses, profile.unit,
-      profile.muscleGoal, profile.squadCode, profile.avatar, profile.plates, profile.leagueWeeks, profile.placings, profile.goalWeight,
+      rawWorkouts, rawWeighIns, profile.routines, profile.plans, profile.planId, profile.goals, profile.customExercises, profile.pinnedNotes, profile.displayName, profile.goalLog, profile.pauses, profile.unit,
+      profile.muscleGoal, profile.squadCode, profile.avatar, profile.plates, profile.leagueWeeks, profile.placings, profile.placingsBy, profile.squads, profile.goalWeight,
     ])
   );
 
@@ -77,7 +78,7 @@ export function useBackups({ cloud, onRestored }) {
       };
       const res = await restoreIntoAccount({ user, data: incoming, mode, currentWorkouts: cur.rawWorkouts, currentBodyweight: cur.rawWeighIns, onProgress });
       // the old phone's account was in the squad too: don't show the same person twice
-      if (data.uid && user?.uid && data.uid !== user.uid && res.profile?.squadCode) removeMembership(res.profile.squadCode, data.uid);
+      if (data.uid && user?.uid && data.uid !== user.uid) new Set([res.profile?.squadCode, ...squadCodes(res.profile || {})].filter(Boolean)).forEach((code) => removeMembership(code, data.uid));
       setProfile((prev) => {
         const next = { ...tidyProfile(mode === 'merge' ? { ...prev, ...res.profile } : res.profile), onboarded: true };
         writeLocalJSON(LOCAL_PROFILE_KEY, next);
@@ -144,6 +145,7 @@ export function usePushSync({ user, profile, stats, workouts, counted, league, p
           prefs,
           name: profile.displayName || '',
           squadCode: profile.squadCode || '',
+          squads: (profile.squads || []).map((s) => ({ code: s.code, name: s.name })),
           summary: {
             nextDay: stats.nextRoutine?.name || '',
             weekKey: league.current.weekKey,
@@ -163,7 +165,7 @@ export function usePushSync({ user, profile, stats, workouts, counted, league, p
       4000
     );
     return () => clearTimeout(t);
-  }, [on, user, prefs, profile.displayName, profile.squadCode, profile.unit, stats, league, lastMonth, place, pause?.to, counted]);
+  }, [on, user, prefs, profile.displayName, profile.squadCode, profile.squads, profile.unit, stats, league, lastMonth, place, pause?.to, counted]);
 
   // Rest's up: only for when you're not in the app. The server holds an alarm from the start of the rest, in case the phone
   // gets locked. If you're still looking at the app a few seconds before the end, the alarm is called off (the app tells you

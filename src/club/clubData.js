@@ -254,3 +254,25 @@ export function talkFacts({ uid, feed = [], lastWorkoutAt, lastPR, pr, week = 0,
   const same = last && Math.abs(secs(last.createdAt) - at) < 3 * 3600;
   return { workout: same && name.length < 22 ? name : '', at, pr: pr ? Math.round(pr) : 0, lift: lastPR?.name ? shortLift(lastPR.name) : '', prAt: secs(lastPR?.at), week, goal, streak };
 }
+
+// ---------------------------------------------------------------- when
+// "Today", "Yesterday", "Monday", then the date
+export const dayText = (d, now = new Date()) => {
+  const n = Math.round((new Date(now).setHours(12, 0, 0, 0) - new Date(d).setHours(12, 0, 0, 0)) / 86400000);
+  if (n <= 0) return 'Today';
+  if (n === 1) return 'Yesterday';
+  if (n < 7) return d.toLocaleDateString('en-US', { weekday: 'long' });
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
+};
+// when somebody last had the app open: [what, the finer detail, are they in it right now]
+export const seenText = ({ seenAt = 0, here = false, live = null }, now = Date.now()) => {
+  const ago = (now - seenAt) / 60000;
+  if (live?.active || (here && ago < 6)) return ['Now', '', true];
+  if (!seenAt) return ['Not lately', ''];
+  const at = new Date(seenAt);
+  const clock = at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  if (ago < 2) return ['Just now', ''];
+  if (ago < 60) return [`${Math.floor(ago)} min ago`, clock];
+  const day = dayText(at, new Date(now));
+  return [ago < 12 * 60 ? `${Math.floor(ago / 60)}h ago` : day, day === 'Today' || ago < 12 * 60 ? clock : ago < 7 * 1440 ? clock : ''];
+};

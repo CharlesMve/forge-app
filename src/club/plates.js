@@ -14,14 +14,14 @@
 //    two workouts of a day count toward them. Easy ones pay little.
 //  · when the Club arrives: 500 for everyone, plus back pay for your logged history
 //    (up to 650)
-// Where they go: unlocking clothes and accessories in Customize, and things for the whole squad's Club (house.js).
+// Where they go: unlocking clothes and accessories in Customize.
 //
 // The wallet is a ledger of keyed entries kept on your profile (balance = the
 // sum). Writing an entry twice is harmless, so two phones or a retry can never
 // pay the same thing twice:
 //   w:<day>        your first workout that day        q:<week>:<quest>  a quest
 //   m:<milestone>  a milestone                        o:<item>          an unlock (−price; 0 = grandfathered)
-//   c:<thing>:<when>  put toward something for the whole squad's Club (house.js; −amount)   r:<thing>:<squad>  the part that wasn't needed
+//   rf:house         everything you put toward the Club while it was paid for (c:, h:, less r:), given back
 //   h:<thing>      something you paid for by yourself, from before you could share it (−price; 0 = paid back)
 //   tut            the 400 the app gives you to try that out with (once)
 //   l:<day of your plan>:<level>  a day of yours reached a level (0 = it was already there when levels started paying)
@@ -30,9 +30,8 @@
 import { getDateKey, getStartOfWeek, addDays } from '../lib/utils.js';
 import { gainsFromWorkouts, gainsPct } from './clubData.js';
 import { restDaysAt, pausedOn } from '../lib/trainPlan.js';
-import { countsFull } from '../lib/rules.js';
+import { countsFull, workOf } from '../lib/rules.js';
 import { itemsIn, priceOf } from './shop.js';
-import { chippedInto } from './house.js';
 import { MASTERY, masteryOf, timesDone } from '../lib/dayIdentity.js';
 
 // v2: the wallet the Club launches with (a v1 wallet, from testing before launch, starts over)
@@ -58,7 +57,7 @@ export function streakMult(streak) {
 // What a workout pays when it's your first of the day (streak: your streak that day, counting it)
 export function earnFor(w, streak = 1) {
   if (!w) return 0;
-  const sets = num(w.completedSets);
+  const sets = num(w.completedSets) || workOf(w);
   const real = sets > 0 || num(w.durationSec) >= 600 || Boolean(w.runTime);
   const base = real ? EARN.base : EARN.light;
   const setBonus = Math.round(EARN.setsMax * (1 - Math.exp(-sets / EARN.setsK)));
@@ -196,7 +195,6 @@ export const MILESTONES = [
   { id: 'squad', title: 'Squad up', desc: 'Join or start a squad', reward: 5, stat: 'squad', target: 1 },
   { id: 'pr1', title: 'First PR', desc: 'Hit your first PR', reward: 10, stat: 'prs', target: 1 },
   { id: 'w10', title: 'Regular', desc: 'Log 10 workouts', reward: 20, stat: 'workouts', target: 10 },
-  { id: 'chip2', title: 'Team player', desc: 'Put Plates toward 2 things for the Club', reward: 50, stat: 'chips', target: 2 },
   { id: 's7', title: 'On a roll', desc: 'Reach a 7-day streak', reward: 25, stat: 'streak', target: 7 },
   { id: 'g50', title: 'Halfway jacked', desc: 'Reach 50% gains', reward: 30, stat: 'gains', target: 50 },
   { id: 'w25', title: 'Committed', desc: 'Log 25 workouts', reward: 40, stat: 'workouts', target: 25 },
@@ -212,7 +210,7 @@ export const MILESTONES = [
 ];
 
 // lifetime numbers milestones look at (workouts and PRs: first two workouts a day only)
-export function lifetimeStats({ workouts, streakWorkouts = workouts, goal, hasAvatar, inSquad, gainsSince = null, ledger = null, now = new Date() }) {
+export function lifetimeStats({ workouts, streakWorkouts = workouts, goal, hasAvatar, inSquad, gainsSince = null, now = new Date() }) {
   const counted = countedWorkouts(workouts);
   return {
     workouts: counted.length,
@@ -222,7 +220,6 @@ export function lifetimeStats({ workouts, streakWorkouts = workouts, goal, hasAv
     gains: gainsSince ? gainsPct(gainsFromWorkouts(workouts, goal, now, gainsSince).max) : 0,
     avatar: hasAvatar ? 1 : 0,
     squad: inSquad ? 1 : 0,
-    chips: chippedInto(ledger),
   };
 }
 export function milestoneList(life, ledger) {

@@ -49,7 +49,7 @@ function Num({ value, onChange, label, max = 2500, decimal = false }) {
   );
 }
 
-export function PastWorkoutSheet({ workout = null, dayKey = null, routines, unit, lifts, stats, allExercises, getExerciseMeta, onSaveEdit, onAdd, onClose }) {
+export function PastWorkoutSheet({ workout = null, dayKey = null, routines, unit, lifts, stats, allExercises, getExerciseMeta, onSaveEdit, onAdd, onRun, onClose }) {
   const adding = !workout;
   const [routine, setRoutine] = useState(null); // adding: which day it was (false = freestyle)
   const [list, setList] = useState(() => (workout?.exercises || []).map((ex) => ({ ...ex, k: uid(), sets: ex.sets.map((s) => ({ ...s, k: uid() })) })));
@@ -103,7 +103,7 @@ export function PastWorkoutSheet({ workout = null, dayKey = null, routines, unit
             {adding && routine === null ? (
               <div className="space-y-2">
                 {routines.map((r) => (
-                  <button key={r.id} onClick={() => pick(r)} className="w-full min-h-[62px] rounded-2xl bg-[#1C1C21] px-4 flex items-center justify-between gap-3 text-left forge-tap">
+                  <button key={r.id} onClick={() => pick(r)} className="w-full min-h-[62px] rounded-2xl bg-[#1C1C21] px-4 flex items-center justify-between gap-3 text-left vexel-tap">
                     <span className="min-w-0">
                       <span className="block text-[16px] font-bold truncate">{r.name}</span>
                       <span className="block text-[13.5px] text-zinc-400 truncate">{r.exercises.map((e) => getExerciseMeta(e.id).name).slice(0, 3).join(', ') || 'No lifts yet'}</span>
@@ -111,7 +111,14 @@ export function PastWorkoutSheet({ workout = null, dayKey = null, routines, unit
                     <ChevronRight className="w-5 h-5 text-zinc-500 flex-shrink-0" />
                   </button>
                 ))}
-                <button onClick={() => pick(null)} className="w-full min-h-[56px] rounded-2xl border border-dashed border-white/15 px-4 flex items-center gap-3 text-[15px] font-bold text-zinc-300 forge-tap forge-ss-add">
+                <button onClick={onRun} className="w-full min-h-[62px] rounded-2xl bg-[#1C1C21] px-4 flex items-center justify-between gap-3 text-left vexel-tap">
+                  <span className="min-w-0">
+                    <span className="block text-[16px] font-bold">Run</span>
+                    <span className="block text-[13.5px] text-zinc-400">How long, and how far</span>
+                  </span>
+                  <ChevronRight className="w-5 h-5 text-zinc-500 flex-shrink-0" />
+                </button>
+                <button onClick={() => pick(null)} className="w-full min-h-[56px] rounded-2xl border border-dashed border-white/15 px-4 flex items-center gap-3 text-[15px] font-bold text-zinc-300 vexel-tap vexel-ss-add">
                   <Dumbbell className="w-5 h-5" /> Something else
                 </button>
               </div>
@@ -153,7 +160,7 @@ export function PastWorkoutSheet({ workout = null, dayKey = null, routines, unit
                     </div>
                   );
                 })}
-                <button onClick={() => setPicking(true)} className="w-full min-h-[50px] rounded-2xl border border-dashed border-white/15 text-[14.5px] font-bold text-zinc-300 flex items-center justify-center gap-1.5 forge-tap forge-ss-add">
+                <button onClick={() => setPicking(true)} className="w-full min-h-[50px] rounded-2xl border border-dashed border-white/15 text-[14.5px] font-bold text-zinc-300 flex items-center justify-center gap-1.5 vexel-tap vexel-ss-add">
                   <Plus className="w-4 h-4" strokeWidth={2.6} /> Add a lift
                 </button>
                 {adding && (
@@ -187,7 +194,7 @@ export function PastWorkoutSheet({ workout = null, dayKey = null, routines, unit
                   else onSaveEdit(workout, { exercises, sessionNote: note });
                   close();
                 }}
-                className="relative w-full min-h-[54px] rounded-2xl accent-bg font-extrabold text-[16.5px] forge-tap disabled:opacity-40"
+                className="relative w-full min-h-[54px] rounded-2xl accent-bg font-extrabold text-[16.5px] vexel-tap disabled:opacity-40"
               >
                 {adding ? `Add ${sets} set${sets === 1 ? '' : 's'}` : 'Save changes'}
                 <Haptic />

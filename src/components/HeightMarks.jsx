@@ -2,7 +2,8 @@
 // HEIGHT MARKS: how strong you've got, the way a kid's height goes up a door
 // frame. A plank on the wall with a pencil line for every new best, dated, and
 // you standing against it. Run a finger down the marks (or tap one) and you're
-// as tall as you were that day.
+// as tall as you were that day. With `every`, it's not the bests but your last
+// workouts, each one where it came to, and you start on the latest.
 //   points: [{ t, v, label, star }]   the same ones LineChart takes
 // ============================================================================
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -28,8 +29,8 @@ const GAP = 27; // between two labels
 const HEAD = 62; // the mark you're on takes this much (with what the number is under it, a line more)
 const NAME = 25;
 
-export function HeightMarks({ points, unit, format, look, build, label, name = '' }) {
-  const head = HEAD + (name ? NAME : 0);
+export function HeightMarks({ points, unit, format, look, build, label, name = '', every = false }) {
+  const head = HEAD + (name ? NAME : every ? 12 : 0);
   const box = useRef(null);
   const pane = usePane();
   const [w, setW] = useState(358);
@@ -54,7 +55,9 @@ export function HeightMarks({ points, unit, format, look, build, label, name = '
   const H = w < 330 ? 296 : 332;
   const feet = H - FOOT;
   const m = useMemo(() => {
-    const vs = points.map((p) => p.v);
+    const fit = Math.max(2, Math.floor((H - TOP - head - 14) / GAP));
+    const shown = every ? points.slice(-fit) : points;
+    const vs = shown.map((p) => p.v);
     const lo = Math.min(...vs);
     const hi = Math.max(...vs);
     // a small gain is a small step up the plank, not the whole wall
@@ -67,8 +70,7 @@ export function HeightMarks({ points, unit, format, look, build, label, name = '
       return true;
     });
     // the first one, and as many of the newest as fit
-    const fit = Math.max(2, Math.floor((H - TOP - head - 14) / GAP));
-    const marks = (grew.length > fit ? [grew[0], ...grew.slice(1 - fit)] : grew).map((p) => ({ ...p, y: Y(p.v) })).reverse();
+    const marks = every ? shown.map((p) => ({ ...p, y: Y(p.v) })).sort((a, b) => b.v - a.v || b.t - a.t) : (grew.length > fit ? [grew[0], ...grew.slice(1 - fit)] : grew).map((p) => ({ ...p, y: Y(p.v) })).reverse();
     const step = hi === lo ? 5 : nice(Math.max(1, (hi - lo) / 3));
     const perStep = hi === lo ? 40 : (step / (hi - lo)) * reach;
     const ticks = [];
@@ -77,10 +79,10 @@ export function HeightMarks({ points, unit, format, look, build, label, name = '
       if (y > H - 14 || v <= 0) break;
       if (y > 12) ticks.push({ v, y });
     }
-    return { marks, ticks, tries: points.map((p) => ({ y: Y(p.v), t: p.t })), minor: perStep / 5 };
-  }, [points, feet, H, head]);
+    return { marks, ticks, latest: every ? marks.findIndex((k) => k.t === shown[shown.length - 1].t) : 0, tries: every ? [] : points.map((p) => ({ y: Y(p.v), t: p.t })), minor: perStep / 5 };
+  }, [points, feet, H, head, every]);
 
-  const at = sel === null || sel >= m.marks.length ? 0 : sel;
+  const at = sel === null || sel >= m.marks.length ? m.latest : sel;
   const on = m.marks[at];
   // labels keep out of each other's way; the one you're on is bigger
   const labels = useMemo(() => {
@@ -127,7 +129,7 @@ export function HeightMarks({ points, unit, format, look, build, label, name = '
       onPointerDown={pick}
       onPointerMove={(e) => (e.pointerType !== 'mouse' || e.buttons) && pick(e)}
       role="group"
-      aria-label={`${label}: ${m.marks.length} best${m.marks.length === 1 ? '' : 's'}, now ${format(m.marks[0].v)} ${unit}`}
+      aria-label={every ? `${label}: your last ${m.marks.length} workouts, ${format(m.marks[m.latest].v)} ${unit} the last time` : `${label}: ${m.marks.length} best${m.marks.length === 1 ? '' : 's'}, now ${format(m.marks[0].v)} ${unit}`}
     >
       {/* you */}
       {pose && (
@@ -179,6 +181,8 @@ export function HeightMarks({ points, unit, format, look, build, label, name = '
           ))}
         </g>
         {m.marks.map((k, i) => {
+          // (the same weight again shares a line: the one you're on, or the newest)
+          if (every && i !== at && (m.marks[at].v === k.v || m.marks[i - 1]?.v === k.v)) return null;
           const x0 = i === at ? guyX + guyCol * 0.34 : plankX + 3;
           const x1 = plankX + PLANK + 13;
           const ly = labels[i].mid;

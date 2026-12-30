@@ -16,6 +16,7 @@ import { PLATE_SVG } from '../club/plateIcon.js';
 import { AVATAR_COLORS } from '../constants.js';
 import { OnWall } from '../app/Wall.jsx';
 import { Count } from './Count.jsx';
+import { BoardPages, PER_BOARD_PAGE } from './BoardPages.jsx';
 import { FaceIcon } from './FaceIcon.jsx';
 import { Haptic } from './Haptic.jsx';
 import { Sheet } from './Sheet.jsx';
@@ -129,7 +130,7 @@ export function Results({ res, more = false, soundEnabled = false, onCase, onClo
         <div className="wall-page">
           <div ref={box} className={`rs ${week ? 'week' : 'season'}`} style={{ '--drop': `${T.drop}ms`, '--land': `${T.land}ms`, '--px': `${px}px` }}>
             <i className="rs-lamp" aria-hidden="true" />
-            <button onClick={() => go(close, false)} className="forge-head-btn wall-x" aria-label="Close">
+            <button onClick={() => go(close, false)} className="vexel-head-btn wall-x" aria-label="Close">
               <X className="w-5 h-5" />
             </button>
 
@@ -160,8 +161,9 @@ export function Results({ res, more = false, soundEnabled = false, onCase, onClo
             </div>
 
             <div className="board rs-board">
+              <BoardPages mine={rows.findIndex((r) => r.isMe)}>
               {rows.map((r, i) => (
-                <div key={r.uid} className={`lg-row ${r.isMe ? 'me' : ''}`} style={{ animationDelay: `${T.row(i)}ms` }}>
+                <div key={r.uid} className={`lg-row ${r.isMe ? 'me' : ''}`} style={{ animationDelay: `${T.row(i % PER_BOARD_PAGE)}ms` }}>
                   <span className="lg-place">{r.out ? <Snowflake className="w-4 h-4" /> : r.place}</span>
                   <FaceIcon uid={r.uid} name={r.name} color={r.avatarColor || AVATAR_COLORS[0]} className="w-9 h-9 text-[12px]" />
                   <span className="rs-who">
@@ -185,6 +187,7 @@ export function Results({ res, more = false, soundEnabled = false, onCase, onClo
                   )}
                 </div>
               ))}
+              </BoardPages>
               {!week && won ? (
                 <p className="board-foot">It’s up in the Club until somebody else wins</p>
               ) : (

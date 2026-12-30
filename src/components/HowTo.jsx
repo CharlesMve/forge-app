@@ -42,7 +42,8 @@ export function HowToProvider({ profile, gains, children }) {
 export function HowToButton({ meta, kind = 'chip', className = '', before }) {
   const open = useHowTo();
   const video = Boolean(howTo(meta?.id));
-  if (!open || !(video || meta?.prep?.how)) return null;
+  const told = meta?.prep?.how || meta?.how; // (in words, when there's no video)
+  if (!open || !(video || told)) return null;
   const go = (e) => {
     e.stopPropagation();
     before?.();
@@ -50,22 +51,22 @@ export function HowToButton({ meta, kind = 'chip', className = '', before }) {
   };
   if (kind === 'dot')
     return (
-      <button type="button" onClick={go} className={`ht-dot forge-tap ${className}`} aria-label={`How to do ${meta.name}`}>
+      <button type="button" onClick={go} className={`ht-dot vexel-tap ${className}`} aria-label={`How to do ${meta.name}`}>
         <i className={video ? '' : 'words'}>{video ? <Play /> : <Info />}</i>
       </button>
     );
   if (kind === 'row')
     return (
-      <button type="button" onClick={go} className={`ht-row rounded-2xl bg-[#1C1C21] forge-tap ${className}`}>
+      <button type="button" onClick={go} className={`ht-row rounded-2xl bg-[#1C1C21] vexel-tap ${className}`}>
         <i className={video ? '' : 'words'}>{video ? <Play /> : <Info />}</i>
         <span>
           <b>How to do it</b>
-          <small>{video ? howTo(meta.id).on : meta.prep.how}</small>
+          <small>{video ? howTo(meta.id).on : told}</small>
         </span>
       </button>
     );
   return (
-    <button type="button" onClick={go} className={`chip forge-tap ${className}`}>
+    <button type="button" onClick={go} className={`chip vexel-tap ${className}`}>
       {video ? <Play className="w-3.5 h-3.5" fill="currentColor" strokeWidth={2} /> : <Info className="w-4 h-4" />} How to
     </button>
   );
@@ -80,7 +81,7 @@ function HowToSheet({ meta, look, yours, onClose }) {
           <div className="flex items-start gap-3">
             <div className="flex-1 min-w-0">
               <h3 className="font-extrabold text-[20px] leading-tight text-zinc-50 text-balance">{meta.name}</h3>
-              {how ? <p className="text-[14.5px] font-semibold text-zinc-400 mt-1">{how.on}</p> : <PrepTag className="mt-2" />}
+              {how ? <p className="text-[14.5px] font-semibold text-zinc-400 mt-1">{how.on}</p> : meta.prepOnly ? <PrepTag className="mt-2" /> : null}
             </div>
             <button onClick={close} className="min-w-[44px] min-h-[44px] -mr-2 -mt-1 flex items-center justify-center text-zinc-400" aria-label="Close">
               <X className="w-5 h-5" />
@@ -229,7 +230,7 @@ function Stage({ id, box, look, name }) {
         </div>
         <button
           type="button"
-          className={`ht-slow forge-tap ${slow ? 'on' : ''}`}
+          className={`ht-slow vexel-tap ${slow ? 'on' : ''}`}
           aria-pressed={slow}
           onClick={() => {
             triggerHaptic(5);

@@ -1,0 +1,82 @@
+/* ---------- the title screen for anybody who isn't in the app yet (components/GetApp.jsx) ---------- */
+.ga { position: relative; z-index: 1; width: 100%; max-width: 440px; min-height: 100dvh; margin: 0 auto; padding: max(calc(env(safe-area-inset-top, 0px) + 14px), 22px) 18px max(calc(env(safe-area-inset-bottom, 0px) + 14px), 22px); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ga-hi { font-size: 21px !important; margin-bottom: 9px; }
+.onb-sign.ga-sign { font-size: 60px; padding: 17px 24px 20px; }
+.ga-say { margin-top: 17px; font-size: 21px !important; text-align: center; }
+.ga-card { position: relative; width: 100%; margin-top: 16px; padding: 14px 14px 12px; }
+.ga-art { position: relative; height: 252px; overflow: hidden; border-radius: 7px; display: flex; justify-content: center;
+  background: radial-gradient(90% 90% at 50% 20%, color-mix(in srgb, var(--accent) 52%, transparent), transparent 76%), var(--t-wall) 50% -40px / var(--wall-w) var(--wall-h), var(--wall-c); box-shadow: inset 0 2px 5px rgba(0,0,0,0.7), 0 1px 0 var(--lip); }
+.ga-steps { list-style: none; margin: 10px 0 0; padding: 0 2px; }
+.ga-steps li { display: flex; align-items: center; gap: 11px; min-height: 35px; padding: 3px 7px 3px 6px; border-radius: 9px; font-size: 14.7px; letter-spacing: -0.005em; font-weight: 600; line-height: 1.3; color: var(--ink-2); transition: background 260ms ease, color 260ms ease; }
+.ga-steps b { font-weight: 800; color: inherit; }
+.ga-steps em { flex-shrink: 0; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-style: normal; font-size: 13.5px; font-weight: 800; background: var(--well); color: var(--ink-2); transition: background 260ms ease, color 260ms ease; }
+.ga-steps li.on { color: var(--ink); background: rgba(255,255,255,0.07); } .ga-steps li.on em { background: var(--accent); color: var(--accent-fg, #fff); } .vexel-light .ga-steps li.on { background: rgba(255,255,255,0.72); }
+.ga-key { display: inline-grid; place-items: center; width: 25px; height: 23px; margin: 0 1px; border-radius: 7px; vertical-align: -5px; background: var(--well); box-shadow: 0 1px 0 var(--lip); } .ga-key svg { width: 15px; height: 15px; }
+.ga-go { padding: 15px 8px 9px; text-align: center; } .ga-go p { text-wrap: balance; font-size: 16px; font-weight: 600; color: var(--ink-2); } .ga-go > b { display: block; margin-top: 4px; font-size: 20px; font-weight: 800; letter-spacing: -0.01em; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; } .ga-go .press { margin-top: 14px; }
+.ga-back { margin-top: 13px; min-height: 44px; padding: 0 12px; font-size: 14.5px; font-weight: 600; color: var(--ink-2); } .ga-back b { color: var(--accent); }
+
+/* ---------- the little phone ---------- */
+.ga-phone { --s1: #1C1C1F; --s2: #2C2C30; --s3: #3A3A3F; --tx: #F5F5F7; --t2: #98989F; --tint: #3D9BFF; position: absolute; bottom: -12px; left: 50%; width: 244px; height: 442px; margin-left: -122px; padding: 6px; border-radius: 40px; background: #050506; box-shadow: 0 0 0 1.5px #8C8C95, 0 0 0 4px #2B2B30, 0 0 34px 2px color-mix(in srgb, var(--accent) 30%, transparent), 0 18px 30px -6px rgba(0,0,0,0.7); transition: transform 620ms cubic-bezier(0.3, 0.9, 0.3, 1); }
+.vexel-light .ga-phone { --s1: #F2F2F6; --s2: #FFFFFF; --s3: #E3E3E8; --tx: #111114; --t2: #77777E; --tint: #0A74F0; box-shadow: 0 0 0 1.5px #8D8D94, 0 0 0 3px #26262A, 0 18px 30px -6px rgba(var(--sh),0.6); }
+.ga-phone.up { transform: translateY(186px); }
+.ga-screen { position: relative; height: 100%; border-radius: 34px; overflow: hidden; background: var(--s1); color: var(--tx); font-size: 13px; font-weight: 600; }
+.ga-screen svg { width: 15px; height: 15px; flex-shrink: 0; } .ga-screen em { font-style: normal; }
+.ga-page { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; background: var(--wall-c) var(--t-wall) 50% 20% / 260px; }
+.ga-page b, .ga-app b { font-family: 'Tilt Neon', 'Permanent Marker', var(--brush); font-size: 34px; line-height: 1.1; font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; color: color-mix(in srgb, var(--accent) 40%, #fff); text-shadow: 0 0 5px var(--accent), 0 0 15px var(--accent); }
+.vexel-light .ga-page b, .vexel-light .ga-app b { color: var(--accent); text-shadow: 0 0 9px color-mix(in srgb, var(--accent) 45%, transparent); }
+.ga-page u { width: 120px; height: 9px; border-radius: 5px; background: color-mix(in srgb, var(--tx) 16%, transparent); } .ga-page u + u { width: 78px; }
+/* Safari's bar */
+.ga-bar { position: absolute; left: 10px; right: 10px; bottom: 21px; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.ga-bar.top { bottom: auto; top: 0; left: 0; right: 0; padding: 40px 10px 9px; background: var(--s1); }
+.ga-pill { flex: 1; min-width: 0; height: 38px; padding: 0 12px; border-radius: 19px; display: flex; align-items: center; gap: 8px; background: var(--s2); box-shadow: 0 0 0 0.5px var(--s3), 0 4px 12px rgba(0,0,0,0.28); } .ga-pill small { flex: 1; min-width: 0; text-align: center; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ga-pill em, .ga-tools em { display: grid; place-items: center; width: 27px; height: 27px; margin: 0 -7px; border-radius: 50%; } .ga-pill em svg { width: 17px; height: 17px; }
+.ga-bar .round { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--s2); box-shadow: 0 0 0 0.5px var(--s3), 0 4px 12px rgba(0,0,0,0.28); }
+.ga-tools { flex: 0 0 100%; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; color: var(--tint); } .ga-tools s { font-size: 23px; line-height: 20px; text-decoration: none; } .ga-tools svg { width: 18px; height: 18px; } .w-share .ga-bar { bottom: 13px; left: 0; right: 0; padding: 0 10px; } .w-share .ga-bar::before { content: ''; position: absolute; inset: -9px 0 -20px; background: var(--s1); z-index: -1; box-shadow: 0 -0.5px 0 var(--s3); }
+/* where the finger's about to go, lit */
+.s-page [data-t='first'], .s-menu [data-t='share'], .s-sheet [data-t='more'] i, .s-all [data-t='add'] { animation: gaHint 700ms ease-in-out 420ms both; }
+@keyframes gaHint { to { box-shadow: 0 0 0 2px var(--accent); } }
+.ga-screen .hit { background: color-mix(in srgb, var(--accent) 45%, transparent) !important; }
+/* its menu */
+.ga-menu { position: absolute; left: 10px; bottom: 21px; width: 168px; padding: 5px; border-radius: 22px; background: var(--s2); box-shadow: 0 0 0 0.5px var(--s3), 0 12px 30px rgba(0,0,0,0.5); transform-origin: 18px 100%; transform: scale(0.2); opacity: 0; transition: transform 300ms var(--spring-soft), opacity 160ms ease; } .w-dots .ga-menu { left: auto; right: 10px; transform-origin: calc(100% - 18px) 100%; }
+.s-menu .ga-menu { transform: none; opacity: 1; }
+.ga-menu > span, .ga-rows > div > span { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .ga-menu > span { flex-direction: row-reverse; justify-content: flex-end; height: 36px; padding: 0 12px; border-radius: 17px; }
+/* the share sheet */
+.ga-sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 236px; padding: 13px 12px; border-radius: 24px 24px 0 0; background: var(--s1); box-shadow: 0 -0.5px 0 var(--s3), 0 -12px 30px rgba(0,0,0,0.45); transform: translateY(104%); transition: transform 460ms cubic-bezier(0.25, 1, 0.3, 1); }
+.s-sheet .ga-sheet:not(.ga-name), .s-all .ga-sheet:not(.ga-name), .s-name .ga-sheet { transform: none; }
+.ga-sheet p { display: flex; align-items: center; gap: 10px; margin-bottom: 11px; } .ga-sheet p > span { min-width: 0; font-size: 13.5px; font-weight: 700; line-height: 1.25; } .ga-sheet p small { display: block; font-size: 11px; font-weight: 500; color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ga-sheet img { width: 38px; height: 38px; border-radius: 9px; flex-shrink: 0; }
+.ga-rows { height: 148px; overflow: hidden; border-radius: 14px; background: var(--s2); } .ga-rows > div { transition: transform 480ms cubic-bezier(0.25, 1, 0.3, 1); } .s-all .ga-rows > div, .s-name .ga-rows > div { transform: translateY(-43px); }
+.ga-rows > div > span { height: 47px; padding: 0 13px; border-radius: 12px; } .ga-rows > div > span + span { border-top: 0.5px solid var(--s3); }
+.ga-screen .dim u { width: 84px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--tx) 17%, transparent); }
+/* the newer sheet: round buttons first, View More at the end of them; then the list */
+.ga-phone:not(.w-share) .ga-rows { opacity: 0; transform: translateY(46px); transition: opacity 240ms ease, transform 420ms cubic-bezier(0.25, 1, 0.3, 1); } .s-all.ga-phone:not(.w-share) .ga-rows, .s-name.ga-phone:not(.w-share) .ga-rows { opacity: 1; transform: none; }
+.ga-round { position: absolute; left: 12px; right: 12px; top: 74px; display: flex; justify-content: space-between; transition: opacity 200ms ease; } .s-all .ga-round, .s-name .ga-round { opacity: 0; }
+.ga-round > span { width: 50px; display: flex; flex-direction: column; align-items: center; gap: 6px; border-radius: 14px; } .ga-round i { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--s2); } .ga-round i svg { width: 18px; height: 18px; } .ga-round u { width: 28px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--tx) 17%, transparent); } .ga-round small { font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+.ga-screen .ga-round .hit { background: none !important; } .ga-round .hit i { background: color-mix(in srgb, var(--accent) 60%, var(--s2)); }
+/* name it, Add */
+.ga-sheet.ga-name { z-index: 2; } .ga-sheet .ga-head { justify-content: space-between; margin-bottom: 15px; } .ga-head span:first-child { width: 42px; } .ga-head span { font-size: 13px !important; text-align: center; } .ga-head em { min-width: 46px; padding: 6px 11px; border-radius: 15px; text-align: center; font-size: 13px; font-weight: 700; color: #fff; background: var(--tint); }
+.ga-name p:not(.ga-head) { padding: 10px 12px; border-radius: 14px; background: var(--s2); } .ga-sheet .ga-tog { justify-content: space-between; font-size: 13px; height: 44px; } .ga-tog i { position: relative; width: 38px; height: 23px; border-radius: 12px; background: #34C759; } .ga-tog i::after { content: ''; position: absolute; right: 2px; top: 2px; width: 19px; height: 19px; border-radius: 50%; background: #fff; }
+/* the Home Screen: the icon drops in */
+.ga-home { position: absolute; inset: 0; z-index: 3; padding: 172px 19px 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 17px 13px; align-content: start; justify-items: center; background: radial-gradient(120% 70% at 20% 0%, #34507E, transparent 70%), radial-gradient(120% 80% at 100% 100%, #5B3A66, transparent 70%), #1B2233; opacity: 0; transition: opacity 340ms ease; pointer-events: none; }
+.s-home .ga-home, .s-open .ga-home { opacity: 1; }
+.ga-home span { width: 42px; text-align: center; } .ga-home u, .ga-home img { display: block; width: 42px; height: 42px; border-radius: 11px; } .ga-home u { background: linear-gradient(170deg, hsl(var(--h) 34% 56%), hsl(var(--h) 38% 42%)); opacity: 0.55; } .ga-home small { display: block; margin: 4px -8px 0; font-size: 10.5px; font-weight: 600; color: #fff; }
+.ga-home .me { border-radius: 12px; background: none !important; } .s-home .me { animation: gaDrop 640ms var(--spring) 160ms backwards; } @keyframes gaDrop { from { opacity: 0; transform: scale(2.1); } } .ga-home .me.hit img { filter: brightness(0.6); }
+/* and in */
+.ga-app { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding-top: 150px; background: var(--wall-c) var(--t-wall) 50% 20% / 260px; clip-path: inset(218px 74px 182px 117px round 12px); opacity: 0; transition: none; }
+.s-open .ga-app { clip-path: inset(0 round 34px); opacity: 1; transition: clip-path 480ms cubic-bezier(0.25, 1, 0.3, 1), opacity 90ms ease; } .ga-app b { font-size: 46px; } .s-open .ga-app b { animation: prnStrike 800ms steps(1) 200ms both; }
+.ga-tabs { position: absolute; left: 14px; right: 14px; bottom: 21px; height: 42px; padding: 0 17px; border-radius: 21px; display: flex; align-items: center; justify-content: space-between; background: color-mix(in srgb, var(--s2) 82%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tx) 26%, transparent); } .ga-tabs svg { width: 18px; height: 18px; } .ga-tabs svg:first-child { color: var(--accent); }
+.ga-finger { z-index: 6; left: -19px; top: -19px; width: 38px; height: 38px; transform: translate3d(122px, 330px, 0); transition: transform 560ms cubic-bezier(0.3, 0.9, 0.3, 1), opacity 260ms ease, scale 150ms ease; } .ga-finger.down { scale: 0.76; } .ga-finger.pull { scale: 0.9; translate: 0 -58px; transition: translate 520ms ease, scale 150ms ease; }
+.ga.other .ga-art { height: 286px; } .ga.other .ga-card { max-width: 380px; }
+@media (max-height: 740px) { .ga-art { height: 214px; } .ga-hi { font-size: 18px !important; margin-bottom: 6px; } .onb-sign.ga-sign { font-size: 48px; padding: 12px 20px 15px; } .ga-say { margin-top: 12px; font-size: 19px !important; } .ga-card { margin-top: 11px; } .ga-steps { margin-top: 7px; } .ga-steps li { min-height: 31px; } .ga { padding-top: max(calc(env(safe-area-inset-top, 0px) + 8px), 12px); padding-bottom: 12px; } }
+@media (max-height: 590px) { .ga-art { height: 158px; } .ga-hi { display: none; } }
+@media (max-width: 384px) { .ga { padding-left: 11px; padding-right: 11px; } .ga-card { padding-left: 11px; padding-right: 11px; } .ga-steps li { font-size: 14px; gap: 9px; } .ga-steps small { font-size: 11.8px; } }
+@media (prefers-reduced-motion: reduce) { .ga-phone *, .ga-phone { transition-duration: 1ms !important; } }
+
+/* ---------- a new version: nothing else until it's on (components/MustUpdate.jsx) ---------- */
+.mu.vexel-solo { position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column; padding: 0 22px max(calc(env(safe-area-inset-bottom, 0px) + 18px), 26px); animation: muIn 420ms ease both; } @keyframes muIn { from { opacity: 0; } }
+.mu > .press { max-width: 436px; margin: 0 auto; outline: none; } .mu-in { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+/* the G's on its way out */
+.mu .tube-light > span { animation: muBad 4.2s steps(1) 1.7s infinite; } @keyframes muBad { 0%, 100% { opacity: 1; } 6% { opacity: 0.12; } 9% { opacity: 0.85; } 13% { opacity: 0.1; } 58% { opacity: 0.7; } 61% { opacity: 0.15; } 71% { opacity: 1; } }
+.mu.off .tube-light, .mu.off .sign-sheen { animation: muOff 520ms steps(1) both; } @keyframes muOff { 0% { opacity: 1; } 18% { opacity: 0.2; } 34% { opacity: 0.8; } 55%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mu .tube-light > span { animation: none; } }
+
+.ga-ios { margin-top: 11px; } .ga-steps small { font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; margin-left: 3px; }

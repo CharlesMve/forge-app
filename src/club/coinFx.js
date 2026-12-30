@@ -16,12 +16,12 @@ export function flyCoins(from, to, { n = 7, onLand, onEach, reverse = false, toE
   }
   const [p, q] = reverse ? [b, a] : [a, b];
   const layer = document.createElement('div');
-  layer.className = 'forge-coin-layer';
+  layer.className = 'vexel-coin-layer';
   document.body.append(layer);
   let landed = 0;
   for (let i = 0; i < n; i++) {
     const c = document.createElement('i');
-    c.className = 'forge-coin';
+    c.className = 'vexel-coin';
     c.innerHTML = PLATE_SVG;
     layer.append(c);
     const sx = p.left + p.width / 2 + (Math.random() - 0.5) * Math.min(80, p.width * 0.6);
@@ -52,8 +52,8 @@ export function flyCoins(from, to, { n = 7, onLand, onEach, reverse = false, toE
 
 // where your Plates are, from wherever you are: the balance in the Club, the Club's button on every other tab
 function wallet() {
-  const pane = document.querySelector('.forge-pane:not([data-off])');
-  const compact = (pane?.querySelector('.forge-pane-scroll')?.scrollTop || 0) > 74;
+  const pane = document.querySelector('.vexel-pane:not([data-off])');
+  const compact = (pane?.querySelector('.vexel-pane-scroll')?.scrollTop || 0) > 74;
   return pane?.querySelector(`[data-plates-pill="${compact ? 'compact' : 'big'}"]`) || document.querySelector('.tb-hits [data-tab="club"]');
 }
 // Plates you got outside the Club: off to where they're kept. (from: an element, or the box it was in)
@@ -73,7 +73,7 @@ export function coinsHome(from, amount, onLand) {
 }
 
 // a quick squash on whatever the coins landed on
-export function bump(el, cls = 'forge-bump') {
+export function bump(el, cls = 'vexel-bump') {
   if (!el) return;
   el.classList.remove(cls);
   void el.offsetWidth;

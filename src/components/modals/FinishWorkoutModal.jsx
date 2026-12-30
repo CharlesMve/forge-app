@@ -17,8 +17,9 @@ import { Haptic } from '../Haptic.jsx';
 import { CoachSays } from '../Marcus.jsx';
 import { useSticky, HOUR } from '../../hooks/useSticky.js';
 import { Pics } from '../DayIcon.jsx';
+import { PicSlot } from '../GymPics.jsx';
 
-const FEELS = [
+export const FEELS = [
   { id: 1, emoji: '😮‍💨', label: 'Rough' },
   { id: 2, emoji: '🙂', label: 'Okay' },
   { id: 3, emoji: '💪', label: 'Solid' },
@@ -38,7 +39,7 @@ function Need({ value, goal, unit, label }) {
           <circle cx="40" cy="40" r="34" className="t" />
           <circle cx="40" cy="40" r="34" className="f" strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, value / goal))} />
         </svg>
-        {ok ? <Check className="w-7 h-7 forge-check-pop" strokeWidth={3.2} /> : <b>{value}</b>}
+        {ok ? <Check className="w-7 h-7 vexel-check-pop" strokeWidth={3.2} /> : <b>{value}</b>}
       </span>
       <span className="fin-need-l">
         {ok ? label : `of ${goal} ${unit}`}
@@ -48,7 +49,7 @@ function Need({ value, goal, unit, label }) {
   );
 }
 
-export function FinishWorkoutModal({ activeWorkout, metaOf, profile, bw = 0, busy, onClose, onConfirm, canSaveTemplate = true }) {
+export function FinishWorkoutModal({ activeWorkout, metaOf, profile, bw = 0, busy, onClose, onConfirm, canSaveTemplate = true, pics }) {
   // Closing this to squeeze in one more set keeps what you typed and picked
   const draft = { ttl: 12 * HOUR, scope: activeWorkout.startedAt };
   const [note, setNote] = useSticky('finish-note', '', draft);
@@ -95,7 +96,7 @@ export function FinishWorkoutModal({ activeWorkout, metaOf, profile, bw = 0, bus
                 </li>
               ))}
             </ul>
-            <button onClick={close} className="relative w-full min-h-[56px] rounded-2xl accent-bg font-extrabold text-[17px] forge-tap">
+            <button onClick={close} className="relative w-full min-h-[56px] rounded-2xl accent-bg font-extrabold text-[17px] vexel-tap">
               Keep going
               <Haptic />
             </button>
@@ -170,9 +171,9 @@ export function FinishWorkoutModal({ activeWorkout, metaOf, profile, bw = 0, bus
                       setFeel(on ? null : f.id);
                     }}
                     aria-pressed={on}
-                    className={`relative min-h-[60px] rounded-2xl flex flex-col items-center justify-center gap-0.5 forge-tap ${on ? 'accent-muted-bg' : 'bg-[#1C1C21] text-zinc-400'}`}
+                    className={`relative min-h-[60px] rounded-2xl flex flex-col items-center justify-center gap-0.5 vexel-tap ${on ? 'accent-muted-bg' : 'bg-[#1C1C21] text-zinc-400'}`}
                   >
-                    <span className={`text-[24px] leading-none ${on ? 'forge-feel-on' : feel ? 'opacity-50 grayscale-[60%]' : ''}`}><Pics>{f.emoji}</Pics></span>
+                    <span className={`text-[24px] leading-none ${on ? 'vexel-feel-on' : feel ? 'opacity-50 grayscale-[60%]' : ''}`}><Pics>{f.emoji}</Pics></span>
                     <span className="text-[11.5px] font-bold">{f.label}</span>
                     <Haptic />
                   </button>
@@ -180,6 +181,8 @@ export function FinishWorkoutModal({ activeWorkout, metaOf, profile, bw = 0, bus
               })}
             </div>
           </div>
+
+          {!short && <PicSlot pics={pics} />}
 
           <input
             value={note}
@@ -197,10 +200,10 @@ export function FinishWorkoutModal({ activeWorkout, metaOf, profile, bw = 0, bus
           )}
 
           <div className="grid grid-cols-[1fr_1.7fr] gap-2">
-            <button onClick={close} className="min-h-[54px] rounded-2xl bg-[#1C1C21] font-bold text-[16px] forge-tap">
+            <button onClick={close} className="min-h-[54px] rounded-2xl bg-[#1C1C21] font-bold text-[16px] vexel-tap">
               Back
             </button>
-            <button disabled={busy} onClick={() => onConfirm({ note, saveTemplate, feel })} className="relative min-h-[54px] rounded-2xl accent-bg font-extrabold text-[16px] forge-tap disabled:opacity-60">
+            <button disabled={busy} onClick={() => onConfirm({ note, saveTemplate, feel })} className="relative min-h-[54px] rounded-2xl accent-bg font-extrabold text-[16px] vexel-tap disabled:opacity-60">
               {busy ? 'Saving…' : 'Save workout'}
               <Haptic />
             </button>

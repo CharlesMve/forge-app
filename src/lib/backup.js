@@ -1,7 +1,7 @@
 // ============================================================================
 // BACKUPS
 // Your history lives under an anonymous account. If the Home Screen icon is
-// deleted (or Safari data is cleared) that account is gone, so FORGE keeps:
+// deleted (or Safari data is cleared) that account is gone, so Vexel keeps:
 //  1. A RECOVERY CODE backup: your data, gzipped and encrypted on the phone
 //     with a key made from the code, stored in Firestore under a hash of the
 //     code. Nobody can read it without the code. Restore it on any phone.
@@ -21,14 +21,32 @@ const dec = new TextDecoder();
 export const generateRecoveryCode = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   const chars = [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
-  return `FORGE-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}`;
+  return `VEXEL-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}`;
 };
+// Codes from before the app was called Vexel start with FORGE-. Only the 12 letters after it matter, so either works.
+const PREFIX = /^(VEXEL|FORGE)/;
 export const normalizeCode = (raw) => {
-  const clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^FORGE/, '');
+  const all = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const clean = all.replace(PREFIX, '');
   if (clean.length !== 12) return null;
   if ([...clean].some((c) => !CODE_ALPHABET.includes(c))) return null;
-  return `FORGE-${clean.slice(0, 4)}-${clean.slice(4, 8)}-${clean.slice(8, 12)}`;
+  return `${all.match(PREFIX)?.[1] || 'VEXEL'}-${clean.slice(0, 4)}-${clean.slice(4, 8)}-${clean.slice(8, 12)}`;
 };
+// Typing "vexel7k2m..." turns into VEXEL-7K2M-...
+export const formatCode = (raw) => {
+  let rest = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  let pre = 'VEXEL';
+  let n = 0;
+  for (let m; (m = rest.match(PREFIX)); n++) {
+    pre = m[1];
+    rest = rest.slice(5);
+  }
+  const groups = rest.slice(0, 12).match(/.{1,4}/g);
+  if (groups) return `${pre}-${groups.join('-')}`;
+  return n > 1 || (n && /-$/.test(raw)) ? `${pre}-` : ''; // (you typed the first part yourself)
+};
+// what a code is locked and filed under: the same whichever name is on it
+const lockOf = (code) => String(code).replace(PREFIX, 'FORGE');
 
 const b64 = (buf) => {
   let s = '';
@@ -39,9 +57,9 @@ const b64 = (buf) => {
 const unb64 = (str) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
-const backupId = async (code) => hex(await crypto.subtle.digest('SHA-256', enc.encode(`forge-id:${code}`))).slice(0, 40);
+const backupId = async (code) => hex(await crypto.subtle.digest('SHA-256', enc.encode(`forge-id:${lockOf(code)}`))).slice(0, 40);
 const keyFor = async (code) => {
-  const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveKey']);
+  const base = await crypto.subtle.importKey('raw', enc.encode(lockOf(code)), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     { name: 'PBKDF2', salt: enc.encode(`forge-backup-v1:${appId}`), iterations: 150000, hash: 'SHA-256' },
     base,
@@ -68,7 +86,7 @@ const stripLocal = (p) => {
 };
 export function buildBackup({ uid, profile, workouts, bodyweight }) {
   return {
-    app: 'forge',
+    app: 'vexel',
     version: BACKUP_VERSION,
     createdAt: new Date().toISOString(),
     uid: uid || null,
@@ -91,7 +109,7 @@ export const backupSummary = (data) => {
     squadCode: data?.profile?.squadCode || '',
   };
 };
-export const isForgeBackup = (data) => data && data.app === 'forge' && Array.isArray(data.workouts) && data.profile;
+export const isVexelBackup = (data) => data && ['vexel', 'forge'].includes(data.app) && Array.isArray(data.workouts) && data.profile;
 
 // ---------- where cloud backups live ----------
 // Firestore in the real app; the phone's storage in the preview (no Firebase there)
@@ -157,19 +175,19 @@ export async function cloudRestore(rawCode) {
   }
   const bytes = meta.gz ? await gunzip(plain) : plain;
   const data = JSON.parse(dec.decode(bytes));
-  if (!isForgeBackup(data)) throw new Error('not-forge');
+  if (!isVexelBackup(data)) throw new Error('not-vexel');
   return { data, code, at: meta.at ? new Date(meta.at) : null };
 }
 
 // ---------- backup file ----------
 export async function saveBackupFile(data) {
-  const name = `FORGE backup ${new Date().toISOString().slice(0, 10)}.json`;
+  const name = `Vexel backup ${new Date().toISOString().slice(0, 10)}.json`;
   const text = JSON.stringify(data, null, 1);
   const file = new File([text], name, { type: 'application/json' });
   // iPhone: the share sheet has "Save to Files" (iCloud Drive)
   try {
     if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'FORGE backup' });
+      await navigator.share({ files: [file], title: 'Vexel backup' });
       return { ok: true, via: 'share' };
     }
   } catch (err) {
@@ -198,9 +216,9 @@ export async function readBackupFile(file) {
   } catch {
     throw new Error('not-json');
   }
-  // Older FORGE exports: { profile, workouts }
-  if (!data.app && data.profile && Array.isArray(data.workouts)) data = { app: 'forge', version: 0, ...data, bodyweight: data.bodyweight || [] };
-  if (!isForgeBackup(data)) throw new Error('not-forge');
+  // Older exports: { profile, workouts }
+  if (!data.app && data.profile && Array.isArray(data.workouts)) data = { app: 'vexel', version: 0, ...data, bodyweight: data.bodyweight || [] };
+  if (!isVexelBackup(data)) throw new Error('not-vexel');
   return data;
 }
 
@@ -237,8 +255,10 @@ export async function restoreIntoAccount({ user, data, mode = 'merge', currentWo
   }
 
   // The old account's squad spot would show up as a ghost member: remove it
-  if (data.uid && data.uid !== uid && prof.squadCode) {
-    deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'squad_members', `${prof.squadCode}_${data.uid}`)).catch(() => {});
+  if (data.uid && data.uid !== uid) {
+    new Set([prof.squadCode, ...(Array.isArray(prof.squads) ? prof.squads.map((s) => s?.code) : [])].filter(Boolean)).forEach((code) =>
+      deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'squad_members', `${code}_${data.uid}`)).catch(() => {})
+    );
   }
   return { local: false, profile: prof };
 }

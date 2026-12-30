@@ -1,26 +1,7 @@
 /* ==========================================================================
-   THE LIBRARY (components/Books.jsx): training manuals on mahogany shelves.
-   The case is rough boards of the same dark mahogany as the trophies
-   (assets/trophy): one across the top, two sides, and one under every four books.
+   THE LIBRARY (components/Books.jsx): training manuals, lying on the shelves of the
+   Lift Collection's bookcase (further down).
    ========================================================================== */
-.bkc { --board: url('../assets/trophy/board-dark.webp'); --stile: url('../assets/trophy/stile-dark.webp'); --in1: #0B0504; --in2: #1D0E0A;
-  position: relative; margin-top: 12px; padding: 0 9px; filter: drop-shadow(0 5px 6px rgba(var(--sh),0.55)); }
-.forge-light .bkc { --board: url('../assets/trophy/board-light.webp'); --stile: url('../assets/trophy/stile-light.webp'); --in1: #4A2A1D; --in2: #6A4030; }
-/* the sides */
-.bkc::before, .bkc::after { content: ''; position: absolute; top: 12px; bottom: 0; width: 11px;
-  background: linear-gradient(90deg, rgba(255,214,184,0.20), transparent 18% 60%, rgba(0,0,0,0.5)), var(--stile) 0 0 / 24px 300px; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.5); }
-.bkc::before { left: 0; } .bkc::after { right: 0; transform: scaleX(-1); }
-/* the top board, bolted on like the ones round a trophy */
-.bkc-top { position: relative; z-index: 1; display: block; height: 13px; margin: 0 -11px; border-radius: 1.5px;
-  background: radial-gradient(circle at 9px 6.5px, #8A837E 0 1px, #3A3532 2.4px, transparent 3px), radial-gradient(circle at calc(100% - 9px) 6.5px, #8A837E 0 1px, #3A3532 2.4px, transparent 3px), linear-gradient(180deg, rgba(255,214,184,0.26) 0 1px, transparent 3px 9px, rgba(0,0,0,0.5)), var(--board) 40px 0 / 480px 40px; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.5), 0 4px 5px -1px rgba(0,0,0,0.55); }
-/* inside: dark at the back, with the light coming in over the books */
-.bkc-in { position: relative; padding: 15px 7px 0; background: linear-gradient(180deg, rgba(0,0,0,0.6), transparent 16px), linear-gradient(90deg, rgba(0,0,0,0.45), transparent 9px calc(100% - 9px), rgba(0,0,0,0.45)), linear-gradient(180deg, var(--in1), var(--in2)); }
-.bkc-row + .bkc-row .bkc-in { padding-top: 13px; }
-/* a board: its front edge, rounded and polished */
-.bkc-board { position: relative; z-index: 1; display: block; height: 13px; background: linear-gradient(180deg, rgba(255,214,184,0.30) 0 1px, transparent 3px 8px, rgba(0,0,0,0.5)), var(--board) -60px -14px / 480px 40px; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.5); }
-.bkc-row:nth-of-type(2n) .bkc-board { background-position: 0 0, -190px -4px; }
-.bkc-row:last-child .bkc-board { height: 17px; margin: 0 -11px; border-radius: 1px 1px 2px 2px; }
-
 /* a book, lying on its side with the spine to you: worn cloth in the muscle's color, a line at each end */
 .bk { --cloth: #453C38; --foil: rgba(233,214,172,0.62); --bkink: #FBF1DD;
   position: relative; display: flex; align-items: center; gap: 9px; width: calc(100% - var(--l) - var(--r)); margin-left: var(--l); min-height: calc(55px + var(--t)); padding: 7px 20px 7px 23px; text-align: left; color: var(--bkink); border-radius: 3px 3px 4px 4px / 7px 7px 6px 6px; -webkit-tap-highlight-color: transparent;
@@ -34,7 +15,7 @@
 /* the cloth: old book colors, one for each muscle */
 .bk[data-muscle='Chest'] { --cloth: #5E2331; } .bk[data-muscle='Back'] { --cloth: #22395F; } .bk[data-muscle='Shoulders'] { --cloth: #44305E; } .bk[data-muscle='Biceps'] { --cloth: #1F4C39; } .bk[data-muscle='Triceps'] { --cloth: #1C4B4C; }
 .bk[data-muscle='Forearms'] { --cloth: #47511F; } .bk[data-muscle='Core'] { --cloth: #6B5118; } .bk[data-muscle='Quads'] { --cloth: #713A19; } .bk[data-muscle='Hamstrings/Glutes'] { --cloth: #6F2A22; } .bk[data-muscle='Calves'] { --cloth: #255068; }
-.forge-light .bk { background-color: color-mix(in srgb, var(--cloth) 84%, #D8C4AC); }
+.vexel-light .bk { background-color: color-mix(in srgb, var(--cloth) 84%, #D8C4AC); }
 .bk-name { flex: 1; min-width: 0; }
 .bk-name b { display: block; font-size: 15px; line-height: 18px; font-weight: 680; letter-spacing: -0.005em; text-wrap: balance; text-shadow: 0 1px 1px rgba(0,0,0,0.55); }
 .bk-name small { display: block; margin-top: 1px; font-size: 12.5px; line-height: 16px; font-weight: 550; color: rgba(251,241,221,0.78); text-shadow: 0 1px 1px rgba(0,0,0,0.5); }
@@ -49,26 +30,42 @@
    THE BOOKSHELF IN PROGRESS (LiftCollection.jsx, CollectionShelf): the same boards,
    screwed to the wall with nothing behind them, so what's at the back of it is the
    brick. The three lifts you do most, a row of ones you haven't tried, and a brass
-   plate on the bottom board that opens the rest.
+   plate on the bottom board that opens the rest (.lbc, below).
    ========================================================================== */
 .lib { --board: url('../assets/trophy/board-dark.webp'); --stile: url('../assets/trophy/stile-dark.webp'); --edge-hi: rgba(255,214,184,0.30); --shade: 0,0,0;
   position: relative; margin: 14px 11px 12px; padding: 0 10px; }
-.forge-light .lib { --board: url('../assets/trophy/board-light.webp'); --stile: url('../assets/trophy/stile-light.webp'); --shade: 70,46,18; }
+.vexel-light .lib { --board: url('../assets/trophy/board-light.webp'); --stile: url('../assets/trophy/stile-light.webp'); --shade: 70,46,18; }
 /* the sides, and the shadow it throws on the wall */
-.lib::before, .lib::after { content: ''; position: absolute; z-index: 2; top: 12px; bottom: 4px; width: 12px;
+.lib.away { visibility: hidden; }
+.lib:not(.lbc)::before, .lib:not(.lbc)::after, .lbc-body::before, .lbc-body::after { content: ''; position: absolute; z-index: 2; top: 12px; bottom: 4px; width: 12px;
   background: linear-gradient(90deg, var(--edge-hi), transparent 18% 60%, rgba(0,0,0,0.5)), var(--stile) 0 0 / 24px 300px; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.5), 4px 6px 7px rgba(var(--shade),0.45); }
-.lib::before { left: 0; } .lib::after { right: 0; transform: scaleX(-1); }
-.lib .bkc-top { z-index: 3; height: 15px; margin: 0 -17px; background-position: 0 0, 0 0, 0 0, 50% 0; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.5), 0 5px 7px rgba(var(--shade),0.6), 0 12px 14px -4px rgba(var(--shade),0.45); }
-.lib-in { position: relative; overflow: hidden; margin: 0; padding: 24px 2px 0;
+.lib::before, .lbc-body::before { left: 0; } .lib::after, .lbc-body::after { right: 0; transform: scaleX(-1); }
+/* the top board, bolted on like the ones round a trophy */
+.bkc-top { position: relative; z-index: 3; display: block; height: 15px; margin: 0 -17px; border-radius: 1.5px;
+  background: radial-gradient(circle at 9px 7px, #8A837E 0 1px, #3A3532 2.4px, transparent 3px), radial-gradient(circle at calc(100% - 9px) 7px, #8A837E 0 1px, #3A3532 2.4px, transparent 3px), linear-gradient(180deg, var(--edge-hi) 0 1px, transparent 3px 9px, rgba(0,0,0,0.5)), var(--board) 50% 0 / 480px 40px; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.5), 0 5px 7px rgba(var(--shade),0.6), 0 12px 14px -4px rgba(var(--shade),0.45); }
+.lib-in { position: relative; margin: 0; padding: 24px 2px 0; }
+.lib:not(.lbc) .lib-in { overflow: hidden; }
+.lib-in::before { content: ''; position: absolute; inset: 0;
   background: linear-gradient(180deg, rgba(var(--shade),0.62), transparent 26px), linear-gradient(90deg, rgba(var(--shade),0.55), transparent 15px calc(100% - 20px), rgba(var(--shade),0.36)); }
-.forge-light .lib-in { background: linear-gradient(180deg, rgba(var(--shade),0.46), transparent 24px), linear-gradient(90deg, rgba(var(--shade),0.38), transparent 14px calc(100% - 18px), rgba(var(--shade),0.24)); }
+.vexel-light .lib-in::before { background: linear-gradient(180deg, rgba(var(--shade),0.46), transparent 24px), linear-gradient(90deg, rgba(var(--shade),0.38), transparent 14px calc(100% - 18px), rgba(var(--shade),0.24)); }
 .lib-in .tro-row { position: static; padding-top: 0; } .lib-in .tro-row::before { left: 0; right: 0; top: -10px; bottom: 0; }
 .lib-in .tro-stand { margin-bottom: -1px; } .lib-in .tro-tube { display: none; }
 .lib-tube { position: absolute; left: 15%; right: 15%; top: 5px; height: 4px; border-radius: 3px; background: color-mix(in srgb, var(--glow) 35%, #fff); box-shadow: 0 0 5px 1px var(--glow), 0 0 18px 3px color-mix(in srgb, var(--glow) 62%, transparent); }
-.forge-light .lib-tube { background: #fff; box-shadow: 0 0 4px 1px var(--glow), 0 0 16px 3px color-mix(in srgb, var(--glow) 70%, transparent); }
+.vexel-light .lib-tube { background: #fff; box-shadow: 0 0 4px 1px var(--glow), 0 0 16px 3px color-mix(in srgb, var(--glow) 70%, transparent); }
 .lib-tube::before, .lib-tube::after { content: ''; position: absolute; top: -3px; width: 13px; height: 10px; border-radius: 2px; background: linear-gradient(#5E5A64, #2C2A30); box-shadow: 0 1px 2px rgba(0,0,0,0.6); } .lib-tube::before { left: -9px; } .lib-tube::after { right: -9px; }
-.forge-light .lib-tube::before, .forge-light .lib-tube::after { background: linear-gradient(#E9DEC8, #A89A80); box-shadow: 0 1px 2px rgba(var(--sh),0.5); }
-.lib-board { position: relative; z-index: 1; display: block; height: 14px; background: linear-gradient(180deg, var(--edge-hi) 0 1px, transparent 3px 8px, rgba(0,0,0,0.5)), var(--board) -60px -14px / 480px 40px; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.5); }
+.vexel-light .lib-tube::before, .vexel-light .lib-tube::after { background: linear-gradient(#E9DEC8, #A89A80); box-shadow: 0 1px 2px rgba(var(--sh),0.5); }
+/* a board. It's two halves, so it can come out of the sides and meet in the middle */
+.lib-board { position: relative; z-index: 1; height: 14px; overflow: hidden; }
+.lib-board > i { position: absolute; inset: 0; background: linear-gradient(180deg, var(--edge-hi) 0 1px, transparent 3px 60%, rgba(0,0,0,0.5)), var(--board) -60px -14px / 480px 40px; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.5); }
+.lib-board > i.l { clip-path: inset(0 49.9% 0 0); } .lib-board > i.r { clip-path: inset(0 0 0 50%); }
+.lbc-bay:nth-child(2n) .lib-board > i { background-position: 0 0, -190px -4px; } .lbc-bay:nth-child(3n) .lib-board > i { background-position: 0 0, -20px -9px; }
+/* one with trophies on it has a strip along its edge, in their metal, that says which it is */
+.lib-board.lbc-edge { height: 26px; }
+.lbc-tags { position: absolute; inset: 3.5px 0 3.5px; padding: 0 2px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lbc-tag { position: relative; display: flex; align-items: center; justify-content: center; gap: 9px; margin: 0 5px; padding: 0 13px 0.5px; border-radius: 1.5px; white-space: nowrap; overflow: hidden; color: var(--m-ink); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 600; text-shadow: 0 0.5px 0 rgba(255,255,255,0.5);
+  background: radial-gradient(circle at 6px 50%, rgba(0,0,0,0.5) 0 1px, transparent 1.6px), radial-gradient(circle at calc(100% - 6px) 50%, rgba(0,0,0,0.5) 0 1px, transparent 1.6px), repeating-linear-gradient(90deg, rgba(255,255,255,0.08) 0 1px, transparent 1px 3px), linear-gradient(172deg, color-mix(in srgb, var(--m1) 70%, var(--m2)), var(--m2) 45%, color-mix(in srgb, var(--m3) 45%, var(--m2)));
+  box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.5), inset 0 0 0 0.5px rgba(0,0,0,0.35), 0 1px 2px rgba(0,0,0,0.75); }
+.lbc-tag b { font-size: 16px; line-height: 19px; font-weight: 600; letter-spacing: 0.02em; } .lbc-tag small { font-size: 15px; line-height: 19px; font-weight: 600; letter-spacing: 0.01em; opacity: 0.86; }
 
 /* the books, standing up */
 .lib-books { display: flex; align-items: flex-end; gap: 1px; height: 154px; padding: 0 3px 0; }
@@ -82,7 +79,7 @@
   box-shadow: 0 0 0 0.5px rgba(0,0,0,0.55), 2px 0 3px rgba(0,0,0,0.4); }
 .bks[data-muscle='Chest'] { --cloth: #5E2331; } .bks[data-muscle='Back'] { --cloth: #22395F; } .bks[data-muscle='Shoulders'] { --cloth: #44305E; } .bks[data-muscle='Biceps'] { --cloth: #1F4C39; } .bks[data-muscle='Triceps'] { --cloth: #1C4B4C; }
 .bks[data-muscle='Forearms'] { --cloth: #47511F; } .bks[data-muscle='Core'] { --cloth: #6B5118; } .bks[data-muscle='Quads'] { --cloth: #713A19; } .bks[data-muscle='Hamstrings/Glutes'] { --cloth: #6F2A22; } .bks[data-muscle='Calves'] { --cloth: #255068; }
-.forge-light .bks { background-color: color-mix(in srgb, var(--cloth) 84%, #D8C4AC); }
+.vexel-light .bks { background-color: color-mix(in srgb, var(--cloth) 84%, #D8C4AC); }
 .bks b { writing-mode: vertical-rl; max-height: calc(100% - 26px); overflow: hidden; white-space: nowrap; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 16px; line-height: 20px; letter-spacing: 0.02em; text-shadow: 0 1px 1px rgba(0,0,0,0.55); }
 .bks:active { transform: translateY(-9px); }
 /* (the last one's leaning on the rest) */
@@ -91,14 +88,77 @@
 /* the bottom board, and the plate on it */
 .lib-open { position: relative; z-index: 3; display: flex; align-items: center; justify-content: center; width: calc(100% + 34px); height: 62px; margin: 0 -17px; border-radius: 1.5px 1.5px 3px 3px; -webkit-tap-highlight-color: transparent;
   background: radial-gradient(circle at 11px 50%, #8A837E 0 1px, #3A3532 2.4px, transparent 3px), radial-gradient(circle at calc(100% - 11px) 50%, #8A837E 0 1px, #3A3532 2.4px, transparent 3px), linear-gradient(180deg, var(--edge-hi) 0 1.5px, rgba(255,214,184,0.06) 4px 40px, rgba(0,0,0,0.5)), var(--board) 50% 0 / 480px 62px; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.5), 0 5px 6px rgba(var(--shade),0.6), 0 13px 15px -4px rgba(var(--shade),0.45); }
-.lib-open span { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 42px; padding: 0 22px 1px 26px; border-radius: 2.5px; color: #2B1A05; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 21px; letter-spacing: 0.02em; white-space: nowrap; text-shadow: 0 0.5px 0 rgba(255,255,255,0.55); transition: transform 110ms ease, box-shadow 110ms ease, filter 110ms ease;
+.brass { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 42px; padding: 0 24px 1px; border-radius: 2.5px; color: #2B1A05; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 21px; letter-spacing: 0.02em; white-space: nowrap; text-shadow: 0 0.5px 0 rgba(255,255,255,0.55); transition: transform 110ms ease, box-shadow 110ms ease, filter 110ms ease;
   background: radial-gradient(circle at 10px 50%, rgba(0,0,0,0.55) 0 1.8px, transparent 2.6px), radial-gradient(circle at calc(100% - 10px) 50%, rgba(0,0,0,0.55) 0 1.8px, transparent 2.6px), repeating-linear-gradient(90deg, rgba(255,255,255,0.09) 0 1px, transparent 1px 3px), radial-gradient(120% 170% at 50% 50%, transparent 60%, rgba(60,30,0,0.34)), linear-gradient(172deg, #F0D184, #CC9C3C 46%, #A87722);
   box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.65), inset 0 0 0 0.75px rgba(0,0,0,0.35), 0 2px 3px rgba(0,0,0,0.75), 0 0 0 0.5px rgba(0,0,0,0.5); }
-.lib-open svg { width: 18px; height: 18px; stroke-width: 2.6; margin-right: -4px; }
-.lib-open:active span { transform: translateY(1px); filter: brightness(0.9); box-shadow: inset 0 1px 2px rgba(0,0,0,0.45), 0 0 1px rgba(0,0,0,0.75); }
+.brass svg { width: 18px; height: 18px; stroke-width: 2.6; margin-right: -4px; }
+.lib-open:active .brass, button.brass:active, .lbc-x:active { transform: translateY(1px); filter: brightness(0.9); box-shadow: inset 0 1px 2px rgba(0,0,0,0.45), 0 0 1px rgba(0,0,0,0.75); }
 
-/* the wall opens up around it */
-.forge-backdrop-in:has(+ .wall-opens), .forge-backdrop-out:has(+ .wall-opens) { display: none; }
-.wall-sheet.wall-opens { animation: wallOpens 460ms cubic-bezier(0.3, 0.9, 0.25, 1) both; } .wall-sheet.wall-opens.forge-sheet-out { animation: wallShuts 230ms cubic-bezier(0.5, 0, 0.9, 0.7) both; }
-@keyframes wallOpens { from { clip-path: inset(var(--c-top) 0 var(--c-bot) 0); } to { clip-path: inset(0 0 0 0); } }
-@keyframes wallShuts { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(var(--c-top) 0 var(--c-bot) 0); opacity: 0.4; } }
+/* ==========================================================================
+   ALL OF IT (LiftCollection.jsx, CollectionCase): the same case, as tall as it needs to
+   be. At the top a cabinet of drawers: what to look through, a search card, and a
+   small one for each muscle. Then the shelves.
+   ========================================================================== */
+.lib.lbc { margin: 0 11px; padding: 0 10px; }
+.lbc-body { display: flow-root; position: relative; margin: 0 -10px; padding: 0 10px; } .lbc-body::before, .lbc-body::after { top: -3px; bottom: 0; }
+.lc-room .wall-in { padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 14px) + 26px); }
+.lbc-bay { position: relative; }
+.lbc .lib-in .tro-row::before { top: 0; }
+/* its light comes on when the shelf's there (`data-drop`: one you see filled) */
+.lbc-bay .lib-in::before, .lbc-bay .tro-row::before { transition: opacity 240ms ease; } .lbc-bay[data-drop]:not(.lit) .lib-tube { opacity: 0; }
+.lbc-bay[data-drop]:not(.lit) .lib-in::before, .lbc-bay[data-drop]:not(.lit) .tro-row::before { opacity: 0; }
+.lbc-bay.lit .lib-tube { animation: lbcLit 420ms linear both; } @keyframes lbcLit { 0%, 12% { opacity: 0; } 16% { opacity: 0.9; } 26% { opacity: 0.15; } 44% { opacity: 0.2; } 50%, 100% { opacity: 1; } }
+/* (you've picked something else: what's on the shelves changes over) */
+.lbc-turn { animation: lbcTurn 260ms ease both; } @keyframes lbcTurn { from { opacity: 0; } }
+
+/* the cabinet. The gaps between the drawers are dark */
+.lbc-cab { position: relative; z-index: 1; padding: 8px 9px 9px; overflow: hidden; background: linear-gradient(90deg, rgba(0,0,0,0.5), transparent 12px calc(100% - 12px), rgba(0,0,0,0.5)), linear-gradient(rgba(8,3,1,0.62), rgba(8,3,1,0.62)), var(--board) 0 0 / 480px 40px; }
+.vexel-light .lbc-cab { background: linear-gradient(90deg, rgba(40,18,6,0.4), transparent 12px calc(100% - 12px), rgba(40,18,6,0.4)), linear-gradient(rgba(44,22,10,0.6), rgba(44,22,10,0.6)), var(--board) 0 0 / 480px 40px; }
+.lbc-cab.more { padding-top: 0; }
+.lib-board.lbc-sill { height: 13px; z-index: 2; }
+.lbc-title.brass { display: flex; height: 48px; margin: 0 56px 9px 0; padding: 0 21px 1px 20px; justify-content: space-between; gap: 10px; font-size: min(27px, 6.8vw); }
+.lbc-title small { font-size: min(17px, 4.3vw); font-weight: 600; opacity: 0.82; }
+/* a drawer: its front, a label in a brass holder, and something to pull it by */
+.drw { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; height: 58px; padding: 0 9px 2px; border-radius: 2px; -webkit-tap-highlight-color: transparent; transition: transform 200ms var(--spring), filter 160ms ease, box-shadow 160ms ease;
+  background: linear-gradient(180deg, var(--edge-hi) 0 1px, transparent 3px calc(100% - 5px), rgba(0,0,0,0.5)), linear-gradient(90deg, rgba(255,214,184,0.14) 0 1px, transparent 2px calc(100% - 2px), rgba(0,0,0,0.4)), var(--board) -30px 0 / 620px 60px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.75), 0 2px 3px rgba(0,0,0,0.6); }
+.drw:nth-of-type(2n) { background-position: 0 0, 0 0, -240px 0; } .drw:nth-of-type(3n) { background-position: 0 0, 0 0, -410px 0; }
+.drw-card { display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; height: 27px; padding: 0 12px 0.5px; border-radius: 1.5px; white-space: nowrap; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 18.5px; letter-spacing: 0.01em; color: #3A2C1E; background: linear-gradient(180deg, #CDBE9F, #B9A783);
+  box-shadow: 0 0 0 0.5px rgba(0,0,0,0.6), 0 0 0 3px #B4873A, inset 0 1px 2px rgba(0,0,0,0.45), 0 0 0 3.5px rgba(0,0,0,0.55), 0 4px 3px 1px rgba(0,0,0,0.5), 0 -3.5px 0 0 rgba(255,236,180,0.35); transition: background 160ms ease, color 160ms ease; }
+.drw-card svg { width: 16px; height: 16px; stroke-width: 2.3; flex: none; }
+.drw-pull { display: block; width: 24px; height: 9px; border-radius: 3px 3px 9px 9px; background: linear-gradient(180deg, #F0D184, #B98930 55%, #7C5615); box-shadow: 0 2px 2px rgba(0,0,0,0.6), inset 0 0 0 0.5px rgba(0,0,0,0.4); }
+/* the one you're in is pulled out */
+.drw.on { z-index: 1; transform: scale(1.035) translateY(1.5px); filter: brightness(1.22); box-shadow: 0 0 0 1px rgba(0,0,0,0.75), 0 7px 9px rgba(0,0,0,0.75), 0 3px 3px rgba(0,0,0,0.6); }
+.drw.on .drw-card { color: #1F150C; background: linear-gradient(180deg, transparent calc(100% - 3px), var(--accent) 0), linear-gradient(180deg, #FFF6E0, #EBDDBC); }
+.drw:not(.on):not(.lbc-find):active { transform: translateY(1px); filter: brightness(0.9); }
+.lbc-two { display: grid; grid-template-columns: 1fr 1.35fr; gap: 7px; }
+@media (max-width: 355px) { .lbc-title.brass { padding: 0 15px 1px 14px; gap: 6px; font-size: 20px; } .lbc-title small { font-size: 13.5px; } .lbc-two .drw-card { padding: 0 8px; font-size: 17px; } }
+/* the search card fills its drawer */
+.lbc-find.drw { height: 47px; margin-top: 8px; padding: 0 12px 1px; cursor: text; }
+.lbc-find .drw-card { width: 100%; justify-content: flex-start; height: 31px; padding: 0 10px; background: linear-gradient(180deg, #F6EBD0, #E3D4B2); }
+.lbc-find input { flex: 1; min-width: 0; height: 31px; font-family: var(--typed); font-size: 17px; line-height: 31px; padding: 4px 0 0; color: #1F150C; background: none; outline: none; -webkit-appearance: none; appearance: none; } .lbc-find input::placeholder { color: rgba(58,44,30,0.62); opacity: 1; } .lbc-find input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.lbc-find:focus-within { filter: brightness(1.16); }
+/* a small one for each muscle: they go along behind the sides of the case */
+.lbc-tabs { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; margin: 0 -9px -9px; padding: 8px 10px 12px; overscroll-behavior-x: contain; } .lbc-tabs::-webkit-scrollbar { display: none; }
+.lbc-tabs + .lbc-tabs { margin-top: 1px; padding-top: 6px; } .lbc-tabs > i { flex: none; width: 5px; }
+.drw.small { flex: none; height: 53px; padding: 0 10px 2px; gap: 4px; } .drw.small .drw-card { height: 25px; padding: 0 10px; font-size: 17px; } .drw.small .drw-pull { width: 17px; height: 7px; }
+
+/* a rail: a thicker board with a plate on it, over the books it's talking about */
+.lib-board.lbc-rail { height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px; box-shadow: 0 5px 6px rgba(0,0,0,0.4); }
+.lbc-rail > i { background: linear-gradient(180deg, var(--edge-hi) 0 1.5px, transparent 4px 78%, rgba(0,0,0,0.5)), var(--board) -90px 0 / 480px 48px !important; }
+.lbc-rail > :not(i) { position: relative; } .lbc-rail .brass { height: 31px; padding: 0 18px 1px; font-size: 19px; }
+.lbc-rail > span { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 18px; letter-spacing: 0.02em; color: #E9D6AC; text-shadow: 0 1px 1px rgba(0,0,0,0.8); }
+.lbc-bay + .lbc-bay.books .lib-in { padding-top: 14px; }
+.lbc-bay.books .lib-in { padding: 17px 5px 0; }
+.lbc .bk { gap: 7px; padding: 7px 16px 7px 20px; }
+/* a card, tacked up at the back of an empty shelf */
+.lbc-note { position: relative; width: fit-content; max-width: calc(100% - 44px); margin: 14px auto 26px; padding: 20px 20px 12px; text-align: center; font-family: var(--typed); font-size: 15.5px; line-height: 22px; color: #2B211A; background: radial-gradient(circle at 50% 9px, #D9564A 0 2px, #A32A1F 4px, rgba(0,0,0,0.35) 5px, transparent 6.5px), linear-gradient(180deg, #F3E8CF, #E0D1B1); box-shadow: 0 1px 1px rgba(0,0,0,0.5), 0 5px 9px rgba(0,0,0,0.5); rotate: -1.2deg; text-wrap: balance; }
+
+/* the bottom board, with nothing more to show */
+.lib-open.bare { height: 30px; display: block; }
+/* what's under the first shelf in Progress: only there while the case is growing or shrinking */
+.lbc-was { position: absolute; z-index: 1; left: 10px; right: 10px; } .grown .lbc-was { visibility: hidden; } .lbc-was .lib-in::before { transition: opacity 160ms ease; } .lbc-was .bare::before { opacity: 0; }
+/* the way out: a brass knob at the top of the case, and it stays with you */
+.lbc-x { position: absolute; z-index: 4; right: calc(max(0px, (100% - 480px) / 2) + 35px); top: calc(max(env(safe-area-inset-top, 0px) + 12px, 18px) + 24px); width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; color: #2B1A05; -webkit-tap-highlight-color: transparent; transition: top 240ms ease, filter 110ms ease;
+  background: radial-gradient(circle at 50% 50%, transparent 0 62%, rgba(60,30,0,0.4) 72%), radial-gradient(circle at 34% 26%, #FFF0BE, #E0B65C 34%, #B98930 66%, #8A6119); box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), inset 0 0 0 1px rgba(0,0,0,0.35), 0 3px 5px rgba(0,0,0,0.75), 0 0 0 0.5px rgba(0,0,0,0.5); }
+.lbc-x svg { width: 21px; height: 21px; stroke-width: 2.8; filter: drop-shadow(0 0.5px 0 rgba(255,255,255,0.55)); } .lbc-x.over { top: max(calc(env(safe-area-inset-top, 0px) + 8px), 14px); }

@@ -12,37 +12,40 @@ html[data-tall], html[data-tall] body { min-height: calc(100vh + 1px); min-heigh
 html[data-flat], html[data-flat] body { height: 40%; min-height: 0; }
 html[data-settling] .tb-nav, html[data-settling] .dock { opacity: 0; }
 .tb-nav, .dock { transition: opacity 240ms ease; }
-.forge-pages, .forge-solo { position: fixed; inset: 0; z-index: 1; overflow: hidden; }
+.vexel-pages, .vexel-solo { position: fixed; inset: 0; z-index: 1; overflow: hidden; }
 /* clip, not hidden: a hidden box can still be scrolled sideways by focus or scrollIntoView, and the pages would sit crooked */
-@supports (overflow: clip) { .forge-pages { overflow: clip; } }
+@supports (overflow: clip) { .vexel-pages { overflow: clip; } }
 /* one plain scrolling page (setup) */
-.forge-solo { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.forge-pane { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.forge-pane-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-.forge-pane-scroll::-webkit-scrollbar { display: none; }
-.forge-pane-body { width: 100%; max-width: 480px; margin: 0 auto; min-height: 100%; padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 14px) + 104px); }
-.has-dock .forge-pane-body { padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 14px) + 178px); }
+.vexel-solo { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.vexel-pane { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.vexel-pane-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.vexel-pane-scroll::-webkit-scrollbar { display: none; }
+.vexel-pane-body { width: 100%; max-width: 480px; margin: 0 auto; min-height: 100%; padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 14px) + 104px); }
+.has-dock .vexel-pane-body { padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 14px) + 178px); }
 /* a tab you can't see costs nothing: not laid out, not painted, its animations stopped */
-.forge-pane[data-off] { visibility: hidden; pointer-events: none; }
+.vexel-pane[data-off] { visibility: hidden; pointer-events: none; }
 /* Where the browser can put a page away by itself, it simply goes behind the one you're on (which covers all of it) and is
    put away there. Hiding it the way above is passed down to everything on the page, so each tab change made the browser go
    over every single thing on both pages again. */
 @supports (content-visibility: hidden) {
-  .forge-pane[data-off] { visibility: visible; pointer-events: auto; z-index: -1; }
-  .forge-pane[data-off] .wall { visibility: hidden; }
+  .vexel-pane[data-off] { visibility: visible; pointer-events: auto; z-index: -1; }
+  .vexel-pane[data-off] .wall { visibility: hidden; }
 }
-.forge-pane[data-shut] .forge-pane-body { content-visibility: hidden; }
+.vexel-pane[data-shut] .vexel-pane-body { content-visibility: hidden; }
 /* The endless loops, by name: a rule for every element (*) makes the browser restyle the whole page each time it switches.
    Add a new endless animation to all three lists here. */
-.forge-pane[data-off] :is(.forge-glyph-flame, .forge-glyph-lift, .forge-glyph-chart, .forge-glyph-squad, .forge-glyph-club, .forge-flame, .forge-week-flame, .forge-crown, .forge-float, .forge-bell, .forge-next-badge, .forge-day-badge, .forge-live-badge, .forge-pr-star, .forge-pr-dot, .forge-spin-slow, .forge-swap-icon, .forge-today-ring, .forge-glow-ring, .forge-qb-cta, .forge-qb-placeholder, .forge-pulse-cta, .forge-routine-next, .forge-progress-fill, .forge-streak-bonus, .forge-aurora-blob, .live-lamp, .tc-shine, .reads-arrow, .wheel-bulb, .head-dot, .react.invite i, .gate-av, .gate-show img, .cq-spin, .world-wait i, .crown-fx i), .forge-pane[data-off] :is(.forge-head-sync, .forge-live-dot, .gate-go, .dress, .forge-pr-row, .forge-shield)::after { animation-play-state: paused !important; }
-.forge-pages.sliding { cursor: grabbing; }
+.vexel-pane[data-off] :is(.vexel-glyph-flame, .vexel-glyph-lift, .vexel-glyph-chart, .vexel-glyph-squad, .vexel-glyph-club, .vexel-flame, .vexel-week-flame, .vexel-crown, .vexel-float, .vexel-bell, .vexel-next-badge, .vexel-day-badge, .vexel-live-badge, .vexel-pr-star, .vexel-pr-dot, .vexel-spin-slow, .vexel-swap-icon, .vexel-today-ring, .vexel-glow-ring, .vexel-qb-cta, .vexel-qb-placeholder, .vexel-pulse-cta, .vexel-routine-next, .vexel-progress-fill, .vexel-streak-bonus, .vexel-aurora-blob, .live-lamp, .tc-shine, .reads-arrow, .wheel-bulb, .head-dot, .react.invite i, .gate-av, .gate-show img, .cq-spin, .world-wait i, .crown-fx i), .vexel-pane[data-off] :is(.vexel-head-sync, .vexel-live-dot, .gate-go, .dress, .vexel-pr-row, .vexel-shield)::after { animation-play-state: paused !important; }
+.vexel-pages.sliding { cursor: grabbing; }
 /* a sheet of nothing over the pages while they move, so a finger can't press anything */
-.forge-pages.sliding::after { content: ''; position: absolute; inset: 0; z-index: 99; }
+.vexel-pages.sliding::after { content: ''; position: absolute; inset: 0; z-index: 99; }
 
 /* Hands off the phone for a bit: decoration holds still until you touch it again */
-.forge-calm :is(.forge-glyph-flame, .forge-glyph-lift, .forge-glyph-chart, .forge-glyph-squad, .forge-glyph-club, .forge-flame, .forge-week-flame, .forge-crown, .forge-float, .forge-bell, .forge-next-badge, .forge-day-badge, .forge-live-badge, .forge-pr-star, .forge-pr-dot, .forge-spin-slow, .forge-swap-icon, .forge-today-ring, .forge-glow-ring, .forge-qb-cta, .forge-qb-placeholder, .forge-pulse-cta, .forge-routine-next, .forge-progress-fill, .forge-streak-bonus, .forge-aurora-blob, .live-lamp, .tc-shine, .reads-arrow, .wheel-bulb, .head-dot, .react.invite i, .gate-av, .gate-show img, .cq-spin, .world-wait i, .crown-fx i), .forge-calm :is(.forge-head-sync, .forge-live-dot, .gate-go, .dress, .forge-pr-row, .forge-shield)::after { animation-play-state: paused !important; }
+.vexel-calm :is(.vexel-glyph-flame, .vexel-glyph-lift, .vexel-glyph-chart, .vexel-glyph-squad, .vexel-glyph-club, .vexel-flame, .vexel-week-flame, .vexel-crown, .vexel-float, .vexel-bell, .vexel-next-badge, .vexel-day-badge, .vexel-live-badge, .vexel-pr-star, .vexel-pr-dot, .vexel-spin-slow, .vexel-swap-icon, .vexel-today-ring, .vexel-glow-ring, .vexel-qb-cta, .vexel-qb-placeholder, .vexel-pulse-cta, .vexel-routine-next, .vexel-progress-fill, .vexel-streak-bonus, .vexel-aurora-blob, .live-lamp, .tc-shine, .reads-arrow, .wheel-bulb, .head-dot, .react.invite i, .gate-av, .gate-show img, .cq-spin, .world-wait i, .crown-fx i), .vexel-calm :is(.vexel-head-sync, .vexel-live-dot, .gate-go, .dress, .vexel-pr-row, .vexel-shield)::after { animation-play-state: paused !important; }
 /* ...and anything scrolled out of view never moves in the first place */
-.forge-away :is(.forge-glyph-flame, .forge-glyph-lift, .forge-glyph-chart, .forge-glyph-squad, .forge-glyph-club, .forge-flame, .forge-week-flame, .forge-crown, .forge-float, .forge-bell, .forge-next-badge, .forge-day-badge, .forge-live-badge, .forge-pr-star, .forge-pr-dot, .forge-spin-slow, .forge-swap-icon, .forge-today-ring, .forge-glow-ring, .forge-qb-cta, .forge-qb-placeholder, .forge-pulse-cta, .forge-routine-next, .forge-progress-fill, .forge-streak-bonus, .forge-aurora-blob, .live-lamp, .tc-shine, .reads-arrow, .wheel-bulb, .head-dot, .react.invite i, .gate-av, .gate-show img, .cq-spin, .world-wait i, .crown-fx i), .forge-away:is(.forge-glyph-flame, .forge-glyph-lift, .forge-glyph-chart, .forge-glyph-squad, .forge-glyph-club, .forge-flame, .forge-week-flame, .forge-crown, .forge-float, .forge-bell, .forge-next-badge, .forge-day-badge, .forge-live-badge, .forge-pr-star, .forge-pr-dot, .forge-spin-slow, .forge-swap-icon, .forge-today-ring, .forge-glow-ring, .forge-qb-cta, .forge-qb-placeholder, .forge-pulse-cta, .forge-routine-next, .forge-progress-fill, .forge-streak-bonus, .forge-aurora-blob, .live-lamp, .tc-shine, .reads-arrow, .wheel-bulb, .head-dot, .react.invite i, .gate-av, .gate-show img, .cq-spin, .world-wait i, .crown-fx i), .forge-away :is(.forge-head-sync, .forge-live-dot, .gate-go, .dress, .forge-pr-row, .forge-shield)::after { animation-play-state: paused !important; }
+.vexel-away :is(.vexel-glyph-flame, .vexel-glyph-lift, .vexel-glyph-chart, .vexel-glyph-squad, .vexel-glyph-club, .vexel-flame, .vexel-week-flame, .vexel-crown, .vexel-float, .vexel-bell, .vexel-next-badge, .vexel-day-badge, .vexel-live-badge, .vexel-pr-star, .vexel-pr-dot, .vexel-spin-slow, .vexel-swap-icon, .vexel-today-ring, .vexel-glow-ring, .vexel-qb-cta, .vexel-qb-placeholder, .vexel-pulse-cta, .vexel-routine-next, .vexel-progress-fill, .vexel-streak-bonus, .vexel-aurora-blob, .live-lamp, .tc-shine, .reads-arrow, .wheel-bulb, .head-dot, .react.invite i, .gate-av, .gate-show img, .cq-spin, .world-wait i, .crown-fx i), .vexel-away:is(.vexel-glyph-flame, .vexel-glyph-lift, .vexel-glyph-chart, .vexel-glyph-squad, .vexel-glyph-club, .vexel-flame, .vexel-week-flame, .vexel-crown, .vexel-float, .vexel-bell, .vexel-next-badge, .vexel-day-badge, .vexel-live-badge, .vexel-pr-star, .vexel-pr-dot, .vexel-spin-slow, .vexel-swap-icon, .vexel-today-ring, .vexel-glow-ring, .vexel-qb-cta, .vexel-qb-placeholder, .vexel-pulse-cta, .vexel-routine-next, .vexel-progress-fill, .vexel-streak-bonus, .vexel-aurora-blob, .live-lamp, .tc-shine, .reads-arrow, .wheel-bulb, .head-dot, .react.invite i, .gate-av, .gate-show img, .cq-spin, .world-wait i, .crown-fx i), .vexel-away :is(.vexel-head-sync, .vexel-live-dot, .gate-go, .dress, .vexel-pr-row, .vexel-shield)::after { animation-play-state: paused !important; }
 
 /* ---------- the invisible switch that ticks under your finger (see Haptic.jsx) ---------- */
-.forge-haptic { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; z-index: 3; cursor: pointer; touch-action: manipulation; }
+.vexel-haptic { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; z-index: 3; cursor: pointer; touch-action: manipulation; }
+
+/* the picture of a page on its way out (app/swapRows.js): it's how it was, and nothing on it starts over */
+.swap-pic *, .swap-pic *::before, .swap-pic *::after { animation: none !important; transition: none !important; }

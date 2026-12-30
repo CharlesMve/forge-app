@@ -2,14 +2,16 @@
 // pushes: one daily reminder (which also covers a streak on the line and the
 // league week's last day), Monday's league result, the end of a season, and the
 // monthly recap. Each goes out at most once per day/week/month per person, in
-// their own time zone. It also clears squad activity older than 30 days.
-import { admin, APP_ID, paths, squadMembers, squadOf } from './_lib/firebase.js';
+// their own time zone. It also clears squad activity older than 30 days,
+// and gym pictures older than 14.
+import { admin, APP_ID, paths, squadMembers, squadsIn, squadsOf } from './_lib/firebase.js';
 import { sendToUser, sendJson, localParts, toMinutes } from './_lib/send.js';
 import { buildNotification, DEFAULT_NOTIFY_PREFS } from '../src/lib/notifyContent.js';
 import { weekKeyFor, shiftDate } from './_lib/dates.js';
 import { leaguePerson, placeWeek, weekVerdict, pointsPerWorkout, seasonOf, seasonName, SEASONS_FROM } from '../src/lib/league.js';
 import { payOf, seasonPlaces } from '../src/lib/hardware.js';
 import { autoFinishPass } from './_lib/autofinish.js';
+import { sweepPics } from './pic.js';
 
 const FEED_DAYS = 30;
 // Old activity goes for good (a few hundred at a time; the next hour gets the rest)
@@ -34,6 +36,7 @@ export default async function handler(req, res) {
     // Workouts left running with the app closed: finish them first (so today's reminder knows)
     const autoLog = await autoFinishPass().catch((e) => [{ kind: 'autoFinished', error: e.message }]);
     const swept = await sweepFeed(db).catch(() => 0);
+    const pics = await sweepPics(db).catch(() => 0);
     const snap = await db.collectionGroup('push').get();
     const docs = snap.docs.filter((d) => d.ref.path.startsWith(`artifacts/${APP_ID}/users/`) && d.id === 'main');
     const squadCache = {};
@@ -66,44 +69,68 @@ export default async function handler(req, res) {
         log.push({ uid: uid.slice(0, 6), kind, ...r });
       };
 
-      const members = await membersOf(data.squadCode || (await squadOf(uid)));
-      const me = members.find((m) => m.uid === uid && !m.removed);
-      // People who left, were removed, or have been gone 45+ days don't count
-      const rivals = members.filter((m) => m.uid && m.uid !== uid && !m.removed && (!m.lastActive || Date.now() - new Date(m.lastActive).getTime() < 45 * 86400000));
+      // the squads they're in, the open one first, with who's in each
+      const squads = data.squads?.length || data.squadCode ? squadsIn(data) : await squadsOf(uid);
+      const rooms = [];
+      for (const { code, name } of squads) {
+        const members = await membersOf(code);
+        const me = members.find((m) => m.uid === uid && !m.removed);
+        // People who left, were removed, or have been gone 45+ days don't count
+        const rivals = members.filter((m) => m.uid && m.uid !== uid && !m.removed && (!m.lastActive || Date.now() - new Date(m.lastActive).getTime() < 45 * 86400000));
+        rooms.push({ code, name, rivals, people: me ? [me, ...rivals].map((m) => ({ ...leaguePerson(m, weekKey), isMe: m.uid === uid })) : [] });
+      }
+      const { rivals, people } = rooms[0] || { rivals: [], people: [] };
       const rival = rivals.length === 1 ? rivals[0] : null;
-      const people = me ? [me, ...rivals].map((m) => ({ ...leaguePerson(m, weekKey), isMe: m.uid === uid })) : [];
       const standing = placeWeek(people, weekKey);
       const mineNow = standing.find((r) => r.isMe);
       // The person to beat: whoever's in front, or the runner-up if that's you
       const toBeat = standing.find((r) => !r.isMe && !r.out) || null;
 
-      // Monday morning: how last week's league ended
-      if (prefs.duel !== false && local.weekday === 0 && local.minutes >= 8 * 60 && sent.duelWeek !== weekKey && rivals.length) {
-        const rows = placeWeek(people, prevWeek);
-        const verdict = weekVerdict(rows);
-        const row = rows.find((r) => r.isMe);
-        if (verdict && row && !row.out) {
-          const won = verdict.winners.some((r) => r.isMe);
-          const lost = verdict.losers.some((r) => r.isMe);
-          const kind = won ? (verdict.tied ? 'duelTie' : 'duelWin') : lost ? 'duelLoss' : 'duelMid';
-          const inIt = rows.filter((r) => !r.out);
-          const other = won ? inIt.find((r) => !r.isMe) : verdict.winners[0];
-          await fire(
-            kind,
-            { mine: row.score, theirs: other.score, rivalName: other.name, place: row.place, size: inIt.length, pts: row.pts, pay: won ? payOf(prevWeek) : 0 },
-            'duelWeek',
-            weekKey
-          );
-        } else marks.duelWeek = weekKey; // nothing to report (new squad, on a break); stay quiet
-        // ...and if that was the month's last week, the season
+      // Monday morning: how last week's league ended, in every squad they're in
+      if (prefs.duel !== false && local.weekday === 0 && local.minutes >= 8 * 60 && sent.duelWeek !== weekKey) {
         const season = seasonOf(prevWeek);
-        if (season !== seasonOf(weekKey) && season >= SEASONS_FROM && sent.season !== season && marks.duelWeek) {
-          const places = seasonPlaces(people, season, weekKey); // { uid: [place, of, points, tied] }
+        const seasonDone = season !== seasonOf(weekKey) && season >= SEASONS_FROM && sent.season !== season;
+        const many = rooms.filter((r) => r.rivals.length).length > 1;
+        const paid = {}; // (a win pays once, however many squads it's in)
+        let held = false; // quiet hours: the lot of it waits
+        for (const room of rooms) {
+          if (!room.rivals.length || held) continue;
+          const squad = many ? room.name || room.code : '';
+          const rows = placeWeek(room.people, prevWeek);
+          const verdict = weekVerdict(rows);
+          const row = rows.find((r) => r.isMe);
+          if (verdict && row && !row.out) {
+            const won = verdict.winners.some((r) => r.isMe);
+            const lost = verdict.losers.some((r) => r.isMe);
+            const kind = won ? (verdict.tied ? 'duelTie' : 'duelWin') : lost ? 'duelLoss' : 'duelMid';
+            const inIt = rows.filter((r) => !r.out);
+            const other = won ? inIt.find((r) => !r.isMe) : verdict.winners[0];
+            await fire(
+              kind,
+              { mine: row.score, theirs: other.score, rivalName: other.name, place: row.place, size: inIt.length, pts: row.pts, pay: won && !paid.week ? payOf(prevWeek) : 0, squad, id: room.code },
+              'duelWeek',
+              weekKey
+            );
+            if (!marks.duelWeek) {
+              held = true;
+              continue;
+            }
+            if (won) paid.week = true;
+          }
+          // ...and if that was the month's last week, the season
+          if (!seasonDone) continue;
+          const places = seasonPlaces(room.people, season, weekKey); // { uid: [place, of, points, tied] }
           const mine = places[uid];
-          const champ = people.find((p) => p.uid !== uid && places[p.uid]?.[0] === 1);
-          if (mine?.[0] === 1) await fire('seasonWin', { season: seasonName(season), pts: mine[2], pay: payOf(season), rivalName: champ?.name }, 'season', season);
-          else if (champ) await fire('seasonOver', { season: seasonName(season), theirs: places[champ.uid][2], mine: mine?.[2], rivalName: champ.name }, 'season', season);
-          else marks.season = season;
+          const champ = room.people.find((p) => p.uid !== uid && places[p.uid]?.[0] === 1);
+          if (mine?.[0] === 1) {
+            await fire('seasonWin', { season: seasonName(season), pts: mine[2], pay: paid.season ? 0 : payOf(season), rivalName: champ?.name, squad, id: room.code }, 'season', season);
+            paid.season = true;
+          } else if (champ) await fire('seasonOver', { season: seasonName(season), theirs: places[champ.uid][2], mine: mine?.[2], rivalName: champ.name, squad, id: room.code }, 'season', season);
+        }
+        // nothing to report (a new squad, on a break): stay quiet, and don't look again until next week
+        if (!held && rooms.some((r) => r.rivals.length)) {
+          marks.duelWeek = weekKey;
+          if (seasonDone) marks.season = season;
         }
       }
 
@@ -150,7 +177,7 @@ export default async function handler(req, res) {
 
       if (Object.keys(marks).length) await d.ref.set({ sent: { ...sent, ...marks } }, { merge: true });
     }
-    return sendJson(res, 200, { users: docs.length, swept, log: [...autoLog, ...log] });
+    return sendJson(res, 200, { users: docs.length, swept, pics, log: [...autoLog, ...log] });
   } catch (err) {
     return sendJson(res, err.status || 500, { error: err.message });
   }

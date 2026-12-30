@@ -21,7 +21,7 @@ export function Haptic() {
       aria-hidden="true"
       tabIndex={-1}
       onChange={() => {}}
-      className="forge-haptic"
+      className="vexel-haptic"
     />
   );
 }

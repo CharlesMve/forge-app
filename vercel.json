@@ -9,6 +9,9 @@
     "api/notify.js": {
       "maxDuration": 30
     },
+    "api/pic.js": {
+      "maxDuration": 30
+    },
     "api/autofinish.js": {
       "maxDuration": 120
     }

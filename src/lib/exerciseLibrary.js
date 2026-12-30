@@ -5,6 +5,7 @@
 // points at them).
 // ============================================================================
 
+import { HOW_WORDS } from './howWords.js';
 import { PREP_LIBRARY, PREP_TAGS } from './prepLibrary.js';
 
 const ROWS = [
@@ -259,9 +260,61 @@ const ROWS = [
   ['sl-calf', 'Single-Leg Calf Raise', 'Calves', 'Dumbbell', 'calf', 'single leg calf raise|one leg calf raise|db calf raise'],
   ['donkey-calf', 'Donkey Calf Raise', 'Calves', 'Machine', 'calf', 'donkey calf raises'],
   ['tibialis-raise', 'Tibialis Raise', 'Calves', 'Bodyweight', 'calf', 'tib raise|tib raises|tibia raise|tibialis'],
+
+  // ---------------- JUMPS AND THROWS ----------------
+  ['box-jump', 'Box Jumps', 'Quads', 'Bodyweight', 'jump', 'box jump|jump box|plyo box jump'],
+  ['vertical-jump', 'Max Vertical Jumps', 'Quads', 'Bodyweight', 'jump', 'vertical jump|vert jump|countermovement jump|cmj'],
+  ['broad-jump', 'Broad Jumps', 'Hamstrings/Glutes', 'Bodyweight', 'jump', 'broad jump|standing long jump|long jump'],
+  ['squat-jump', 'Squat Jumps', 'Quads', 'Bodyweight', 'jump', 'jump squat|jump squats|squat jump'],
+  ['split-jump', 'Split Squat Jumps', 'Quads', 'Bodyweight', 'jump', 'jumping lunges|jump lunge|lunge jumps|split jumps'],
+  ['tuck-jump', 'Tuck Jumps', 'Quads', 'Bodyweight', 'jump', 'tuck jump|knee tuck jump'],
+  ['depth-jump', 'Depth Jumps', 'Quads', 'Bodyweight', 'jump', 'depth jump|drop jump|drop jumps'],
+  ['hurdle-hops', 'Hurdle Hops', 'Quads', 'Bodyweight', 'jump', 'hurdle jumps|hurdle hop'],
+  ['skater-jump', 'Skater Jumps', 'Hamstrings/Glutes', 'Bodyweight', 'jump', 'skaters|skater hops|lateral bounds|side bounds'],
+  ['bounds', 'Bounds', 'Hamstrings/Glutes', 'Bodyweight', 'jump', 'bounding|alternating bounds|power bounds'],
+  ['sl-hops', 'Single-Leg Hops', 'Calves', 'Bodyweight', 'jump', 'single leg hop|one leg hops'],
+  ['line-hops', 'Side-to-Side Line Hops', 'Calves', 'Bodyweight', 'jump', 'line hops|lateral hops|ski hops'],
+  ['db-squat-jump', 'Dumbbell Squat Jumps', 'Quads', 'Dumbbell', 'jump', 'weighted jump squat|db jump squat|weighted squat jumps'],
+  ['trapbar-jump', 'Trap Bar Jumps', 'Quads', 'Barbell', 'jump', 'trap bar jump|hex bar jump|loaded jumps'],
+  ['clap-pushups', 'Clap Push-Ups', 'Chest', 'Bodyweight', 'throw', 'plyo push ups|plyometric push up|explosive push ups|clapping push ups'],
+  ['mb-chest-throw', 'Medicine Ball Chest Throws', 'Chest', 'Other', 'throw', 'med ball chest pass|medicine ball chest pass|med ball throw'],
+  ['mb-slam', 'Medicine Ball Slams', 'Back', 'Other', 'throw', 'ball slams|med ball slam|slam ball|slams'],
+  ['mb-side-throw', 'Medicine Ball Side Throws', 'Core', 'Other', 'throw', 'rotational throw|med ball side toss|rotational med ball throw'],
+
+  // ---------------- SPEED ----------------
+  ['accel-sprints', 'Acceleration Sprints', 'Hamstrings/Glutes', 'Bodyweight', 'sprint', 'short sprints|10 yard sprints|20 yard sprints|start sprints|accelerations'],
+  ['flying-sprints', 'Flying Sprints', 'Hamstrings/Glutes', 'Bodyweight', 'sprint', 'flying sprint|top speed sprints'],
+  ['hill-sprints', 'Hill Sprints', 'Hamstrings/Glutes', 'Bodyweight', 'sprint', 'hill sprint|uphill sprints|incline sprints'],
+  ['shuttle-runs', 'Shuttle Runs', 'Quads', 'Bodyweight', 'sprint', 'shuttle run|suicides|pro agility|5-10-5|line drills'],
+  ['sled-sprints', 'Sled Sprints', 'Quads', 'Sled', 'sprint', 'sled sprint|resisted sprints|prowler sprints'],
+  ['wall-drives', 'Wall Drives', 'Quads', 'Bodyweight', 'sprint', 'wall drill|sprint wall drill|wall drive'],
+  ['power-clean', 'Power Clean', 'Hamstrings/Glutes', 'Barbell', 'hinge', 'power cleans|clean|cleans|hang clean|hang power clean'],
+  ['db-snatch', 'Dumbbell Snatch', 'Hamstrings/Glutes', 'Dumbbell', 'hinge', 'db snatch|one arm snatch|single arm snatch'],
+
+  // ---------------- BODY-WEIGHT STRENGTH ----------------
+  ['decline-pushups', 'Decline Push-Ups', 'Chest', 'Bodyweight', 'incline-press', 'decline push up|feet elevated push ups'],
+  ['archer-pushups', 'Archer Push-Ups', 'Chest', 'Bodyweight', 'h-press', 'archer push up'],
+  ['pseudo-planche-pushups', 'Pseudo Planche Push-Ups', 'Chest', 'Bodyweight', 'h-press', 'planche push ups|pppu|lean push ups'],
+  ['pike-pushups', 'Pike Push-Ups', 'Shoulders', 'Bodyweight', 'v-press', 'pike push up|elevated pike push ups'],
+  ['wall-hspu', 'Wall Handstand Push-Ups', 'Shoulders', 'Bodyweight', 'v-press', 'handstand push up|handstand push ups|hspu'],
+  ['wall-handstand', 'Wall Handstand Hold', 'Shoulders', 'Bodyweight', 'v-press', 'handstand hold|handstand|wall handstand'],
+  ['negative-pullups', 'Slow Negative Pull-Ups', 'Back', 'Bodyweight', 'v-pull', 'negative pull ups|pull up negatives|eccentric pull ups'],
+  ['band-pullups', 'Band-Assisted Pull-Ups', 'Back', 'Band', 'v-pull', 'band pull ups|banded pull ups'],
+  ['archer-pullups', 'Archer Pull-Ups', 'Back', 'Bodyweight', 'v-pull', 'archer pull up'],
+  ['muscle-ups', 'Muscle-Ups', 'Back', 'Bodyweight', 'v-pull', 'muscle up|bar muscle up|ring muscle up'],
+  ['tuck-front-lever', 'Tuck Front Lever', 'Back', 'Bodyweight', 'row', 'front lever|front lever hold|tucked front lever'],
+  ['table-row', 'Table Rows', 'Back', 'Bodyweight', 'row', 'under table row|home row|table pull'],
+  ['bw-curl', 'Bodyweight Curls', 'Biceps', 'Bodyweight', 'curl', 'bar curl bodyweight|ring curls|inverted curl|trx curl'],
+  ['bw-tri-ext', 'Bodyweight Tricep Extensions', 'Triceps', 'Bodyweight', 'tri-ext', 'bodyweight skull crusher|bench skull crusher|sphinx push up'],
+  ['bw-bss', 'Bodyweight Bulgarian Split Squat', 'Quads', 'Bodyweight', 'lunge', 'bodyweight split squat|rear foot elevated split squat bodyweight'],
+  ['bw-step-up', 'Bodyweight Step-Ups', 'Quads', 'Bodyweight', 'lunge', 'step ups bodyweight|chair step ups'],
+  ['assisted-pistol', 'Assisted Pistol Squat', 'Quads', 'Bodyweight', 'lunge', 'box pistol squat|pistol squat to box|supported pistol'],
+  ['shrimp-squat', 'Shrimp Squat', 'Quads', 'Bodyweight', 'lunge', 'shrimp squats|airborne lunge'],
+  ['sliding-leg-curl', 'Sliding Leg Curls', 'Hamstrings/Glutes', 'Bodyweight', 'leg-curl', 'slider leg curl|towel leg curl|floor leg curl'],
+  ['bw-calf', 'Step Calf Raises', 'Calves', 'Bodyweight', 'calf', 'calf raises on a step|stair calf raises|bodyweight single leg calf raise'],
 ];
 
-const COMPOUND = new Set(['h-press', 'incline-press', 'v-press', 'dip', 'row', 'v-pull', 'squat', 'lunge', 'leg-press', 'hinge', 'hip-thrust', 'tri-press', 'carry']);
+const COMPOUND = new Set(['jump', 'throw', 'sprint', 'h-press', 'incline-press', 'v-press', 'dip', 'row', 'v-pull', 'squat', 'lunge', 'leg-press', 'hinge', 'hip-thrust', 'tri-press', 'carry']);
 
 // the lifts
 export const LIFT_LIBRARY = ROWS.map(([id, name, muscle, equipment, pattern, aliases]) => ({
@@ -272,6 +325,7 @@ export const LIFT_LIBRARY = ROWS.map(([id, name, muscle, equipment, pattern, ali
   pattern,
   compound: COMPOUND.has(pattern),
   aliases: aliases ? aliases.split('|') : [],
+  ...(HOW_WORDS[id] ? { how: HOW_WORDS[id] } : {}),
   ...(PREP_TAGS[id] ? { prep: PREP_TAGS[id] } : {}), // good for a warm-up or a cool-down too
 }));
 // ...and everything for before and after them

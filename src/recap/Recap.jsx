@@ -236,7 +236,7 @@ export default function Recap({ recap, crew = null, bodies = {}, look, name = ''
     setOops(false);
     try {
       const blob = await show.current.picture(spot.wall ? -1 : spot.open >= 0 ? spot.open : Math.min(spot.at, count - 1));
-      const file = new File([blob], `forge-${recap.monthKey}.png`, { type: 'image/png' });
+      const file = new File([blob], `vexel-${recap.monthKey}.png`, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({ files: [file] });

@@ -16,9 +16,9 @@
 .tour:has(.tour-hit:active) .tour-spot::before { transform: scale(.96); }
 .tour-note { position: absolute; left: 0; top: 0; width: min(304px, calc(100vw - 28px)); padding: 15px 17px 14px; border-radius: 14px; color: var(--ink); background: var(--t-wear) 40px 0 / 420px, #1D1B1F; box-shadow: inset 0 0 0 1px #09080A, inset 0 2px 0 rgba(255,255,255,0.13), 0 18px 44px rgba(0,0,0,0.6); opacity: 0; transform: translateY(8px); transition: opacity .22s, transform .34s var(--spring, cubic-bezier(.3,1.4,.4,1)); pointer-events: none; }
 .tour.on .tour-note { opacity: 1; transform: none; pointer-events: auto; }
-.forge-light .tour-note { background: var(--t-wear) 40px 0 / 420px, #F7F0E0; background-blend-mode: soft-light; box-shadow: inset 0 0 0 1px rgba(var(--sh),0.34), inset 0 2px 0 #fff, 0 18px 44px rgba(var(--sh),0.5); }
+.vexel-light .tour-note { background: var(--t-wear) 40px 0 / 420px, #F7F0E0; background-blend-mode: soft-light; box-shadow: inset 0 0 0 1px rgba(var(--sh),0.34), inset 0 2px 0 #fff, 0 18px 44px rgba(var(--sh),0.5); }
 .tour-note::after { content: ''; position: absolute; left: var(--ax, 50%); width: 16px; height: 16px; margin-left: -8px; background: #1D1B1F; transform: rotate(45deg); border-radius: 3px; }
-.forge-light .tour-note::after { background: #F2EADA; }
+.vexel-light .tour-note::after { background: #F2EADA; }
 .tour-note[data-at="under"]::after { top: -6px; }
 .tour-note[data-at="over"]::after { bottom: -6px; }
 .tour-note b { display: block; font-size: 19px; font-weight: 880; letter-spacing: -0.02em; line-height: 1.15; color: var(--ink); }

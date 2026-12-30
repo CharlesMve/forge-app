@@ -1,4 +1,4 @@
-Forge Neon was drawn for this app.
+Vexel Neon was drawn for this app.
 
 Tilt Neon, Copyright 2019 The Tilt Project Authors (https://github.com/googlefonts/Tilt-Fonts)
 Jersey 10, Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey)

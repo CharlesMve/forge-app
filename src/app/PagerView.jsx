@@ -63,11 +63,11 @@ function Pane({ index, id, active, covered, turns, pager, node, scrollers }) {
     return () => ro.disconnect();
   }, []);
   return (
-    <section ref={outer} className="forge-pane" data-tab={id} data-off="" data-shut="" aria-hidden={!active} inert={active || PUTS_AWAY ? undefined : ''}>
-      <div ref={inner} className="forge-pane-scroll">
-        <div className="forge-pane-in">
+    <section ref={outer} className="vexel-pane" data-tab={id} data-off="" data-shut="" aria-hidden={!active} inert={active || PUTS_AWAY ? undefined : ''}>
+      <div ref={inner} className="vexel-pane-scroll">
+        <div className="vexel-pane-in">
           <Wall ref={wall} />
-          <div ref={things} className="forge-pane-body">
+          <div ref={things} className="vexel-pane-body">
             <PaneContext.Provider value={ctx}>
               <Frozen active={active && !covered} fresh={fresh} node={steady} seen={seen} />
             </PaneContext.Provider>
@@ -166,7 +166,7 @@ export function PagerView({ pages, active, covered = false, turns, pager, scroll
   }, [pager]);
 
   return (
-    <main ref={root} className="forge-pages">
+    <main ref={root} className="vexel-pages">
       {pages.map((p, i) => (
         <Pane key={p.id} index={i} id={p.id} active={p.id === active} covered={covered} turns={turns} pager={pager} scrollers={scrollers} node={p.node} />
       ))}

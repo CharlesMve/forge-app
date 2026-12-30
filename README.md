@@ -1,2 +1,2 @@
-# forge-app
+# Vexel
 Workout app for myself &amp; friends

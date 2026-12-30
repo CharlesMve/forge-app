@@ -2,7 +2,8 @@
 // code as the app (src/lib/autoFinish.js): halfway or more through and untouched for 90 minutes,
 // the workout is saved ending when you last did something, and you get a push. The app picks it
 // up next time it opens (and can resume it the same day).
-import { admin, APP_ID, paths, squadMembers } from './firebase.js';
+import { admin, APP_ID, paths, squadMembers, squadsIn } from './firebase.js';
+import { feedIn } from '../../src/lib/squads.js';
 import { sendToUser, localParts } from './send.js';
 import { buildNotification } from '../../src/lib/notifyContent.js';
 import { canResume, autoFinishDue, autoFinishId, autoFeedId, buildAutoFinish, IDLE_MIN } from '../../src/lib/autoFinish.js';
@@ -77,43 +78,43 @@ export async function autoFinishPass() {
       const minutes = Math.round(durationSec / 60);
 
       // The squad: you're not training any more, your workout is in the feed, and they get the usual push
-      const code = String(profile.squadCode || '');
-      if (saved && code) {
+      const squads = squadsIn(profile);
+      if (saved && squads.length) {
         const name = profile.displayName || 'Athlete';
-        await db
-          .doc(`${paths.members()}/${code}_${uid}`)
-          .set({ live: { active: false, updatedAt: Date.now() }, ...(counts ? { lastWorkoutAt: wdoc.date } : {}), lastActive: new Date().toISOString() }, { merge: true })
-          .catch(() => {});
-        const feedId = autoFeedId(uid, aw);
-        // too short to count: nothing to tell the squad
-        const posted = counts && (await db
-          .doc(`${paths.feed()}/${feedId}`)
-          .create({
-            squadCode: code,
-            uid,
-            userName: name,
-            avatarColor: profile.avatarColor || 'bg-blue-500 text-white',
-            type: 'workout',
-            title: `Finished ${aw.name}`,
-            summary: `${minutes}m · ${completedSets} sets · ${Math.round(totalVolume).toLocaleString()} ${unit}`,
-            prsCount: newPRs.length,
-            workoutId: wid,
-            auto: true,
-            createdAt: wdoc.date,
-            reactions: { fire: [], fist: [], trophy: [] },
-          })
-          .then(() => true)
-          .catch(() => false));
-        if (posted) {
+        const told = new Set([uid]); // (somebody who's in two squads with you hears about it once)
+        for (const { code } of squads) {
+          await db
+            .doc(`${paths.members()}/${code}_${uid}`)
+            .set({ live: { active: false, updatedAt: Date.now() }, ...(counts ? { lastWorkoutAt: wdoc.date } : {}), lastActive: new Date().toISOString() }, { merge: true })
+            .catch(() => {});
+          // too short to count: nothing to tell the squad
+          const posted = counts && (await db
+            .doc(`${paths.feed()}/${feedIn(autoFeedId(uid, aw), code, String(profile.squadCode || ''))}`)
+            .create({
+              squadCode: code,
+              uid,
+              userName: name,
+              avatarColor: profile.avatarColor || 'bg-blue-500 text-white',
+              type: 'workout',
+              title: `Finished ${aw.name}`,
+              summary: `${minutes}m · ${completedSets} sets · ${Math.round(totalVolume).toLocaleString()} ${unit}`,
+              prsCount: newPRs.length,
+              workoutId: wid,
+              auto: true,
+              createdAt: wdoc.date,
+              reactions: { fire: [], fist: [], trophy: [] },
+            })
+            .then(() => true)
+            .catch(() => false));
+          if (!posted) continue;
           const members = (await squadMembers(code)).filter((m) => m.uid && m.uid !== uid && !m.removed);
           // Big squads: only PRs are worth a buzz (same rule as the app)
-          if (members.length < 4 || newPRs.length > 0) {
-            await Promise.all(
-              members.map((m) =>
-                sendToUser(m.uid, buildNotification('finished', { fromName: name, workout: aw.name, minutes, sets: completedSets, prs: newPRs.length, uid })).catch(() => null)
-              )
-            );
-          }
+          if (members.length >= 4 && !newPRs.length) continue;
+          const fresh = members.filter((m) => !told.has(m.uid));
+          fresh.forEach((m) => told.add(m.uid));
+          await Promise.all(
+            fresh.map((m) => sendToUser(m.uid, buildNotification('finished', { fromName: name, workout: aw.name, minutes, sets: completedSets, prs: newPRs.length, uid })).catch(() => null))
+          );
         }
       }
       // And you: a push saying it finished itself (and that you can resume it today)

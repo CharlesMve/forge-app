@@ -1,7 +1,7 @@
 import React from 'react';
 import { ShieldAlert, RefreshCw } from 'lucide-react';
 
-export class ForgeErrorBoundary extends React.Component {
+export class VexelErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
     this.state = { hasError: false };
@@ -12,7 +12,7 @@ export class ForgeErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, info) {
-    console.error('FORGE ErrorBoundary caught:', error, info);
+    console.error('Vexel ErrorBoundary caught:', error, info);
   }
 
   render() {
@@ -23,7 +23,7 @@ export class ForgeErrorBoundary extends React.Component {
             <div className="w-12 h-12 rounded-2xl bg-blue-500/15 text-blue-400 flex items-center justify-center mx-auto">
               <ShieldAlert className="w-6 h-6" />
             </div>
-            <h2 className="text-lg font-bold">FORGE hit a snag</h2>
+            <h2 className="text-lg font-bold">Vexel hit a snag</h2>
             <p className="text-sm text-zinc-400 leading-relaxed">
               Your workouts are safe. Reload and pick up where you left off.
             </p>
@@ -31,7 +31,7 @@ export class ForgeErrorBoundary extends React.Component {
               onClick={() => window.location.reload()}
               className="w-full py-3 rounded-2xl bg-blue-500 text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition"
             >
-              <RefreshCw className="w-4 h-4" /> Reload FORGE
+              <RefreshCw className="w-4 h-4" /> Reload Vexel
             </button>
           </div>
         </div>

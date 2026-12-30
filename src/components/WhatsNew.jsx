@@ -29,7 +29,7 @@ export function WhatsNew({ onOpen, onClose, covered = false }) {
                     const r = e.currentTarget.getBoundingClientRect();
                     onOpen(u.id, { x: r.left + r.width / 2, y: Math.max(90, Math.min(window.innerHeight - 90, r.top + 80)) });
                   }}
-                  className="wn-card forge-tap forge-list-in"
+                  className="wn-card vexel-tap vexel-list-in"
                   style={{ animationDelay: `${60 + i * 80}ms` }}
                 >
                   <span className="wn-pic block" aria-hidden="true">

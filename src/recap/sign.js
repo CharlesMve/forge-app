@@ -5,7 +5,7 @@
 import { SIGN } from './torch.js';
 
 const K = 1.25;
-const FONT = (z) => `700 ${z}px 'Forge Neon', 'Tilt Neon', sans-serif`;
+const FONT = (z) => `700 ${z}px 'Vexel Neon', 'Tilt Neon', sans-serif`;
 export function makeSign(text) {
   const W = Math.round(SIGN.w * K);
   const H = Math.round(SIGN.h * K);

@@ -59,7 +59,7 @@ function useReplay(on) {
   return n;
 }
 // 0, 1, 2 … n-1, a step every `ms`
-function useSteps(on, n, ms) {
+export function useSteps(on, n, ms) {
   const [k, setK] = useState(0);
   useEffect(() => {
     if (!on) return undefined;
@@ -256,10 +256,10 @@ export function ClubArt() {
   );
 }
 
-// the yard, greyed out behind its lock, until somebody pays for it
-export function YardArt({ on, price }) {
+// the yard, greyed out behind its lock, until the squad's done enough workouts
+export function YardArt({ on, at }) {
   const k = useSteps(on, 15, 460);
-  const open = k > 3;
+  const open = k > 4;
   return (
     <div className={`a-yard ${open ? 'open' : ''}`}>
       <img className="shut" src={yard} alt="" draggable="false" />
@@ -269,41 +269,10 @@ export function YardArt({ on, price }) {
           <Lock strokeWidth={2.2} />
         </i>
         <em>
-          <span dangerouslySetInnerHTML={plate} />
-          {price.toLocaleString('en-US')}
+          <Dumbbell strokeWidth={2.6} />
+          {Math.min(at, at - 4 + k)} / {at}
         </em>
-        {(k === 2 || k === 3) && <b className="a-touch" />}
       </span>
-    </div>
-  );
-}
-
-// the same yard with a bar under it: everybody puts some in, and the color comes back into it as it fills up
-const CHIPS = [['Dre', 0, 0.16], ['Maya', 1, 0.38], ['You', 2, 0.52], ['Jo', 4, 0.8], ['Lena', 5, 1]];
-export function ChipInArt({ on, price }) {
-  const k = useSteps(on, 18, 640);
-  const n = Math.max(0, Math.min(CHIPS.length, Math.floor(k / 2)));
-  const [name, x, got] = n ? CHIPS[n - 1] : ['', 0, 0];
-  const put = n ? Math.round(((got - (CHIPS[n - 2]?.[2] || 0)) * price) / 50) * 50 : 0;
-  const sum = Math.round((got * price) / 10) * 10;
-  return (
-    <div className="a-yard a-chip">
-      <img className="shut" src={yard} alt="" draggable="false" />
-      <img className="lit" src={yard} alt="" draggable="false" style={{ clipPath: `inset(0 ${100 - got * 100}% 0 0)` }} />
-      <span className="a-chip-bar">
-        <i style={{ width: `${got * 100}%` }} />
-        <em>{got === 1 ? 'Unlocked!' : `${sum.toLocaleString('en-US')} of ${price.toLocaleString('en-US')}`}</em>
-      </span>
-      {n > 0 && k < 13 && (
-        <span key={n} className="a-chip-who" style={{ left: `calc(50% - 134px + ${Math.max(52, Math.min(216, got * 268))}px)` }}>
-          <i>
-            <Person x={x} y={0} k={1} />
-          </i>
-          <b>{name}</b>
-          <u dangerouslySetInnerHTML={plate} />
-          {put}
-        </span>
-      )}
     </div>
   );
 }
@@ -348,7 +317,7 @@ export function GiftArt({ on, n }) {
 
 // ---------------------------------------------------------------- the videos: you, doing the lift
 const DEMOS = ['bb-back-squat', 'pullups', 'bb-hip-thrust', 'db-lat-raise'].filter((id) => howTo(id));
-export function DemoArt({ on, look }) {
+export function DemoArt({ on, look, tags = false }) {
   const [k, setK] = useState(0);
   const id = DEMOS[k % DEMOS.length];
   const [x0, y0, x1, y1] = howTo(id).box;
@@ -381,11 +350,12 @@ export function DemoArt({ on, look }) {
       stop();
     };
   }, [on, id, look]); // eslint-disable-line react-hooks/exhaustive-deps
-  const scale = Math.max(1, Math.floor(Math.min(300 / w, 200 / h) * 2) / 2);
+  const scale = Math.max(1, Math.floor(Math.min(300 / w, (tags ? 158 : 200) / h) * 2) / 2);
   return (
     <div className="a-demo">
       <canvas ref={cv} key={id} width={w} height={h} className={there === id ? 'on' : ''} style={{ width: w * scale, height: h * scale }} />
       <b key={`n${id}`}>{LIBRARY_BY_ID[id]?.name}</b>
+      {tags && <MuscleTags ex={LIBRARY_BY_ID[id]} />}
     </div>
   );
 }
@@ -481,7 +451,7 @@ export function GlassArt({ on }) {
       at -= h + GAP;
       if (at < 0) break;
     }
-    const wall = document.querySelector('.forge-shell.forge-light') ? 'bright' : 'dark';
+    const wall = document.querySelector('.vexel-shell.vexel-light') ? 'bright' : 'dark';
     const next = frosted ? '' : ground === 'dark' && at < 0 ? wall : ground;
     if ((el.dataset.ground || '') !== next) {
       if (next) el.dataset.ground = next;
@@ -578,7 +548,7 @@ export function WarmArt({ on }) {
 }
 
 // ---------------------------------------------------------------- people from the clubhouse, standing on a sheet of 7 across, 3 down
-const Person = ({ x, y, k = 3, className = '' }) => (
+export const Person = ({ x, y, k = 3, className = '' }) => (
   <i className={`a-person ${className}`} style={{ width: 44 * k, height: 66 * k, backgroundImage: `url(${looks})`, backgroundSize: `${308 * k}px ${198 * k}px`, backgroundPosition: `${-44 * k * x}px ${-66 * k * y}px` }} aria-hidden="true" />
 );
 
@@ -660,7 +630,7 @@ export function StreakArt({ on }) {
   return (
     <div className="a-streak">
       <div className="a-flame">
-        <Flame className="forge-flame" strokeWidth={2.2} />
+        <Flame className="vexel-flame" strokeWidth={2.2} />
         <b key={n}>{n}</b>
       </div>
       <div className="a-week">

@@ -1,19 +1,40 @@
-/* FORGE figure builder: pose -> 3D primitives -> pixels, for AV (av3.js). */
+/* Vexel figure builder: pose -> 3D primitives -> pixels, for AV (av3.js). */
 const FIG = (() => {
   const A = (typeof AV !== 'undefined') ? AV : require('./av3.js');
   const { W, H, AX, AY, R, P } = A;
   const HAIRS = {};
   const HOOK = {}; // HOOK.wear: the wardrobe (wear.js) plugs in here
   const TN = ['spec', 'hi', 'base', 'sh', 'deep'];
-  const FRAMES = { idle: 1, breath: 1, walk: 6, run: 6, curl: 2, squat: 2, flex: 6, wave: 2, clap: 2, eat: 4, siteat: 4, sit: 4, cheer: 2, five: 1, stretch: 2, slouch: 1, reach: 2, pet: 4, rub: 4, hold: 2, point: 2, lappet: 4,
+  const FRAMES = { lug: 1, lugwalk: 6, scoop: 1, scoopbell: 1, idle: 1, breath: 1, walk: 6, run: 6, curl: 2, squat: 2, flex: 6, wave: 2, clap: 2, eat: 4, siteat: 4, sit: 4, cheer: 2, five: 1, stretch: 2, slouch: 1, reach: 2, pet: 4, rub: 4, hold: 2, point: 2, lappet: 4,
     phone: 2, sitphone: 2, read: 2, floor: 1, floorread: 2, floorphone: 2, rope: 4, box: 3, floorzen: 4, water: 2, stir: 4, dance: 4, sweep: 4,
     // out in the yard, and in the bunk room
-    throw: 3, catch: 2, leap: 2, shoot: 3, dribble: 2, climb: 4, roast: 2, guitar: 4, fish: 2, soak: 2, swim: 4, peer: 2, play: 4, ready: 1, pant: 2, flip: 4, held: 1 };
+    bean_sit: 4, bean_sitphone: 2, bean_read: 2, bean_guitar: 4, bean_siteat: 4, bean_lappet: 4,
+    throw: 3, catch: 2, leap: 2, shoot: 3, dribble: 2, climb: 4, roast: 2, guitar: 4, fish: 2, soak: 4, soakr: 4, swim: 4, peer: 2, play: 4, ready: 1, pant: 2, flip: 4, held: 1 };
   const V = { add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], len: (a) => Math.hypot(a[0], a[1], a[2]), norm: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], lerp: (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t] };
   const bump = (t, c, w) => Math.exp(-(((t - c) / w) ** 2));
 
   // ================================================================== POSES (model space: x right, y down, z toward viewer; ground y = 0)
+  // (bean_...: any way of sitting, but sunk into the beanbag: right down in it, leaning back, knees up)
+  // partway from one pose to another: 'sit~0~walk~2~5' is sitting (picture 0) to walking (picture 2) in 5 steps, f of them done
+  // (arms and legs swing round their joints, so nobody's arm gets shorter on the way; what they hold changes hands halfway)
+  const mixV = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], easy = (t) => t * t * (3 - 2 * t);
+  function swing(p0, q0, p1, q1, at, t, d) {
+    const a = [q0[0] - p0[0], q0[1] - p0[1], q0[2] - p0[2]], b = [q1[0] - p1[0], q1[1] - p1[1], q1[2] - p1[2]], la = Math.hypot(...a) || 1, lb = Math.hypot(...b) || 1, dot = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / la / lb;
+    const u = [0, 1, 2].map((i) => (a[i] / la) * (1 - t) + (b[i] / lb) * t), wide = Math.max(0, -dot) * 2.2 * t * (1 - t); u[0] += d * wide; u[2] += wide * 0.7; // (right over to the other side: round by the outside)
+    const n = Math.hypot(...u) || 1, l = la + (lb - la) * t; return [at[0] + (u[0] / n) * l, at[1] + (u[1] / n) * l, at[2] + (u[2] / n) * l];
+  }
+  function between(s, name, f) {
+    const [p, pf, q, qf, n] = name.split('~'), t = easy(Math.max(0, Math.min(1, f / +n))), sA = { ...s }, sB = { ...s }, A0 = pose(sA, p, +pf), B0 = pose(sB, q, +qf), near = t < 0.5 ? A0 : B0, J = { ...near, near: t < 0.5 ? p : q };
+    for (const k of Object.keys(s)) if (typeof s[k] === 'number') s[k] = sA[k] + (sB[k] - sA[k]) * t;
+    for (const k of new Set([...Object.keys(A0), ...Object.keys(B0)])) { const x = A0[k], y = B0[k]; if ((typeof x === 'number' || typeof y === 'number') && !['bite', 'page', 'tip', 'phase', 'toast', 'tug'].includes(k)) J[k] = (x || 0) + ((y || 0) - (x || 0)) * t; }
+    if (J.prop === 'food') J.bite = 0; // (still in their hand)
+    for (const [k, d] of [['armL', -1], ['armR', 1]]) { const a = A0[k], b = B0[k], S0 = mixV(a.s, b.s, t), e = swing(a.s, a.e, b.s, b.e, S0, t, d); J[k] = { ...near[k], s: S0, e, w: swing(a.e, a.w, b.e, b.w, e, t, d) }; }
+    for (const [k, d] of [['legL', -1], ['legR', 1]]) { const a = A0[k], b = B0[k], h = mixV(a.h, b.h, t), kn = swing(a.h, a.k, b.h, b.k, h, t, d), an = mixV(a.a, b.a, t); J[k] = { ...near[k], h, k: kn, a: an, pitch: a.pitch + (b.pitch - a.pitch) * t }; }
+    return J;
+  }
   function pose(s, name, f) {
+    if (name.indexOf('~') > 0) return between(s, name, f);
+    const sunk = name.startsWith('bean_'); if (sunk) name = name.slice(5);
     const sx = s.sh - 0.9, lat = s.lat * 0.45;
     const ho = Math.max(2.4, s.hips - s.thigh + 0.65);
     // elbows clear the waist and wrists clear the hips (gives girls their natural carrying angle)
@@ -35,6 +56,9 @@ const FIG = (() => {
       for (const leg of [J.legL, J.legR]) { leg.h = [leg.h[0], -14.0, -0.4]; leg.k = [leg.h[0] * 1.05, -14.4, 6.4]; leg.a = [leg.h[0] * 1.05, -4.4, 6.0]; }
       each((a, d) => { a.e = [a.s[0] + d * 0.4, -21.4, 1.6]; a.w = [a.s[0] - d * 1.2, -16.6, 5.0]; });
     };
+    // a kettlebell carried in one hand (lug, lugwalk); down to the floor for it, and with it in hand (scoop, scoopbell)
+    const bell = name === 'lug' || name === 'lugwalk' || name === 'scoopbell', scoop = name.startsWith('scoop'); if (name === 'lugwalk') name = 'walk'; if (bell) J.prop = 'bell';
+    if (scoop) { J.by = 5.4; J.hy = 6.6; J.lean = 5.4; each((a, d) => { up(a, 6.4); a.s[2] += 4.4; a.e = [a.s[0] + d * 0.3, -14.6, 5.6]; a.w = d > 0 ? [a.s[0] - 0.8, -7.6, 7.6] : [d * (ho + 1.0), -11.2, 5.4]; }); J.armR.hand = 'grip'; for (const [leg, d] of [[J.legL, -1], [J.legR, 1]]) { leg.h = [leg.h[0], -12.4, -2.4]; leg.k = [leg.h[0] + d * 1.4, -9.4, 3.4]; leg.a = [leg.h[0] + d * 0.7, -4.4, 0]; } }
     if (name === 'breath') { J.by = 0.6; J.hy = 0.6; each((a) => up(a, 0.6)); }
     if (name === 'walk' || name === 'run') {
       const run = name === 'run', ph = f % 6, k = ph % 3, side = ph < 3 ? 1 : -1;
@@ -219,7 +243,12 @@ const FIG = (() => {
     // on the end of the dock with a rod
     if (name === 'fish') { seated(0); J.prop = 'rod'; J.tug = f % 2; const a = J.armR, b = J.armL; a.e = [a.s[0] + 0.4, -21.8, 2.8]; a.w = [2.6, -21.6 - (f % 2 ? 1.6 : 0), 7.2]; a.hand = 'grip'; b.e = [b.s[0] - 0.4, -21.4, 2.6]; b.w = [-0.6, -19.4 - (f % 2 ? 1.2 : 0), 7.6]; b.hand = 'grip'; }
     // in the hot tub, arms along the rim; and treading water
-    if (name === 'soak') { const r = f % 2 ? 0.5 : 0; seated(r); J.lean = -0.6; each((a, d) => { a.e = [a.s[0] + d * 3.6, -25.6 + r, -1.4]; a.w = [a.s[0] + d * 7.6, -26.4 + r, -0.4]; a.hand = 'open'; }); }
+    // (soak: the arm on the left of the picture is up on the rim; soakr: the other one. Under the water: the other hand drifting about, legs out)
+    if (name === 'soak' || name === 'soakr') {
+      const k = f % 4, r = [0, 0.3, 0.6, 0.3][k], q = [0, 1, 0.4, -0.7][k], out = name === 'soak' ? -1 : 1; seated(r); J.lean = -0.5;
+      each((a, d) => { if (d === out) { a.e = [a.s[0] + d * 5.0, -26.2, -0.8]; a.w = [a.s[0] + d * 10.4, -27.6, 0.6]; } else { a.e = [a.s[0] + d * 2.4, -21.6 + r, 1.8]; a.w = [a.s[0] + d * (2.0 + q * 1.3), -17.6 + q * 0.6, 6.6]; } a.hand = 'open'; });
+      [[J.legL, -1], [J.legR, 1]].forEach(([leg, d]) => { leg.k = [leg.h[0] * 1.3, -13.6 + q * d * 0.4, 6.6]; leg.a = [leg.h[0] * 1.5, -4.4 - q * d * 0.7, 7.4]; });
+    }
     if (name === 'swim') { const k = f % 4, o = [0, 1, 2, 1][k]; J.by = J.hy = [0, 0.5, 0.9, 0.5][k]; each((a, d) => { up(a, J.by); a.e = [a.s[0] + d * (2.0 + o), -26.4 + J.by, 2.4]; a.w = [a.s[0] + d * (2.6 + o * 2.4), -28.0 + J.by + o * 0.4, 6.2 - o]; a.hand = 'open'; }); }
     // an eye to the telescope
     if (name === 'peer') { J.lean = 1.5; J.hy = 1.0; const a = J.armR, b = J.armL; a.e = [a.s[0] + 0.8, -28.4, 4.6]; a.w = [2.4, -34.8 + (f % 2 ? 0.5 : 0), 9.4]; a.hand = 'grip'; b.e = [b.s[0] - 0.4, -26.6, 4.2]; b.w = [-2.4, -31.4, 9.8]; b.hand = 'open'; }
@@ -235,6 +264,13 @@ const FIG = (() => {
     if (name === 'flip') { const k = f % 4, a = J.armR, b = J.armL, y = [0, -0.6, -4.2, -1.8][k]; J.lean = 0.7; J.prop = 'spatula'; J.spat = [0, 0.3, -3.4, 1.2][k]; a.e = [a.s[0] + 0.9, -25.4 + y * 0.3, 4.2]; a.w = [3.2, -25.0 + y, 9.4]; a.hand = 'grip'; b.e = [b.s[0] - 0.9, -23.4, 0.8]; b.w = [-(Math.max(s.hips, s.waist) + 0.6), -19.6, 1.6]; }
     // carrying a frisbee about
     if (name === 'held') { J.prop = 'disc'; const a = J.armR; a.e = [a.s[0] + 1.0, -23.8, 0.6]; a.w = [a.s[0] + 1.8, -18.6, 3.8]; a.hand = 'grip'; }
+    if (sunk) {
+      const D = 8.6; J.by += D; J.hy += D + 0.5; J.lean -= 1.6;
+      each((a, d) => { for (const p of ['s', 'e', 'w']) a[p] = [a[p][0], a[p][1] + D, a[p][2] - (p === 's' ? 1.4 : 0.4)]; if (name === 'sit') { a.e = [a.s[0] + d * 3.0, -13.4, 0.8]; a.w = [a.s[0] + d * 3.6, -10.8, 6.2]; a.hand = 'open'; } });
+      [[J.legL, -1], [J.legR, 1]].forEach(([leg, d]) => { leg.h = [d * ho, -6.4, -1.2]; leg.k = [d * (ho + 1.7), -12.2, 6.4]; leg.a = [d * (ho + 1.3), -4.4, 10.2]; leg.pitch = 0; });
+      J.sunk = D;
+    }
+    if (bell && !scoop) { const a = J.armR; a.e = [a.s[0] + 1.0, a.s[1] + 7.6, -0.2]; a.w = [a.s[0] + 1.6, a.s[1] + 14.6, 0.6 + (a.w[2] - 0.6) * 0.25]; a.hand = 'grip'; J.lean -= 0.2; }
     // arms bent in front of a broad chest: the elbows come in, so it still narrows to the waist instead of rounding out
     if (s.b > 1 && !J.flex) each((a, d) => { if (a.w[2] - a.s[2] > 4 && a.e[1] - J.by > -27.6) { a.e = [a.e[0] - d * (s.b - 1) * 1.5, a.e[1], a.e[2] + (s.b - 1) * 0.6]; a.tuck = true; } });
     return J;
@@ -360,6 +396,7 @@ const FIG = (() => {
         pts.push(k === 0 ? [x * wide, y0 + (-55.5 - y0) * q, z0] : k === 1 ? [x * wide, y0 + 5 * q, z0 + 17 * q] : k === 2 ? [x * wide, y0 + (gy - y0) * q, z0 + 2 * q] : [x * wide, y0 + 3 * q, z0 - 16 * q]); }
       for (let i = 0; i < N2; i++) bar(pts[i], pts[i + 1], 0.5, 'rope');
     }
+    if (J.prop === 'bell') { const c = J.armR._fist; for (const q of [-1.6, 1.6]) bar([c[0], c[1] + 0.2, c[2] + q], [c[0], c[1] + 2.6, c[2] + q * 1.1], 0.5, 'plate'); bar([c[0], c[1] + 0.2, c[2] - 1.6], [c[0], c[1] + 0.2, c[2] + 1.6], 0.5, 'plate'); prims.push(A.sph([c[0], c[1] + 4.7, c[2]], 2.9, P.PROP, 'bell')); }
     if (J.prop === 'can') {
       const c = J.armR._fist, t = J.tip ? 0.5 : 0.12, m = [c[0], c[1] + 3.4, c[2] + 1.2]; prims.push(A.ell(m, [2.5, 2.4, 2.9], AX3, P.PROP, 'can')); bar([c[0], c[1] + 0.2, c[2] - 1.4], [c[0], c[1] + 0.2, c[2] + 2.6], 0.5, 'can');
       const e = [c[0], m[1] - 2.2 + t * 5, m[2] + 7.0]; bar([c[0], m[1] + 0.6, m[2] + 2], e, 0.6, 'can'); prims.push(A.ell(e, [1.2, 1.2, 0.7], AX3, P.PROP, 'can'));
@@ -374,7 +411,7 @@ const FIG = (() => {
     if (J.prop === 'mallow') { const c = J.armR._fist, e = [c[0] - 0.6, c[1] + 1.8, c[2] + 12.5]; bar([c[0] + 0.1, c[1] - 0.4, c[2] - 2.0], e, 0.42, 'stick'); prims.push(A.ell([e[0], e[1] - 0.1, e[2] + 0.9], [1.5, 1.35, 1.8], AX3, P.PROP, J.toast ? 'straw' : 'page')); }
     if (J.prop === 'rod') { const c = J.armR._fist, t = J.tug ? 1.6 : 0; bar([c[0] - 1.6, c[1] + 2.4, c[2] - 1.6], [c[0] + 0.6, c[1] - 9, c[2] + 5], 0.45, 'stick'); bar([c[0] + 0.6, c[1] - 9, c[2] + 5], [c[0] + 1.6, c[1] - 17 + t, c[2] + 10 + t], 0.34, 'can'); prims.push(A.ell([c[0] - 0.4, c[1] + 0.6, c[2] + 1.2], [0.9, 0.9, 0.9], AX3, P.PROP, 'screen')); }
     if (J.prop === 'guitar') {
-      const t = [[0.92, -0.39, 0], [0.39, 0.92, 0], [0, 0, 1]], c = [2.8, -17.6, 8.2], q = (x, y, z) => [c[0] + x * 0.92 + y * 0.39, c[1] - x * -0.39 + y * 0.92, c[2] + z]; // (x along the body, neck toward -x and up)
+      const t = [[0.92, -0.39, 0], [0.39, 0.92, 0], [0, 0, 1]], c = [2.8, -17.6 + (J.sunk || 0) * 0.8, 8.2 + (J.sunk ? 1 : 0)], q = (x, y, z) => [c[0] + x * 0.92 + y * 0.39, c[1] - x * -0.39 + y * 0.92, c[2] + z]; // (x along the body, neck toward -x and up)
       prims.push(A.ell(q(2.2, 0, 0), [3.9, 4.1, 1.5], t, P.PROP, 'gtr')); prims.push(A.ell(q(-2.0, 0, 0), [3.2, 3.2, 1.5], t, P.PROP, 'gtr')); prims.push(A.ell(q(-0.4, 0, 1.1), [1.35, 1.35, 0.8], t, P.PROP, 'gtrd')); bar(q(-4.0, 0, 0.6), q(-14.6, 0, 0.4), 0.72, 'gtrn'); prims.push(A.ell(q(-16.2, 0, 0.3), [1.7, 1.1, 0.7], t, P.PROP, 'gtrd'));
     }
     if (J.prop === 'spatula') { const c = J.armR._fist, e = [c[0] - 0.8, c[1] + 3.4 + J.spat * 0.4, c[2] + 6.4]; bar([c[0], c[1] - 0.3, c[2] - 1.2], e, 0.42, 'steel'); prims.push(A.ell([e[0] - 0.2, e[1] + 0.2, e[2] + 1.6], [1.8, 0.5, 2.0], AX3, P.PROP, 'steel')); if (J.spat < 0) prims.push(A.ell([e[0] - 0.2, e[1] - 4.6, e[2] + 1.4], [1.9, 0.75, 1.9], AX3, P.PROP, 'gtrd')); }
@@ -469,8 +506,8 @@ const FIG = (() => {
   // ================================================================== MATERIALS
   const RS = { STUB: 19, FADE: 20, COIL: 21 };
   // things people hold
-  const HELD = { phone: 90, screen: 91, book: 92, page: 93, rope: 94, can: 95, stick: 96, straw: 97, disc: 121, disc2: 122, ball: 123, gtr: 124, gtrd: 125, gtrn: 126 };
-  for (const [k, c] of Object.entries({ phone: '#e4e8f0', screen: '#a9d8ff', book: '#b3413a', page: '#efe7d4', rope: '#e2493f', can: '#3f8f83', stick: '#b98650', straw: '#dcb560', disc: '#ff5b45', disc2: '#fff1dc', ball: '#ee7d33', gtr: '#e09a45', gtrd: '#5d3420', gtrn: '#a8703c' })) A.FIXED[HELD[k]] = A.ramp(c);
+  const HELD = { phone: 90, screen: 91, book: 92, page: 93, rope: 94, can: 95, stick: 96, straw: 97, disc: 121, disc2: 122, ball: 123, gtr: 124, gtrd: 125, gtrn: 126, bell: 127 };
+  for (const [k, c] of Object.entries({ phone: '#e4e8f0', screen: '#a9d8ff', book: '#b3413a', page: '#efe7d4', rope: '#e2493f', can: '#3f8f83', stick: '#b98650', straw: '#dcb560', disc: '#ff5b45', disc2: '#fff1dc', ball: '#ee7d33', gtr: '#e09a45', gtrd: '#5d3420', gtrn: '#a8703c', bell: '#2f63c0' })) A.FIXED[HELD[k]] = A.ramp(c);
   const isHairR = (r) => r === R.HAIR || r === RS.COIL;
   function palette(cfg) {
     const pal = {};
@@ -560,7 +597,7 @@ const FIG = (() => {
       }
       case 'sole': return [R.SOLE, 0];
       case 'cap': return [R.CAP, pr.brim ? 1 : 0];
-      case 'phone': case 'screen': case 'book': case 'page': case 'rope': case 'can': case 'stick': case 'straw': case 'disc': case 'disc2': case 'ball': case 'gtr': case 'gtrd': case 'gtrn': return [HELD[pr.mat], 0];
+      case 'phone': case 'screen': case 'book': case 'page': case 'rope': case 'can': case 'stick': case 'straw': case 'disc': case 'disc2': case 'ball': case 'gtr': case 'gtrd': case 'gtrn': case 'bell': return [HELD[pr.mat], 0];
       case 'steel': return [R.STEEL, 0];
       case 'plate': return [R.PLATE, 0];
       case 'gold': return [R.GOLD, 0];
@@ -600,7 +637,7 @@ const FIG = (() => {
     const key = set ? '' : JSON.stringify([cfg, poseName, frame, front]), was = set ? null : models.get(key);
     if (was) { models.delete(key); models.set(key, was); return was; }
     const s = A.spec(cfg.gender, cfg.build);
-    const J = J0 || pose(s, poseName, frame); J.pose = poseName; J.hy -= A.headNow().up; // (a longer face sits a touch higher)
+    const J = J0 || pose(s, poseName, frame); J.pose = J.near || poseName; J.hy -= A.headNow().up; // (a longer face sits a touch higher)
     J.yaw = yaw;
     const rctx = { front }, prims = build(cfg, J, s, rctx), m = { s, J, prims, wear: rctx.wear, keep: !set };
     if (!set) { if (models.size >= MODELS) { const [k0, m0] = models.entries().next().value; models.delete(k0); m0.keep = false; for (const q of m0.prims) q.rows = null; } models.set(key, m); }
@@ -807,10 +844,10 @@ const FIG = (() => {
     const proj = (p) => { const v = view.to(p); return [Math.round(v[0] + (view.tx || 0) + AX - 0.5), Math.round(v[1] + (view.ty || 0) + AY - 0.5), v[2]]; };
     const regAt = (X, Y) => { if (X < 0 || Y < 0 || X >= W || Y >= H) return -1; const k = B.prim[Y * W + X]; return k; };
     const facing = (n) => view.to(n)[2];
-    // the F on the plain tee: placed pixel by pixel, a narrower one when the chest is turned, so it never breaks up
-    if (HOOK.wear && ctx.wear && ctx.wear.top && ctx.wear.top.G.logo === 'F' && cfg.logo !== false) {
+    // the V on the plain tee: placed pixel by pixel, a shorter one when the chest is turned, so it never breaks up
+    if (HOOK.wear && ctx.wear && ctx.wear.top && ctx.wear.top.G.logo === 'V' && cfg.logo !== false) {
       const n = facing([0.5, 0, 0.87]), chest = ctx.wear.top, ph = Math.atan2(3.6, 5), q = chest.p(-27.4, ph), [X, Y] = proj([q * Math.sin(ph), -28.9 + J.by, q * Math.cos(ph) + J.lean * 0.8]);
-      const F = n > 0.72 ? [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2], [1, 2], [0, 3]] : n > 0.3 ? [[0, 0], [1, 0], [0, 1], [0, 2], [1, 2], [0, 3]] : [];
+      const F = n > 0.72 ? [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2], [1, 3]] : n > 0.3 ? [[0, 0], [2, 0], [0, 1], [2, 1], [1, 2]] : [];
       const on = F.map(([dx, dy]) => [X + dx - 1, Y + dy]).filter(([x, y]) => { const k = regAt(x, y); return k >= 0 && prims[k].wl === 'top' && prims[k].wp === 'body'; }), pl = pal[HOOK.wear.RG.PR4];
       if (on.length === F.length) { const dark = on.filter(([x, y]) => out.tone0[y * W + x] >= 3).length * 2 > on.length; for (const [x, y] of on) out[y * W + x] = dark ? pl.sh : pl.base; }
     }

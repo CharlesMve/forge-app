@@ -3,7 +3,7 @@
 // the in-app banners and (on the server) for real push notifications, so they
 // always match. Plain JS, no browser APIs.
 //
-// iPhone shows a web app's push as: app icon · FORGE · bold title · body.
+// iPhone shows a web app's push as: app icon · Vexel · bold title · body.
 // No images or buttons, so each kind gets its own emoji, title shape and a
 // body built for a quick glance (score bars, set details, quotes).
 // ============================================================================
@@ -25,6 +25,7 @@ export const NOTIFY_CATEGORIES = [
   { id: 'talk', label: 'Nudges and trash talk', emoji: '😈', group: 'squad' },
   { id: 'finished', label: 'Squad workouts', emoji: '🏁', group: 'squad' },
   { id: 'duel', label: 'League results', emoji: '🏆', group: 'squad' },
+  { id: 'share', label: 'Plans and days they send you', emoji: '📥', group: 'squad' },
   { id: 'rest', label: 'Rest timer', emoji: '⏱️', group: 'you' },
   { id: 'reminder', label: 'Daily reminder', emoji: '🗓️', group: 'you' },
   { id: 'recap', label: 'Monthly recap', emoji: '🎞️', group: 'you' },
@@ -35,13 +36,13 @@ export const NOTIFY_CATEGORIES = [
 export const categoryOf = (kind) =>
   ({
     nudge: 'talk', flex: 'talk', taunt: 'talk', mock: 'talk', glaze: 'talk',
-    finished: 'finished', pr: 'finished',
+    finished: 'finished', pr: 'finished', sharePlan: 'share', shareDay: 'share',
     duelWin: 'duel', duelLoss: 'duel', duelTie: 'duel', duelMid: 'duel', seasonWin: 'duel', seasonOver: 'duel',
     rest: 'rest', reminder: 'reminder', recap: 'recap', autoFinished: 'auto',
   })[kind] || 'talk';
 
 export const DEFAULT_NOTIFY_PREFS = {
-  talk: true, finished: true, duel: true, rest: true, reminder: true, recap: true, auto: true,
+  talk: true, finished: true, duel: true, share: true, rest: true, reminder: true, recap: true, auto: true,
   reminderTime: '17:30',
   quiet: true, quietFrom: '22:30', quietTo: '07:30',
 };
@@ -80,12 +81,13 @@ export function buildNotification(kind, d = {}, rnd = Math.random) {
 
     case 'finished': {
       const lines = [];
+      const ran = d.run ? (/\d/.test(d.run) ? `ran ${d.run}` : 'went for a run') : '';
       const bits = [d.minutes ? `${d.minutes}m` : '', d.sets ? `${d.sets} sets` : '', d.prs ? `${d.prs} PR${d.prs > 1 ? 's' : ''} 🏆` : ''].filter(Boolean);
       if (bits.length) lines.push(bits.join(' · '));
       if (d.duel) lines.push(`League: ${from} ${d.duel.theirs}, you ${d.duel.mine}`);
       return {
         kind: d.prs ? 'pr' : 'finished',
-        title: d.prs ? `🏆 ${from} hit ${d.prs > 1 ? `${d.prs} PRs` : 'a PR'} on ${d.workout || 'their workout'}` : `🏁 ${from} finished ${d.workout || 'a workout'}`,
+        title: d.prs ? `🏆 ${from} hit ${d.prs > 1 ? `${d.prs} PRs` : 'a PR'} on ${d.workout || 'their workout'}` : ran ? `🏁 ${from} ${ran}` : `🏁 ${from} finished ${d.workout || 'a workout'}`,
         body: lines.join('\n'),
         tag: `finished-${d.uid || ''}`,
         url: '/?tab=squad',
@@ -139,24 +141,36 @@ export function buildNotification(kind, d = {}, rnd = Math.random) {
     case 'duelTie': {
       const rival = firstName(d.rivalName);
       const ord = (n) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+      const at = d.squad ? ` in ${d.squad}` : ''; // (when you're in more than one)
       const pts = d.pts ? ` · +${d.pts} league point${d.pts === 1 ? '' : 's'}` : '';
       const title =
         kind === 'duelWin'
-          ? '🏆 You won the week'
+          ? `🏆 You won the week${at}`
           : kind === 'duelLoss'
-          ? `🪦 Last place${d.size > 2 ? '' : ` to ${rival}`}`
+          ? `🪦 Last place${at || (d.size > 2 ? '' : ` to ${rival}`)}`
           : kind === 'duelMid'
-          ? `📊 ${ord(d.place)} of ${d.size} this week`
-          : '🤝 Tied at the top';
+          ? `📊 ${ord(d.place)} of ${d.size}${at || ' this week'}`
+          : `🤝 Tied at the top${at}`;
       const line1 = kind === 'duelWin' ? `${d.mine} points, ${rival} next with ${d.theirs}${pts}` : kind === 'duelTie' ? `You and ${rival}, ${d.mine} each${pts}` : `You ${d.mine}, ${rival} won with ${d.theirs}${pts}`;
-      return { kind, title, body: `${line1}\n${d.pay ? `The medal’s in your Trophy Case, with ${d.pay} Plates.` : 'New week starts now.'}`, tag: 'duel', url: '/?tab=squad' };
+      return { kind, title, body: `${line1}\n${d.pay ? `The medal’s in your Trophy Case, with ${d.pay} Plates.` : kind === 'duelWin' || kind === 'duelTie' ? 'The medal’s in your Trophy Case.' : 'New week starts now.'}`, tag: d.squad ? `duel-${d.id}` : 'duel', url: '/?tab=squad' };
     }
 
     // The month's league season is over
     case 'seasonWin':
-      return { kind, title: d.rivalName ? `🏆 You and ${firstName(d.rivalName)} won the ${d.season} season` : `🏆 You won the ${d.season} season`, body: `${d.pts} league points. The trophy’s in your Trophy Case${d.pay ? `, with ${d.pay} Plates` : ''}.`, tag: 'season', url: '/?tab=squad' };
+      return { kind, title: d.rivalName ? `🏆 You and ${firstName(d.rivalName)} won the ${d.season} season${d.squad ? ` in ${d.squad}` : ''}` : `🏆 You won the ${d.season} season${d.squad ? ` in ${d.squad}` : ''}`, body: `${d.pts} league points. The trophy’s in your Trophy Case${d.pay ? `, with ${d.pay} Plates` : ''}.`, tag: d.squad ? `season-${d.id}` : 'season', url: '/?tab=squad' };
     case 'seasonOver':
-      return { kind, title: `🏁 The ${d.season} season is over`, body: `${firstName(d.rivalName)} took it with ${d.theirs} league points${d.mine !== undefined ? `, you had ${d.mine}` : ''}.\nEveryone’s back to zero.`, tag: 'season', url: '/?tab=squad' };
+      return { kind, title: `🏁 The ${d.season} season is over${d.squad ? ` in ${d.squad}` : ''}`, body: `${firstName(d.rivalName)} took it with ${d.theirs} league points${d.mine !== undefined ? `, you had ${d.mine}` : ''}.\nEveryone’s back to zero.`, tag: d.squad ? `season-${d.id}` : 'season', url: '/?tab=squad' };
+
+    // Somebody in one of your squads sent you a plan, or one day
+    case 'sharePlan':
+    case 'shareDay':
+      return {
+        kind,
+        title: `📥 ${from} sent you a ${kind === 'sharePlan' ? 'plan' : 'day'}`,
+        body: `${d.what || (kind === 'sharePlan' ? 'A plan' : 'A day')}${kind === 'sharePlan' && d.days && !/-day split$/.test(d.what || '') ? `, ${d.days} day${d.days === 1 ? '' : 's'}` : ''}`,
+        tag: `share-${d.id || Date.now()}`,
+        url: '/?tab=workouts&plans=shared',
+      };
 
     // A workout that finished itself after 90 idle minutes
     case 'autoFinished':
@@ -182,6 +196,6 @@ export function buildNotification(kind, d = {}, rnd = Math.random) {
       };
 
     default:
-      return { kind, title: d.title || 'FORGE', body: d.body || '', tag: kind, url: '/' };
+      return { kind, title: d.title || 'Vexel', body: d.body || '', tag: kind, url: '/' };
   }
 }

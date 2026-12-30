@@ -14,8 +14,8 @@ export function RestFlash({ n }) {
   }, [n]);
   if (!show) return null;
   return (
-    <div key={show} className="forge-go" role="status">
-      <p className="forge-go-card">GO</p>
+    <div key={show} className="vexel-go" role="status">
+      <p className="vexel-go-card">GO</p>
     </div>
   );
 }

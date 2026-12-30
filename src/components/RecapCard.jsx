@@ -14,7 +14,7 @@ export function RecapCard({ month, profile, build, onPlay, className = '' }) {
   const [you] = useCutOuts([{ look, build, pose: 'flex', frame: 2 }]);
   const name = monthName(month);
   return (
-    <button type="button" onClick={() => onPlay(month)} className={`rec-card forge-tap ${className}`} aria-label={`Play your ${name} recap`}>
+    <button type="button" onClick={() => onPlay(month)} className={`rec-card vexel-tap ${className}`} aria-label={`Play your ${name} recap`}>
       <span className="rec-card-dark" aria-hidden="true" />
       {you && (
         <span className="rec-card-you" aria-hidden="true" style={{ width: (you.r - you.l) * PX, height: (you.b - you.t) * PX }}>

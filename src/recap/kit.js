@@ -13,7 +13,7 @@ export const RED = '#9C2F1D';
 export const OCHRE = '#BC8630';
 
 export const loadFonts = () =>
-  Promise.race([Promise.all([[STENCIL, 400], [MARKER, 400], [BRUSH, 400], [TYPED, 400], ["'Forge Neon'", 700]].map(([f, w]) => document.fonts?.load?.(`${w} 40px ${f}`, 'Aa0'))).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
+  Promise.race([Promise.all([[STENCIL, 400], [MARKER, 400], [BRUSH, 400], [TYPED, 400], ["'Vexel Neon'", 700]].map(([f, w]) => document.fonts?.load?.(`${w} 40px ${f}`, 'Aa0'))).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
 
 // the same "random" every time you look
 export const rand = (seed) => {

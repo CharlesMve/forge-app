@@ -1,4 +1,4 @@
-/* FORGE avatars v3: a tiny 3D figure (lofted head/torso, sphere-chain limbs,
+/* Vexel avatars v3: a tiny 3D figure (lofted head/torso, sphere-chain limbs,
    hair volumes, sneaker shells) drawn down to pixel art with flat cel shading
    and clean outlines. Every view comes from the same model, so front, 3/4,
    side and back always agree, and turning is just a rotation (yaw). */

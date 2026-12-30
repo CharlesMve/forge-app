@@ -1,5 +1,5 @@
 // ============================================================================
-// FORGE. This file only puts the pieces together:
+// Vexel. This file only puts the pieces together:
 //   app/useCloud      your data, on this phone and in the cloud
 //   app/useStats      everything worked out from it
 //   app/useSquad      your squad and the league
@@ -14,11 +14,16 @@ import { triggerHaptic } from './lib/feedback.js';
 import { LOCAL_BW_KEY, LOCAL_PROFILE_KEY, writeLocalJSON } from './lib/storage.js';
 import { clampNumber, getDateKey } from './lib/utils.js';
 import { getAccentTheme, EXERCISE_LIBRARY, AVATAR_COLORS } from './constants.js';
-import { sanitizeRoutine, dayHasWork } from './lib/routines.js';
 import { matchExercise } from './lib/exerciseLibrary.js';
 import { endPause, startPause, withGoal, activePause } from './lib/trainPlan.js';
 import { canResume } from './lib/autoFinish.js';
-import { countsFull } from './lib/rules.js';
+import { countsFull, isRun } from './lib/rules.js';
+import { RUN, distUnit } from './lib/runs.js';
+import { storyOf } from './lib/person.js';
+import { picsOf } from './lib/pics.js';
+import { usePics } from './app/usePics.js';
+import { PicsContext, PicView } from './components/GymPics.jsx';
+import { PersonPage } from './components/PersonPage.jsx';
 import { buildTalkContext } from './lib/trashTalk.js';
 import { placeWeek, pointsPerWorkout, resultOf } from './lib/league.js';
 import { claimOwner, squadCheck, joinTrouble } from './lib/squad.js';
@@ -39,6 +44,9 @@ import { useBackups, usePushSync } from './app/useHousekeeping.js';
 import { useUi } from './app/useUi.js';
 import { useClub, loadClub } from './app/useClub.js';
 import { useDays, useLeaving, draftLeft } from './app/useDays.js';
+import { usePlans } from './app/usePlans.js';
+import { useShares } from './app/useShares.js';
+import { addPlan, plansOf } from './lib/plans.js';
 import { useRecap } from './app/useRecap.js';
 import { Pager } from './app/pager.js';
 import { PagerView, makeTurns } from './app/PagerView.jsx';
@@ -52,6 +60,8 @@ import { WorkoutsTab } from './components/WorkoutsTab.jsx';
 import { ProgressTab } from './components/ProgressTab.jsx';
 import { SquadTab } from './components/SquadTab.jsx';
 import { WorkoutSheet } from './components/workout/WorkoutSheet.jsx';
+import { RunScreen } from './components/run/RunScreen.jsx';
+import { RunSheet } from './components/run/RunSheet.jsx';
 import { PastWorkoutSheet } from './components/PastWorkoutSheet.jsx';
 import { StreakSheet } from './components/StreakSheet.jsx';
 import { RestFlash } from './components/RestFlash.jsx';
@@ -60,15 +70,14 @@ import { Splash, tapPoint } from './components/splash/Splash.jsx';
 import { HelpSplash } from './components/splash/help.jsx';
 import { ALL_SEEN } from './components/splash/updates.jsx';
 import { useUpdates } from './app/useUpdates.js';
-import { useClubTour } from './app/useClubTour.js';
-import { ClubTour } from './components/ClubTour.jsx';
-import { tourPaid, tourTarget } from './club/tour.js';
+import { useNewVersion } from './app/useNewVersion.js';
+import { MustUpdate } from './components/MustUpdate.jsx';
 import { Results } from './components/Results.jsx';
 import { OnboardingFlow, clearOnboardingDraft } from './components/OnboardingFlow.jsx';
 import { WorkoutCompleteOverlay } from './components/WorkoutCompleteOverlay.jsx';
 import { CelebrationBurst } from './components/CelebrationBurst.jsx';
 import { CheerOverlay, isLive } from './components/LiveTraining.jsx';
-import { ForgeNotice } from './components/ForgeNotice.jsx';
+import { VexelNotice } from './components/VexelNotice.jsx';
 import { MonthlyRecap } from './components/MonthlyRecap.jsx';
 import { FaceContext } from './components/FaceIcon.jsx';
 import { HowToProvider } from './components/HowTo.jsx';
@@ -122,9 +131,9 @@ const TABS = [
 ];
 const IDX = Object.fromEntries(TABS.map((t, i) => [t.id, i]));
 // something full-screen that swiping between tabs would fight with
-const COVERED = '.forge-sheet, .tc-room, .ask-save, .club-sheet.on, .club-full, .sp, .tour';
+const COVERED = '.vexel-sheet, .tc-room, .ask-save, .club-sheet.on, .club-full, .sp';
 
-export function ForgeAppInner() {
+export function VexelAppInner() {
   // ---------------------------------------------------------------- your data
   const sessionIn = useRef(() => {});
   const cloud = useCloud({ onSession: (aw) => sessionIn.current(aw) });
@@ -235,23 +244,24 @@ export function ForgeAppInner() {
   const canSwipe = useCallback(() => !document.querySelector(COVERED), []);
 
   // ---------------------------------------------------------------- squad, club, workout
-  const squad = useSquad({ user, profile, updateProfile, showToast, settled, counted, plan, todayKey });
+  const myPics = useMemo(() => picsOf(workouts, getDateKey), [workouts, todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const squad = useSquad({ user, profile, updateProfile, showToast, settled, counted, plan, todayKey, pics: myPics });
   const { people, weekKey, prevWeekKey, others, league, myUid } = squad;
   const comms = useSquadComms({ user, profile, showToast, goTab, squadOthers: others });
   squad.onFeedRef.current = comms.handleFeed;
   squad.onCheersRef.current = ui.addCheers;
-  squad.onAloneRef.current = (code) => platesNow.current?.takeAlong(code);
-  const platesNow = useRef(null);
-  const house = useHouse({ user, profile, squad }); // what the squad's got in the Club, and what it's saving for
+  squad.onNudgeRef.current = comms.handleAway;
+  comms.onSquadRef.current = squad.open;
+  // what's open in the Club, and how many workouts you've all done toward the rest
+  const house = useHouse({ user, profile, squad, counted, ready: settled && profile.onboarded, onOpened: comms.postHouse });
   const [done, setDone] = useState(null); // the Workout Complete screen
   const [active, setActive] = useState(null); // (what the Plates hook needs to know about the workout)
   const plates = usePlates({
     user, db, appId, profile, setProfile, localProfileKey: LOCAL_PROFILE_KEY,
     ready: db ? profileLoaded && cloudReady.profile && cloudReady.workouts : profileLoaded,
-    workouts: counted, streakWorkouts: streaked, plan, todayKey, squadOthers: others, feedItems: comms.feedItems, activeWorkout: active, showToast, quiet: Boolean(done), house, onHouse: comms.postHouse,
+    workouts: counted, streakWorkouts: streaked, plan, todayKey, squadOthers: others, feedItems: comms.feedItems, activeWorkout: active, showToast, quiet: Boolean(done),
   });
 
-  platesNow.current = plates;
   // straight to the Trophy Case, with what you've just won on its way in
   const [caseFor, setCaseFor] = useState(null);
   const openCase = (keys) => {
@@ -272,7 +282,7 @@ export function ForgeAppInner() {
       if (good && activePause(profile.pauses)) updateProfile({ pauses: endPause(profile.pauses) });
       setSheet(null);
       setDone({
-        counts: good, next: next?.name || null, plates: good ? earned : null, streakBonus: earned && streakBoosted(w, streak) ? streak : 0, readyBefore: plates.readyList.map((q) => q.key),
+        counts: good, run: w.run || null, next: next?.name || null, plates: good ? earned : null, streakBonus: earned && streakBoosted(w, streak) ? streak : 0, readyBefore: plates.readyList.map((q) => q.key),
         level: plates.started && i >= 0 ? levelUp(w, counted, plates.ledger) : null, name: aw.name, durationSec: w.durationSec, sets: w.completedSets, volume: Math.round(w.totalVolume), prs: w.prs, warmupDone: w.warmupDone, cooldownDone: w.cooldownDone,
       });
     },
@@ -291,28 +301,53 @@ export function ForgeAppInner() {
     },
     [comms.pushNotice] // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const workout = useWorkout({ cloud, squad, comms, bests, lifts, counted, metaOf, plates, showToast, onSaved, onAutoFinished });
+  const picsRef = useRef(null);
+  const workout = useWorkout({ cloud, comms, bests, lifts, counted, metaOf, plates, showToast, onSaved, onAutoFinished, onDropped: (w) => picsRef.current?.forget(w) });
   const { aw, live, minimized, setMinimized, rest } = workout;
   sessionIn.current = (saved) => {
     if (!workout.awRef.current) workout.setAw(saved);
   };
   useEffect(() => setActive(aw), [aw]);
+  // gym pictures
+  const pics = usePics({ user, profile, workouts, aw, edit: workout.edit, patchWorkout: workout.patchWorkout, comms, showToast });
+  picsRef.current = pics;
+  const [shot, setShot] = useState(null); // the one you're looking at
+  const picsHere = useMemo(() => ({ load: pics.load, open: setShot }), [pics.load]);
   const inWorkout = Boolean(aw && !minimized);
   useWakeLock(inWorkout);
 
   const club = useClub({ cloud, squadDocs: squad.docs.list, counted, bests, stats, metaOf, aw, todayKey, celebrate, showToast });
   const days = useDays({ profile, updateProfile, showToast, celebrate, setEditing, goTab });
+  const plans = usePlans({ profile, updateProfile, showToast });
+  const shares = useShares({ user, profile, squad, comms, plans, showToast, onOpen: () => { goTab('workouts'); setSheet({ kind: 'plan', tab: 'shared' }); } });
+  const myPlans = useMemo(() => plansOf(profile), [profile.plans, profile.planId, profile.routines]); // eslint-disable-line react-hooks/exhaustive-deps
+  // what you're going for: the Muscle Map goes by it (unless you've set your own numbers), and so does your goal weight
+  const saveGoals = useCallback(
+    (goals, weight) =>
+      updateProfile({
+        goals,
+        goalsAsked: true,
+        ...(profile.muscleGoal?.mode === 'custom' ? {} : { muscleGoal: { mode: 'goals', custom: profile.muscleGoal?.custom || {} } }),
+        ...(weight ? { goalWeight: weight, goalWeightUnit: profile.unit } : {}),
+      }),
+    [updateProfile, profile.muscleGoal, profile.unit]
+  );
   // (one you've already started making is still there)
   const newDay = useCallback(() => (editing?.day ? goTab('workouts') : leave(days.create)), [editing, goTab, leave, days.create]); // eslint-disable-line react-hooks/exhaustive-deps
   const recap = useRecap({ workouts, metaOf, goal: plan, people, others: squad.others, weekKey, todayKey, profile, build: club.gains.current, myUid });
-  usePublishMe({ user, profile, stats, workouts, counted, league, clubGains: club.gains, bestLift: club.best, activeWorkout: aw, liveSets: live });
+  // what your page shows about your training (and what the squad gets of it)
+  const story = useMemo(() => storyOf({ counted, lifts, metaOf, unit: profile.unit }), [counted, lifts, metaOf, profile.unit]);
+  usePublishMe({ user, profile, story, pics: myPics, stats, workouts, counted, league, clubGains: club.gains, bestLift: club.best, activeWorkout: aw, liveSets: live });
   usePushSync({ user, profile, stats, workouts, counted, league, people, workout, metaOf, todayKey });
   const restore = useBackups({ cloud, onRestored: () => celebrate(true) });
 
   // ---------------------------------------------------------------- what's open on top
   // null | { kind: 'settings' | 'streak' | 'plan' | 'plates' | 'finish' | 'edit' | 'add' | 'backup', ... }
   const [sheet, setSheet] = useState(null);
-  const close = useCallback((kind) => setSheet((s) => (s?.kind === kind ? null : s)), []);
+  const [person, setPerson] = useState(null); // whose page is open
+  // (`from`: what it was opened from is still there under it)
+  const close = useCallback((kind) => setSheet((s) => (s?.kind === kind ? (s.from ? { kind: s.from } : null) : s)), []);
+  const closeSettings = useCallback(() => setSheet((s) => (s?.kind === 'settings' || s?.from === 'settings' ? null : s)), []);
   const openSettings = useCallback(() => setSheet({ kind: 'settings' }), []);
   const openPlates = useCallback((w) => setSheet({ kind: 'plates', weight: Number(w) || 135 }), []);
   const [calFocus, setCalFocus] = useState(null);
@@ -335,6 +370,7 @@ export function ForgeAppInner() {
       const q = new URL(href, window.location.origin).searchParams;
       if (IDX[q.get('tab')] !== undefined) goTab(q.get('tab'));
       if (q.get('backup')) setSheet({ kind: 'backup' });
+      if (q.get('plans')) setSheet({ kind: 'plan', tab: q.get('plans') });
       if (q.get('recap')) recap.ask();
       if (q.get('resume')) openDay(getDateKey(workouts.find((w) => canResume(w))?.date || new Date()));
     } catch {
@@ -346,38 +382,53 @@ export function ForgeAppInner() {
       openUrl.current(window.location.href);
       window.history.replaceState(null, '', window.location.pathname);
     }
-    const onMsg = (e) => e.data?.type === 'forge-open' && openUrl.current(e.data.url || '/');
+    const onMsg = (e) => e.data?.type === 'vexel-open' && openUrl.current(e.data.url || '/');
     navigator.serviceWorker?.addEventListener?.('message', onMsg);
     return () => navigator.serviceWorker?.removeEventListener?.('message', onMsg);
   }, []);
+
+  const version = useNewVersion();
 
   // ---------------------------------------------------------------- shown once
   // (update splashes, What's New, and the ? on each tab)
   const [help, setHelp] = useState(null); // { tab, from }
   const [news, setNews] = useState(false);
   const openHelp = useCallback((id) => (e) => setHelp({ tab: id, from: tapPoint(e) }), []);
+  // new here? Each tab's ? opens by itself the first time you get to it (closing the app halfway doesn't count as seeing it)
+  const tips = import.meta.env.VITE_VEXEL_PREVIEW ? null : profile.tipsSeen;
+  const quiet = settled && profile.onboarded && !aw && !sheet && !done && !person && !recap.data && !squad.results.length && !help && !news && !ask && !workout.switchTo && !comms.currentNotice;
+  useEffect(() => {
+    if (!tips || !quiet || tab === 'club' || tips[tab]) return undefined;
+    const t = setTimeout(() => setHelp({ tab, from: null, first: true }), tab === 'today' ? 1500 : 750); // (Today: after the welcome)
+    return () => clearTimeout(t);
+  }, [tips, quiet, tab]);
+  const closeHelp = useCallback(() => {
+    if (help?.first) updateProfile({ tipsSeen: { ...(profile.tipsSeen || {}), [help.tab]: true } });
+    setHelp(null);
+  }, [help, profile.tipsSeen, updateProfile]);
   const newsFor = useMemo(
     () => ({
       hasAvatar: Boolean(avatarOf(profile)), sawClub: Boolean(profile.clubSeen?.splash), inSquad: others.length > 0, people,
-      look: { ...(avatarOf(profile) || myDefaultAvatar(profile.avatarColor)), build: 1.2 }, gift: !plates.tour?.done && !tourPaid(plates.ledger) && Boolean(tourTarget(house)), // (see club/tour.js)
+      look: { ...(avatarOf(profile) || myDefaultAvatar(profile.avatarColor)), build: 1.2 },
+      du: distUnit(profile),
     }),
-    [profile.avatar, profile.avatarV, profile.clubSeen, others.length, people, house, plates.tour] // eslint-disable-line react-hooks/exhaustive-deps
+    [profile.avatar, profile.avatarV, profile.clubSeen, profile.runUnit, profile.unit, others.length, people] // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const tourOn = useRef(false);
   const updates = useUpdates({
     profile, updateProfile, me: newsFor, ready: Boolean(settled && profile.onboarded),
-    free: tab === 'today' && !aw && !sheet && !done && !recap.data && !squad.results.length && !help && !news && !workout.switchTo && !tourOn.current,
+    free: tab === 'today' && !aw && !sheet && !done && !recap.data && !squad.results.length && !help && !news && !workout.switchTo,
     moment: Boolean(aw || done || recap.data || squad.results.length),
   });
-  // paying for things together: the tour of it, once, from the first time you're in the Club after that update
-  const tour = useClubTour({
-    plates, house, tab, goTab, hasAvatar: Boolean(avatarOf(profile)), covered: `${COVERED}, .club-sheet .sheet.on, .club-sheet .ypop.on`,
-    ready: Boolean(settled && profile.onboarded && (!profile.squadCode || (squad.docs.code === profile.squadCode && squad.docs.list.length))),
-    announced: Boolean((profile.clubSeen?.glass || profile.clubSeen?.group) && profile.clubSeen?.splash), // (group: the update of December 25, which this one took over from)
-    training: Boolean(aw),
-    free: !aw && !sheet && !done && !recap.data && !squad.results.length && !help && !news && !updates.open && !ask && !workout.switchTo && !comms.currentNotice,
-  });
-  tourOn.current = tour.on;
+  // somebody who's been here since before there were goals gets asked, once, in a quiet moment
+  const askGoals = Boolean(
+    settled && profile.onboarded && !profile.goals && !profile.goalsAsked && ['today', 'workouts'].includes(tab) && !editing &&
+      !aw && !sheet && !done && !recap.data && !squad.results.length && !help && !news && !updates.open && !ask && !workout.switchTo && !comms.currentNotice
+  );
+  useEffect(() => {
+    if (!askGoals) return undefined;
+    const t = setTimeout(() => setSheet({ kind: 'plan', tab: 'ask' }), 2600);
+    return () => clearTimeout(t);
+  }, [askGoals]);
   // moving in counts as the end of the Club update: the next one waits its turn from here
   const saveAvatar = useCallback(
     (...args) => {
@@ -466,6 +517,8 @@ export function ForgeAppInner() {
     },
     [others, people, stats, profile.displayName, profile.unit, league, counted, aw, prevWeekKey]
   );
+  // somebody's page: who they are, their entry in the squad, and where they are this week
+  const week = useMemo(() => placeWeek(people, weekKey), [people, weekKey]);
   const rivals = useMemo(() => others.map((m) => ({ uid: m.uid, name: m.name || 'Athlete', avatarColor: m.avatarColor })), [others]);
 
   // ---------------------------------------------------------------- setting up
@@ -485,22 +538,31 @@ export function ForgeAppInner() {
         goalLog: withGoal([], goal, { fresh: true }),
         soundEnabled: true,
         squadCode: (s.squadCode || '').trim().toUpperCase(),
-        routines: (s.routines || []).map(sanitizeRoutine).filter(dayHasWork),
+        ...(s.plan ? addPlan({ plans: [], planId: '', routines: [] }, s.plan) : { routines: [], plans: [], planId: '' }),
+        goals: s.goals || null,
+        goalsAsked: true,
+        muscleGoal: s.goals ? { mode: 'goals', custom: {} } : null,
+        ...(s.goalWeight ? { goalWeight: s.goalWeight, goalWeightUnit: s.unit || 'lbs' } : {}),
         pinnedNotes: {},
         customExercises: s.customExercises || [],
         onboarded: true,
         ...(look ? { avatar: look, avatarV: AVATAR_V } : {}),
         ...(look && String(s.face || '').startsWith('data:image/') ? { face: s.face } : {}),
-        clubSeen: ALL_SEEN,
+        clubSeen: { ...ALL_SEEN, splash: Boolean(import.meta.env.VITE_VEXEL_PREVIEW) }, // (new here: the Club explains itself on your first visit)
+        tipsSeen: {}, // (and so does every other tab. Somebody from before this doesn't have it, and isn't bothered)
       };
       let msg = `Welcome, ${next.displayName}!`;
       if (next.squadCode) {
         const code = next.squadCode;
-        const chk = await squadCheck(code, user?.uid);
+        const chk = s.newSquad ? { ok: true } : await squadCheck(code, user?.uid);
         if (!chk.ok) {
           next.squadCode = '';
+          next.squads = [];
           msg = `${joinTrouble(chk, code)}. Try another one in the Squad tab`;
-        } else if (chk.empty && user) claimOwner(code, user.uid).catch(() => {}); // a brand-new code: yours to run
+        } else {
+          next.squads = [{ code, name: chk.name || '', at: Date.now() }];
+          if (s.newSquad && user) claimOwner(code, user.uid).catch(() => {}); // a brand-new one: yours
+        }
       }
       updateProfile(next);
       clearOnboardingDraft();
@@ -513,6 +575,10 @@ export function ForgeAppInner() {
   // ---------------------------------------------------------------- looks
   const isLight = profile.colorMode === 'light';
   const theme = useMemo(() => getAccentTheme(profile.accentColor, profile.colorMode), [profile.accentColor, profile.colorMode]);
+  // you on the treadmill
+  const myLook = useMemo(() => avatarOf(profile) || myDefaultAvatar(profile.avatarColor), [profile.avatar, profile.avatarV, profile.avatarColor]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setRunUnit = useCallback((runUnit) => updateProfile({ runUnit }), [updateProfile]);
+  const runStage = useMemo(() => ({ look: myLook, build: club.gains.current, accent: theme.accent, onAdd: () => setSheet({ kind: 'run' }) }), [myLook, club.gains.current, theme.accent]);
   const clubTheme = useMemo(() => ({ accent: theme.accent, soft: theme.soft, muted: theme.muted, fg: theme.fg, light: isLight }), [theme, isLight]);
   useEffect(() => {
     const bg = isLight ? '#E9E7E3' : '#151416'; // the wall, from far enough away
@@ -544,12 +610,12 @@ export function ForgeAppInner() {
       node: (
         <TodayTab
           profile={profile} theme={theme} isLight={isLight} stats={stats} workouts={workouts} workout={workout} people={people} weekKey={weekKey} livePeople={squad.livePeople}
-          inSquad={others.length > 0} isCloudSynced={synced} getExerciseMeta={metaOf} onStart={startNext} onFreestyle={() => workout.start(null)}
+          inSquad={others.length > 0} isCloudSynced={synced} getExerciseMeta={metaOf} onStart={startNext} onRun={() => workout.start(RUN)} onFreestyle={() => workout.start(null)}
           onQuick={() => {
             leave(() => {
               setEditing(null);
               goTab('workouts');
-              setTimeout(() => document.querySelector('.forge-qb')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 520);
+              setTimeout(() => document.querySelector('.vexel-qb')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 520);
             });
           }}
           onPreview={(id) => {
@@ -560,7 +626,7 @@ export function ForgeAppInner() {
                 goTab('workouts');
               });
           }}
-          onCreateFirst={newDay} onStarter={() => setSheet({ kind: 'plan', tab: 'ready' })} onStreak={() => setSheet({ kind: 'streak' })} onSettings={openSettings}
+          onCreateFirst={newDay} onStarter={() => setSheet({ kind: 'plan', tab: 'new' })} onStreak={() => setSheet({ kind: 'streak' })} onSettings={openSettings}
           onHelp={openHelp('today')} onNews={() => setNews(true)} freshNews={updates.fresh}
           onSquad={() => goTab('squad')} onHistory={(w) => (w ? openDay(getDateKey(w.date)) : goTab('progress'))} onCheer={cheer} recapMonth={recap.prompt} onRecap={recap.open} build={club.gains.current}
         />
@@ -572,8 +638,9 @@ export function ForgeAppInner() {
         <WorkoutsTab
           profile={profile} routines={profile.routines} stats={stats} workouts={workouts} allExercises={allExercises} getExerciseMeta={metaOf} targetsFor={workout.targetsFor}
           editing={editing} setEditing={setEditing} editor={editor} leave={leave} onStart={workout.start} onCreate={newDay} onSaveDay={days.save} onDuplicate={days.duplicate}
-          onDelete={days.remove} onReorder={days.reorder} onSaveAsDay={days.keep} onAddCustomExercise={days.addCustom} onPlan={() => setSheet({ kind: 'plan' })}
-          onSettings={openSettings} onHelp={openHelp('workouts')} showToast={showToast}
+          onDelete={days.remove} onReorder={days.reorder} onSaveAsDay={days.keep} onAddCustomExercise={days.addCustom} onPlan={(tab) => setSheet({ kind: 'plan', tab })}
+          plans={myPlans} waiting={shares.inbox.length} onPickPlan={plans.pick}
+          onSettings={openSettings} onHelp={openHelp('workouts')} showToast={showToast} run={runStage}
         />
       ),
     },
@@ -584,7 +651,7 @@ export function ForgeAppInner() {
           profile={profile} plan={plan} stats={stats} lifts={lifts} preps={preps} workouts={workouts} weighIns={weighIns} allExercises={allExercises} getExerciseMeta={metaOf} updateProfile={updateProfile}
           onSettings={openSettings} onHelp={openHelp('progress')} onDelete={workout.deletePast} onEdit={(w) => setSheet({ kind: 'edit', workout: w })} onAdd={(dayKey) => setSheet({ kind: 'add', dayKey })} onResume={workout.resume}
           recapList={recap.list} onRecap={recap.open} onStartNext={aw ? null : startNext} onLogWeight={logWeight} onDeleteWeight={deleteWeight} onAddLift={days.addLift} onPlates={openPlates}
-          showToast={showToast} calFocus={calFocus} build={club.gains.current}
+          showToast={showToast} calFocus={calFocus} build={club.gains.current} onGoals={() => setSheet({ kind: 'plan', tab: 'goals' })}
         />
       ),
     },
@@ -593,7 +660,7 @@ export function ForgeAppInner() {
       node: (
         <SquadTab
           onOpenSettings={openSettings} onHelp={openHelp('squad')} squad={squad} house={house.have} profile={profile} isCloudSynced={synced} showToast={showToast}
-          build={club.gains.current} onCheer={cheer} caseFor={caseFor} onCaseShown={() => setCaseFor(null)}
+          build={club.gains.current} onCheer={cheer} caseFor={caseFor} onCaseShown={() => setCaseFor(null)} onPerson={setPerson}
           talk={{ rivals, buildContext: talkCtx, recentTids: comms.recentTids, limits: comms.limits, onSend: comms.sendTalk }}
           feed={{ items: comms.feedItems, me: myUid, people: comms.people, onReact: comms.react, highlightId: comms.highlightId, down: Boolean(profile.squadCode) && squad.feedDown }}
         />
@@ -605,7 +672,7 @@ export function ForgeAppInner() {
         <ClubPane
           onOpenSettings={openSettings} isCloudSynced={synced} profile={profile} myUid={myUid} myGains={club.gains.current} myLive={club.live} myLastWorkoutAt={counted[0]?.date || null} myLastWorkoutName={counted[0]?.name || ''}
           myLastPR={club.lastPR} myBest={club.best} myWeek={stats.uniqueWeekDays} myStreak={stats.streak} members={others} champ={squad.champ} weekKey={weekKey} todayKey={todayKey} feedItems={comms.feedItems} theme={clubTheme}
-          onSaveAvatar={saveAvatar} plates={plates} house={house} splashSeen={Boolean(profile.clubSeen?.splash)} onSplashSeen={() => updates.mark(['splash'])} goTab={goTab}
+          onSaveAvatar={saveAvatar} onPerson={(id) => setPerson(id === 'you' ? myUid : id)} plates={plates} house={house} splashSeen={Boolean(profile.clubSeen?.splash)} onSplashSeen={() => updates.mark(['splash'])} goTab={goTab}
         />
       ),
     },
@@ -617,10 +684,11 @@ export function ForgeAppInner() {
   };
   return (
     <FaceContext.Provider value={club.faces}>
-      <div className={`forge-shell bg-[#09090B] text-zinc-100 font-sans antialiased ${isLight ? 'forge-light' : ''} ${docked ? 'has-dock' : ''}`} style={vars}>
+    <PicsContext.Provider value={picsHere}>
+      <div className={`vexel-shell bg-[#09090B] text-zinc-100 font-sans antialiased ${isLight ? 'vexel-light' : ''} ${docked ? 'has-dock' : ''}`} style={vars}>
         <HowToProvider profile={profile} gains={club.gains.current}>
         {!profile.onboarded ? (
-          <div className="forge-solo">
+          <div className="vexel-solo">
             <OnboardingFlow
               profile={profile} allExercises={allExercises} activeTheme={theme} isLight={isLight} onPreviewTheme={(patch) => setProfile((prev) => ({ ...prev, ...patch }))}
               onComplete={finishSetup} onRestore={() => setSheet({ kind: 'backup', restore: true })} showToast={showToast}
@@ -631,32 +699,84 @@ export function ForgeAppInner() {
             <PagerView pages={pages} active={tab} covered={inWorkout} turns={turns.current} pager={pager} scrollers={scrollers} canSwipe={canSwipe} />
             {docked && <Dock aw={aw} live={live} rest={rest} onOpen={() => setMinimized(false)} />}
             <TabBar tabs={TABS} active={tab} badge={badge} pager={pager} onTap={onTap} look={`${profile.colorMode} ${profile.accentColor} ${profile.glass}`} />
-            {inWorkout && (
+            {inWorkout && isRun(aw) && (
+              <RunScreen
+                aw={aw} edit={workout.edit} profile={profile} look={myLook} build={club.gains.current} accent={theme.accent} pics={pics}
+                onMinimize={() => setMinimized(true)} onDiscard={workout.discard} onFinish={() => setSheet({ kind: 'finish' })}
+              />
+            )}
+            {inWorkout && !isRun(aw) && (
               <WorkoutSheet
                 aw={aw} edit={workout.edit} stats={stats} bests={bests} lifts={lifts} profile={profile} allExercises={allExercises} getExerciseMeta={metaOf}
                 lastNote={stats.lastOfRoutine[aw.routineId]?.sessionNote || null} planLift={workout.planLift} onLight={workout.goLight} onAddCustomExercise={days.addCustom}
                 rest={rest} onStartRest={workout.startRest} onAdjustRest={workout.adjustRest} onStopRest={workout.stopRest}
                 onMinimize={() => setMinimized(true)} onDiscard={workout.discard} onFinish={() => setSheet({ kind: 'finish' })} onPlates={openPlates}
-                onPinNote={(id, text) => updateProfile({ pinnedNotes: { ...profile.pinnedNotes, [id]: text } })} showToast={showToast}
+                onPinNote={(id, text) => updateProfile({ pinnedNotes: { ...profile.pinnedNotes, [id]: text } })} showToast={showToast} pics={pics}
               />
             )}
           </>
         )}
-        <div id="forge-layers" />
-
-        {/* ---------- sheets ---------- */}
-        {sheet?.kind === 'finish' && aw && (
-          <FinishWorkoutModal
-            activeWorkout={aw} metaOf={metaOf} profile={profile} bw={workout.bw} busy={workout.busy} onClose={() => close('finish')} onConfirm={workout.finish}
-            canSaveTemplate={!aw.express && profile.routines.some((r) => r.id === aw.routineId)}
+        <div id="vexel-layers" />
+        {/* a new version: nothing else until it's on, unless you're in the middle of a workout */}
+        {version.ready && !aw && !done && (
+          <MustUpdate
+            onUpdate={() => {
+              if (editor.current?.dirty) editor.current.save(); // (a day you were changing)
+              version.go();
+            }}
           />
         )}
+
+        {/* ---------- sheets ---------- */}
+        {sheet?.kind === 'finish' && isRun(aw) && <RunSheet aw={aw} profile={profile} pics={pics} busy={workout.busy} onUnit={setRunUnit} onSave={workout.saveRun} onClose={() => close('finish')} />}
+        {sheet?.kind === 'run' && (
+          <RunSheet
+            dayKey={sheet.dayKey} profile={profile} pics={pics.typed} onUnit={setRunUnit}
+            onSave={(r) => {
+              if (!sheet.dayKey) {
+                pics.typed.done(true);
+                workout.saveRun({ ...r, picKey: pics.typed.key, typed: true });
+              } else if (workout.addPast({ dayKey: sheet.dayKey, run: r, note: r.note })) showToast('Run added. Log the next one the same day and it pays');
+            }}
+            onClose={() => {
+              pics.typed.done(false);
+              close('run');
+            }}
+          />
+        )}
+        {sheet?.kind === 'edit' && isRun(sheet.workout) && <RunSheet workout={sheet.workout} profile={profile} onUnit={setRunUnit} onSave={(r) => workout.editPast(sheet.workout, r)} onClose={() => close('edit')} />}
+        {sheet?.kind === 'finish' && aw && !isRun(aw) && (
+          <FinishWorkoutModal
+            activeWorkout={aw} metaOf={metaOf} profile={profile} bw={workout.bw} busy={workout.busy} onClose={() => close('finish')} onConfirm={workout.finish}
+            pics={pics} canSaveTemplate={!aw.express && profile.routines.some((r) => r.id === aw.routineId)}
+          />
+        )}
+        {person && (person === myUid || others.some((m) => m.uid === person)) && (
+          <PersonPage
+            key={person}
+            who={{ uid: person, isMe: person === myUid, streak: stats.streak, weekKey }}
+            member={others.find((m) => m.uid === person)} row={week.find((r) => r.uid === person)} rows={week} role={squad.ownerUid === person ? 'Owner' : squad.coOwners.has(person) ? 'Co-owner' : ''}
+            profile={profile} build={club.gains.current} mine={{ story, lifts, pics: myPics }} unit={profile.unit} feed={comms.feedItems}
+            talk={{ buildContext: talkCtx, recentTids: comms.recentTids, limits: comms.limits, onSend: comms.sendTalk }}
+            onPlan={() => setSheet({ kind: 'plan', tab: 'pick', to: person })} onClose={() => setPerson(null)}
+          />
+        )}
+        {shot && <PicView key={shot.k} pic={shot} isMe={shot.uid === myUid} onRemove={pics.remove} onClose={() => setShot(null)} />}
         {sheet?.kind === 'plates' && <PlateCalculatorModal initialWeight={sheet.weight} barWeight={profile.barWeight} unit={profile.unit} onClose={() => close('plates')} />}
-        {sheet?.kind === 'plan' && <PlanSheet routines={profile.routines} allExercises={allExercises} goal={stats.goal} startOn={sheet.tab} onImport={days.bring} onClose={() => close('plan')} showToast={showToast} />}
-        {sheet?.kind === 'settings' && (
+        {sheet?.kind === 'plan' && (
+          <PlanSheet
+            profile={profile} metaOf={metaOf} plans={plans} shares={shares} goal={profile.weeklyTarget} weighNow={Number(weighIns[weighIns.length - 1]?.weight) || null}
+            startOn={sheet.tab} sendTo={sheet.to} onGoals={saveGoals} onNewDay={newDay}
+            onClose={() => {
+              if (sheet.tab === 'ask' && !profile.goals) updateProfile({ goalsAsked: true });
+              close('plan');
+            }}
+          />
+        )}
+        {(sheet?.kind === 'settings' || sheet?.from === 'settings') && (
           <SettingsModal
-            user={user} profile={profile} workouts={workouts} updateProfile={updateProfile} onOpenBackup={() => setSheet({ kind: 'backup' })} onStreak={() => setSheet({ kind: 'streak', pause: true })}
-            onClose={() => close('settings')} showToast={showToast}
+            tab={tab} pager={pager} user={user} profile={profile} workouts={workouts} updateProfile={updateProfile} showToast={showToast}
+            onOpenBackup={() => setSheet({ kind: 'backup', from: 'settings' })} onStreak={() => setSheet({ kind: 'streak', pause: true, from: 'settings' })} onClose={closeSettings}
           />
         )}
         {sheet?.kind === 'backup' && (
@@ -667,7 +787,7 @@ export function ForgeAppInner() {
         )}
         {sheet?.kind === 'streak' && (
           <StreakSheet
-            stats={stats} pauses={profile.pauses} startOpen={Boolean(sheet.pause)} onClose={() => close('streak')}
+            du={distUnit(profile)} stats={stats} pauses={profile.pauses} startOpen={Boolean(sheet.pause)} onClose={() => close('streak')}
             onPause={({ days: n, why }) => {
               updateProfile({ pauses: startPause(profile.pauses, { days: n, why, trainedToday: stats.trainedToday }) });
               showToast(`Streak frozen for ${n} day${n === 1 ? '' : 's'} ❄️`);
@@ -678,7 +798,7 @@ export function ForgeAppInner() {
             }}
           />
         )}
-        {(sheet?.kind === 'edit' || sheet?.kind === 'add') && (
+        {((sheet?.kind === 'edit' && !isRun(sheet.workout)) || sheet?.kind === 'add') && (
           <PastWorkoutSheet
             workout={sheet.workout} dayKey={sheet.dayKey} routines={profile.routines} unit={profile.unit} lifts={lifts} stats={stats} allExercises={allExercises} getExerciseMeta={metaOf}
             onSaveEdit={workout.editPast}
@@ -686,13 +806,13 @@ export function ForgeAppInner() {
               const w = workout.addPast(x);
               if (w) showToast(`${w.name} added. Log the next one live and it pays`);
             }}
-            onClose={() => setSheet(null)}
+            onRun={() => setSheet({ kind: 'run', dayKey: sheet.dayKey })} onClose={() => close(sheet.kind)}
           />
         )}
         {ask && <AskSave ask={ask} onAnswer={answer} />}
         {workout.switchTo && aw && (
           <SwitchWorkoutSheet
-            current={workout.switchTo.current} setsDone={workout.switchTo.setsDone} next={workout.switchTo.routine?.name || 'a freestyle one'} onResume={() => setMinimized(false)}
+            current={workout.switchTo.current} run={workout.switchTo.run} setsDone={workout.switchTo.setsDone} next={workout.switchTo.routine?.kind === 'run' ? 'a run' : workout.switchTo.routine?.name || 'a freestyle one'} onResume={() => setMinimized(false)}
             onSwitch={() => workout.start(workout.switchTo.routine, true)} onClose={() => workout.setSwitchTo(null)}
           />
         )}
@@ -702,7 +822,7 @@ export function ForgeAppInner() {
         {news && <WhatsNew covered={Boolean(updates.open)} onOpen={updates.show} onClose={() => setNews(false)} />}
         {updates.open && (
           <Splash
-            key={updates.open.id} label={updates.open.name} badge={news ? null : 'New'} from={updates.from} pages={updates.open.pages(newsFor)} dismissible={news}
+            key={updates.open.id} label={updates.open.name} badge={news ? null : 'New'} from={updates.from} pages={updates.open.pages({ ...newsFor, accent: theme.accent })} dismissible={news}
             cta={(() => {
               const c = updates.open.cta?.(newsFor);
               return c
@@ -710,7 +830,8 @@ export function ForgeAppInner() {
                     label: c.label,
                     onClick: () => {
                       setNews(false);
-                      goTab(c.go);
+                      if (c.sheet) setSheet({ kind: c.sheet });
+                      else goTab(c.go);
                     },
                   }
                 : null;
@@ -718,18 +839,17 @@ export function ForgeAppInner() {
             onClose={updates.close}
           />
         )}
-        {tour.on && <ClubTour tour={tour} squad={Boolean(profile.squadCode)} plates={plates} house={house} sound={profile.soundEnabled !== false} />}
-        {help && <HelpSplash tab={help.tab} from={help.from} onClose={() => setHelp(null)} />}
+        {help && <HelpSplash tab={help.tab} me={{ look: myLook, accent: theme.accent, du: distUnit(profile) }} from={help.from} onClose={closeHelp} />}
         {done && (
           <WorkoutCompleteOverlay
-            data={done} questsDone={plates.readyList.filter((q) => !done.readyBefore.includes(q.key))} streak={stats.streak} week={stats.weekStrip} unit={profile.unit} soundEnabled={profile.soundEnabled}
+            du={distUnit(profile)} data={done} questsDone={plates.readyList.filter((q) => !done.readyBefore.includes(q.key))} streak={stats.streak} week={stats.weekStrip} unit={profile.unit} soundEnabled={profile.soundEnabled}
             onClose={() => {
               triggerHaptic(8);
               setDone(null);
             }}
           />
         )}
-        {squad.results.length > 0 && !done && !inWorkout && !tour.on && <Results key={squad.results[0].kind + squad.results[0].key} res={squad.results[0]} more={squad.results.length > 1} soundEnabled={profile.soundEnabled} onClose={squad.clearResult} onCase={openCase} />}
+        {squad.results.length > 0 && !done && !inWorkout && <Results key={squad.results[0].kind + squad.results[0].key} res={squad.results[0]} more={squad.results.length > 1} soundEnabled={profile.soundEnabled} onClose={squad.clearResult} onCase={openCase} />}
         {recap.data && (
           <MonthlyRecap
             key={recap.data.monthKey} recap={recap.data} crew={recap.crew} bodies={recap.bodies} look={recap.look} name={profile.displayName || ''} unit={profile.unit} accent={theme.accent} light={isLight}
@@ -737,8 +857,8 @@ export function ForgeAppInner() {
           />
         )}
         {ui.cheer && <CheerOverlay key={ui.cheer.id} cheer={ui.cheer} />}
-        {comms.currentNotice && !recap.data && !tour.on && (
-          <ForgeNotice
+        {comms.currentNotice && !recap.data && (
+          <VexelNotice
             key={comms.currentNotice.id}
             notice={comms.currentNotice}
             onDone={comms.dismissNotice}
@@ -753,7 +873,7 @@ export function ForgeAppInner() {
         {ui.toast && !recap.data && !squad.results.length && (
           <Layer>
             <div className="toast-at" style={profile.onboarded ? undefined : { bottom: 'max(calc(env(safe-area-inset-bottom, 0px) + 90px), 100px)' }} key={ui.toast.id}>
-              <div className={`forge-toast-pill glass ${ui.toast.leaving ? 'forge-pill-out' : 'forge-pill-in'} ${ui.toast.undoFn ? 'pointer-events-auto' : ''}`} role="status">
+              <div className={`vexel-toast-pill glass ${ui.toast.leaving ? 'vexel-pill-out' : 'vexel-pill-in'} ${ui.toast.undoFn ? 'pointer-events-auto' : ''}`} role="status">
                 <span data-ink="free"><Pics>{ui.toast.msg}</Pics></span>
                 {ui.toast.undoFn && (
                   <button
@@ -772,8 +892,9 @@ export function ForgeAppInner() {
         )}
         </HowToProvider>
       </div>
+    </PicsContext.Provider>
     </FaceContext.Provider>
   );
 }
 
-export default ForgeAppInner;
+export default VexelAppInner;

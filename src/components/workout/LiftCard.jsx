@@ -34,7 +34,7 @@ export const LiftCard = memo(function LiftCard({
     <div
       ref={cardRef}
       style={ss ? { '--ss': ss.color } : undefined}
-      className={`ws-card ${open ? 'now' : ''} ${over ? 'over' : ''} ${ss ? 'forge-ss-card' : ''} ${glow ? 'forge-ex-complete' : ''} ${swapped ? 'forge-swap-in' : ''}`}
+      className={`ws-card ${open ? 'now' : ''} ${over ? 'over' : ''} ${ss ? 'vexel-ss-card' : ''} ${glow ? 'vexel-ex-complete' : ''} ${swapped ? 'vexel-swap-in' : ''}`}
     >
       <div className="ws-head">
         <button type="button" className="flex-1 min-w-0 flex items-center gap-3 text-left" onClick={onOpen} aria-expanded={open}>
@@ -51,10 +51,10 @@ export const LiftCard = memo(function LiftCard({
         </button>
         {open ? (
           <span className="flex gap-1.5">
-            <button type="button" className="ws-tool forge-tap" onClick={onHistory} aria-label={`${meta.name} history`}>
+            <button type="button" className="ws-tool vexel-tap" onClick={onHistory} aria-label={`${meta.name} history`}>
               <TrendingUp className="w-[18px] h-[18px]" />
             </button>
-            <button type="button" className="ws-tool forge-tap" onClick={onMenu} aria-label="Lift options">
+            <button type="button" className="ws-tool vexel-tap" onClick={onMenu} aria-label="Lift options">
               <MoreHorizontal className="w-[18px] h-[18px]" />
             </button>
           </span>
@@ -142,7 +142,7 @@ export const LiftCard = memo(function LiftCard({
           })}
 
           <div className="flex items-center gap-2 pt-0.5">
-            <button type="button" onClick={onAddSet} className="chip forge-tap">
+            <button type="button" onClick={onAddSet} className="chip vexel-tap">
               <Plus className="w-4 h-4" strokeWidth={2.6} /> Set
             </button>
             <HowToButton meta={meta} />

@@ -7,15 +7,17 @@ import { useMemo, useState } from 'react';
 import { X, Trophy as Cup, ChevronDown } from 'lucide-react';
 import { Sheet } from './Sheet.jsx';
 import { LineChart } from './LineChart.jsx';
+import { LiftViewSwitch } from './LiftView.jsx';
 import { TIERS, tierOf, repMax } from '../lib/dayIdentity.js';
 import { isTimed, measureOf } from '../lib/exerciseData.js';
+import { useLiftView, viewsOf, yardstick } from '../lib/liftViews.js';
 import { MuscleTags } from './MuscleTags.jsx';
 import { HowToButton } from './HowTo.jsx';
 import { Trophy } from './Trophies.jsx';
 import { TierMark } from './TierMark.jsx';
 import { plateName } from '../lib/trophies.js';
 import { PrepHow, PrepTag } from './PrepHow.jsx';
-import { setText, fmtSecs, prLabel, prFigure } from '../lib/records.js';
+import { setText, prLabel, prFigure } from '../lib/records.js';
 import { EFFORTS } from '../lib/coach.js';
 import { triggerHaptic } from '../lib/feedback.js';
 import { dateText, numText } from '../lib/textFormat.js';
@@ -23,14 +25,6 @@ import { Pics } from './DayIcon.jsx';
 
 export const fmtVol = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 10000 ? `${(v / 1000).toFixed(1)}k` : numText(Math.round(v)));
 export const shortDate = (d) => dateText(new Date(d), 'en-US', { month: 'short', day: 'numeric' });
-export const chartPoints = (lift, meta) => {
-  const stars = new Set((lift?.prs || []).filter((p) => !p.first).map((p) => p.date));
-  return (lift?.history || []).map((h) => ({ t: new Date(h.date).getTime(), v: h.e1rm, label: setText(meta, h), star: stars.has(h.date) }));
-};
-// what a lift is measured by, in words
-export const yardstick = (meta, unit) =>
-  ({ reps: { name: 'Est. max', unit, fmt: (v) => String(Math.round(v)) }, body: { name: 'Most reps', unit: 'reps', fmt: (v) => String(Math.round(v)) }, assist: { name: 'Most reps', unit: 'reps', fmt: (v) => String(Math.round(v)) }, time: { name: 'Longest hold', unit: '', fmt: fmtSecs }, carry: { name: 'Longest', unit: '', fmt: fmtSecs } })[measureOf(meta)];
-
 // the medal you've got, and how far it is to the next
 function Climb({ tier, times }) {
   return (
@@ -43,7 +37,7 @@ function Climb({ tier, times }) {
         <span className="text-zinc-400 font-semibold">{tier.next ? `${tier.toNext} more to ${tier.next.name}` : 'Top tier'}</span>
       </div>
       <div className="h-2 rounded-full bg-[#131316] mt-2 overflow-hidden">
-        <div className={`h-full rounded-full forge-xp-fill ${tier.cls}-bar`} style={{ width: `${Math.max(5, tier.progress * 100)}%` }} />
+        <div className={`h-full rounded-full vexel-xp-fill ${tier.cls}-bar`} style={{ width: `${Math.max(5, tier.progress * 100)}%` }} />
       </div>
     </div>
   );
@@ -55,7 +49,9 @@ export function LiftSheet({ lift, prep = null, meta, unit, onClose, onLoadBar = 
   const times = (lift?.sessions || 0) + (prep?.sessions || 0);
   const tier = !words && lift ? tierOf(lift.sessions) : null;
   const y = yardstick(meta, unit);
-  const pts = useMemo(() => chartPoints(lift, meta), [lift, meta]);
+  const [want, setWant] = useLiftView();
+  const views = useMemo(() => viewsOf(meta, lift, unit), [meta, lift, unit]);
+  const view = views.find((v) => v.id === want) || views[0];
   const weighted = measureOf(meta) === 'reps';
   const recent = lift ? (all ? lift.recent : lift.recent.slice(0, 4)) : [];
   return (
@@ -110,7 +106,12 @@ export function LiftSheet({ lift, prep = null, meta, unit, onClose, onLoadBar = 
                 ))}
               </div>
 
-              {pts.length >= 2 && <LineChart points={pts} unit={y.unit} format={y.fmt} height={184} label={`${meta.name} ${y.name}`} />}
+              {view.points.length >= 2 && (
+                <div className="space-y-3">
+                  {views.length > 1 && <LiftViewSwitch views={views} view={view} onChange={setWant} />}
+                  <LineChart key={view.id} points={view.points} unit={view.unit} format={view.fmt} height={184} label={`${meta.name}, ${view.name}`} />
+                </div>
+              )}
 
               {tier && <Climb tier={tier} times={lift.sessions} />}
               {prep && (
@@ -142,7 +143,7 @@ export function LiftSheet({ lift, prep = null, meta, unit, onClose, onLoadBar = 
                       triggerHaptic(6);
                       setAll(true);
                     }}
-                    className="forge-show-all forge-tap flex items-center justify-center gap-1.5"
+                    className="vexel-show-all vexel-tap flex items-center justify-center gap-1.5"
                   >
                     Show {lift.recent.length - 4} more <ChevronDown className="w-4 h-4" />
                   </button>
@@ -156,7 +157,7 @@ export function LiftSheet({ lift, prep = null, meta, unit, onClose, onLoadBar = 
                     {[1, 3, 5, 8, 10, 12].map((r) => {
                       const w = repMax(lift.best.e1rm, r, unit);
                       return (
-                        <button key={r} onClick={() => onLoadBar?.(w)} className="rounded-xl bg-[#1C1C21] py-2.5 text-center forge-tap" aria-label={`${w} ${unit} for ${r} reps`}>
+                        <button key={r} onClick={() => onLoadBar?.(w)} className="rounded-xl bg-[#1C1C21] py-2.5 text-center vexel-tap" aria-label={`${w} ${unit} for ${r} reps`}>
                           <p className="text-[17px] font-extrabold tabular-nums text-zinc-50 leading-tight">{w}</p>
                           <p className="text-[12px] font-semibold text-zinc-400">{r === 1 ? '1 rep' : `${r} reps`}</p>
                         </button>

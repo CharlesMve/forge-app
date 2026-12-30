@@ -1,0 +1,29 @@
+/* ---------- gym pictures (components/GymPics.jsx) ---------- */
+.pola { --pf: #EDE7DA; position: relative; display: block; background: var(--t-wear) 0 0 / 300px, var(--pf); background-blend-mode: soft-light; padding: 7px 7px 26px; border-radius: 2px; box-shadow: 0 0 0 0.5px rgba(var(--sh),0.35), 0 1px 1px rgba(var(--sh),0.5), 0 5px 9px -2px rgba(var(--sh),0.55); }
+.vexel-light .pola { --pf: #FFFEFA; }
+.pola img, .pola-wait { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 1px; background: #17151A; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.35); }
+.pola-wait { display: flex; align-items: center; justify-content: center; font-family: var(--brush); font-size: 19px; color: #9C958A; background: linear-gradient(160deg, #26232A, #121014); }
+.pola.dark .pola-wait:empty { animation: polaDev 1.5s ease-in-out infinite alternate; } @keyframes polaDev { to { background-color: #3A3540; filter: brightness(1.4); } }
+.pola em, .pola figcaption { position: absolute; left: 4px; right: 4px; bottom: 4px; font-style: normal; text-align: center; font-family: var(--brush); font-size: 16px; line-height: 19px; color: #2A2622; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pola .tape { top: -9px; left: 50%; margin-left: -20px; width: 40px; height: 16px; transform: rotate(-4deg); }
+.pola.big { width: min(300px, 78vw); margin: 0 auto; padding: 12px 12px 50px; rotate: -1.3deg; } .pola.big figcaption { bottom: 12px; font-size: 25px; line-height: 28px; } .pola.big img { aspect-ratio: auto; max-height: 58vh; min-height: 180px; } .pola.big .tape { width: 78px; height: 24px; margin-left: -39px; top: -14px; }
+.pola.mini { width: 58px; flex-shrink: 0; padding: 4px 4px 12px; rotate: -4deg; } .pola.empty { background: none; box-shadow: none; border: 2px dashed currentColor; opacity: 0.75; aspect-ratio: 58 / 80; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 4px; } .pola.empty svg { width: 24px; height: 24px; }
+.pic-when { text-align: center; margin-top: 20px; font-size: 14.5px; font-weight: 600; color: #A1A1AA; } .vexel-light .pic-when { color: #6A5F4E; }
+/* in a workout */
+.cam-btn { width: 42px; height: 40px; flex-shrink: 0; margin-left: auto; display: flex; align-items: center; justify-content: center; position: relative; }
+.cam-got { width: 35px; height: 40px; flex-shrink: 0; margin-left: auto; padding: 3px 3px 8px; background: #EDE7DA; border-radius: 2px; rotate: 4deg; box-shadow: 0 1px 1px rgba(var(--sh),0.6), 0 3px 5px rgba(var(--sh),0.45); } .cam-got img { width: 100%; height: 100%; object-fit: cover; }
+.pic-slot { width: 100%; display: flex; align-items: center; gap: 15px; padding: 11px 14px; border-radius: 16px; text-align: left; background: #1C1C21; } .vexel-light .pic-slot { background: rgba(255,255,255,0.72); }
+.pic-slot b { display: block; font-size: 15.5px; font-weight: 800; } .pic-slot small { display: block; font-size: 13.5px; font-weight: 600; color: #A1A1AA; margin-top: 1px; } .vexel-light .pic-slot small { color: #6A5F4E; }
+/* proof on the chalkboard: a gold X with a camera on its corner. Tap it */
+.lg-days .shot { position: relative; width: 17px; height: 19px; display: flex; align-items: center; justify-content: center; font-family: var(--brush); font-size: 17px; line-height: 1; color: #F2C14A; -webkit-tap-highlight-color: transparent; } .vexel-light .lg-days .shot { color: #C07F06; }
+.lg-days .shot::before { content: ''; position: absolute; inset: -13px -2.5px; }
+.lg-days .shot::after { content: ''; position: absolute; inset: 0 -1px; background: linear-gradient(to top right, transparent 44%, currentColor 45% 56%, transparent 57%), linear-gradient(to bottom right, transparent 44%, currentColor 45% 56%, transparent 57%); }
+.lg-days .shot.today { box-shadow: 0 2px 0 -0.5px currentColor; }
+.lg-days .shot svg { position: absolute; z-index: 1; right: -5px; top: -7px; width: 13px; height: 11px; }
+.ps-week .lg-days .shot { width: 24px; height: 27px; font-size: 23px; } .ps-week .lg-days .shot svg { width: 17px; height: 14px; right: -5px; top: -8px; }
+/* taped to a workout on the wall */
+.slip .slip-pic { float: right; width: 92px; margin: 2px -4px 4px 12px; rotate: 3.5deg; padding: 5px 5px 18px; }
+/* on somebody's page */
+.ps-pics { display: flex; gap: 14px; overflow-x: auto; margin: 0 -16px; padding: 14px 20px 16px; scrollbar-width: none; } .ps-pics::-webkit-scrollbar { display: none; }
+.ps-pics .pola { flex: 0 0 122px; } .ps-pics .pola:nth-child(3n + 1) { rotate: -2.2deg; } .ps-pics .pola:nth-child(3n + 2) { rotate: 1.6deg; } .ps-pics .pola:nth-child(3n) { rotate: -0.7deg; }
+@media (prefers-reduced-motion: reduce) { .pola-wait { animation: none !important; } }

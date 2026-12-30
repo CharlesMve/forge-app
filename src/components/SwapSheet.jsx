@@ -45,7 +45,7 @@ export function SwapSheet({ current, allExercises, lastExerciseMap, onClose, onP
           triggerHaptic([8, 30, 12]);
           onPick(a.ex);
         }}
-        className="w-full min-h-[58px] px-3.5 py-2.5 rounded-2xl bg-[#1C1C21] text-left flex items-center gap-3 forge-tap forge-list-in"
+        className="w-full min-h-[58px] px-3.5 py-2.5 rounded-2xl bg-[#1C1C21] text-left flex items-center gap-3 vexel-tap vexel-list-in"
         style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}
       >
         <span className="min-w-0 flex-1">
@@ -71,7 +71,7 @@ export function SwapSheet({ current, allExercises, lastExerciseMap, onClose, onP
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className="font-extrabold text-lg flex items-center gap-2">
-                <ArrowLeftRight className="w-5 h-5 accent-text forge-swap-icon" /> Swap it out
+                <ArrowLeftRight className="w-5 h-5 accent-text vexel-swap-icon" /> Swap it out
               </h3>
               <p className="text-[13px] text-zinc-400 truncate">
                 Instead of <span className="text-zinc-200 font-semibold">{current.name}</span>
@@ -91,7 +91,7 @@ export function SwapSheet({ current, allExercises, lastExerciseMap, onClose, onP
                     triggerHaptic(5);
                     setEquip(e);
                   }}
-                  className={`flex-shrink-0 min-h-[34px] px-3 rounded-full text-[12.5px] font-semibold forge-tap ${equip === e ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'}`}
+                  className={`flex-shrink-0 min-h-[34px] px-3 rounded-full text-[12.5px] font-semibold vexel-tap ${equip === e ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'}`}
                 >
                   {e}
                 </button>
@@ -115,7 +115,7 @@ export function SwapSheet({ current, allExercises, lastExerciseMap, onClose, onP
 
           <button
             onClick={onSearchAll}
-            className="w-full min-h-[48px] rounded-2xl bg-[#1C1C21] text-[14px] font-semibold text-zinc-200 flex items-center justify-center gap-2 forge-tap flex-shrink-0"
+            className="w-full min-h-[48px] rounded-2xl bg-[#1C1C21] text-[14px] font-semibold text-zinc-200 flex items-center justify-center gap-2 vexel-tap flex-shrink-0"
           >
             <Search className="w-4 h-4" /> Search every lift
           </button>

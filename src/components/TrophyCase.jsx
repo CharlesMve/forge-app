@@ -18,7 +18,8 @@ import { PRESEASON, historyOf, medalsOf, placingsToSave, trophiesOf } from '../l
 import { AVATAR_COLORS } from '../constants.js';
 import { FaceIcon } from './FaceIcon.jsx';
 import { Haptic } from './Haptic.jsx';
-import { hold, letGo, offBy, slide, still } from '../lib/slide.js';
+import { hold, offBy, slide, still } from '../lib/slide.js';
+import { BACK, OUT, TRIP, makeRoom, onTop } from '../app/room.js';
 import { Layer, usePane } from '../app/pane.jsx';
 import { OnWall } from '../app/Wall.jsx';
 import { MEDAL_W, Medal, TROPHY_W, Trophy, useArtSize } from './Hardware.jsx';
@@ -193,28 +194,6 @@ function Placements({ of: c }) {
 
 // ---------------------------------------------------------------- the page making room for it
 const PEEK = 21; // how much of the shutter hangs out under the sign when it's open: the bar you pull it down by
-const OUT = 'cubic-bezier(0.55, 0, 0.2, 1)'; // leaving
-const BACK = 'cubic-bezier(0.3, 0.7, 0.2, 1)'; // coming in
-const TRIP = 'cubic-bezier(0.5, 0, 0.12, 1)'; // the sign, there and back
-const inView = (r) => r.height > 0 && r.bottom > -40 && r.top < window.innerHeight + 40;
-
-// Everything on the page that isn't the sign: [what, how far it has to go to be off the screen]
-function around(door) {
-  const vh = window.innerHeight;
-  const list = door.parentElement;
-  const kids = [...list.children];
-  const at = kids.indexOf(door);
-  const seen = (els) => els.map((el) => [el, el.getBoundingClientRect(), offBy(el)]).map(([el, r, off]) => [el, { top: r.top - off, bottom: r.bottom - off, height: r.height }]).filter(([, r]) => inView(r));
-  // (the round buttons at the top have no height of their own, but they're always there)
-  const bar = list.parentElement.querySelector(':scope > .forge-topbar');
-  const heads = [...list.parentElement.children].filter((el) => el !== list && el !== bar);
-  const up = seen([...heads, ...kids.slice(0, at)]);
-  const down = seen(kids.slice(at + 1));
-  const upBy = Math.max(90, ...up.map(([, r]) => r.bottom)) + 44;
-  const downBy = vh - Math.min(vh - 60, ...down.map(([, r]) => r.top)) + 44;
-  const bars = [...document.querySelectorAll('.forge-shell > .tb-nav, .forge-shell > .dock')].map((el) => [el, vh - (el.getBoundingClientRect().top - offBy(el)) + 24]);
-  return [...(bar ? [[bar, -upBy]] : []), ...up.map(([el]) => [el, -upBy]), ...down.map(([el]) => [el, downBy]), ...bars];
-}
 
 export function TrophyCase({ people, code, weekKey, door, fresh = [], onClose }) {
   const cases = useMemo(() => casesOf(people, code, weekKey), [people, code, weekKey]);
@@ -234,7 +213,7 @@ export function TrophyCase({ people, code, weekKey, door, fresh = [], onClose })
   const pane = usePane();
   const r = useRef({}).current; // { page, chips, x, box, frame, win, list, shut, low }
   const ref = (k) => (el) => { r[k] = el; };
-  const st = useRef({ mode: 'in', moved: [], timers: [], roll: [] }).current; // mode: in | open | out
+  const st = useRef({ mode: 'in', timers: [], roll: [] }).current; // mode: in | open | out
   const later = (fn, ms) => st.timers.push(setTimeout(fn, still() ? 0 : ms));
   const next = (fn, ms) => st.roll.push(setTimeout(fn, still() ? 0 : ms));
   const stop = (k) => { st[k].forEach(clearTimeout); st[k] = []; };
@@ -259,17 +238,11 @@ export function TrophyCase({ people, code, weekKey, door, fresh = [], onClose })
   // ---- making room
   useLayoutEffect(() => {
     const el = door.current;
-    const paneEl = el?.closest('.forge-pane');
-    const scroller = pane.scroller();
-    st.pane = paneEl;
-    st.lamps = pane.lamps?.();
-    // the wall in here is the wall out there: same bricks in the same place
-    if (scroller) r.page.style.setProperty('--wy', `${(parseFloat(paneEl?.style.getPropertyValue('--wy')) || 0) - scroller.scrollTop}px`);
+    const place = makeRoom(pane, r.page);
+    st.place = place;
     const top = r.box.getBoundingClientRect().top;
     const from = el ? el.getBoundingClientRect().top : -90;
-    st.moved = el ? around(el) : [];
-    st.moved.forEach(([x, y], i) => slide(x, y, { ms: 470, wait: Math.min(i, 4) * 12, ease: OUT }));
-    if (st.lamps?.animate) st.dark = st.lamps.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+    place.apart(el);
     slide(r.box, 0, { from: from - top, ms: 540, ease: TRIP });
     // the shutter comes down out of the sign, shut
     slide(r.frame, 0, { from: -r.frame.offsetHeight, ms: 620, wait: 130, via: [{ y: 0, at: 0.74, easeIn: 'cubic-bezier(0.5, 0, 0.85, 0.7)', ease: 'cubic-bezier(0.2, 0.6, 0.5, 1)' }, { y: -9, at: 0.86, ease: 'cubic-bezier(0.5, 0, 0.8, 0.5)' }] });
@@ -287,14 +260,12 @@ export function TrophyCase({ people, code, weekKey, door, fresh = [], onClose })
     return () => {
       stop('timers');
       stop('roll');
-      st.moved.forEach(([x]) => letGo(x));
-      st.dark?.cancel();
-      paneEl?.removeAttribute('data-cased');
+      place.clear();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // (once it's covered, the page isn't drawn)
   useLayoutEffect(() => {
-    if (set) st.pane?.setAttribute('data-cased', '');
+    if (set) st.place.cover(true);
   }, [set, st]);
   // something else sent you to another page
   useEffect(() => {
@@ -307,7 +278,7 @@ export function TrophyCase({ people, code, weekKey, door, fresh = [], onClose })
     st.mode = 'out';
     stop('timers');
     stop('roll');
-    st.pane?.removeAttribute('data-cased');
+    st.place.cover(false);
     triggerHaptic(8);
     const vh = window.innerHeight;
     // the clipboard and the faces go first, while it shuts
@@ -326,23 +297,13 @@ export function TrophyCase({ people, code, weekKey, door, fresh = [], onClose })
       slide(r.frame, -r.frame.offsetHeight, { ms: 380, ease: 'cubic-bezier(0.5, 0, 0.3, 1)' });
       const home = el ? el.getBoundingClientRect().top - (r.box.getBoundingClientRect().top - offBy(r.box)) : -160;
       slide(r.box, home, { ms: 560, wait: 60, ease: TRIP });
-      const was = new Map(st.moved);
-      const now = el ? around(el) : [];
-      // (somebody may have started training since: that comes in with the rest)
-      now.forEach(([x, y]) => !was.has(x) && hold(x, y));
-      st.moved = [...st.moved, ...now.filter(([x]) => !was.has(x))];
-      // (in step with the sign, so nothing runs into it)
-      st.moved.forEach(([x]) => slide(x, 0, { ms: 560, wait: 60, ease: TRIP }));
-      if (st.dark) {
-        st.dark.cancel();
-        st.dark = st.lamps.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 160, fill: 'backwards' });
-      }
+      st.place.together(el);
       next(() => triggerHaptic(12), 560);
       next(onClose, 640);
     }, shutIn);
   }, [onClose]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const key = (e) => e.key === 'Escape' && close();
+    const key = (e) => e.key === 'Escape' && onTop(r.room) && close();
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [close]);
@@ -501,7 +462,7 @@ export function TrophyCase({ people, code, weekKey, door, fresh = [], onClose })
             </div>
           </div>
         </div>
-        <button ref={ref('x')} onClick={close} className={`forge-head-btn wall-x ${low ? 'over' : ''}`} aria-label="Close">
+        <button ref={ref('x')} onClick={close} className={`vexel-head-btn wall-x ${low ? 'over' : ''}`} aria-label="Close">
           <X className="w-5 h-5" />
         </button>
       </div>

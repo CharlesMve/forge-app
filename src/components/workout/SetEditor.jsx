@@ -378,7 +378,7 @@ export function SetRow({ meta, set, num, unit, fx, onOpen, onDelete, canDelete =
         }}
         aria-label={`Set ${num}: ${setText(meta, set, unit)}${set.completed ? ', done' : ''}`}
       >
-        {fx && <span key={fx.stamp} className="forge-set-sweep" aria-hidden="true" />}
+        {fx && <span key={fx.stamp} className="vexel-set-sweep" aria-hidden="true" />}
         <span className={`ws-row-n ${type.cls} ${set.completed ? 'on' : ''}`}>
           {set.completed ? <Tick key="on" /> : type.short || num}
           {fx && <SparkBurst key={`s${fx.stamp}`} color="#10B981" count={10} radius={30} />}
@@ -394,7 +394,7 @@ export function SetRow({ meta, set, num, unit, fx, onOpen, onDelete, canDelete =
           <span className="ws-row-vs dim">{type.label}</span>
         ) : null}
         {fx && (
-          <span key={`t${fx.stamp}`} className="forge-float-up">
+          <span key={`t${fx.stamp}`} className="vexel-float-up">
             {fx.text}
           </span>
         )}

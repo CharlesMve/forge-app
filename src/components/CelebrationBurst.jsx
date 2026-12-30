@@ -6,7 +6,7 @@ import { useState, useEffect, useMemo } from 'react';
 export function CelebrationBurst({ accent, big = false }) {
   const [visible, setVisible] = useState(true);
   const pieces = useMemo(() => {
-    const onLight = typeof document !== 'undefined' && Boolean(document.querySelector('.forge-light'));
+    const onLight = typeof document !== 'undefined' && Boolean(document.querySelector('.vexel-light'));
     const palette = [accent, '#10B981', onLight ? '#F59E0B' : '#FACC15', onLight ? '#27272A' : '#F4F4F5', accent];
     const count = big ? 70 : 34;
     return Array.from({ length: count }, (_, i) => {
@@ -40,7 +40,7 @@ export function CelebrationBurst({ accent, big = false }) {
         {pieces.map((p) => (
           <span
             key={p.id}
-            className="forge-confetti-piece absolute block"
+            className="vexel-confetti-piece absolute block"
             style={{
               width: p.size,
               height: p.round ? p.size : p.size * 1.6,

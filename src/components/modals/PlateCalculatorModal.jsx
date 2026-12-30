@@ -26,7 +26,7 @@ export function PlateCalculatorModal({ initialWeight, barWeight, unit, onClose }
           </div>
 
           <div className="flex items-center gap-2">
-            <button onClick={() => nudge(-step)} className="w-12 h-14 rounded-2xl bg-[#1C1C21] flex items-center justify-center forge-tap" aria-label={`Minus ${step}`}>
+            <button onClick={() => nudge(-step)} className="w-12 h-14 rounded-2xl bg-[#1C1C21] flex items-center justify-center vexel-tap" aria-label={`Minus ${step}`}>
               <Minus className="w-5 h-5" />
             </button>
             <div className="flex-1 relative">
@@ -40,7 +40,7 @@ export function PlateCalculatorModal({ initialWeight, barWeight, unit, onClose }
               />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-bold text-zinc-500">{unit}</span>
             </div>
-            <button onClick={() => nudge(step)} className="w-12 h-14 rounded-2xl bg-[#1C1C21] flex items-center justify-center forge-tap" aria-label={`Plus ${step}`}>
+            <button onClick={() => nudge(step)} className="w-12 h-14 rounded-2xl bg-[#1C1C21] flex items-center justify-center vexel-tap" aria-label={`Plus ${step}`}>
               <Plus className="w-5 h-5" />
             </button>
           </div>
@@ -53,25 +53,25 @@ export function PlateCalculatorModal({ initialWeight, barWeight, unit, onClose }
                   triggerHaptic(5);
                   setBar(b);
                 }}
-                className={`min-h-[34px] px-3 rounded-full text-[12.5px] font-bold forge-tap transition-colors ${bar === b ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'}`}
+                className={`min-h-[34px] px-3 rounded-full text-[12.5px] font-bold vexel-tap transition-colors ${bar === b ? 'accent-bg' : 'bg-[#1C1C21] text-zinc-300'}`}
               >
                 {b ? `${b} ${unit} bar` : 'No bar'}
               </button>
             ))}
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#09090B] flex items-center justify-center min-h-[124px] overflow-hidden forge-plate-stage">
+          <div className="p-4 rounded-2xl bg-[#09090B] flex items-center justify-center min-h-[124px] overflow-hidden vexel-plate-stage">
             <div className="flex items-center">
               <div className="w-10 h-3 bg-gradient-to-b from-zinc-300 to-zinc-500 rounded-l" />
               <div className="w-2.5 h-8 bg-zinc-400 rounded-sm mr-1" />
               {plates.length === 0 ? (
-                <span className="text-sm text-zinc-400 px-3 forge-pop-in">Empty bar</span>
+                <span className="text-sm text-zinc-400 px-3 vexel-pop-in">Empty bar</span>
               ) : (
                 <div key={`${target}-${bar}`} className="flex items-center gap-1">
                   {plates.map((p, i) => (
                     <div
                       key={`${p.weight}-${i}`}
-                      className={`${p.color} ${p.height} w-[18px] rounded-sm flex items-center justify-center forge-plate-in shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_10px_-4px_rgba(0,0,0,0.5)]`}
+                      className={`${p.color} ${p.height} w-[18px] rounded-sm flex items-center justify-center vexel-plate-in shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_10px_-4px_rgba(0,0,0,0.5)]`}
                       style={{ animationDelay: `${i * 55}ms` }}
                     >
                       <span className="text-xs font-black text-zinc-950 -rotate-90">{p.weight}</span>

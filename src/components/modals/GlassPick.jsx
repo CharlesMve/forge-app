@@ -22,7 +22,7 @@ export function GlassPick({ value, onChange }) {
             type="button"
             role="radio"
             aria-checked={on}
-            className={`gpick-one forge-tap ${on ? 'on' : ''}`}
+            className={`gpick-one vexel-tap ${on ? 'on' : ''}`}
             onClick={() => {
               if (on) return;
               triggerHaptic([8, 30, 8]);
@@ -49,7 +49,7 @@ export function GlassPick({ value, onChange }) {
                 <b>{k.name}</b>
                 <small>{k.line}</small>
               </span>
-              <i className="gpick-tick">{on && <Check className="w-3.5 h-3.5 forge-pop-in" strokeWidth={3.2} />}</i>
+              <i className="gpick-tick">{on && <Check className="w-3.5 h-3.5 vexel-pop-in" strokeWidth={3.2} />}</i>
             </span>
           </button>
         );

@@ -6,6 +6,7 @@ import { triggerHaptic, playCelebrationChord } from '../../lib/feedback.js';
 import {
   generateRecoveryCode,
   normalizeCode,
+  formatCode,
   buildBackup,
   backupSummary,
   cloudBackup,
@@ -28,13 +29,6 @@ const ago = (ts) => {
 };
 const fmtDate = (d) => (d ? dateText(d, undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
 
-// Typing "forge7k2m..." turns into FORGE-7K2M-...
-const formatCodeInput = (raw) => {
-  const clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^FORGE/, '').slice(0, 12);
-  const groups = [clean.slice(0, 4), clean.slice(4, 8), clean.slice(8, 12)].filter(Boolean);
-  return groups.length ? `FORGE-${groups.join('-')}` : '';
-};
-
 function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
   const [code, setCode] = useState(initialCode);
   const [busy, setBusy] = useState(false);
@@ -49,7 +43,7 @@ function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
   const find = async () => {
     setError('');
     if (!normalizeCode(code)) {
-      setError("That doesn't look like a FORGE code. It's FORGE- and 12 letters/numbers.");
+      setError("That code isn’t right. It has 12 letters and numbers after the first dash.");
       return;
     }
     setBusy(true);
@@ -80,7 +74,7 @@ function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
       triggerHaptic([10, 40, 10]);
       setFound({ data, source: 'file', at: data.createdAt ? new Date(data.createdAt) : null });
     } catch {
-      setError("That file isn't a FORGE backup.");
+      setError("That file isn't a Vexel backup.");
     }
   };
 
@@ -105,7 +99,7 @@ function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
 
   return (
     <div className="space-y-4">
-      <button onClick={onBack} className="min-h-[40px] -ml-1 flex items-center gap-1 text-[15px] font-semibold text-zinc-400 forge-tap">
+      <button onClick={onBack} className="min-h-[40px] -ml-1 flex items-center gap-1 text-[15px] font-semibold text-zinc-400 vexel-tap">
         <ChevronLeft className="w-5 h-5" /> Backup
       </button>
       <div>
@@ -114,35 +108,35 @@ function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
 
       {!found ? (
         <>
-          <div className="forge-backup-card space-y-3">
+          <div className="vexel-backup-card space-y-3">
             <p className="text-[14px] font-semibold text-zinc-400 flex items-center gap-1.5">
               <KeyRound className="w-4 h-4 accent-text" /> Recovery code
             </p>
             <input
               value={code}
-              onChange={(e) => setCode(formatCodeInput(e.target.value))}
-              placeholder="FORGE-XXXX-XXXX-XXXX"
+              onChange={(e) => setCode(formatCode(e.target.value))}
+              placeholder="VEXEL-XXXX-XXXX-XXXX"
               autoCapitalize="characters"
               autoCorrect="off"
               spellCheck={false}
               className="w-full bg-[#1C1C21] rounded-2xl px-4 py-3.5 text-[18px] font-mono font-bold tracking-wider outline-none accent-focus text-center"
               aria-label="Recovery code"
             />
-            <button onClick={find} disabled={busy || !code} className="w-full min-h-[52px] rounded-2xl accent-bg font-bold text-[16px] forge-tap disabled:opacity-40">
+            <button onClick={find} disabled={busy || !code} className="w-full min-h-[52px] rounded-2xl accent-bg font-bold text-[16px] vexel-tap disabled:opacity-40">
               {busy ? 'Looking…' : 'Find my backup'}
             </button>
           </div>
           <div className="flex items-center gap-3 text-[14px] font-semibold text-zinc-500">
             <span className="flex-1 h-px bg-white/10" /> or <span className="flex-1 h-px bg-white/10" />
           </div>
-          <button onClick={() => fileRef.current?.click()} className="w-full min-h-[52px] rounded-2xl bg-[#1C1C21] font-semibold text-[15px] flex items-center justify-center gap-2 forge-tap">
+          <button onClick={() => fileRef.current?.click()} className="w-full min-h-[52px] rounded-2xl bg-[#1C1C21] font-semibold text-[15px] flex items-center justify-center gap-2 vexel-tap">
             <FileUp className="w-5 h-5 accent-text" /> Choose a backup file
           </button>
           <input ref={fileRef} type="file" accept=".json,application/json" onChange={onFile} className="hidden" />
         </>
       ) : (
         <div className="space-y-3.5">
-          <div className="forge-backup-found">
+          <div className="vexel-backup-found">
             <p className="text-[14px] font-semibold text-emerald-400">
               {found.source === 'code' ? <Pics>Backup found 🎉</Pics> : 'Backup file loaded'}
             </p>
@@ -178,7 +172,7 @@ function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
                   setMode(id);
                   setArmed(false);
                 }}
-                className={`forge-restore-mode ${mode === id ? 'on' : ''} ${id === 'replace' ? 'danger' : ''}`}
+                className={`vexel-restore-mode ${mode === id ? 'on' : ''} ${id === 'replace' ? 'danger' : ''}`}
               >
                 <span className="block text-[14px] font-bold">{t}</span>
                 <span className="block text-[12px] opacity-75 mt-0.5">{h}</span>
@@ -194,8 +188,8 @@ function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
           <button
             onClick={restore}
             disabled={busy}
-            className={`w-full min-h-[54px] rounded-2xl font-extrabold text-[16px] forge-tap disabled:opacity-50 ${
-              armed ? 'bg-rose-500 text-white forge-wiggle' : 'accent-bg'
+            className={`w-full min-h-[54px] rounded-2xl font-extrabold text-[16px] vexel-tap disabled:opacity-50 ${
+              armed ? 'bg-rose-500 text-white vexel-wiggle' : 'accent-bg'
             }`}
           >
             {busy ? 'Restoring…' : armed ? 'Tap again to replace everything' : `Restore ${summary.workouts} workouts`}
@@ -213,7 +207,7 @@ function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
 // ============================================================================
 // BACKUP & RESTORE
 // ============================================================================
-export function BackupSheet({ profile, workouts, bodyweightLogs, user, updateProfile, onRestore, showToast, onClose, startOnRestore = false }) {
+export function BackupSheet({ profile, workouts, bodyweightLogs, user, updateProfile, onRestore, showToast, onClose, startOnRestore = false, canRestore = true }) {
   const [view, setView] = useState(startOnRestore ? 'restore' : 'home');
   const [reveal, setReveal] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -259,7 +253,7 @@ export function BackupSheet({ profile, workouts, bodyweightLogs, user, updatePro
   };
   const shareCode = async () => {
     try {
-      await navigator.share({ title: 'FORGE recovery code', text: `My FORGE recovery code: ${code}\nRestore it in FORGE → Settings → Backup → Restore.` });
+      await navigator.share({ title: 'Vexel recovery code', text: `My Vexel recovery code: ${code}\nRestore it in Vexel → Settings → Backup → Restore.` });
     } catch {
       copyCode();
     }
@@ -298,8 +292,8 @@ export function BackupSheet({ profile, workouts, bodyweightLogs, user, updatePro
             />
           ) : (
             <>
-              <div className={`forge-shield ${protectedNow ? 'safe' : 'warn'} ${justDone ? 'pop' : ''}`}>
-                <span className="forge-shield-icon" aria-hidden="true">
+              <div className={`vexel-shield ${protectedNow ? 'safe' : 'warn'} ${justDone ? 'pop' : ''}`}>
+                <span className="vexel-shield-icon" aria-hidden="true">
                   {protectedNow ? <ShieldCheck className="w-8 h-8" /> : <ShieldAlert className="w-8 h-8" />}
                 </span>
                 <span className="min-w-0">
@@ -313,24 +307,24 @@ export function BackupSheet({ profile, workouts, bodyweightLogs, user, updatePro
               </div>
 
               {/* Recovery code */}
-              <div className="forge-backup-card space-y-3">
+              <div className="vexel-backup-card space-y-3">
                 <p className="text-[14px] font-semibold text-zinc-400 flex items-center gap-1.5">
                   <KeyRound className="w-4 h-4 accent-text" /> Recovery code
                 </p>
                 {code ? (
-                  <div className="forge-code-row">
+                  <div className="vexel-code-row">
                     <button
                       onClick={() => setReveal(!reveal)}
-                      className={`forge-code ${reveal ? '' : 'hidden-code'}`}
+                      className={`vexel-code ${reveal ? '' : 'hidden-code'}`}
                       aria-label={reveal ? 'Hide code' : 'Show code'}
                     >
                       {code}
                     </button>
                     <div className="flex gap-2">
-                      <button onClick={() => setReveal(!reveal)} className="forge-code-btn forge-tap" aria-label={reveal ? 'Hide' : 'Show'}>
+                      <button onClick={() => setReveal(!reveal)} className="vexel-code-btn vexel-tap" aria-label={reveal ? 'Hide' : 'Show'}>
                         {reveal ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
-                      <button onClick={copyCode} className="forge-code-btn forge-tap" aria-label="Copy code">
+                      <button onClick={copyCode} className="vexel-code-btn vexel-tap" aria-label="Copy code">
                         <Copy className="w-4 h-4" />
                       </button>
                     </div>
@@ -339,12 +333,12 @@ export function BackupSheet({ profile, workouts, bodyweightLogs, user, updatePro
                   <p className="text-[14px] text-zinc-400">Making your code…</p>
                 )}
                 {code && (
-                  <button onClick={shareCode} className="w-full min-h-[42px] rounded-xl bg-white/[0.05] text-[13.5px] font-semibold text-zinc-300 forge-tap">
+                  <button onClick={shareCode} className="w-full min-h-[42px] rounded-xl bg-white/[0.05] text-[13.5px] font-semibold text-zinc-300 vexel-tap">
                     Save it to Notes or Passwords →
                   </button>
                 )}
-                <button onClick={backupNow} disabled={busy} className="w-full min-h-[52px] rounded-2xl accent-bg font-extrabold text-[16px] flex items-center justify-center gap-2 forge-tap disabled:opacity-50">
-                  <CloudUpload className={`w-5 h-5 ${busy ? 'forge-spin-slow' : ''}`} /> {busy ? 'Backing up…' : code ? 'Back up now' : 'Back up & get my code'}
+                <button onClick={backupNow} disabled={busy} className="w-full min-h-[52px] rounded-2xl accent-bg font-extrabold text-[16px] flex items-center justify-center gap-2 vexel-tap disabled:opacity-50">
+                  <CloudUpload className={`w-5 h-5 ${busy ? 'vexel-spin-slow' : ''}`} /> {busy ? 'Backing up…' : code ? 'Back up now' : 'Back up & get my code'}
                 </button>
                 {code && (
                   <div className="flex items-center justify-between gap-3 pt-1">
@@ -358,13 +352,15 @@ export function BackupSheet({ profile, workouts, bodyweightLogs, user, updatePro
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <button onClick={saveFile} className="min-h-[56px] rounded-2xl bg-[#1C1C21] font-semibold text-[14px] flex flex-col items-center justify-center gap-0.5 forge-tap">
+              <div className={`grid gap-2.5 ${canRestore ? 'grid-cols-2' : ''}`}>
+                <button onClick={saveFile} className="min-h-[56px] rounded-2xl bg-[#1C1C21] font-semibold text-[14px] flex flex-col items-center justify-center gap-0.5 vexel-tap">
                   <FileDown className="w-5 h-5 accent-text" /> Save a file
                 </button>
-                <button onClick={() => setView('restore')} className="min-h-[56px] rounded-2xl bg-[#1C1C21] font-semibold text-[14px] flex flex-col items-center justify-center gap-0.5 forge-tap">
-                  <History className="w-5 h-5 text-zinc-300" /> Restore
-                </button>
+                {canRestore && (
+                  <button onClick={() => setView('restore')} className="min-h-[56px] rounded-2xl bg-[#1C1C21] font-semibold text-[14px] flex flex-col items-center justify-center gap-0.5 vexel-tap">
+                    <History className="w-5 h-5 text-zinc-300" /> Restore
+                  </button>
+                )}
               </div>
             </>
           )}

@@ -6,6 +6,8 @@ import { FaceIcon } from '../FaceIcon.jsx';
 import { OnWall } from '../../app/Wall.jsx';
 import { dateText } from '../../lib/textFormat.js';
 import { Pics } from '../DayIcon.jsx';
+import { Polaroid } from '../GymPics.jsx';
+import { picAlive } from '../../lib/picRules.js';
 
 const firstName = (n) => String(n || '').split(' ')[0];
 const PAGE = 4;
@@ -42,7 +44,7 @@ const kindOf = (item) => {
 
 function Reactions({ item, me, people, onReact, list, invite }) {
   return (
-    <div className="flex items-center gap-2 pt-1 flex-wrap">
+    <div className="flex items-center gap-2 pt-[9px] flex-wrap">
       {list.map(({ key, emoji, label }) => {
         const who = item.reactions?.[key] || [];
         const active = me && who.includes(me);
@@ -120,7 +122,7 @@ export function SquadFeed({ items, me, people, onReact, highlightId, down = fals
           <article
             key={item.id}
             id={`feed-${item.id}`}
-            className={`paper slip ${kind} ${highlightId === item.id ? 'hl' : ''} ${idx >= shown - PAGE ? 'forge-fade' : ''}`}
+            className={`paper slip ${kind} ${highlightId === item.id ? 'hl' : ''} ${idx >= shown - PAGE ? 'vexel-fade' : ''}`}
           >
             <i className="tape" aria-hidden="true" />
             <div className="flex items-center justify-between gap-3">
@@ -133,8 +135,10 @@ export function SquadFeed({ items, me, people, onReact, highlightId, down = fals
               </span>
               <span className="slip-when">{timeAgo(item.createdAt, now)}</span>
             </div>
+            <div>
+            {isWorkout && item.pic?.k && picAlive(item.pic.at) && <Polaroid uid={mine ? me : item.uid} pic={item.pic} name={mine ? 'You' : firstName(sender.name || item.userName)} what={title.replace(/^Finished /, '')} className="slip-pic" />}
             <p className="slip-title"><Pics>{title}</Pics></p>
-            <p className="slip-body">
+            <p className="slip-body mt-[5px]">
               <Pics>{body}</Pics>
               {isWorkout && item.prsCount > 0 && (
                 <span className="slip-pr">
@@ -151,6 +155,7 @@ export function SquadFeed({ items, me, people, onReact, highlightId, down = fals
               list={isWorkout ? WORKOUT_REACTIONS : JOKE_REACTIONS}
               invite={!isWorkout && toMe && !mine}
             />
+            </div>
           </article>
         );
       })}

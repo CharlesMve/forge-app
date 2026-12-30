@@ -51,6 +51,9 @@ const BY_PATTERN = {
   'glute-iso': c(HG),
   adduction: c(HG),
   calf: c('Calves'),
+  jump: c('Quads', HG, 'Calves'),
+  sprint: c(HG, 'Quads', 'Calves'),
+  throw: c('Chest', 'Triceps', 'Shoulders'),
 };
 
 // The ones their movement alone doesn't describe
@@ -98,6 +101,16 @@ const BY_ID = {
   'zercher-squat': c('Quads', HG, 'Core'),
   'curtsy-lunge': c(HG, 'Quads'),
   'sled-push': c('Quads', HG, 'Calves'),
+  // ---- throws and jumps that aren't about what the rest of their kind are
+  'mb-slam': c('Back', 'Core', 'Shoulders'),
+  'mb-side-throw': c('Core', 'Shoulders'),
+  'sl-hops': c('Calves', 'Quads'),
+  'line-hops': c('Calves', 'Quads'),
+  'sled-sprints': c('Quads', HG, 'Calves'),
+  'wall-drives': c('Quads', 'Core', 'Calves'),
+  'power-clean': c(HG, 'Quads', 'Back'),
+  'db-snatch': c(HG, 'Shoulders', 'Quads'),
+  'tuck-front-lever': c('Back', 'Core'),
   // ---- hinges that start from the floor use the quads as well
   'conv-deadlift': c(HG, 'Back', 'Quads'),
   'deficit-deadlift': c(HG, 'Back', 'Quads'),
@@ -123,7 +136,7 @@ export function creditsOf(ex) {
 export const musclesOf = (ex) => Object.entries(creditsOf(ex)).map(([m, k]) => ({ m, main: k === 1 }));
 
 // ---------------------------------------------------------------- how it's measured
-const TIMED = new Set(['plank', 'side-plank', 'dead-hang', 'hollow-hold', 'superman', 'wall-sit', 'l-sit', 'stir-the-pot', 'mountain-climbers']);
+const TIMED = new Set(['plank', 'side-plank', 'dead-hang', 'hollow-hold', 'superman', 'wall-sit', 'l-sit', 'stir-the-pot', 'mountain-climbers', 'wall-handstand', 'tuck-front-lever', 'accel-sprints', 'flying-sprints', 'hill-sprints', 'shuttle-runs', 'sled-sprints', 'wall-drives']);
 const CARRIED = new Set(['farmers-carry', 'suitcase-carry', 'sled-push', 'plate-pinch']);
 const ASSISTED = new Set(['assisted-dips', 'assisted-pullups']);
 const TIMED_NAME = /\b(plank|dead ?hang|hollow (body )?hold|wall ?sit|l-?sit|isometric|iso hold|handstand hold)\b/i;
@@ -146,9 +159,11 @@ export function measureOf(ex) {
   if (ex.equipment === 'Bodyweight' || ex.equipment === 'Weighted BW') return 'body';
   return 'reps';
 }
+// Jumps, throws and sprints are about how good each one is, never about doing more of them or going on for longer
+export const isPower = (ex) => ['jump', 'throw', 'sprint'].includes(ex?.pattern);
 export const isTimed = (ex) => ['time', 'carry'].includes(measureOf(ex));
 // A sensible target for a lift nobody has planned yet (seconds, for the ones you hold)
-export const repsFor = (ex) => (ex?.prepOnly ? String(ex.prep.secs || ex.prep.reps) : isTimed(ex) ? '30-60' : ex?.compound ? '6-10' : '8-12');
+export const repsFor = (ex) => (ex?.prepOnly ? String(ex.prep.secs || ex.prep.reps) : ex?.pattern === 'sprint' ? '10-20' : isPower(ex) ? '3-5' : isTimed(ex) ? '30-60' : ex?.compound ? '6-10' : '8-12');
 // ...and when one lift stands in for another: keep the plan's reps, unless one is held and the other isn't
 export const swapReps = (from, to, planned) => (isTimed(from) === isTimed(to) ? planned : repsFor(to));
 
@@ -158,10 +173,11 @@ const BODY_SHARE = {
   'weighted-dips': 1, 'bw-dips': 1, 'tricep-dips': 1, 'assisted-dips': 1, 'bench-dips': 0.6,
   pushups: 0.65, 'weighted-pushups': 0.65, 'deficit-pushups': 0.65, 'diamond-pushups': 0.65, 'incline-pushups': 0.5,
   'inverted-row': 0.6, 'pistol-squat': 0.85, 'sissy-squat': 0.7, 'nordic-curl': 0.65, 'sl-hip-thrust': 0.55, 'frog-pump': 0.4,
+  'negative-pullups': 1, 'archer-pullups': 1, 'muscle-ups': 1, 'pike-pushups': 0.6, 'wall-hspu': 0.9, 'table-row': 0.6, 'bw-curl': 0.5, 'bw-tri-ext': 0.45, 'sliding-leg-curl': 0.45, 'clap-pushups': 0.65,
   hyperextension: 0.5, 'hip-ext-45': 0.5, 'dragon-flag': 0.6, 'hanging-leg-raise': 0.35, 'lying-leg-raise': 0.3, 'v-ups': 0.4,
   situp: 0.45, 'decline-situp': 0.45, crunch: 0.25, 'reverse-crunch': 0.25, 'bicycle-crunch': 0.2, 'dead-bug': 0.15, 'tibialis-raise': 0.1,
 };
-const SHARE_BY_PATTERN = { 'v-pull': 1, dip: 1, 'h-press': 0.65, 'incline-press': 0.65, 'tri-press': 0.65, row: 0.6, squat: 0.85, lunge: 0.85, 'core-flex': 0.35, 'core-rot': 0.2, 'core-anti': 0.2, calf: 1 };
+const SHARE_BY_PATTERN = { 'v-pull': 1, dip: 1, 'h-press': 0.65, 'incline-press': 0.65, 'tri-press': 0.65, row: 0.6, squat: 0.85, lunge: 0.85, 'core-flex': 0.35, 'core-rot': 0.2, 'core-anti': 0.2, calf: 1, jump: 0.6, sprint: 0, throw: 0 };
 export const bodyShare = (ex) => {
   if (ex?.prepOnly) return 0; // (a stretch doesn't lift anything)
   const id = ex?.recognizedAs || ex?.id;

@@ -65,6 +65,7 @@ export function planSmartSession({
   routines,
   weeklyTarget,
   muscleGoal,
+  goals = null,
   getExerciseMeta,
   allExercises,
   lastExerciseMap,
@@ -73,7 +74,7 @@ export function planSmartSession({
   keep = [], // locked items to keep
 }) {
   const weeks = muscleWeeks(workouts, getExerciseMeta, 2);
-  const targets = resolveTargets(muscleGoal, routines, weeklyTarget, getExerciseMeta) || {};
+  const targets = resolveTargets(muscleGoal, routines, weeklyTarget, getExerciseMeta, goals) || {};
   const thisWeek = weeks.byWeek[0] || {};
   const want = Math.max(liftCount(minutes), Math.min(MAX_LIFTS, keep.length));
   const focusDef = FOCUS.find((f) => f.id === focus) || FOCUS[0];

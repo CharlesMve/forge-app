@@ -28,6 +28,7 @@ export const paths = {
   profile: (uid) => `artifacts/${APP_ID}/users/${uid}/profile/main`,
   members: () => `artifacts/${APP_ID}/public/data/squad_members`,
   feed: () => `artifacts/${APP_ID}/public/data/squad_feed`,
+  pics: () => `artifacts/${APP_ID}/pics`, // gym pictures: only the server opens these (api/pic.js)
 };
 
 // The caller's Firebase ID token → their uid
@@ -44,10 +45,17 @@ export async function callerUid(req) {
   }
 }
 
-export async function squadOf(uid) {
+// every squad somebody's in, the open one first: [{ code, name }]
+export const squadsIn = (data) => {
+  const list = (Array.isArray(data?.squads) ? data.squads : []).filter((s) => s && s.code).map((s) => ({ code: String(s.code), name: String(s.name || '') }));
+  const open = String(data?.squadCode || '');
+  if (open && !list.some((s) => s.code === open)) list.unshift({ code: open, name: '' });
+  return list.sort((a, b) => (b.code === open) - (a.code === open)).slice(0, 3);
+};
+export async function squadsOf(uid) {
   const { db } = admin();
   const snap = await db.doc(paths.profile(uid)).get();
-  return snap.exists ? String(snap.data().squadCode || '') : '';
+  return snap.exists ? squadsIn(snap.data()) : [];
 }
 
 export async function squadMembers(code) {

@@ -3,7 +3,7 @@
 // graph if you like that better), and under it a shelf of the Lift Collection
 // (tap a trophy for the lift's whole story).
 // ============================================================================
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Ruler, ChartSpline } from 'lucide-react';
 import { triggerHaptic } from '../lib/feedback.js';
 import { useSticky, FOREVER } from '../hooks/useSticky.js';
@@ -13,8 +13,10 @@ import { shortLift } from '../lib/coachLines.js';
 import { LineChart } from './LineChart.jsx';
 import { HeightMarks } from './HeightMarks.jsx';
 import { OnWall } from '../app/Wall.jsx';
-import { LiftSheet, chartPoints, yardstick } from './LiftSheet.jsx';
-import { CollectionShelf, CollectionWall } from './LiftCollection.jsx';
+import { LiftSheet, shortDate } from './LiftSheet.jsx';
+import { LiftViewSwitch } from './LiftView.jsx';
+import { useLiftView, viewsOf } from '../lib/liftViews.js';
+import { CollectionCase, CollectionShelf } from './LiftCollection.jsx';
 
 const cap = (t) => t.replace(/^./, (c) => c.toUpperCase());
 const change = (h) => (h.length < 2 ? 0 : h[h.length - 1].e1rm - h[Math.max(0, h.length - 6)].e1rm);
@@ -34,12 +36,18 @@ export function Strength({ lifts: everything, preps = {}, allExercises, getExerc
   const [picked, setPicked] = useSticky('strength-lift', null, { ttl: FOREVER });
   const [as, setAs] = useSticky('strength-as', 'marks', { ttl: FOREVER }); // 'marks' | 'graph'
   const [openId, setOpenId] = useState(null);
-  const [collection, setCollection] = useState(null); // { from: where the bookshelf was } while the whole wall's open
+  const [collection, setCollection] = useState(false); // the whole of it is open
+  const door = useRef(null); // the bit of it that's on the page
+  const shut = useCallback(() => setCollection(false), []);
   const cur = lifts[picked]?.history?.length >= 2 ? lifts[picked] : chips[0];
   const shown = cur && !chips.some((s) => s.id === cur.id) ? [cur, ...chips.slice(0, 7)] : chips;
   const meta = cur && getExerciseMeta(cur.id);
-  const y = cur && yardstick(meta, unit);
-  const pts = useMemo(() => (cur ? chartPoints(cur, getExerciseMeta(cur.id)) : []), [cur, getExerciseMeta]);
+  // what you really lifted, or your est. max
+  const [want, setWant] = useLiftView();
+  const views = useMemo(() => (cur ? viewsOf(getExerciseMeta(cur.id), cur, unit) : []), [cur, getExerciseMeta, unit]);
+  const y = views.find((v) => v.id === want) || views[0];
+  const did = y?.id === 'did';
+  const last = y?.points[y.points.length - 1];
   const c = cur ? Math.round(change(cur.history)) : 0;
   const total = useMemo(() => allExercises.filter((e) => !e.prepOnly).length, [allExercises]);
   return (
@@ -73,6 +81,13 @@ export function Strength({ lifts: everything, preps = {}, allExercises, getExerc
               ))}
             </div>
           </div>
+          {views.length > 1 ? (
+            <LiftViewSwitch views={views} view={y} onChange={setWant} />
+          ) : (
+            <OnWall as="p" className="w-note sv-one">
+              {y.name}
+            </OnWall>
+          )}
           {as === 'graph' ? (
             <div className="px-1.5">
               <div className="paper graph">
@@ -80,18 +95,16 @@ export function Strength({ lifts: everything, preps = {}, allExercises, getExerc
                 <i className="tape t2" aria-hidden="true" />
                 <div className="relative flex items-baseline justify-between pl-3 pr-2 pb-1">
                   <b className="text-[27px] leading-8 font-black tabular-nums tracking-tight">
-                    {y.fmt(cur.best.e1rm)}{' '}
-                    <span className="text-[14px] font-bold">
-                      {y.unit} {y.name === 'Est. max' && 'est. max'}
-                    </span>
+                    {y.fmt(did ? last.v : cur.best.e1rm)}{' '}
+                    <span className="text-[14px] font-bold">{did ? `${y.unit}, ${last.label}` : `${y.unit} ${y.name === 'Est. max' ? 'est. max' : ''}`}</span>
                   </b>
-                  <span className="cal-note">{c > 0 ? `+${c} lately` : y.name === 'Est. max' ? '' : y.name}</span>
+                  <span className="cal-note">{did ? shortDate(last.t) : c > 0 ? `+${c} lately` : ''}</span>
                 </div>
-                <LineChart key={cur.id} points={pts} height={214} format={y.fmt} unit={y.unit} label={`${meta.name}, ${y.name}`} />
+                <LineChart key={cur.id + y.id} points={y.points} height={214} format={y.fmt} unit={y.unit} label={`${meta.name}, ${y.name}`} />
               </div>
             </div>
           ) : (
-            <HeightMarks key={cur.id} points={pts} format={y.fmt} unit={y.unit} look={look} build={build} label={meta.name} name={y.name === 'Est. max' ? 'est. max' : ''} />
+            <HeightMarks key={cur.id + y.id} points={y.points} every={did} format={y.fmt} unit={y.unit} look={look} build={build} label={meta.name} name={y.name === 'Est. max' ? 'est. max' : ''} />
           )}
           <div className="flex gap-2 overflow-x-auto -mx-4 px-4 py-1 no-scrollbar">
             {shown.map((s) => (
@@ -102,7 +115,7 @@ export function Strength({ lifts: everything, preps = {}, allExercises, getExerc
                   setPicked(s.id);
                 }}
                 aria-pressed={s.id === cur.id}
-                className={`chip forge-tap ${s.id === cur.id ? 'on' : ''}`}
+                className={`chip vexel-tap ${s.id === cur.id ? 'on' : ''}`}
               >
                 {cap(shortLift(getExerciseMeta(s.id).name))}
               </button>
@@ -114,8 +127,8 @@ export function Strength({ lifts: everything, preps = {}, allExercises, getExerc
           Strength
         </OnWall>
       )}
-      {all.length > 0 && <CollectionShelf lifts={all} total={total} allExercises={allExercises} getExerciseMeta={getExerciseMeta} unit={unit} onOpen={setOpenId} onAll={(from) => setCollection({ from })} />}
-      {collection && <CollectionWall from={collection.from} lifts={everything} preps={preps} allExercises={allExercises} getExerciseMeta={getExerciseMeta} unit={unit} onOpen={setOpenId} onClose={() => setCollection(null)} />}
+      <CollectionShelf door={door} away={collection} lifts={all} total={total} allExercises={allExercises} getExerciseMeta={getExerciseMeta} unit={unit} onOpen={setOpenId} onAll={() => setCollection(true)} />
+      {collection && <CollectionCase door={door} lifts={everything} preps={preps} allExercises={allExercises} getExerciseMeta={getExerciseMeta} unit={unit} onOpen={setOpenId} onClose={shut} />}
       {openId && (
         <LiftSheet
           lift={everything[openId]}
@@ -125,7 +138,7 @@ export function Strength({ lifts: everything, preps = {}, allExercises, getExerc
           onClose={() => setOpenId(null)}
           onLoadBar={(w) => {
             setOpenId(null);
-            setCollection(null);
+            setCollection(false);
             onLoadBar(w);
           }}
         />

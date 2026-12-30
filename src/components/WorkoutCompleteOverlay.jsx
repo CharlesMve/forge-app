@@ -8,6 +8,7 @@ import { Count } from './Count.jsx';
 import { shortNum } from '../lib/textFormat.js';
 import { prFigure, prLabel, scoredPRs } from '../lib/records.js';
 import { MIN_MINUTES, MIN_SETS } from '../lib/rules.js';
+import { fromMiles, paceText, runRule } from '../lib/runs.js';
 import { Haptic } from './Haptic.jsx';
 import { Roll } from './Roll.jsx';
 
@@ -15,7 +16,7 @@ import { Roll } from './Roll.jsx';
 // WORKOUT COMPLETE: the payoff screen after you save one. Today's lamp comes on,
 // PRs go up on the board, and the streak rolls over.
 // ============================================================================
-export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week = [], onClose, questsDone = [] }) {
+export function WorkoutCompleteOverlay({ data, streak, unit, du = 'mi', soundEnabled, week = [], onClose, questsDone = [] }) {
   const big = scoredPRs(data.prs);
   const hasPR = big.length > 0;
   const counts = data.counts !== false;
@@ -59,9 +60,9 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
   }, [hasPR, soundEnabled]);
 
   return (
-    <div className="fixed inset-0 z-[75] flex items-center justify-center p-4 forge-backdrop-in">
-      <div className="absolute inset-0 forge-complete-backdrop" onClick={leave} />
-      <div className="plate fin-card relative w-full max-w-[404px] text-center forge-complete-card max-h-[calc(100dvh-36px)] flex flex-col">
+    <div className="fixed inset-0 z-[75] flex items-center justify-center p-4 vexel-backdrop-in">
+      <div className="absolute inset-0 vexel-complete-backdrop" onClick={leave} />
+      <div className="plate fin-card relative w-full max-w-[404px] text-center vexel-complete-card max-h-[calc(100dvh-36px)] flex flex-col">
         <i className="bolt tl" aria-hidden="true" />
         <i className="bolt tr" aria-hidden="true" />
         <i className="bolt bl" aria-hidden="true" />
@@ -70,7 +71,7 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
           <div>
             <h2 className="w-head !text-[31px] text-balance">{!counts ? 'Too short to count' : hasPR ? `${big.length} new PR${big.length > 1 ? 's' : ''}!` : `${data.name}, done`}</h2>
             <p className="text-[15.5px] font-medium text-zinc-400 mt-1 px-2 text-pretty">
-              {!counts ? `It takes ${MIN_SETS} sets and ${MIN_MINUTES} minutes. It's still in your history.` : hasPR ? data.name : data.next ? `${data.next} is next` : ''}
+              {!counts ? `It takes ${data.run ? runRule(du) : `${MIN_SETS} sets and ${MIN_MINUTES} minutes`}. It's still in your history.` : hasPR ? data.name : data.next ? `${data.next} is next` : ''}
             </p>
           </div>
 
@@ -100,8 +101,17 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
           <div className="screen fin-read mx-[5px]">
             {[
               [<Count key="t" to={data.durationSec} duration={1100} delay={350} show={formatDuration} />, 'TIME'],
-              [<Count key="s" to={data.sets} duration={900} delay={450} />, 'SETS'],
-              [<Count key="v" to={data.volume} duration={1300} delay={550} show={shortNum} />, unit.toUpperCase()],
+              ...(data.run
+                ? data.run.mi > 0
+                  ? [
+                      [<Count key="d" to={Math.round(fromMiles(data.run.mi, du) * 100)} duration={900} delay={450} show={(v) => String(Math.round(v) / 100)} />, du === 'km' ? 'KM' : 'MILES'],
+                      [paceText(data.run.secs, data.run.mi, du), du === 'km' ? 'A KM' : 'A MILE'],
+                    ]
+                  : []
+                : [
+                    [<Count key="s" to={data.sets} duration={900} delay={450} />, 'SETS'],
+                    [<Count key="v" to={data.volume} duration={1300} delay={550} show={shortNum} />, unit.toUpperCase()],
+                  ]),
             ].map(([v, l]) => (
               <p key={l}>
                 <b>{v}</b>
@@ -114,7 +124,7 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
             <div className="screen mx-[5px] px-4 pt-3 pb-1.5 text-left">
               <h3 className="screen-t">NEW ON THE PR BOARD</h3>
               {big.slice(0, 5).map((pr, i) => (
-                <div key={pr.exerciseId} className="pr-row forge-slide-in-left" style={{ animationDelay: `${700 + i * 110}ms` }}>
+                <div key={pr.exerciseId} className="pr-row vexel-slide-in-left" style={{ animationDelay: `${700 + i * 110}ms` }}>
                   <b>{pr.name}</b>
                   <em>{prFigure(pr, unit).big}</em>
                   <span>{prLabel(pr)}</span>
@@ -126,7 +136,7 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
 
           {counts && (
             <div className="fin-streak">
-              <Flame className={`w-8 h-8 accent-text ${streak > 0 ? 'forge-flame' : ''}`} />
+              <Flame className={`w-8 h-8 accent-text ${streak > 0 ? 'vexel-flame' : ''}`} />
               <Roll value={streak} from={Math.max(0, streak - 1)} delay={1150} />
               <span className="text-[16px] font-bold">day streak</span>
             </div>
@@ -137,14 +147,14 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
           )}
 
           {hasPlates && counts && (
-            <div className={`${fire ? 'pt-3' : ''} flex justify-center forge-pop-in`} style={{ animationDelay: '1000ms' }}>
+            <div className={`${fire ? 'pt-3' : ''} flex justify-center vexel-pop-in`} style={{ animationDelay: '1000ms' }}>
               {data.plates > 0 ? (
-                <span ref={purse} className="forge-plates-fire">
-                  <span className={`forge-plates-earned${fire ? ' fire' : ''}`} aria-label={`Plus ${data.plates} Plates`}>
+                <span ref={purse} className="vexel-plates-fire">
+                  <span className={`vexel-plates-earned${fire ? ' fire' : ''}`} aria-label={`Plus ${data.plates} Plates`}>
                     <span className="ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PLATE_SVG }} />+<Count to={hasPlates ? data.plates : 0} duration={900} delay={1150} /> Plates
                   </span>
                   {fire && (
-                    <span className="forge-plates-flames" aria-hidden="true">
+                    <span className="vexel-plates-flames" aria-hidden="true">
                       {[0, 1, 2, 3, 4].map((i) => (
                         <i key={i} style={{ left: `${12 + i * 19}%`, animationDelay: `${1900 + i * 90}ms, ${2300 + i * 130}ms` }} />
                       ))}
@@ -152,7 +162,7 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
                   )}
                 </span>
               ) : (
-                <span className="forge-plates-earned zero">
+                <span className="vexel-plates-earned zero">
                   <span className="ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PLATE_SVG }} />
                   Today’s Plates are already in
                 </span>
@@ -160,13 +170,13 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
             </div>
           )}
           {fire && (
-            <p className="w-note forge-pop-in" style={{ animationDelay: '1850ms' }}>
+            <p className="w-note vexel-pop-in" style={{ animationDelay: '1850ms' }}>
               Streak bonus
             </p>
           )}
 
           {level && (
-            <div ref={data.plates > 0 ? null : purse} className="forge-quest-done forge-slide-in-left text-left" style={{ animationDelay: '1200ms' }}>
+            <div ref={data.plates > 0 ? null : purse} className="vexel-quest-done vexel-slide-in-left text-left" style={{ animationDelay: '1200ms' }}>
               <ChevronsUp className="w-5 h-5 text-amber-400 flex-shrink-0" strokeWidth={2.4} aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span className="block text-[13.5px] font-medium text-zinc-400 truncate">{data.name}</span>
@@ -174,7 +184,7 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
                   Level {level.level}, {level.name}
                 </span>
               </span>
-              <span className="forge-quest-done-r">
+              <span className="vexel-quest-done-r">
                 +{level.pay}
                 <span className="ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PLATE_SVG }} />
               </span>
@@ -184,19 +194,19 @@ export function WorkoutCompleteOverlay({ data, streak, unit, soundEnabled, week 
           {questsDone.length > 0 && (
             <div className="space-y-1.5 text-left">
               {questsDone.slice(0, 3).map((q, i) => (
-                <div key={q.key} className="forge-quest-done forge-slide-in-left" style={{ animationDelay: `${1250 + i * 150}ms` }}>
+                <div key={q.key} className="vexel-quest-done vexel-slide-in-left" style={{ animationDelay: `${1250 + i * 150}ms` }}>
                   <Trophy className="w-5 h-5 text-amber-400 flex-shrink-0" strokeWidth={2.2} aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13.5px] font-medium text-zinc-400">{q.kind ? 'Quest done' : 'Milestone'}</span>
                     <span className="block text-[15px] font-bold text-zinc-100 truncate">{q.title}</span>
                   </span>
-                  <span className="forge-quest-done-r">
+                  <span className="vexel-quest-done-r">
                     +{q.reward}
                     <span className="ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PLATE_SVG }} />
                   </span>
                 </div>
               ))}
-              <p className="text-[13.5px] text-zinc-400 text-center pt-0.5 forge-pop-in" style={{ animationDelay: `${1400 + Math.min(3, questsDone.length) * 150}ms` }}>
+              <p className="text-[13.5px] text-zinc-400 text-center pt-0.5 vexel-pop-in" style={{ animationDelay: `${1400 + Math.min(3, questsDone.length) * 150}ms` }}>
                 Claim {questsDone.length === 1 ? 'it' : 'them'} in the Club
               </p>
             </div>

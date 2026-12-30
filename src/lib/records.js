@@ -9,7 +9,7 @@
 //   time    the longest you've held it
 // The first time you do a lift sets the bar; it isn't a PR.
 // ============================================================================
-import { measureOf, bodyShare } from './exerciseData.js';
+import { measureOf, bodyShare, isPower } from './exerciseData.js';
 import { isWorking } from './rules.js';
 
 export const MAX_REPS_FOR_1RM = 12;
@@ -103,7 +103,7 @@ const topAt = (best, w, assist) => {
 };
 // The best thing about a set against your record before it: { kind, scored, gain } or null
 export function prOfSet(ex, s, best) {
-  if (ex?.prepOnly) return null; // nobody sets a record on a stretch
+  if (ex?.prepOnly || (isPower(ex) && !(weightOf(s) > 0))) return null; // nobody sets a record on a stretch, and doing more jumps isn't jumping higher
   if (!best || !best.tops.length) return null; // first time: this is the bar to beat
   const m = measureOf(ex);
   const w = weightOf(s);

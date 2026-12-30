@@ -5,10 +5,11 @@
 // to a year; every day opens into the sessions you logged; past months play
 // their recap.
 // ============================================================================
+import { distUnit } from '../lib/runs.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Timer, RotateCcw, Plus, Snowflake } from 'lucide-react';
 import { canResume, IDLE_MIN } from '../lib/autoFinish.js';
-import { addDeadline, canAddTo, countsStreak, leftText, setsOf } from '../lib/rules.js';
+import { addDeadline, canAddTo, countsStreak, leftText, setsOf, workOf } from '../lib/rules.js';
 import { goalAt, pausedOn } from '../lib/trainPlan.js';
 import { SessionCard, resumeUntil } from './SessionCard.jsx';
 import { Cross, PenStar, Ring, Tick } from './ink.jsx';
@@ -89,7 +90,7 @@ export function TrainingCalendar({
     });
     Object.values(byDay).forEach((list) => list.sort((a, b) => new Date(a.date) - new Date(b.date)));
     const effort = {};
-    Object.entries(byDay).forEach(([k, list]) => (effort[k] = list.reduce((a, w) => a + setsOf(w), 0)));
+    Object.entries(byDay).forEach(([k, list]) => (effort[k] = list.reduce((a, w) => a + workOf(w), 0)));
     const vals = Object.values(effort).sort((a, b) => a - b);
     const median = vals.length ? vals[Math.floor(vals.length / 2)] : 1;
     const heat = {};
@@ -114,7 +115,7 @@ export function TrainingCalendar({
     const next = shiftMonth(cursor, n);
     if (next > thisMonth || next < minMonth) {
       triggerHaptic([6, 30, 6]);
-      setAnim((a) => ({ ...a, cls: 'forge-bump', n: a.n + 1 }));
+      setAnim((a) => ({ ...a, cls: 'vexel-bump', n: a.n + 1 }));
       return;
     }
     triggerHaptic(6);
@@ -183,7 +184,7 @@ export function TrainingCalendar({
   const monthSets = monthWorkouts.reduce((a, w) => a + setsOf(w), 0);
   const monthPRs = monthWorkouts.reduce((a, w) => a + (Number(w.prsCount) || (Array.isArray(w.prs) ? w.prs.length : 0)), 0);
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  const scribble = monthWorkouts.length ? [plural(monthWorkouts.length, 'workout'), plural(monthSets, 'set'), monthPRs ? plural(monthPRs, 'PR') : null].filter(Boolean).join(', ') : '';
+  const scribble = monthWorkouts.length ? [plural(monthWorkouts.length, 'workout'), monthSets ? plural(monthSets, 'set') : null, monthPRs ? plural(monthPRs, 'PR') : null].filter(Boolean).join(', ') : '';
   // the pen only starts once you're looking
   const pane = usePane();
   const [inked, setInked] = useState(false);
@@ -240,7 +241,7 @@ export function TrainingCalendar({
   return (
     <section id="training-calendar" className="space-y-4" style={{ scrollMarginTop: 'calc(env(safe-area-inset-top, 0px) + 78px)' }}>
       {resumeNow.map((w) => (
-        <div key={w.id} className="rounded-2xl forge-resume-banner p-3.5 flex items-center gap-3 forge-pop-in">
+        <div key={w.id} className="rounded-2xl vexel-resume-banner p-3.5 flex items-center gap-3 vexel-pop-in">
           <span className="w-10 h-10 rounded-xl bg-amber-400/15 text-amber-400 flex items-center justify-center flex-shrink-0">
             <Timer className="w-5 h-5" />
           </span>
@@ -249,7 +250,7 @@ export function TrainingCalendar({
             <p className="text-[15px] font-extrabold text-zinc-50 truncate leading-tight">{w.name}</p>
             <p className="text-[12.5px] text-zinc-400 leading-snug mt-0.5">No progress for {IDLE_MIN} min, saved at {Math.round((w.durationSec || 0) / 60)} min. Resume until {resumeUntil(w)}.</p>
           </div>
-          <button onClick={() => onResumeWorkout(w)} className="min-h-[40px] px-3.5 rounded-xl accent-bg font-bold text-[13.5px] flex items-center gap-1.5 flex-shrink-0 forge-tap">
+          <button onClick={() => onResumeWorkout(w)} className="min-h-[40px] px-3.5 rounded-xl accent-bg font-bold text-[13.5px] flex items-center gap-1.5 flex-shrink-0 vexel-tap">
             <RotateCcw className="w-4 h-4" /> Resume
           </button>
         </div>
@@ -264,14 +265,14 @@ export function TrainingCalendar({
         <i className="cal-under" aria-hidden="true" />
         <div key={`${view}-${anim.n}`} className={`paper cal-page ${anim.cls}`}>
           <div className="cal-head">
-            <button onClick={() => (view === 'month' ? go(-1) : goYear(-1))} className="cal-turn forge-tap" aria-label={view === 'month' ? `Back to ${MONTHS_SHORT[shiftMonth(cursor, -1).getMonth()]}` : 'Previous year'}>
+            <button onClick={() => (view === 'month' ? go(-1) : goYear(-1))} className="cal-turn vexel-tap" aria-label={view === 'month' ? `Back to ${MONTHS_SHORT[shiftMonth(cursor, -1).getMonth()]}` : 'Previous year'}>
               <ChevronLeft className="w-6 h-6" />
             </button>
             <h2>{view === 'month' ? dateText(cursor, 'en-US', { month: 'long', year: 'numeric' }) : y}</h2>
             <button
               onClick={() => (view === 'month' ? go(1) : goYear(1))}
               disabled={view === 'month' ? cursor.getTime() === thisMonth.getTime() : y >= thisMonth.getFullYear()}
-              className="cal-turn forge-tap"
+              className="cal-turn vexel-tap"
               aria-label={view === 'month' ? `On to ${MONTHS_SHORT[shiftMonth(cursor, 1).getMonth()]}` : 'Next year'}
             >
               <ChevronRight className="w-6 h-6" />
@@ -333,11 +334,11 @@ export function TrainingCalendar({
                 <span className="cal-note">{scribble || (isPastMonth ? 'Nothing this month' : 'Nothing crossed off yet')}</span>
                 <span className="flex gap-2 flex-shrink-0">
                   {cursor.getTime() !== thisMonth.getTime() && (
-                    <button onClick={jumpToday} className="cal-btn forge-tap">
+                    <button onClick={jumpToday} className="cal-btn vexel-tap">
                       Today
                     </button>
                   )}
-                  <button onClick={zoomOut} className="cal-btn forge-tap" aria-label="Zoom out to the year">
+                  <button onClick={zoomOut} className="cal-btn vexel-tap" aria-label="Zoom out to the year">
                     Year
                   </button>
                 </span>
@@ -364,7 +365,7 @@ export function TrainingCalendar({
                   const ld = (first.getDay() + 6) % 7;
                   const isCur = first.getTime() === thisMonth.getTime();
                   return (
-                    <button key={label} onClick={() => zoomInto(m)} className={`cal-mini forge-tap ${isCur ? 'now' : ''} ${future ? 'opacity-40' : ''}`}>
+                    <button key={label} onClick={() => zoomInto(m)} className={`cal-mini vexel-tap ${isCur ? 'now' : ''} ${future ? 'opacity-40' : ''}`}>
                       <span className="flex items-baseline justify-between mb-1 px-0.5">
                         <b className="text-[13px] font-bold">{label}</b>
                         <span className="text-[12px] font-semibold tabular-nums opacity-70">{yearStats.perMonth[m] || ''}</span>
@@ -387,7 +388,7 @@ export function TrainingCalendar({
                 <span className="cal-note">
                   {yearStats.sessions ? `${plural(yearStats.days, 'day')}, ${plural(yearStats.prs, 'PR')}. Best run ${plural(yearStats.longestRun, 'day')}, best month ${yearStats.bestMonth}` : 'Nothing this year'}
                 </span>
-                <button onClick={jumpToday} className="cal-btn forge-tap">
+                <button onClick={jumpToday} className="cal-btn vexel-tap">
                   Month
                 </button>
               </div>
@@ -396,18 +397,18 @@ export function TrainingCalendar({
         </div>
       </div>
 
-      {view === 'month' && isPastMonth && hasRecap && <RecapCard key={monthKeyOf(cursor)} month={cursor} profile={profile} build={build} onPlay={(m) => onOpenRecap?.(m)} className="mt-4 forge-pop-in" />}
+      {view === 'month' && isPastMonth && hasRecap && <RecapCard key={monthKeyOf(cursor)} month={cursor} profile={profile} build={build} onPlay={(m) => onOpenRecap?.(m)} className="mt-4 vexel-pop-in" />}
 
       {/* Selected day */}
       {view === 'month' && selectedKey && (
-        <div key={selectedKey} ref={dayCard} style={{ scrollMargin: '90px 0 130px' }} className="space-y-2.5 forge-pop-in">
+        <div key={selectedKey} ref={dayCard} style={{ scrollMargin: '90px 0 130px' }} className="space-y-2.5 vexel-pop-in">
           <OnWall as="div" className="flex items-baseline justify-between px-1">
             <h3 className="w-head">{dateText(selDate, 'en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</h3>
             <span className="w-note flex-shrink-0">{selRel === 'Today' ? 'today' : selRel}</span>
           </OnWall>
           {selList.length > 0 ? (
             selList.map((w, i) => (
-              <SessionCard key={w.id} w={w} index={i} unit={profile.unit} getExerciseMeta={getExerciseMeta} onDelete={onDeleteWorkout} onEdit={onEditWorkout} onResume={onResumeWorkout} defaultOpen={selList.length === 1} />
+              <SessionCard key={w.id} w={w} index={i} unit={profile.unit} du={distUnit(profile)} getExerciseMeta={getExerciseMeta} onDelete={onDeleteWorkout} onEdit={onEditWorkout} onResume={onResumeWorkout} defaultOpen={selList.length === 1} />
             ))
           ) : selFuture ? (
             <p className="w-note px-1">{pausedOn(plan, selectedKey) ? 'You’re on a break. Rest up.' : 'Hasn’t happened yet.'}</p>
@@ -442,7 +443,7 @@ export function TrainingCalendar({
             <p className="w-note px-1">Rest day</p>
           )}
           {selList.length > 0 && canAddTo(selectedKey) && (
-            <button onClick={() => onAddWorkout(selectedKey)} className="w-full min-h-[40px] text-[14px] font-bold text-zinc-400 flex items-center justify-center gap-1.5 forge-tap">
+            <button onClick={() => onAddWorkout(selectedKey)} className="w-full min-h-[40px] text-[14px] font-bold text-zinc-400 flex items-center justify-center gap-1.5 vexel-tap">
               <Plus className="w-4 h-4" /> Add another
             </button>
           )}

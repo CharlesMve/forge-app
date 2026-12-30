@@ -24,7 +24,7 @@ export const Frozen = memo(
   }
 );
 
-const layerRoot = () => document.getElementById('forge-layers');
+const layerRoot = () => document.getElementById('vexel-layers');
 export function Layer({ children }) {
   const [root, setRoot] = useState(layerRoot);
   useEffect(() => {
