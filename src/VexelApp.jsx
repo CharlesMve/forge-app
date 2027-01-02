@@ -256,7 +256,7 @@ export function VexelAppInner() {
   squad.onNudgeRef.current = comms.handleAway;
   comms.onSquadRef.current = squad.open;
   // what's open in the Club, and how many workouts you've all done toward the rest
-  const house = useHouse({ user, profile, squad, counted, ready: settled && profile.onboarded, onOpened: comms.postHouse });
+  const house = useHouse({ user, profile, updateProfile, squad, counted, ready: settled && profile.onboarded, onOpened: comms.postHouse });
   const [done, setDone] = useState(null); // the Workout Complete screen
   const [active, setActive] = useState(null); // (what the Plates hook needs to know about the workout)
   const plates = usePlates({

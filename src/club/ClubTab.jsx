@@ -203,7 +203,7 @@ export default function ClubTab({
     () => Object.fromEntries([[myUid, { name: first(profile.displayName), face: faces.me || faces[myUid], hex: avatarHex(profile.avatarColor) }], ...members.map((m) => [m.uid, { name: first(m.name), face: faces[m.uid], hex: avatarHex(m.avatarColor) }])]),
     [myUid, profile.displayName, profile.avatarColor, members, faces]
   );
-  houseRef.current = [house || {}, { me: myUid, total: squadHouse?.total || 0, did: squadHouse?.did || [], people, scope: profile.squadCode || 'me' }];
+  houseRef.current = [house || {}, { me: myUid, total: squadHouse?.total || 0, did: squadHouse?.did || [], people, scope: profile.squadCode || 'me', known: squadHouse?.known, seen: squadHouse?.seen, onSeen: squadHouse?.sawIt }];
   useEffect(() => {
     let alive = true;
     let r2 = 0;

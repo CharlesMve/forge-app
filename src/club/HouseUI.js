@@ -20,15 +20,6 @@ const GIVES = {
 const BAR = '<path d="M6.5 7v10"/><path d="M17.5 7v10"/><path d="M3 9.5v5"/><path d="M21 9.5v5"/><path d="M6.5 12h11"/>';
 const fmtN = (n) => Math.round(n).toLocaleString('en-US');
 const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-// what this phone has already watched arrive, for each squad
-const SEEN_KEY = 'forge_house_seen_v1';
-const readSeen = () => {
-  try {
-    return JSON.parse(localStorage.getItem(SEEN_KEY)) || {};
-  } catch {
-    return {};
-  }
-};
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export class HouseUI {
@@ -41,6 +32,8 @@ export class HouseUI {
     this.scope = null; // whose house this is (a squad's code, or 'me')
     this.pick = null;
     this.waiting = []; // opened while you were looking at something else: they come down once you're back
+    this.played = new Set(); // (nothing in here comes down again: your profile hears about it a moment later)
+    this.falling = new Set(); // on its way down right now, or has been
     this.st = null;
   }
 
@@ -118,49 +111,45 @@ export class HouseUI {
   // ---------------------------------------------------------------- what the squad has
   // have: { id: { at } }. total: how many workouts you've all done. did, people: who, and their faces
   // me: which of the squad this phone belongs to
-  setHouse(have, { me, total = 0, did = [], people = {}, scope = 'me' } = {}) {
+  // known: the squad's own list is in (until then it's only what we remember, and nothing's new yet)
+  // seen: what you've already watched arrive here, null before there's a list of it. onSeen(ids): and now these
+  setHouse(have, { me, total = 0, did = [], people = {}, scope = 'me', known = true, seen = null, onSeen = null } = {}) {
     const { club } = this.v;
-    const was = houseSet(this.have);
-    const now = houseSet(have || {});
+    const now = [...houseSet(have || {})];
     this.have = have || {};
     if (me) this.me = me;
     this.people = people;
     const news = total !== this.total || JSON.stringify(did) !== JSON.stringify(this.did) || scope !== this.scope;
     this.total = total;
     this.did = did;
+    this.onSeen = onSeen;
     if (news) this.fillLock();
     this.v.worldEl.classList.toggle('yard-shut', this.locked);
-    if (scope !== this.scope) {
-      // opening the Club, or a different squad: whatever's new since this phone last looked still gets its moment
-      // (a long list doesn't: then it's only the yard, or nothing)
+    const moved = scope !== this.scope;
+    if (moved) {
       this.scope = scope;
-      const seen = new Set(readSeen()[scope] || []);
-      let fresh = [...now].filter((id) => !seen.has(id));
-      if (fresh.length > 3) fresh = fresh.filter((id) => id === 'yard');
-      this.waiting = fresh;
-      club.setHave(new Set([...now].filter((id) => !fresh.includes(id))), { quiet: true });
-      this.keepSeen([...now].filter((id) => !fresh.includes(id)));
-      this.v.camX = Math.min(this.v.camX, this.camMax());
-      this.refresh();
-      this.settle();
-      return;
+      this.played = new Set();
+      this.falling = new Set();
     }
-    const fresh = [...now].filter((id) => !was.has(id));
-    const gone = [...was].filter((id) => !now.has(id));
-    if (!fresh.length && !gone.length) {
-      if (news) this.refresh();
-      return;
+    // each thing comes down once, ever. Anything you've seen arrive is simply there
+    // (a long list doesn't come down one by one: then it's only the yard, or nothing)
+    let fresh = known && seen ? now.filter((id) => !seen.includes(id) && !this.played.has(id)) : [];
+    if (fresh.length > 3) {
+      this.keepSeen(fresh.filter((id) => id !== 'yard'));
+      fresh = fresh.filter((id) => id === 'yard');
     }
-    if (gone.length || fresh.length > 2) {
-      // (a different squad's, or everything at once)
-      this.waiting = [];
-      club.setHave(now, { quiet: true });
-      this.keepSeen([...now]);
+    this.waiting = fresh;
+    const there = now.filter((id) => !fresh.includes(id) && (known || !seen || seen.includes(id) || this.played.has(id)));
+    const is = club.S.have;
+    // (on its way down right now: that's as good as there)
+    const same = !moved && there.every((id) => is.has(id) || this.falling.has(id)) && [...is].every((id) => there.includes(id));
+    if (!same) {
+      club.setHave(new Set(there), { quiet: true });
       if (this.st) this.dress(this.st.id);
-      this.v.camTarget = null;
+      if ([...is].some((id) => !there.includes(id))) this.v.camTarget = null;
       this.v.camX = Math.min(this.v.camX, this.camMax());
-    } else this.waiting.push(...fresh);
-    this.refresh();
+    }
+    if (!same || news || fresh.length) this.refresh();
     this.settle();
   }
 
@@ -179,14 +168,10 @@ export class HouseUI {
     v.kick();
   }
 
+  // (remembered on your profile, so it's once for you and not once for every phone or every time the app opens)
   keepSeen(ids) {
-    try {
-      const all = readSeen();
-      all[this.scope] = ids;
-      localStorage.setItem(SEEN_KEY, JSON.stringify(all));
-    } catch {
-      // (it just plays again next time)
-    }
+    ids.forEach((id) => this.played.add(id));
+    if (ids.length) this.onSeen?.(ids);
   }
 
   // everything that's opened and isn't in the house yet: in it goes, once you're looking at the house
@@ -201,11 +186,12 @@ export class HouseUI {
     }
     if (v.sheet.classList.contains('on') || this.pop.classList.contains('on') || v.gated) return;
     const L = this.waiting.splice(0);
+    this.keepSeen(L);
+    L.forEach((id) => this.falling.add(id));
     let wait = 0;
     for (const id of ['yard', ...HOUSE.map((q) => q.id).filter((q) => q !== 'yard')].filter((q) => L.includes(q))) {
       setTimeout(() => {
         if (!hasHouse(this.have, id)) return;
-        this.keepSeen([...new Set([...(readSeen()[this.scope] || []), id])]);
         const n = opensAt(id);
         v.club.log(id === 'yard' ? `${n} workouts between you. The yard’s open` : `${n} workouts between you, and there’s ${/s$/.test(HOUSE_BY[id].n) ? '' : /^[aeiou]/i.test(HOUSE_BY[id].n) ? 'an ' : 'a '}${HOUSE_BY[id].n.toLowerCase()}`, 'gain');
         if (id === 'yard') this.openYard();
