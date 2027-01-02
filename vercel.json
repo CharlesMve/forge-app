@@ -1,4 +1,14 @@
 {
+  "rewrites": [
+    {
+      "source": "/__/auth/:path*",
+      "destination": "https://forge-workout-10db1.firebaseapp.com/__/auth/:path*"
+    },
+    {
+      "source": "/__/firebase/:path*",
+      "destination": "https://forge-workout-10db1.firebaseapp.com/__/firebase/:path*"
+    }
+  ],
   "functions": {
     "api/rest-alarm.js": {
       "maxDuration": 300
@@ -14,6 +24,9 @@
     },
     "api/autofinish.js": {
       "maxDuration": 120
+    },
+    "api/squad.js": {
+      "maxDuration": 30
     }
   },
   "crons": [

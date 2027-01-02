@@ -72,6 +72,15 @@ export async function enablePush(user, { prefs = DEFAULT_NOTIFY_PREFS, name = ''
   return { ok: true };
 }
 
+// Notifications were on in the account you've just signed in to: this phone gets them now, if it's allowed to
+export async function rejoinPush(user, profile) {
+  if (!user || !db || !profile.notify?.enabled || !pushSupport().ok || Notification.permission !== 'granted') return;
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription();
+  if (!sub) return;
+  const json = sub.toJSON();
+  await setDoc(pushDocRef(user.uid), { subs: [{ endpoint: json.endpoint, keys: json.keys, ua: navigator.userAgent.slice(0, 120), at: Date.now() }], tz: timeZone() }, { merge: true });
+}
+
 export async function disablePush(user) {
   try {
     const reg = await navigator.serviceWorker?.ready;

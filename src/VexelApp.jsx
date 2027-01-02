@@ -27,7 +27,7 @@ import { PicsContext, PicView } from './components/GymPics.jsx';
 import { PersonPage } from './components/PersonPage.jsx';
 import { buildTalkContext } from './lib/trashTalk.js';
 import { placeWeek, pointsPerWorkout, resultOf } from './lib/league.js';
-import { claimOwner, squadCheck, joinTrouble } from './lib/squad.js';
+import { entryFor, joinTrouble, squadDo } from './lib/squad.js';
 import { AVATAR_V, avatarOf, cleanAvatar, myDefaultAvatar } from './club/clubData.js';
 import { usePlates } from './club/usePlates.js';
 import { earnedBy, levelUp, streakBoosted, streakWith } from './club/plates.js';
@@ -42,6 +42,8 @@ import { useSquad, usePublishMe, sendCheerTo } from './app/useSquad.js';
 import { useHouse } from './app/useHouse.js';
 import { useWorkout } from './app/useWorkout.js';
 import { useBackups, usePushSync } from './app/useHousekeeping.js';
+import { useGoogle } from './app/useGoogle.js';
+import { GoogleFound } from './components/GoogleFound.jsx';
 import { useUi } from './app/useUi.js';
 import { useClub, loadClub } from './app/useClub.js';
 import { useDays, useLeaving, draftLeft } from './app/useDays.js';
@@ -303,7 +305,7 @@ export function VexelAppInner() {
     [comms.pushNotice] // eslint-disable-line react-hooks/exhaustive-deps
   );
   const picsRef = useRef(null);
-  const workout = useWorkout({ cloud, comms, bests, lifts, counted, metaOf, plates, showToast, onSaved, onAutoFinished, onDropped: (w) => picsRef.current?.forget(w) });
+  const workout = useWorkout({ cloud, comms, bests, lifts, metaOf, plates, showToast, onSaved, onAutoFinished, onDropped: (w) => picsRef.current?.forget(w) });
   const { aw, live, minimized, setMinimized, rest } = workout;
   sessionIn.current = (saved) => {
     if (!workout.awRef.current) workout.setAw(saved);
@@ -338,9 +340,10 @@ export function VexelAppInner() {
   const recap = useRecap({ workouts, metaOf, goal: plan, people, others: squad.others, weekKey, todayKey, profile, build: club.gains.current, myUid });
   // what your page shows about your training (and what the squad gets of it)
   const story = useMemo(() => storyOf({ counted, lifts, metaOf, unit: profile.unit }), [counted, lifts, metaOf, profile.unit]);
-  usePublishMe({ user, profile, story, pics: myPics, stats, workouts, counted, league, clubGains: club.gains, bestLift: club.best, activeWorkout: aw, liveSets: live });
+  usePublishMe({ user, profile, squad, story, pics: myPics, stats, workouts, counted, league, clubGains: club.gains, bestLift: club.best, activeWorkout: aw, liveSets: live });
   usePushSync({ user, profile, stats, workouts, counted, league, people, workout, metaOf, todayKey });
   const restore = useBackups({ cloud, onRestored: () => celebrate(true) });
+  const google = useGoogle({ cloud, training: Boolean(aw), showToast });
 
   // ---------------------------------------------------------------- what's open on top
   // null | { kind: 'settings' | 'streak' | 'plan' | 'plates' | 'finish' | 'edit' | 'add' | 'backup', ... }
@@ -397,7 +400,7 @@ export function VexelAppInner() {
   const openHelp = useCallback((id) => (e) => setHelp({ tab: id, from: tapPoint(e) }), []);
   // new here? Each tab's ? opens by itself the first time you get to it (closing the app halfway doesn't count as seeing it)
   const tips = import.meta.env.VITE_VEXEL_PREVIEW ? null : profile.tipsSeen;
-  const quiet = settled && profile.onboarded && !aw && !sheet && !done && !person && !recap.data && !squad.results.length && !help && !news && !ask && !workout.switchTo && !comms.currentNotice;
+  const quiet = settled && profile.onboarded && !aw && !sheet && !google.found && !done && !person && !recap.data && !squad.results.length && !help && !news && !ask && !workout.switchTo && !comms.currentNotice;
   useEffect(() => {
     if (!tips || !quiet || tab === 'club' || tips[tab]) return undefined;
     const t = setTimeout(() => setHelp({ tab, from: null, first: true }), tab === 'today' ? 1500 : 750); // (Today: after the welcome)
@@ -417,7 +420,7 @@ export function VexelAppInner() {
   );
   const updates = useUpdates({
     profile, updateProfile, me: newsFor, ready: Boolean(settled && profile.onboarded),
-    free: tab === 'today' && !aw && !sheet && !done && !recap.data && !squad.results.length && !help && !news && !workout.switchTo,
+    free: tab === 'today' && !aw && !sheet && !google.found && !done && !recap.data && !squad.results.length && !help && !news && !workout.switchTo,
     moment: Boolean(aw || done || recap.data || squad.results.length),
   });
   // somebody who's been here since before there were goals gets asked, once, in a quiet moment
@@ -554,15 +557,18 @@ export function VexelAppInner() {
       };
       let msg = `Welcome, ${next.displayName}!`;
       if (next.squadCode) {
-        const code = next.squadCode;
-        const chk = s.newSquad ? { ok: true } : await squadCheck(code, user?.uid);
-        if (!chk.ok) {
-          next.squadCode = '';
-          next.squads = [];
-          msg = `${joinTrouble(chk, code)}. Try another one in the Squad tab`;
-        } else {
-          next.squads = [{ code, name: chk.name || '', at: Date.now() }];
-          if (s.newSquad && user) claimOwner(code, user.uid).catch(() => {}); // a brand-new one: yours
+        let code = next.squadCode;
+        next.squadCode = '';
+        next.squads = [];
+        try {
+          const chk = db ? await squadDo(user, { do: s.newSquad ? 'start' : 'join', code, me: entryFor(next) }) : { ok: true };
+          if (chk.ok) {
+            code = chk.code || code;
+            next.squadCode = code;
+            next.squads = [{ code, name: chk.name || '', at: Date.now() }];
+          } else msg = `${joinTrouble(chk, code)}. Try another one in the Squad tab`;
+        } catch {
+          msg = s.newSquad ? 'Could not start your squad. Try again in the Squad tab' : 'Could not join your squad. Try again in the Squad tab';
         }
       }
       updateProfile(next);
@@ -692,7 +698,7 @@ export function VexelAppInner() {
           <div className="vexel-solo">
             <OnboardingFlow
               profile={profile} allExercises={allExercises} activeTheme={theme} isLight={isLight} onPreviewTheme={(patch) => setProfile((prev) => ({ ...prev, ...patch }))}
-              onComplete={finishSetup} onRestore={() => setSheet({ kind: 'backup', restore: true })} showToast={showToast}
+              onComplete={finishSetup} onRestore={() => setSheet({ kind: 'backup', restore: true })} google={google} showToast={showToast}
             />
           </div>
         ) : (
@@ -709,7 +715,7 @@ export function VexelAppInner() {
             {inWorkout && !isRun(aw) && (
               <WorkoutSheet
                 aw={aw} edit={workout.edit} stats={stats} bests={bests} lifts={lifts} profile={profile} allExercises={allExercises} getExerciseMeta={metaOf}
-                lastNote={stats.lastOfRoutine[aw.routineId]?.sessionNote || null} planLift={workout.planLift} onLight={workout.goLight} onAddCustomExercise={days.addCustom}
+                lastNote={stats.lastOfRoutine[aw.routineId]?.sessionNote || null} planLift={workout.planLift} onAddCustomExercise={days.addCustom}
                 rest={rest} onStartRest={workout.startRest} onAdjustRest={workout.adjustRest} onStopRest={workout.stopRest}
                 onMinimize={() => setMinimized(true)} onDiscard={workout.discard} onFinish={() => setSheet({ kind: 'finish' })} onPlates={openPlates}
                 onPinNote={(id, text) => updateProfile({ pinnedNotes: { ...profile.pinnedNotes, [id]: text } })} showToast={showToast} pics={pics}
@@ -777,13 +783,19 @@ export function VexelAppInner() {
         {(sheet?.kind === 'settings' || sheet?.from === 'settings') && (
           <SettingsModal
             tab={tab} pager={pager} user={user} profile={profile} workouts={workouts} updateProfile={updateProfile} showToast={showToast}
-            onOpenBackup={() => setSheet({ kind: 'backup', from: 'settings' })} onStreak={() => setSheet({ kind: 'streak', pause: true, from: 'settings' })} onClose={closeSettings}
+            google={google} onOpenBackup={() => setSheet({ kind: 'backup', from: 'settings' })} onStreak={() => setSheet({ kind: 'streak', pause: true, from: 'settings' })} onClose={closeSettings}
+          />
+        )}
+        {google.found && (
+          <GoogleFound
+            workouts={cloud.rawWorkouts.length} weighIns={cloud.rawWeighIns.length} code={profile.backup?.code || ''} busy={google.busy}
+            onMove={(add) => google.move(google.found, add)} onClose={google.forget} showToast={showToast}
           />
         )}
         {sheet?.kind === 'backup' && (
           <BackupSheet
             user={user} profile={profile} workouts={cloud.rawWorkouts} bodyweightLogs={cloud.rawWeighIns} updateProfile={updateProfile} onRestore={restore} showToast={showToast}
-            startOnRestore={Boolean(sheet.restore)} onClose={() => close('backup')}
+            startOnRestore={Boolean(sheet.restore)} google={google} onClose={() => close('backup')}
           />
         )}
         {sheet?.kind === 'streak' && (

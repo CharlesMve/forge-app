@@ -27,6 +27,7 @@
 .cp-s { font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
 .cp-note { font-size: 13.5px; line-height: 1.35; font-weight: 600; color: var(--ink-2); } .cp-note.on { color: var(--accent-soft); }
 .cp-gap { margin-top: 17px; }
+.cp-goog { justify-content: flex-start; gap: 15px; min-height: 54px; padding-left: 17px; } /* (lined up with the key above it) */
 /* let into the steel */
 .cp-well { border-radius: 9px; background: var(--well); box-shadow: inset 0 2px 5px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(0,0,0,0.4), 0 1px 0 var(--lip); }
 .vexel-light .cp-well { background: #D9CCB1; box-shadow: inset 0 2px 5px rgba(var(--sh),0.42), inset 0 0 0 1px rgba(var(--sh),0.16), 0 1px 0 rgba(255,255,255,0.7); }

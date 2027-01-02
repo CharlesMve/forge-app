@@ -254,11 +254,5 @@ export async function restoreIntoAccount({ user, data, mode = 'merge', currentWo
     onProgress?.(Math.min(1, (i + 400) / writes.length));
   }
 
-  // The old account's squad spot would show up as a ghost member: remove it
-  if (data.uid && data.uid !== uid) {
-    new Set([prof.squadCode, ...(Array.isArray(prof.squads) ? prof.squads.map((s) => s?.code) : [])].filter(Boolean)).forEach((code) =>
-      deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'squad_members', `${code}_${data.uid}`)).catch(() => {})
-    );
-  }
   return { local: false, profile: prof };
 }

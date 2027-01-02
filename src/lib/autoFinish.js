@@ -108,7 +108,6 @@ export function buildWorkoutDoc(aw, { bests = {}, metaOf, bw = 0, unit = 'lbs', 
     sessionNote: String(sessionNote || '').slice(0, 300),
     ...(feel ? { feel } : {}),
     ...(bw > 0 ? { bw } : {}),
-    ...(aw.light ? { light: true } : {}),
     ...(aw.pic ? { picKey: String(aw.pic) } : {}), // (its gym picture: app/usePics.js)
     exercises: (aw.exercises || [])
       .map((ex) => ({

@@ -19,7 +19,7 @@ import { applyEdit, buildLate, ripple } from '../lib/workoutEdit.js';
 import { canEdit, canAddTo, countsFull, isRun, isWorking } from '../lib/rules.js';
 import { buildLateRun, buildRun, distText, distUnit, editRun, paceText, runElapsed, timeText } from '../lib/runs.js';
 import { convertSession } from '../lib/units.js';
-import { planDay, wantsLight } from '../lib/coach.js';
+import { planDay } from '../lib/coach.js';
 import { isTimed } from '../lib/exerciseData.js';
 import { notifyServer } from '../lib/push.js';
 import { tidyPrepIn } from '../lib/prep.js';
@@ -46,7 +46,7 @@ export const setsFromTarget = (exId, target, timed) =>
     completed: false,
   }));
 
-export function useWorkout({ cloud, comms, bests, lifts, counted, metaOf, plates, showToast, onSaved, onAutoFinished, onDropped }) {
+export function useWorkout({ cloud, comms, bests, lifts, metaOf, plates, showToast, onSaved, onAutoFinished, onDropped }) {
   const { user, profile, updateProfile, workouts, setRawWorkouts, withUser, saveSession, unitBase, weighIns } = cloud;
   const unit = profile.unit;
 
@@ -128,7 +128,7 @@ export function useWorkout({ cloud, comms, bests, lifts, counted, metaOf, plates
 
   // ---- Marcus's numbers for a day (the Today card shows the same ones)
   const historyOf = useCallback((id) => lifts[id]?.recent || [], [lifts]);
-  const targetsFor = useCallback((routine, light = false) => planDay({ exercises: routine?.exercises || [], historyOf, metaOf, unit, light }), [historyOf, metaOf, unit]);
+  const targetsFor = useCallback((routine) => planDay({ exercises: routine?.exercises || [], historyOf, metaOf, unit }), [historyOf, metaOf, unit]);
 
   // ---- start
   const start = useCallback(
@@ -174,35 +174,18 @@ export function useWorkout({ cloud, comms, bests, lifts, counted, metaOf, plates
         exercises: base.exercises.map((ex, i) => ({ ...ex, k: newSetId(ex.id), coach: targets[i], sets: setsFromTarget(ex.id, targets[i], isTimed(metaOf(ex.id))) })),
         cooldown: base.cooldown.map((c) => ({ ...c, completed: false })),
         runTime: '',
-        offerLight: wantsLight(targets, counted),
         lastProgressAt: Date.now(),
         tz: timeZone(), // the server's auto-finish check needs it
       });
       setRest((r) => ({ ...r, endsAt: null }));
       setMinimized(false);
     },
-    [targetsFor, metaOf, unit, counted, setMinimized]
-  );
-  // a lighter week: every lift you haven't started gets lighter numbers
-  const goLight = useCallback(
-    (yes) =>
-      edit((cur) => {
-        if (!cur) return cur;
-        if (!yes) return { ...cur, offerLight: null };
-        const targets = planDay({ exercises: cur.exercises, historyOf, metaOf, unit, light: true });
-        return {
-          ...cur,
-          offerLight: null,
-          light: true,
-          exercises: cur.exercises.map((ex, i) => (ex.sets.some((s) => s.completed) ? ex : { ...ex, coach: targets[i], sets: setsFromTarget(ex.id, targets[i], isTimed(metaOf(ex.id))) })),
-        };
-      }),
-    [edit, historyOf, metaOf, unit]
+    [targetsFor, metaOf, unit, setMinimized]
   );
   // one lift, freshly planned (added or swapped in)
   const planLift = useCallback(
-    (ex, light = false) => {
-      const [t] = planDay({ exercises: [ex], historyOf, metaOf, unit, light });
+    (ex) => {
+      const [t] = planDay({ exercises: [ex], historyOf, metaOf, unit });
       return { ...ex, coach: t, sets: setsFromTarget(ex.id, t, isTimed(metaOf(ex.id))) };
     },
     [historyOf, metaOf, unit]
@@ -297,7 +280,7 @@ export function useWorkout({ cloud, comms, bests, lifts, counted, metaOf, plates
           const changed = (r) => ({
             ...r,
             warmup: cur.warmup.map(({ completed, did, doneSets, ...x }) => x),
-            exercises: cur.exercises.map(({ sets, coach, effort, k, ...x }) => ({ ...x, targetSets: Math.max(1, sets.filter((s) => s.type !== 'W').length + (cur.light ? 1 : 0)) })),
+            exercises: cur.exercises.map(({ sets, coach, effort, k, ...x }) => ({ ...x, targetSets: Math.max(1, sets.filter((s) => s.type !== 'W').length) })),
             cooldown: cur.cooldown.map(({ completed, did, doneSets, ...x }) => x),
           });
           if (from) updateProfile(putDays(profile, from.id, from.days.map((r) => (r.id === cur.routineId ? changed(r) : r))));
@@ -480,7 +463,7 @@ export function useWorkout({ cloud, comms, bests, lifts, counted, metaOf, plates
   return {
     aw, awRef, setAw, edit, live, minimized, setMinimized, busy, switchTo, setSwitchTo,
     rest, startRest, adjustRest, stopRest, restDone,
-    start, goLight, planLift, targetsFor, finish, saveRun, resume, editPast, addPast, deletePast, patchWorkout, bw,
+    start, planLift, targetsFor, finish, saveRun, resume, editPast, addPast, deletePast, patchWorkout, bw,
     discard: () => {
       setAw(null);
       stopRest();

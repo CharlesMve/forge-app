@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'firebase/auth';
 import { doc, setDoc, onSnapshot, collection } from 'firebase/firestore';
 import { auth, db, appId } from '../lib/firebase.js';
+import { moving } from '../lib/google.js';
 import { LOCAL_PROFILE_KEY, LOCAL_WORKOUTS_KEY, LOCAL_BW_KEY, LOCAL_SESSION_KEY, readLocalJSON, writeLocalJSON, removeLocalKey } from '../lib/storage.js';
 import { sanitizeRoutine, dayHasWork } from '../lib/routines.js';
 import { tidyPlans } from '../lib/plans.js';
@@ -80,13 +81,18 @@ export function useCloud({ onSession }) {
       try {
         const token = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : window.__initial_auth_token || null;
         if (token) await signInWithCustomToken(auth, token);
-        else await signInAnonymously(auth);
+        else {
+          // (only if nobody's signed in yet: somebody who's connected Google would get a new, empty account)
+          await auth.authStateReady();
+          if (!auth.currentUser) await signInAnonymously(auth);
+        }
       } catch (err) {
         console.error('Auth error:', err);
         setProfileLoaded(true);
       }
     })();
     return onAuthStateChanged(auth, (u) => {
+      if (moving()) return; // (on your way to another account: the page is about to start over)
       userRef.current = u;
       setUser(u);
       if (!u) return;

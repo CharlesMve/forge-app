@@ -187,11 +187,6 @@ const TARGET = {
     lines: ['{gap} days off. {to} to start, your legs still remember.', 'Look who it is. {to} today, no heroics.', 'First one back. {to}. Leave something in the tank.', 'Been {gap} days. {to}, and don\'t text me tomorrow about being sore.'],
     why: 'It\'s been {gap} days. Starting about {off}% lighter saves you a week of soreness, and it comes back quickly.',
   },
-  light: {
-    title: 'Light day',
-    lines: ['Light on purpose. Stop when it feels too easy, that\'s the point.', '{to}. Yes it\'s light. Yes I\'m sure.', 'Move it fast, go home happy.'],
-    why: 'This is your lighter week: less weight and one set fewer, so you come back stronger.',
-  },
   new: {
     title: 'First time',
     lines: ['New one. Start light, find a weight that leaves two reps in you.', 'Never seen you do this. Go light and surprise me.', 'First date with this lift. Keep it casual.', 'Pick something easy. Next time I\'ll know what to tell you.'],
@@ -265,9 +260,6 @@ const SAY = {
   // finishing
   early: ['{mins} in. Leave now and it doesn\'t count: no Plates, no streak, no league points.', '{mins}? I\'ve taken longer naps. Finish now and you get nothing for it.'],
   fewSets: ['{sets} sets so far. It takes {need} for this to count.', 'You\'re at {sets} sets. {need} is the line.'],
-  // offering a lighter week
-  stuck: ['You\'ve been stuck on a few lifts. Want to go light this once? You\'ll come back stronger.'],
-  tired: ['Your last few have been brutal. A lighter one today does more for you than another war.'],
   // tapping on him
   poke: ['What.', 'Hi.', 'I\'m working here.', 'Go lift something.', 'You know I can feel that, right?', 'Kitkat says hi. That\'s a lie, but it\'d be nice.', 'I live here. Literally. I have a futon.', 'If you poke me again I\'m adding burpees.', 'That\'s it. Burpees. (Kidding. Mostly.)'],
 };

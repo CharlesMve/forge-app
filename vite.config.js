@@ -16,8 +16,8 @@ export default defineConfig({
         globIgnores: ['**/icon-512.png'], // only the Home Screen install needs the big icon
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: '/index.html',
-        // The server functions under /api must never be answered by the offline page
-        navigateFallbackDenylist: [/^\/api\//],
+        // The server functions under /api must never be answered by the offline page, and neither must Google sign-in (/__/auth)
+        navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
         cleanupOutdatedCaches: true,
         // Push notifications: shows them, badges the icon, opens the right screen on tap
         importScripts: ['push-sw.js'],

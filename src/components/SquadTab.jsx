@@ -220,7 +220,7 @@ export function SquadTab({
   onCheer, talk, feed, build, caseFor = null, onCaseShown, onPerson,
 }) {
   const [manage, setManage] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+  const [leaving, setLeaving] = useState(false); // false, 'sure?', or true: on your way out
   const { code, people, weekKey, livePeople, others, members, myUid } = squad;
   const alone = others.length === 0;
   const { name, squads } = squad;
@@ -238,9 +238,7 @@ export function SquadTab({
       const s = swapRows(body.current);
       const from = code;
       swap.current = { ...s, from };
-      const did = act();
-      // (joining asks the squad first, and it can say no)
-      did?.then?.((ok) => ok === false && swap.current?.go === s.go && (s.stop(), clearTimeout(swap.current.timer), (swap.current = null)));
+      act();
       // (it doesn't wait forever: no signal, and it goes with what there is)
       swap.current.timer = setTimeout(() => swap.current && land(), 1500);
     },
@@ -253,6 +251,8 @@ export function SquadTab({
     swap.current = null;
     s.go();
   };
+  // (joining, starting and leaving: the server's said yes, and whatever was open over the page closes first)
+  const later = useCallback((act) => setTimeout(() => change(act), 240), [change]);
   const there = squad.docs.code === code;
   useLayoutEffect(() => {
     if (!swap.current || swap.current.from === code || !there) return undefined;
@@ -394,11 +394,8 @@ export function SquadTab({
         <NewSquad
           join={Boolean(code)}
           onClose={() => setStarting(false)}
-          onCreate={(n) => {
-            if (code) setTimeout(() => change(() => squad.create(n)), 240);
-            else squad.create(n);
-          }}
-          onJoin={(c) => new Promise((done) => change(() => squad.join(c).then((ok) => (done(ok), ok))))}
+          onCreate={(n) => squad.create(n, code ? later : undefined)}
+          onJoin={(c) => squad.join(c, code ? later : undefined)}
         />
       )}
       {manage && (
@@ -454,25 +451,26 @@ export function SquadTab({
               </button>
               <div className="pt-2 border-t border-white/[0.06] text-center">
                 {!leaving ? (
-                  <button onClick={() => setLeaving(true)} className="min-h-[44px] text-[14.5px] font-semibold text-zinc-400 inline-flex items-center gap-1.5">
+                  <button onClick={() => setLeaving('sure?')} className="min-h-[44px] text-[14.5px] font-semibold text-zinc-400 inline-flex items-center gap-1.5">
                     <LogOut className="w-4 h-4" /> Leave squad
                   </button>
                 ) : (
                   <div className="inline-flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/20 pl-4 pr-2 py-2 rounded-2xl vexel-pop-in">
                     <span className="text-[14px] text-rose-400 font-bold">Leave {title}?</span>
                     <button
-                      onClick={() => {
-                        close();
-                        setLeaving(false);
+                      disabled={leaving === true}
+                      onClick={async () => {
+                        setLeaving(true);
                         // (to one of your others, if you have any)
-                        if (squads.length > 1) setTimeout(() => change(squad.leave), 240);
-                        else squad.leave();
+                        const ok = await squad.leave(squads.length > 1 ? later : undefined);
+                        setLeaving(ok ? false : 'sure?');
+                        if (ok) close();
                       }}
-                      className="min-h-[40px] px-4 rounded-xl bg-rose-500 text-white text-[14px] font-bold"
+                      className="min-h-[40px] min-w-[72px] px-4 rounded-xl bg-rose-500 text-white text-[14px] font-bold disabled:opacity-60"
                     >
-                      Leave
+                      {leaving === true ? '…' : 'Leave'}
                     </button>
-                    <button onClick={() => setLeaving(false)} className="min-h-[40px] px-3 rounded-xl bg-[#1C1C21] text-zinc-200 text-[14px] font-semibold">
+                    <button disabled={leaving === true} onClick={() => setLeaving(false)} className="min-h-[40px] px-3 rounded-xl bg-[#1C1C21] text-zinc-200 text-[14px] font-semibold">
                       Stay
                     </button>
                   </div>

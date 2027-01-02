@@ -6,7 +6,7 @@ import { doc, setDoc, addDoc, deleteDoc, getDocs, onSnapshot, collection, query,
 import { db, appId } from '../lib/firebase.js';
 import { readLocalJSON, writeLocalJSON } from '../lib/storage.js';
 import { AVATAR_COLORS } from '../constants.js';
-import { isActiveMember, isRemoved, removeMembership, handOnHouse, squadCheck, joinTrouble, squadOwnerOf, kickMember, readmitMember, claimOwner, takeOwner, setCoOwner, endSquad, dropOwnerClaim, setSquadName } from '../lib/squad.js';
+import { entryFor, isActiveMember, isRemoved, joinTrouble, squadDo, squadOwnerOf } from '../lib/squad.js';
 import { MAX_SQUADS, enterSquad, everyPlacing, exitSquad, nameSquad, openSquad, placingsAll, roomForSquad, squadCodes, squadNameIn, squadTitle, tidySquadName, workoutsSince } from '../lib/squads.js';
 import { generateSquadCode, streakNow } from '../lib/utils.js';
 import { buildLeague, leaguePerson, weekKeyOf, weeksToSave, keepWeeks, seasonOf, prevSeason, seasonName, seasonTable, placeWeek } from '../lib/league.js';
@@ -25,6 +25,9 @@ const first = (m) => String(m?.name || 'They').split(' ')[0];
 const clubName = (n) => String(n || '').split(' ')[0].normalize('NFD').replace(/[^A-Za-z0-9.-]/g, '').toUpperCase().slice(0, 8);
 
 const said = (code, name) => (name ? name : `Squad ${code}`);
+const straight = (fn) => fn();
+const refused = (err) => String(err?.code || '').includes('permission-denied');
+const leavingNow = new Set(); // (squads you're on your way out of: nothing gets written to them any more)
 
 export function useSquad({ user, profile, updateProfile, showToast, settled, counted, plan, todayKey, pics }) {
   const myUid = user?.uid || 'me';
@@ -51,6 +54,37 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
   const [retry, setRetry] = useState({ n: 0, wait: 2000 });
   const onFeedRef = useRef(() => {});
   const onCheersRef = useRef(() => {});
+
+  // ---- the database says you're not in a squad your phone thinks you're in. Either your spot got lost (the server puts
+  // it back), or you've been taken out of it
+  const [back, setBack] = useState(0); // (publish yourself again)
+  const askedBack = useRef({});
+  const notIn = useCallback(
+    (c, chk) => {
+      const q = (whole.current.squads || []).find((x) => x.code === c);
+      if (!q || !put(exitSquad(whole.current, c, weekKeyOf(new Date())))) return;
+      showToast(chk.why === 'removed' ? `You were removed from ${said(c, q.name)}` : joinTrouble(chk, c));
+    },
+    [put, showToast]
+  );
+  const onRefused = useCallback(
+    async (c) => {
+      if (!user || !squadCodes(whole.current).includes(c) || leavingNow.has(c) || Date.now() - (askedBack.current[c] || 0) < 30000) return;
+      askedBack.current[c] = Date.now();
+      try {
+        const r = await squadDo(user, { do: 'back', code: c, me: entryFor(whole.current) });
+        if (!r.ok) {
+          notIn(c, r);
+          return;
+        }
+        setBack((n) => n + 1);
+        setRetry((q) => ({ n: q.n + 1, wait: 4000 }));
+      } catch {
+        // no signal: it's asked again the next time something's refused
+      }
+    },
+    [user, notIn]
+  );
 
   // ---- live members and feed
   useEffect(() => {
@@ -85,6 +119,7 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
       },
       (err) => {
         console.error('Squad members error:', err);
+        if (refused(err)) onRefused(code);
         again();
       }
     );
@@ -162,54 +197,76 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
   }, [docs]);
 
   // ---- joining, starting, leaving, and going from one to another
+  // (`via`: how the page goes from one squad to another, once the server's said yes)
+  const noSignal = (what) => {
+    showToast(`Could not ${what}. Check your connection`);
+    return false;
+  };
   const join = useCallback(
-    async (c) => {
+    async (c, via = straight) => {
       if (squadCodes(whole.current).includes(c)) {
         showToast('You’re already in that one');
-        put(openSquad(whole.current, c, weekNow()));
+        via(() => put(openSquad(whole.current, c, weekNow())));
         return true;
       }
       if (!roomForSquad(whole.current)) {
         showToast(`${MAX_SQUADS} squads is the most. Leave one first`);
         return false;
       }
-      const chk = await squadCheck(c, user?.uid);
+      let chk = { ok: true };
+      try {
+        if (db) chk = await squadDo(user, { do: 'join', code: c, me: entryFor(whole.current) });
+      } catch {
+        return noSignal('join');
+      }
       if (!chk.ok) {
         showToast(joinTrouble(chk, c));
         return false;
       }
-      if (!put(enterSquad(whole.current, { code: c, name: chk.name || '' }, weekNow()))) return false;
+      via(() => put(enterSquad(whole.current, { code: c, name: chk.name || '' }, weekNow())));
       showToast(`Joined ${said(c, chk.name)}`);
       return true;
     },
-    [user, put, showToast]
+    [user, put, showToast] // eslint-disable-line react-hooks/exhaustive-deps
   );
   const create = useCallback(
-    (name = '') => {
+    async (name = '', via = straight) => {
       if (!roomForSquad(whole.current)) {
         showToast(`${MAX_SQUADS} squads is the most. Leave one first`);
         return false;
       }
-      const c = generateSquadCode();
+      let c = generateSquadCode();
       const title = tidySquadName(name);
+      try {
+        if (db) c = (await squadDo(user, { do: 'start', code: c, name: title, me: entryFor(whole.current) })).code;
+      } catch {
+        return noSignal('start it');
+      }
       if (!db) setLocalSquad(c, [{ uid: myUid, squadCode: c, name: profile.displayName || 'You', avatarColor: profile.avatarColor, ownerSince: Date.now(), ...(title ? { squadName: title, squadNameAt: Date.now() } : {}) }]);
-      put(enterSquad(whole.current, { code: c, name: title }, weekNow()));
-      if (user) claimOwner(c, user.uid, title).catch(() => {});
+      via(() => put(enterSquad(whole.current, { code: c, name: title }, weekNow())));
       showToast(`${said(c, title)} is yours. Send your friends the code`);
       return true;
     },
-    [user, myUid, put, showToast, profile.displayName, profile.avatarColor, setLocalSquad]
+    [user, myUid, put, showToast, profile.displayName, profile.avatarColor, setLocalSquad] // eslint-disable-line react-hooks/exhaustive-deps
   );
   const open = useCallback((c) => put(openSquad(whole.current, c, weekNow())), [put]);
-  const leave = useCallback(() => {
-    const title = squadTitle((whole.current.squads || []).find((q) => q.code === code));
-    const known = docsRef.current.code === code;
-    if (known) handOnHouse(code, user?.uid, docsRef.current.list);
-    const last = !known || !docsRef.current.list.some((m) => m.uid !== myUid && !isRemoved(m));
-    removeMembership(code, user?.uid).then(() => last && endSquad(code));
-    put(exitSquad(whole.current, code, weekNow()));
-    showToast(`Left ${title === code ? 'the squad' : title}`);
-  }, [code, user, myUid, put, showToast]);
+  const leave = useCallback(
+    async (via = straight) => {
+      const title = squadTitle((whole.current.squads || []).find((q) => q.code === code));
+      leavingNow.add(code);
+      try {
+        if (db) await squadDo(user, { do: 'leave', code });
+      } catch {
+        leavingNow.delete(code);
+        return noSignal('leave');
+      }
+      via(() => put(exitSquad(whole.current, code, weekNow())));
+      setTimeout(() => leavingNow.delete(code), 5000);
+      showToast(`Left ${title === code ? 'the squad' : title}`);
+      return true;
+    },
+    [code, user, put, showToast] // eslint-disable-line react-hooks/exhaustive-deps
+  );
   // your other squads, for the list you switch from: what they're called now, and how many of you there are
   const [away, setAway] = useState({}); // { code: { n, at } }
   const lookIn = useCallback(() => {
@@ -243,11 +300,11 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
         showToast(done);
         return;
       }
-      cloud()
-        .then(() => showToast(done))
+      squadDo(user, { code, ...cloud })
+        .then((r) => showToast(r.ok ? done : failed))
         .catch(() => showToast(`${failed} Check your connection`));
     },
-    [localEdit, showToast]
+    [localEdit, showToast, user, code]
   );
   // what it's called. (Up to who runs it; everybody keeps a copy for when they're offline or in another one)
   const kept = (profile.squads || []).find((q) => q.code === code)?.name || '';
@@ -263,7 +320,7 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
       const at = Date.now();
       put(nameSquad(whole.current, code, title));
       act(
-        () => setSquadName(code, myUid, title),
+        { do: 'rename', name: title },
         (list) => (list.some((x) => x.uid === myUid) ? list : [...list, { uid: myUid, squadCode: code, name: profile.displayName }]).map((x) => (x.uid === myUid ? { ...x, squadName: title, squadNameAt: at } : x)),
         title ? `It’s ${title} now` : 'Back to the code',
         'Could not rename it.'
@@ -276,7 +333,7 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
       // (a co-owner can't take out the owner, or another co-owner)
       if (!iRun || !m?.uid || m.uid === myUid || (!iOwn && (m.uid === ownerUid || coOwners.has(m.uid)))) return;
       act(
-        () => kickMember(code, m.uid, myUid),
+        { do: 'remove', who: m.uid },
         (list) => list.map((x) => (x.uid === m.uid ? { ...x, removed: true, removedAt: Date.now(), removedBy: myUid, ownerSince: undefined, coOwner: undefined } : x)),
         `Removed ${first(m)} from the squad`,
         'Could not remove them.'
@@ -285,7 +342,7 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
     [iRun, iOwn, ownerUid, coOwners, myUid, code, act]
   );
   const readmit = useCallback(
-    (m) => iRun && m?.uid && act(() => readmitMember(code, m.uid), (list) => list.filter((x) => x.uid !== m.uid), `${first(m)} can rejoin with the code`, 'Could not do that.'),
+    (m) => iRun && m?.uid && act({ do: 'readmit', who: m.uid }, (list) => list.filter((x) => x.uid !== m.uid), `${first(m)} can rejoin with the code`, 'Could not do that.'),
     [iRun, code, act]
   );
   const claim = useCallback(() => {
@@ -296,31 +353,28 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
       showToast(yours);
       return;
     }
-    takeOwner(code, myUid)
-      .then((r) => showToast(r.ok ? yours : `${first(r.by)} claimed it first`))
+    squadDo(user, { do: 'claim', code })
+      .then((r) => showToast(r.ok ? yours : r.by ? `${r.by} claimed it first` : 'Could not claim it.'))
       .catch(() => showToast('Could not claim it. Check your connection'));
-  }, [myUid, code, name, ownerUid, profile.displayName, localEdit, showToast]);
+  }, [user, myUid, code, name, ownerUid, profile.displayName, localEdit, showToast]);
   const makeCoOwner = useCallback(
     (m, on) =>
       iOwn &&
       m?.uid &&
       m.uid !== myUid &&
       act(
-        () => setCoOwner(code, m.uid, on),
+        { do: 'cohelp', who: m.uid, on: Boolean(on) },
         (list) => list.map((x) => (x.uid === m.uid ? { ...x, coOwner: on || undefined } : x)),
         on ? `${first(m)} is a co-owner now` : `${first(m)} is a member again`,
         'Could not do that.'
       ),
     [iOwn, myUid, code, act]
   );
-  // someone else's claim won: drop my own stale one so the docs stay tidy
+  // you've been taken out of it
+  const outOfIt = here && docs.fromServer && !docs.local && docs.list.some((m) => m.uid === myUid && isRemoved(m));
   useEffect(() => {
-    if (!user || !docs.fromServer || !here || !ownerUid || ownerUid === user.uid) return;
-    const mine = docs.list.find((m) => m.uid === user.uid);
-    if (!mine || !(Number(mine.ownerSince) > 0)) return;
-    dropOwnerClaim(code, user.uid);
-    if (Date.now() - Number(mine.ownerSince) < 60000) showToast(`${first(docs.list.find((m) => m.uid === ownerUid))} claimed it first`); // (at the very same moment)
-  }, [docs, ownerUid, user, code, here, showToast]);
+    if (outOfIt) notIn(code, { why: 'removed' });
+  }, [outOfIt, code, notIn]);
 
   // ---- people
   // everyone's streak as of today (theirs only syncs when they open the app)
@@ -400,14 +454,15 @@ export function useSquad({ user, profile, updateProfile, showToast, settled, cou
   return {
     code, name, squads: profile.squads || [], away, lookIn, open, rename, sent, setSent, onNudgeRef, myUid, members, others, livePeople, docs, feedDown, onFeedRef, onCheersRef,
     ownerUid, coOwners, unowned, removed, iOwn, iRun, people, league, weekKey, prevWeekKey: league.prevWeekKey, results, clearResult, placings, champ,
-    join, create, leave, remove, readmit, claim, makeCoOwner, setLocalSquad, localEdit,
+    join, create, leave, remove, readmit, claim, makeCoOwner, setLocalSquad, localEdit, back, onRefused,
   };
 }
 
 // ============================================================================
 // WHAT THE SQUAD SEES OF YOU: your numbers, your look, and when you're training
 // ============================================================================
-export function usePublishMe({ user, profile, story, pics, stats, workouts, counted, league, clubGains, bestLift, activeWorkout, liveSets }) {
+export function usePublishMe({ user, profile, squad, story, pics, stats, workouts, counted, league, clubGains, bestLift, activeWorkout, liveSets }) {
+  const { back, onRefused } = squad;
   const codes = squadCodes(profile);
   const code = codes.join('|'); // (which squads: the same words, the same list)
   const last = counted[0] || null;
@@ -452,12 +507,13 @@ export function usePublishMe({ user, profile, story, pics, stats, workouts, coun
     // Each field is replaced as a whole: a removed hat, an old week's score or idea doesn't linger
     // (every squad you're in: the same you, with what you've won there and what you've done since you joined)
     for (const q of profile.squads || []) {
+      if (leavingNow.has(q.code)) continue;
       const at = q.code === profile.squadCode ? profile.placings : profile.placingsBy?.[q.code];
       const mine = { ...me, squadCode: q.code, did: workoutsSince(counted, q.at), trophies: trophiesOf(at).map((t) => t.key), ...(at ? { placings: placingsOut(at) } : {}) };
-      setDoc(doc(squadCol('squad_members'), `${q.code}_${user.uid}`), mine, { mergeFields: Object.keys(mine) }).catch(() => {});
+      setDoc(doc(squadCol('squad_members'), `${q.code}_${user.uid}`), mine, { mergeFields: Object.keys(mine) }).catch((err) => refused(err) && onRefused(q.code));
     }
   }, [
-    user, code, profile.avatar, profile.avatarV, profile.face, profile.unit, profile.displayName, profile.avatarColor, profile.pauses, profile.placings, profile.placingsBy, profile.squads,
+    user, code, back, profile.avatar, profile.avatarV, profile.face, profile.unit, profile.displayName, profile.avatarColor, profile.pauses, profile.placings, profile.placingsBy, profile.squads,
     clubGains.snap.g, clubGains.snap.day, clubGains.snap.trained, clubGains.snap.used, bestLift?.v, bestLift?.lift, league, stats, workouts, last, story, pics,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 

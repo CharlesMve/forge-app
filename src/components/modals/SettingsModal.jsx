@@ -31,7 +31,7 @@ const paneOf = (tab) => {
   return { scroller: () => el?.querySelector('.vexel-pane-scroll') || null, lamps: () => el?.querySelector('.wall-lamps') || null };
 };
 
-export function SettingsModal({ tab, pager, user, profile, workouts, updateProfile, onOpenBackup, onPreviewNotifications, onStreak, onClose, showToast }) {
+export function SettingsModal({ tab, pager, user, profile, workouts, updateProfile, onOpenBackup, google, onPreviewNotifications, onStreak, onClose, showToast }) {
   const log = goalLogOf(profile);
   const coming = upcomingGoal(log);
   const goal = coming?.goal ?? (profile.weeklyTarget || 5);
@@ -260,6 +260,32 @@ export function SettingsModal({ tab, pager, user, profile, workouts, updateProfi
                   </span>
                   <ChevronRight className="go" />
                 </button>
+                {google.email === null ? (
+                  <button
+                    type="button"
+                    disabled={google.busy}
+                    onClick={() => {
+                      triggerHaptic(8);
+                      google.connect();
+                    }}
+                    className="press steel cp-key cp-gap"
+                  >
+                    <i className="pilot" aria-hidden="true" />
+                    <span className="flex-1 min-w-0">
+                      <span className="block cp-l">Connect Google</span>
+                      <span className="block cp-s">Sign in on any phone</span>
+                    </span>
+                    <ChevronRight className="go" />
+                  </button>
+                ) : (
+                  <div className="cp-row cp-gap cp-goog">
+                    <i className="pilot good" aria-hidden="true" />
+                    <span className="flex-1 min-w-0">
+                      <span className="block cp-l">Google connected</span>
+                      <span className="block cp-s truncate">{google.email || 'Sign in on any phone'}</span>
+                    </span>
+                  </div>
+                )}
               </Panel>
 
               <Panel title="Notifications">

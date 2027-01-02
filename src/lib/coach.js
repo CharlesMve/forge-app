@@ -127,7 +127,7 @@ function yourStep(ex, sessions, step, unit) {
 
 // history: newest first, [{ date, sets, effort, light, asked }]. plan: { targetSets, targetReps }
 // → { kind, sets: [{ weight, reps | secs }], last, change, why: {...numbers for the words} }
-export function targetFor({ ex, plan, history = [], unit = 'lbs', now = new Date(), light = false }) {
+export function targetFor({ ex, plan, history = [], unit = 'lbs', now = new Date() }) {
   const measure = measureOf(ex);
   const timed = isTimed(ex);
   const assist = measure === 'assist';
@@ -141,7 +141,7 @@ export function targetFor({ ex, plan, history = [], unit = 'lbs', now = new Date
   // (nor about jumps and sprints: how good each one is matters, not one more)
   if (ex?.prepOnly || (isPower(ex) && !history.some((h) => (h.sets || []).some((s) => Number(s.weight) > 0)))) return { kind: 'plain', sets: fill(planned, () => mk('', lo)), last: null, why: { lo, hi, timed, measure } };
 
-  const solid = history.filter((h) => !h.light);
+  const solid = history.filter((h) => !h.light); // (`light`: an easy one Marcus used to offer, until Jan 2027. Never what you go by)
   const base = solid[0] || history[0];
   if (!base) return { kind: 'new', sets: fill(planned, () => mk('', lo)), last: null, why: { lo, hi, timed, measure } };
 
@@ -183,11 +183,6 @@ export function targetFor({ ex, plan, history = [], unit = 'lbs', now = new Date
   });
   const up = (k = 1) => (assist ? Math.max(0, w - step * k) : snap(w + step * k, unit));
 
-  // a lighter week: less of everything, on purpose
-  if (light) {
-    const lw = usesWeight && !assist ? down(w, 0.85, step, unit) : weightOut;
-    return out('light', fill(Math.max(2, planned - 1), () => mk(lw, timed ? Math.max(10, Math.round(lo * 0.75)) : lo)), { to: lw });
-  }
   // been a while
   if (gap >= 14 && usesWeight && w > step && !assist) {
     const k = gap >= 35 ? 0.8 : gap >= 21 ? 0.85 : 0.9;
@@ -350,25 +345,10 @@ export function versusTarget(ex, set, target) {
   return 'under';
 }
 
-// Everything for a day: { [exerciseIndex]: target }, and whether it's time to go lighter
-export function planDay({ exercises, historyOf, metaOf, unit, now = new Date(), light = false }) {
-  return (exercises || []).map((ex) => targetFor({ ex: metaOf(ex.id), plan: ex, history: historyOf(ex.id), unit, now, light }));
+// Everything for a day: { [exerciseIndex]: target }
+export function planDay({ exercises, historyOf, metaOf, unit, now = new Date() }) {
+  return (exercises || []).map((ex) => targetFor({ ex: metaOf(ex.id), plan: ex, history: historyOf(ex.id), unit, now }));
 }
-// Lots of lifts stuck, or two brutal sessions running: he'll suggest a lighter one (at most every 4 weeks)
-export function wantsLight(targets, workouts, now = new Date()) {
-  const recent = (workouts || []).slice(0, 40);
-  if (recent.some((w) => w.light && daysBetween(w.date, now) < 28)) return null;
-  const days = new Set(recent.filter((w) => daysBetween(w.date, now) <= 28).map((w) => String(w.date).slice(0, 10))).size;
-  if (days < 8) return null; // not enough training behind you to need one
-  const stuck = targets.filter((t) => ['reset', 'drop'].includes(t.kind)).length;
-  if (stuck >= 3) return 'stuck';
-  const brutal = recent.slice(0, 3).filter((w) => {
-    const rated = (w.exercises || []).filter((e) => e.effort);
-    return rated.length >= 3 && rated.filter((e) => e.effort === 'hard').length / rated.length >= 0.6;
-  }).length;
-  return brutal >= 3 ? 'tired' : null;
-}
-
 // "190 × 8", "8, 8, 7", "1:00": the target in the fewest characters
 export function targetText(ex, t) {
   if (!t || !t.sets?.length) return '';
@@ -384,4 +364,4 @@ export function targetText(ex, t) {
   return `${sign}${top} × ${v}`;
 }
 // ▲ more weight, + more reps, = same, ▼ lighter on purpose
-export const targetTrend = (t) => ({ up: 'up', addweight: 'up', back: 'up', reps: 'more', past: 'more', stay: 'more', time: 'more', stretch: 'more', own: 'same', hold: 'same', miss: 'same', meet: 'down', light: 'down', drop: 'down', reset: 'down', return: 'down', new: 'new' })[t?.kind] || 'same';
+export const targetTrend = (t) => ({ up: 'up', addweight: 'up', back: 'up', reps: 'more', past: 'more', stay: 'more', time: 'more', stretch: 'more', own: 'same', hold: 'same', miss: 'same', meet: 'down', drop: 'down', reset: 'down', return: 'down', new: 'new' })[t?.kind] || 'same';

@@ -11,7 +11,7 @@
 //   Work    : 30 × (sets ÷ your usual week), up to 110%             → up to 33
 //   PRs     : 5 each, up to 3                                       → up to 15
 // Your usual week never drops below 9 sets a day, so slacking can't make it
-// easy, and a lighter week Marcus asked for is held to a lighter bar.
+// easy. (`light`: an easy week Marcus used to offer, until Jan 2027. The ones already done keep their lower bar.)
 //
 // A finished week is final: its score is saved the first time you open the app
 // afterwards and never worked out again. Plain functions, shared with the server.

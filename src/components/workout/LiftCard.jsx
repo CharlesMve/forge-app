@@ -95,7 +95,7 @@ export const LiftCard = memo(function LiftCard({
           ) : (
             talk && (quiet ? (
               <p className="text-[15px] font-bold accent-text px-1">{talk.title}: {targetText(meta, ex.coach)}</p>
-            ) : <CoachSays className="flat" size={74} mood={{ up: 'grin', climbup: 'grin', setupup: 'grin', twice: 'smug', past: 'smug', back: 'smug', meet: 'chill', stay: 'chill', return: 'wave', new: 'smile', miss: 'chill', light: 'chill' }[talk.kind] || 'smile'} title={`${talk.title}: ${targetText(meta, ex.coach)}`} line={talk.line} why={talk.why} type={done === 0} />)
+            ) : <CoachSays className="flat" size={74} mood={{ up: 'grin', climbup: 'grin', setupup: 'grin', twice: 'smug', past: 'smug', back: 'smug', meet: 'chill', stay: 'chill', return: 'wave', new: 'smile', miss: 'chill' }[talk.kind] || 'smile'} title={`${talk.title}: ${targetText(meta, ex.coach)}`} line={talk.line} why={talk.why} type={done === 0} />)
           )}
 
           {note && <p className="ws-sticky">{note}</p>}

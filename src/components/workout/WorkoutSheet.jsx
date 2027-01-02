@@ -27,7 +27,7 @@ import { CameraButton } from '../GymPics.jsx';
 import { Haptic } from '../Haptic.jsx';
 import { SwapSheet } from '../SwapSheet.jsx';
 import { ExercisePickerModal } from '../modals/ExercisePickerModal.jsx';
-import { CoachSays, Marcus } from '../Marcus.jsx';
+import { Marcus } from '../Marcus.jsx';
 import { MuscleTags } from '../MuscleTags.jsx';
 import { LiftSheet } from '../LiftSheet.jsx';
 import { LiftCard } from './LiftCard.jsx';
@@ -219,7 +219,7 @@ function LiftMenu({ meta, ex, note, onClose, onPlates, onRamp, onSwap, onOrder, 
 }
 
 export function WorkoutSheet({
-  aw, edit, stats, bests, lifts, profile, allExercises, getExerciseMeta, lastNote = null, planLift, onLight, onAddCustomExercise,
+  aw, edit, stats, bests, lifts, profile, allExercises, getExerciseMeta, lastNote = null, planLift, onAddCustomExercise,
   rest, onStartRest, onAdjustRest, onStopRest, onMinimize, onDiscard, onFinish, onPlates, onPinNote, showToast, pics,
 }) {
   const unit = profile.unit;
@@ -454,7 +454,7 @@ export function WorkoutSheet({
     const done = cur.sets.filter((s) => s.completed);
     const left = cur.sets.filter((s) => !s.completed && s.type !== 'W').length || Math.max(1, cur.sets.filter((s) => s.type !== 'W').length);
     const { sets: _s, coach: _c, effort: _e, note: _n, ...plan } = cur;
-    const fresh = { ...planLift({ ...plan, id: ex.id, note: '', targetSets: left, targetReps: swapReps(getExerciseMeta(cur.id), getExerciseMeta(ex.id), cur.targetReps) }, aw.light), k: newSetId(ex.id) };
+    const fresh = { ...planLift({ ...plan, id: ex.id, note: '', targetSets: left, targetReps: swapReps(getExerciseMeta(cur.id), getExerciseMeta(ex.id), cur.targetReps) }), k: newSetId(ex.id) };
     const next = [...before];
     if (!done.length) next[i] = fresh;
     else next.splice(i, 1, { ...cur, sets: done }, fresh);
@@ -466,7 +466,7 @@ export function WorkoutSheet({
     showToast(`Swapped to ${ex.name}`, () => edit((p) => (p ? { ...p, exercises: before } : p)));
   };
   const addLift = (ex) => {
-    const fresh = { ...planLift({ id: ex.id, targetSets: ex.prepOnly ? ex.prep.sets : 3, targetReps: ex.prepOnly ? repsFor(ex) : isTimed(ex) ? '30-60' : '8-12', restSec: ex.prepOnly ? 30 : 120, supersetGroup: null, note: '' }, aw.light), k: newSetId(ex.id) };
+    const fresh = { ...planLift({ id: ex.id, targetSets: ex.prepOnly ? ex.prep.sets : 3, targetReps: ex.prepOnly ? repsFor(ex) : isTimed(ex) ? '30-60' : '8-12', restSec: ex.prepOnly ? 30 : 120, supersetGroup: null, note: '' }), k: newSetId(ex.id) };
     edit((p) => ({ ...p, exercises: [...p.exercises, fresh] }));
     setNow({ k: fresh.k, set: null });
     show(aw.exercises.length, 140);
@@ -551,21 +551,6 @@ export function WorkoutSheet({
           />
         ) : (
           <>
-            {aw.offerLight ? (
-              <div className="ws-card p-3.5">
-                <CoachSays className="flat" size={78} mood="chill" title="Lighter week?" line={say(aw.offerLight, {}, seed)} why="Less weight and one set fewer on each lift, just this once. This won't hurt your league score.">
-                  <div className="flex gap-2 mt-3">
-                    <button onClick={() => { triggerHaptic(12); onLight(true); }} className="relative flex-1 min-h-[46px] rounded-2xl accent-bg font-bold text-[14.5px] vexel-tap">
-                      Go light
-                      <Haptic />
-                    </button>
-                    <button onClick={() => onLight(false)} className="flex-1 min-h-[46px] rounded-2xl bg-white/[0.08] font-bold text-[14.5px] vexel-tap">
-                      Not today
-                    </button>
-                  </div>
-                </CoachSays>
-              </div>
-            ) : null}
             {lastNote && totals.done === 0 && (
               <p className="text-[14px] leading-snug text-zinc-300 bg-[#131316] border border-white/[0.07] rounded-2xl px-4 py-3">
                 <b className="text-zinc-100">You wrote last time:</b> {lastNote}

@@ -23,6 +23,10 @@ try {
       : null;
   if (rawConfig) {
     const firebaseConfig = typeof rawConfig === 'string' ? JSON.parse(rawConfig) : rawConfig;
+    // Signing in with Google goes out and comes back through the app's own address (vercel.json hands /__/auth on to
+    // Firebase): an iPhone won't let it finish through any other one
+    const { protocol, host, hostname } = window.location;
+    if (protocol === 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(hostname)) firebaseConfig.authDomain = host;
     app = initializeApp(firebaseConfig);
     auth = getAuth(app);
     try {

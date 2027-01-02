@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { X, ShieldCheck, ShieldAlert, Copy, Eye, EyeOff, CloudUpload, FileDown, FileUp, KeyRound, History, ChevronLeft } from 'lucide-react';
+import { X, ShieldCheck, ShieldAlert, Copy, Eye, EyeOff, CloudUpload, FileDown, FileUp, KeyRound, History, ChevronLeft, LogIn } from 'lucide-react';
 import { Sheet } from '../Sheet.jsx';
 import { Toggle } from '../ui.jsx';
 import { triggerHaptic, playCelebrationChord } from '../../lib/feedback.js';
@@ -29,7 +29,7 @@ const ago = (ts) => {
 };
 const fmtDate = (d) => (d ? dateText(d, undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
 
-function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
+function RestoreView({ onBack, onRestore, initialCode = '', showToast, google }) {
   const [code, setCode] = useState(initialCode);
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState(null); // { data, source, at }
@@ -108,6 +108,16 @@ function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
 
       {!found ? (
         <>
+          {google && google.email === null && (
+            <>
+              <button onClick={google.connect} disabled={google.busy} className="press steel w-full min-h-[52px] font-bold text-[15.5px] flex items-center justify-center gap-2">
+                <LogIn className="w-5 h-5 accent-text" /> {google.busy ? '…' : 'Sign in with Google'}
+              </button>
+              <div className="flex items-center gap-3 text-[14px] font-semibold text-zinc-500">
+                <span className="flex-1 h-px bg-white/10" /> or <span className="flex-1 h-px bg-white/10" />
+              </div>
+            </>
+          )}
           <div className="vexel-backup-card space-y-3">
             <p className="text-[14px] font-semibold text-zinc-400 flex items-center gap-1.5">
               <KeyRound className="w-4 h-4 accent-text" /> Recovery code
@@ -207,7 +217,7 @@ function RestoreView({ onBack, onRestore, initialCode = '', showToast }) {
 // ============================================================================
 // BACKUP & RESTORE
 // ============================================================================
-export function BackupSheet({ profile, workouts, bodyweightLogs, user, updateProfile, onRestore, showToast, onClose, startOnRestore = false, canRestore = true }) {
+export function BackupSheet({ profile, workouts, bodyweightLogs, user, updateProfile, onRestore, showToast, onClose, startOnRestore = false, canRestore = true, google = null }) {
   const [view, setView] = useState(startOnRestore ? 'restore' : 'home');
   const [reveal, setReveal] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -285,6 +295,7 @@ export function BackupSheet({ profile, workouts, bodyweightLogs, user, updatePro
             <RestoreView
               onBack={() => setView('home')}
               showToast={showToast}
+              google={google}
               onRestore={async (data, mode, onProgress) => {
                 await onRestore(data, mode, onProgress);
                 close();

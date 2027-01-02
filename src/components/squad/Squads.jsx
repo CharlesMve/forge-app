@@ -71,7 +71,13 @@ export function SquadRoll({ open, squads, code, here, away, onPick, onNew }) {
 export function NewSquad({ onCreate, onJoin, join = true, onClose }) {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(''); // 'start' or 'join', while it's asking
+  const go = async (what, ask, close) => {
+    setBusy(what);
+    const ok = await ask();
+    setBusy('');
+    if (ok) close();
+  };
   return (
     <Sheet onClose={onClose} label="New squad" className="p-5 pt-6 space-y-5 max-h-[90dvh] overflow-y-auto overscroll-contain">
       {(close) => (
@@ -86,13 +92,14 @@ export function NewSquad({ onCreate, onJoin, join = true, onClose }) {
             <p className="gp-ask !mb-0">What’s it called?</p>
             <input value={name} onChange={(e) => setName(e.target.value.slice(0, NAME_LONG))} placeholder="Family, work, the boys" aria-label="Name of the squad" enterKeyHint="done" className="w-full field px-4 py-3.5 text-lg font-semibold outline-none accent-focus" />
             <button
+              disabled={Boolean(busy)}
               onClick={() => {
                 triggerHaptic([10, 30, 14]);
-                if (onCreate(name) !== false) close();
+                go('start', () => onCreate(name), close);
               }}
               className="press relative w-full min-h-[54px] font-extrabold text-[16.5px]"
             >
-              Start it
+              {busy === 'start' ? '…' : 'Start it'}
               <Haptic />
             </button>
             <p className="gp-note !mt-3">It gets its own Club, league and trophies. It’s just you and Marcus until your friends join. Up to {SQUAD_ROOM.house} of you.</p>
@@ -111,16 +118,11 @@ export function NewSquad({ onCreate, onJoin, join = true, onClose }) {
                   className="flex-1 min-w-0 field px-4 py-3 text-base font-bold tracking-wider outline-none accent-focus placeholder:font-semibold placeholder:tracking-normal"
                 />
                 <button
-                  disabled={busy || code.trim().length < 4}
-                  onClick={async () => {
-                    setBusy(true);
-                    const ok = await onJoin(code.trim());
-                    setBusy(false);
-                    if (ok) close();
-                  }}
+                  disabled={Boolean(busy) || code.trim().length < 4}
+                  onClick={() => go('join', () => onJoin(code.trim()), close)}
                   className="press steel min-h-[50px] px-6 font-bold text-base"
                 >
-                  {busy ? '…' : 'Join'}
+                  {busy === 'join' ? '…' : 'Join'}
                 </button>
               </div>
             </div>

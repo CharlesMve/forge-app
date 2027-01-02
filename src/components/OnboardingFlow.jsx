@@ -65,7 +65,7 @@ function ClubAvatarPreview({ look, ghost }) {
 // FIRST-TIME ONBOARDING WIZARD
 // ============================================================================
 export const ONBOARDING_STEPS = ['welcome', 'profile', 'avatar', 'training', 'goals', 'plan', 'squad'];
-export function OnboardingFlow({ profile, activeTheme, isLight, onPreviewTheme, onComplete, onRestore, showToast }) {
+export function OnboardingFlow({ profile, activeTheme, isLight, onPreviewTheme, onComplete, onRestore, google, showToast }) {
   const [kept, setStep] = useSticky('onb-step', 0, ONB);
   const step = Math.min(kept, ONBOARDING_STEPS.length - 1);
   const [dir, setDir] = useState('right');
@@ -199,16 +199,30 @@ export function OnboardingFlow({ profile, activeTheme, isLight, onPreviewTheme, 
               Log your lifts. Race your squad.
             </OnWall>
             {onRestore && (
-              <button
-                onClick={() => {
-                  triggerHaptic(8);
-                  onRestore();
-                }}
-                className="min-h-[48px] mt-5 px-4 text-[15px] font-bold accent-text vexel-pop-in vexel-tap"
-                style={{ animationDelay: '420ms' }}
-              >
-                Been here before? Restore a backup
-              </button>
+              <div className="w-full mt-9 vexel-pop-in" style={{ animationDelay: '420ms' }}>
+                <p className="text-[15px] font-semibold text-zinc-400">Been here before?</p>
+                <div className="grid grid-cols-2 gap-2.5 mt-3">
+                  <button
+                    disabled={google.busy || google.email !== null}
+                    onClick={() => {
+                      triggerHaptic(8);
+                      google.connect();
+                    }}
+                    className="press steel min-h-[50px] px-2 text-[15px] font-bold"
+                  >
+                    {google.busy ? '…' : google.email !== null ? 'Google connected' : 'Use Google'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      triggerHaptic(8);
+                      onRestore();
+                    }}
+                    className="press steel min-h-[50px] px-2 text-[15px] font-bold"
+                  >
+                    Use a backup
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         )}

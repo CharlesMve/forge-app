@@ -7,7 +7,7 @@ import { buildBackup, cloudBackup, restoreIntoAccount, generateRecoveryCode } fr
 import { LOCAL_PROFILE_KEY, LOCAL_WORKOUTS_KEY, LOCAL_BW_KEY, writeLocalJSON } from '../lib/storage.js';
 import { DEFAULT_NOTIFY_PREFS } from '../lib/notifyContent.js';
 import { heartbeat, syncPushProfile, scheduleRestAlarm, cancelRestAlarm, setBadge } from '../lib/push.js';
-import { removeMembership } from '../lib/squad.js';
+import { moveSquads, removeMembership } from '../lib/squad.js';
 import { squadCodes } from '../lib/squads.js';
 import { isWorking } from '../lib/rules.js';
 import { stampUnits } from '../lib/units.js';
@@ -76,9 +76,13 @@ export function useBackups({ cloud, onRestored }) {
         workouts: stampUnits(data.workouts, base),
         bodyweight: stampUnits(data.bodyweight, base),
       };
+      // the old phone's account was in the squad too: its spot comes along, with everything that goes with it
+      // (before anything else, so nobody sees two of you)
+      const from = data.uid && user?.uid && data.uid !== user.uid ? data.uid : '';
+      const spots = [...new Set([incoming.profile?.squadCode, ...squadCodes(incoming.profile || {})].filter(Boolean))];
+      const came = from ? await moveSquads(user, { from, key: data.profile?.backup?.code || '' }, spots).then((r) => r.ok, () => false) : true;
       const res = await restoreIntoAccount({ user, data: incoming, mode, currentWorkouts: cur.rawWorkouts, currentBodyweight: cur.rawWeighIns, onProgress });
-      // the old phone's account was in the squad too: don't show the same person twice
-      if (data.uid && user?.uid && data.uid !== user.uid) new Set([res.profile?.squadCode, ...squadCodes(res.profile || {})].filter(Boolean)).forEach((code) => removeMembership(code, data.uid));
+      if (!came) spots.forEach((code) => removeMembership(code, from));
       setProfile((prev) => {
         const next = { ...tidyProfile(mode === 'merge' ? { ...prev, ...res.profile } : res.profile), onboarded: true };
         writeLocalJSON(LOCAL_PROFILE_KEY, next);
